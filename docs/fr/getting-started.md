@@ -86,9 +86,10 @@ sous WSL un programme Windows n'est joignable que sans confinement, et reçoit e
   [mode docker](#mode-docker--rien-à-installer-sauf-docker) son image, `ghcr.io/orkeon/orkeon:latest` : les deux sont
   à ce jour onze commits derrière l'épingle, et n'ont pas ce qu'elle ajoute : l'outil `browser` (ils l'ont sous son
   ancien nom `firefox`, qu'Orkeon Code n'offre plus), les outils de chat, `--effort` sur le fournisseur
-  `agent-cli`, et l'agent en lecture seule que déclare l'explorateur de la boucle principale : sur `1.4.0` chaque
-  tour de la conversation (`/assistant`, texte libre) échoue, jusqu'à ce qu'une release du runtime porte Orkeon #503,
-  et une ligne tapée pendant un tour y est refusée plutôt que mise en attente. `/status` dit quel runtime tourne
+  `agent-cli`, et l'agent en lecture seule, que l'explorateur de la boucle principale est déclaré être : sur `1.4.0`
+  chaque lancement de la boucle principale échoue, jusqu'à ce qu'une release du runtime porte Orkeon #503 : un tour de
+  la conversation (`/assistant`, texte libre), `/verify`, `/summary`, `/transcribe --then` et `/voice`. `/status` dit
+  quel runtime tourne
   ([ADR 0013](../adr/0013-pin-on-orkeon-commit.md)).
 - Les typings sont ceux de l'épingle ([Développement](development.md#typings)).
 
@@ -225,7 +226,8 @@ retient les lignes tapées entre-temps jusqu'à ce que le plan soit exécuté. `
 attente. Trois lignes attendent au plus : une quatrième est refusée (`Rejected: queue of 3 line(s) of 'assistant' is
 full.`).
 
-`Esc Esc` arrête le tour en cours, et peut perdre toutes les lignes qui attendent : le runtime libère la place du tour
+`Esc Esc` arrête le tour en cours, `/cancel --ticket=t1` aussi ; l'un et l'autre peuvent faire perdre toutes les
+lignes qui attendent : le runtime libère la place du tour
 avant que le travail du tour arrêté soit terminé, si bien que chaque ligne en attente est lancée aussitôt et refusée
 avec `the turn stopped (t1) is still ending: this line was not sent. Type it again once that turn has ended.` Le texte
 de chaque ligne refusée reste sur sa ligne `Launching queued [t2]: …`, à copier et retaper.

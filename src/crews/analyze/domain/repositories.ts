@@ -174,7 +174,7 @@ export interface SharedDeclared {
   /** The id as written where it is first read: NuGet ids are compared ignoring case, npm names as written. */
   name: string;
   ecosystem: DeclaredEcosystem;
-  /** It names a package of the index (a `fqn`): listed only when its versions differ. */
+  /** It names a package of the index (a `fqn`): listed only when its versions differ or one is not read. */
   indexed: boolean;
   /** The repositories that declare it, in the order of the repository folders, each with the distinct versions read
    *  for its packages, in the order read, and whether one of its packages declares it with no version read. */
@@ -197,16 +197,17 @@ export interface DeclaredNote {
 /** What the manifests of the packages read declare, over several repositories. */
 export interface DeclaredReading {
   /** The ids two repositories or more declare, those whose versions differ first, then the most shared, then by
-   *  ecosystem and name; an id naming a package of the index only when its versions differ. */
+   *  ecosystem and name; an id naming a package of the index only when its versions differ or one is not read. */
   shared: SharedDeclared[];
-  /** The ids two repositories or more declare that name a package of the index, at versions that do not differ,
-   *  left out of `shared`. */
+  /** The ids two repositories or more declare that name a package of the index, their versions all read and
+   *  agreeing, left out of `shared`. */
   indexed: number;
-  /** The packages of the repositories whose manifest was asked for. */
+  /** The packages whose manifest was asked for, in a repository or outside them, as the notes count them. */
   asked: number;
   /** Those of them whose manifest was read. */
   read: number;
-  /** The repositories none of whose manifests was read, in the order of the repository folders. */
+  /** The repositories none of whose manifests was read, a repository none of whose packages was read included, in
+   *  the order of the repository folders. */
   unread: string[];
   /** Each reason the manifests' reads gave, with how many packages gave it, in the order read. */
   notes: DeclaredNote[];
@@ -217,9 +218,11 @@ export interface DeclaredReading {
 /** What stands for the path cut out of a note. */
 const PATH_CUT = "…";
 
-/** The runtime's notes that name a path (`manifest <path> was not found`, `<path> could not be read: …`): the path
- *  runs from its leading `/` to the first `is not`, `was not` or `could not` after it. */
-const NOTE_WITH_PATH = /^(manifest )?(\/.*?)( (?:is|was|could) not .*)$/s;
+/** The runtime's notes that name a path (ManifestDependencyReader: `manifest <path> was not found`, `<path> could not
+ *  be read: the versions it gives are missing`, …): the path runs from its leading `/` to the last of the endings the
+ *  runtime writes, so a path that holds `is not` or `could not` itself stays whole. */
+const NOTE_WITH_PATH =
+  /^(manifest )?(\/.*)( (?:is not readable under the mounts|was not found|is not a JSON object|is not well-formed JSON|(?:could not be read|is not well-formed XML)(?:: the versions it gives are missing)?))$/s;
 
 /** A note's reason, its path replaced by `…`, and the path it names. */
 export function noteReason(note: string): { reason: string; path?: string } {
@@ -232,7 +235,8 @@ const manifestRead = (p: PackageSummary): boolean =>
   p.declared !== undefined && (p.declared.note === undefined || p.declared.dependencies.length > 0);
 
 /** The package ids declared by two repositories or more, from the manifests of the packages read (`declared`,
- *  absent when not asked). A package outside every repository counts for none. */
+ *  absent when not asked). What a package outside every repository declares counts for none; its manifest counts
+ *  among those asked and read. */
 export function sharedDeclared(
   scanned: readonly PackageSummary[], repositoryOf: ReadonlyMap<string, string>, folders: readonly string[],
 ): DeclaredReading {
@@ -253,13 +257,13 @@ export function sharedDeclared(
       if (known !== undefined) known.packages++;
       else notes.set(reason, path === undefined ? { reason, packages: 1 } : { reason, path, packages: 1 });
     }
+    asked++;
+    if (manifestRead(p)) read++;
     const repository = repositoryOf.get(p.fqn);
     if (repository === undefined) {
       if (p.declared.dependencies.length > 0) unplaced++;
       continue;
     }
-    asked++;
-    if (manifestRead(p)) read++;
     readIn.set(repository, (readIn.get(repository) ?? false) || manifestRead(p));
     for (const d of p.declared.dependencies) {
       const ecosystem: DeclaredEcosystem = d.group === undefined ? "NuGet" : "npm";
@@ -273,6 +277,9 @@ export function sharedDeclared(
       else if (!versions.versions.includes(d.version)) versions.versions.push(d.version);
     }
   }
+  // A repository folder none of whose packages was read at all (a scan cut to the largest packages) is not compared.
+  const placed = new Set(scanned.flatMap((p) => repositoryOf.get(p.fqn) ?? []));
+  for (const f of folders) if (!placed.has(f)) readIn.set(f, false);
   const order = new Map(folders.map((f, i) => [f, i]));
   const rank = (repository: string): number => order.get(repository) ?? 0;
   const text = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -285,7 +292,8 @@ export function sharedDeclared(
       missing: users.some((u) => u.missing),
     };
   });
-  const shared = several.filter((e) => !e.indexed || e.differs)
+  // An id naming a package of the index is left out only when its versions were all read and agree.
+  const shared = several.filter((e) => !e.indexed || e.differs || e.missing)
     .sort((a, b) => Number(b.differs) - Number(a.differs) || b.users.length - a.users.length
       || text(a.ecosystem, b.ecosystem) || text(a.name.toLowerCase(), b.name.toLowerCase()));
   return {

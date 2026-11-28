@@ -69,5 +69,6 @@ export function assertNoTopLevelExport(found: readonly { file: string; offenders
 export function assertQueuesTurns(keys: ReadonlyMap<string, string>): void {
   strictEqual(keys.get("maxConcurrent"), "1", "/assistant does not run one turn at a time (maxConcurrent: 1)");
   strictEqual(keys.get("whenBusy"), `"queue"`, "/assistant does not keep a line typed while a turn runs (whenBusy: \"queue\")");
-  ok(keys.has("maxQueued"), "/assistant does not bound the lines kept waiting (maxQueued)");
+  strictEqual(keys.get("maxQueued"), "MAX_WAITING_TURNS",
+    "/assistant does not bound the lines kept waiting by the constant the docs state (maxQueued: MAX_WAITING_TURNS)");
 }

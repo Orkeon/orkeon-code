@@ -112,10 +112,10 @@ export const unreadRepositories = (names: string): string =>
 export const moreDeclaredOmitted = (omitted: number, cap: number): string =>
   `\n… ${omitted} more declared package(s) omitted (cap ${cap}).`;
 export const declaredIndexedLeftOut = (count: number): string =>
-  `\nLeft out: ${count} id(s) declared by two repositories or more, at versions that do not differ, that name a ` +
-  "package of the index. The use of such a package is not read from a manifest: a C# file that imports one of its " +
-  "namespaces and names a type of it gives a dependency between repositories above, whatever the PackageReference or " +
-  "ProjectReference items say; an npm " +
+  `\nLeft out: ${count} id(s) declared by two repositories or more, at one version read wherever they are declared, ` +
+  "that name a package of the index. The use of such a package is not read from a manifest: a C# file that imports " +
+  "one of its namespaces and names a type of it is a dependency between repositories, whatever the PackageReference " +
+  "or ProjectReference items say; an npm " +
   "import by its name stays an external dependency, never one between repositories.";
 export const declaredNotes = (packages: number, notes: string, more: string): string =>
   `\nManifests not read, or read in part, for ${packages} package(s): ${notes}${more}.`;
@@ -160,7 +160,7 @@ export function languageLine(language: string): string {
 }
 
 /** The ask of the synthesis, each part bounded so a large harvest still gives one screen. */
-export const synthesisAsk = (maxConcepts: number): string =>
+export const synthesisAsk = (maxConcepts: number, maxDiffering: number): string =>
   "From the harvest below, produce a codebase analysis that fits on one screen, in three parts:\n" +
   "1. The business/domain objects: one line per concept, at most about " + maxConcepts + " concepts, " +
   "those with the most symbols first (group the symbols that represent one concept; name the concept, list " +
@@ -173,6 +173,7 @@ export const synthesisAsk = (maxConcepts: number): string =>
   "When the harvest lists repositories, name the repository of each concept and of each entry package, and " +
   "give in part 2 one line per dependency between repositories, naming the packages that carry it; say so " +
   "when the harvest shows none. When it marks declared packages whose versions differ, give in part 2 one line " +
-  "per such package, with the versions of each repository.\n" +
+  "per such package, with the versions of each repository, at most " + maxDiffering + " of them, the first the " +
+  "harvest lists, then say how many more it marks.\n" +
   "When the harvest holds nothing for a part, write \"not in the harvest\" instead of filling it; when " +
   "it says it left packages or symbols out, say the analysis covers only what it shows.\n\n";

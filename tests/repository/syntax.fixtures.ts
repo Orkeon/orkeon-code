@@ -131,3 +131,13 @@ export const CHAIN_SOURCE = [
 ].join("\n");
 
 export const CHAINED_METHODS = ["name", "readOnly", "body"];
+
+/** A builder chain whose arguments call `.readOnly()` on other objects, never on the chain itself. */
+export const NESTED_READ_ONLY_SOURCE = [
+  `const explorer = (routes) => agent()`,
+  `  .name("explorer")`,
+  `  .tools(catalogue().readOnly())`,
+  `  .body(async () => run(routes.readOnly()));`,
+].join("\n");
+
+export const NESTED_CHAINED_METHODS = ["name", "tools", "body"];

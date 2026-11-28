@@ -257,7 +257,8 @@ du catalogue.
   Une console sans panneaux ne la pose pas non plus et affiche comment quitter le mode plan. Une ligne tapée pendant
   que le plan est exécuté attend ce tour, comme pendant tout tour : elle est envoyée une fois le tour du plan et celui
   qui l'exécute tous deux terminés. Une ligne tapée pendant le tour du plan, ou pendant que sa question attend, est
-  lancée après l'approbation, dans le mode que l'approbation a écrit : une suite tapée en `plan` peut alors modifier
+  lancée après l'approbation : une ligne en attente s'exécute dans le mode de la session à son lancement, qui est le
+  mode choisi quand la session était en `plan`, si bien qu'une suite tapée pendant ce tour du plan peut alors modifier
   des fichiers. Le plan est la réponse du
   tour, gardée dans la conversation, pas un fichier.
 - **Repli** : sans l'un ni l'autre, le mode est `default`, ou celui que fixe

@@ -35,8 +35,10 @@ The last release is still `1.4.0`, eleven commits behind the pin.
   call, and an ordinary checkout does not ask. The harvest lists the package ids two repositories or more declare,
   with the versions read for each, as written, those whose versions differ first and marked, a version not read
   marked apart rather than taken for a difference. An id that names an indexed package is listed when its versions
-  differ, and otherwise left out and counted: its use is read from the code, not from a manifest (a C# file that
-  names its types is a dependency between repositories, an npm import by its name stays external). When no manifest
+  differ or one is not read, and otherwise left out and counted: its use is read from the code, not from a manifest
+  (a C# file that imports one of its namespaces with a `using` and names a type of it is a dependency between
+  repositories, whatever the `PackageReference` or `ProjectReference` items say; an npm import by its name stays
+  external). When no manifest
   was read, the section says nothing was compared rather than "none". The section on shared imports stays: an import
   and a package id do not match one to one.
 - **`package_summary`'s `include_external` is not adopted.** The harvest reads the external imports of each

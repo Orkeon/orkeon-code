@@ -217,6 +217,14 @@ export const SHARED_DECLARED_CASES: readonly {
     expected: [shared("Platform.Sdk", "NuGet", true, [user("api", ["1.2.0"]), user("billing", ["1.1.0"])], true)],
   },
   {
+    name: "lists an id that names a package of the index when a version of it is not read",
+    packages: [
+      declaring("api", "Api", [{ name: "Platform.Sdk", version: "1.2.0", fqn: fqnOf("Platform.Sdk") }]),
+      declaring("billing", "Billing", [{ name: "Platform.Sdk", fqn: fqnOf("Platform.Sdk") }]),
+    ],
+    expected: [shared("Platform.Sdk", "NuGet", false, [user("api", ["1.2.0"]), user("billing", [], true)], true)],
+  },
+  {
     name: "compares NuGet ids ignoring case, and names one as it is first written",
     packages: [declaring("api", "Api", [nuget("Newtonsoft.Json", "13.0.3")]),
       declaring("billing", "Billing", [nuget("newtonsoft.json", "13.0.3")])],
@@ -257,8 +265,8 @@ export const DECLARED_WITH_NOTES = declaredReads([
 export const DECLARED_WITH_NOTES_EXPECTED = {
   shared: [],
   indexed: 1,
-  asked: 6,
-  read: 2,
+  asked: 7,
+  read: 3,
   unread: [],
   notes: [
     { reason: PYPROJECT_NOTE, packages: 2 },
@@ -274,6 +282,21 @@ export const DECLARED_PARTLY_READ = declaredReads([
   declaring("billing", "billing-scripts", [], PYPROJECT_NOTE),
   declaring("data", "data-jobs", [], PYPROJECT_NOTE),
 ]);
+
+/** A package of `api` whose manifest was read, one outside every repository whose manifest was not. */
+export const DECLARED_OUTSIDE = declaredReads([
+  declaring("api", "Api", [nuget("Serilog", "3.1.1")]),
+  declaring(null, "convert-scripts", [], PYPROJECT_NOTE),
+]);
+
+/** Two repositories whose manifests were read, and a third repository folder none of whose packages was read. */
+export const DECLARED_FOLDER_NOT_SCANNED = {
+  ...declaredReads([
+    declaring("api", "Api", [nuget("Serilog", "3.1.1")]),
+    declaring("billing", "Billing", [nuget("Polly", "8.4.0")]),
+  ]),
+  folders: ["api", "billing", "data"],
+};
 
 /** The runtime's notes (ManifestDependencyReader), each with the reason and the path noteReason gives. */
 export const NOTE_REASON_CASES: readonly {
@@ -293,4 +316,13 @@ export const NOTE_REASON_CASES: readonly {
   { note: `${WORKSPACE}/billing/Directory.Packages.props could not be read: the versions it gives are missing`,
     expected: { reason: "… could not be read: the versions it gives are missing",
       path: `${WORKSPACE}/billing/Directory.Packages.props` } },
+  { note: `${WORKSPACE}/billing/Directory.Packages.props is not well-formed XML: the versions it gives are missing`,
+    expected: { reason: "… is not well-formed XML: the versions it gives are missing",
+      path: `${WORKSPACE}/billing/Directory.Packages.props` } },
+  { note: `manifest ${WORKSPACE}/web/package.json is not a JSON object`,
+    expected: { reason: "manifest … is not a JSON object", path: `${WORKSPACE}/web/package.json` } },
+  { note: `manifest ${WORKSPACE}/what is not here/Old.csproj was not found`,
+    expected: { reason: "manifest … was not found", path: `${WORKSPACE}/what is not here/Old.csproj` } },
+  { note: `manifest ${WORKSPACE}/it could not be/Old.csproj could not be read`,
+    expected: { reason: "manifest … could not be read", path: `${WORKSPACE}/it could not be/Old.csproj` } },
 ];

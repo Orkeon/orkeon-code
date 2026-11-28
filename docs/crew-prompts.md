@@ -364,8 +364,9 @@ Every system prompt below ends with the runtime's `## File system` section when 
 - When the harvest lists repositories (a checkout that is a folder of several), names the repository of each concept
   and of each entry package, and gives a line per dependency between repositories with the packages that carry it,
   or says the harvest shows none.
-- When the harvest marks packages declared at versions that differ between repositories, gives a line for each, with
-  the versions of each repository.
+- When the harvest marks declared packages whose versions differ, between the repositories or inside one, gives a
+  line for each, with the versions of each repository, five at most, the first the harvest lists, and says how many
+  more it marks.
 - Written in the session's `answer.language` when one is set, the note that a part is not in the harvest included.
 
 ## Advisor (`advisor`)

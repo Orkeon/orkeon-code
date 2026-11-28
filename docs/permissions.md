@@ -237,8 +237,9 @@ of the catalogue.
   says what the plan should change. A turn that failed or gave no answer asks nothing. A console without panels does
   not ask either, and prints a line saying how to leave plan mode. A line typed while the plan is carried out
   waits for that turn, as while any turn runs: it is sent once the plan turn and the turn that carries it out have
-  both ended. A line typed while the plan turn runs, or while its question waits, is launched after the approval,
-  in the mode the approval wrote: a follow-up typed in `plan` can then edit files. The plan is the turn's
+  both ended. A line typed while the plan turn runs, or while its question waits, is launched after the approval: a
+  waiting line runs in the session's mode at its launch, which is the mode picked when the session was in `plan`, so
+  a follow-up typed during that plan turn can then edit files. The plan is the turn's
   answer, kept in the conversation, not a file.
 - **Fallback**: with neither, the mode is `default`, or the one set by `/config set permissions.fallback <mode>`
   (`--session` keeps it for the session only). Every turn that uses the fallback says which mode applied and where

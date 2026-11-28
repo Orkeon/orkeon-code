@@ -6,7 +6,7 @@ import { chainedMethods, classMethods, clockReads, derivedDoubles, descriptorKey
 import {
   CHAINED_METHODS, CHAIN_SOURCE, DESCRIPTOR_KEYS, DESCRIPTOR_SOURCE,
   CLOCK_AND_TIMER_READS, CLOCK_READS, CLOCK_SOURCE, DERIVED_DOUBLES, DERIVED_SOURCE, DOUBLE_METHODS, DOUBLE_SOURCE,
-  METHODS, NOT_DERIVED_SOURCE, PICKED_DOUBLES, PICKED_SOURCE, PORTS, PORTS_SOURCE, linesOf,
+  METHODS, NESTED_CHAINED_METHODS, NESTED_READ_ONLY_SOURCE, NOT_DERIVED_SOURCE, PICKED_DOUBLES, PICKED_SOURCE, PORTS, PORTS_SOURCE, linesOf,
 } from "./syntax.fixtures.ts";
 
 describe("syntax: clock reads", () => {
@@ -111,5 +111,16 @@ describe("syntax: descriptors and builder chains", () => {
 
     // Assert
     deepStrictEqual(methods, CHAINED_METHODS);
+  });
+
+  it("reads none of the methods called inside the chain's arguments or an arrow's body", () => {
+    // Arrange
+    const source = NESTED_READ_ONLY_SOURCE;
+
+    // Act
+    const methods = chainedMethods("crew.ork.ts", source, "explorer");
+
+    // Assert
+    deepStrictEqual(methods, NESTED_CHAINED_METHODS);
   });
 });

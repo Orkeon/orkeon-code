@@ -9,7 +9,8 @@ import {
   sharedDeclared, sharedExternals,
 } from "../../../../src/crews/analyze/domain/repositories.ts";
 import {
-  ACROSS, ACROSS_DEPENDENCIES, ACROSS_REPOSITORIES, DECLARED_PARTLY_READ, DECLARED_WITH_NOTES,
+  ACROSS, ACROSS_DEPENDENCIES, ACROSS_REPOSITORIES, DECLARED_FOLDER_NOT_SCANNED, DECLARED_OUTSIDE,
+  DECLARED_PARTLY_READ, DECLARED_WITH_NOTES,
   DECLARED_WITH_NOTES_EXPECTED, EXTERNAL_NAME_CASES, FOLDER_CASES, NAMES_NO_FILE_CASES, NOTE_REASON_CASES,
   PLATFORM_CASES, SHARED_DECLARED_CASES, SHARED_EXPECTED, SHARED_READS, declaredReads, importsOf, packageIn,
 } from "./repositories.fixtures.ts";
@@ -214,6 +215,28 @@ describe("sharedDeclared", () => {
 
     // Assert
     deepStrictEqual({ asked: reading.asked, read: reading.read, unread: reading.unread }, { asked: 4, read: 2, unread: ["data"] });
+  });
+
+  it("counts the manifest of a package outside every repository among those asked and read, as its notes are", () => {
+    // Arrange
+    const { scanned, repositoryOf, folders } = DECLARED_OUTSIDE;
+
+    // Act
+    const reading = sharedDeclared(scanned, repositoryOf, folders);
+
+    // Assert
+    deepStrictEqual({ asked: reading.asked, read: reading.read }, { asked: 2, read: 1 });
+  });
+
+  it("names a repository folder none of whose packages was read among those not compared", () => {
+    // Arrange
+    const { scanned, repositoryOf, folders } = DECLARED_FOLDER_NOT_SCANNED;
+
+    // Act
+    const reading = sharedDeclared(scanned, repositoryOf, folders);
+
+    // Assert
+    deepStrictEqual(reading.unread, ["data"]);
   });
 });
 

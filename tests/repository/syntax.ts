@@ -217,17 +217,27 @@ export function descriptorKeys(file: string, text: string, callee: string): Map<
 }
 
 /** The methods called along the initializer of the variable `name` (`const explorer = … .name(…).readOnly()`), in
- *  the order of the source; empty when the file declares no such variable. */
+ *  the order of the source, on the chain's spine only: a call inside an argument or an arrow's body is not one of
+ *  them. An arrow initializer's chain is the one its expression body holds. Empty when the file declares no such
+ *  variable. */
 export function chainedMethods(file: string, text: string, name: string): string[] {
   const source = parse(file, text);
   const methods: string[] = [];
-  const calls = (node: ts.Node): void => {
-    ts.forEachChild(node, calls);
-    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) methods.push(node.expression.name.text);
+  const spine = (start: ts.Expression): void => {
+    let node: ts.Expression = start;
+    for (;;) {
+      if (ts.isParenthesizedExpression(node)) node = node.expression;
+      else if (ts.isArrowFunction(node) && !ts.isBlock(node.body)) node = node.body;
+      else break;
+    }
+    while (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      methods.unshift(node.expression.name.text);
+      node = node.expression.expression;
+    }
   };
   const visit = (node: ts.Node): void => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === name && node.initializer) {
-      calls(node.initializer);
+      spine(node.initializer);
       return;
     }
     ts.forEachChild(node, visit);

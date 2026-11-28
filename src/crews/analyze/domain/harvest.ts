@@ -470,12 +470,14 @@ export function renderHarvest(h: HarvestInput): string {
 
 /** Concepts the synthesis names at most, those with the most symbols first. */
 export const MAX_SYNTHESIS_CONCEPTS = 10;
+/** Declared packages marked as differing the synthesis gives a line to at most, the first the harvest lists. */
+export const MAX_SYNTHESIS_DIFFERING = 5;
 
 /** User body of the synthesis call: the ask, each part bounded so a large harvest still gives one screen, then
  *  the harvest it must use, then the language to write in when the session sets one (`answer.language`). */
 export function buildSynthesisUser(harvest: string, language?: string): string {
   return (
-    synthesisAsk(MAX_SYNTHESIS_CONCEPTS) +
+    synthesisAsk(MAX_SYNTHESIS_CONCEPTS, MAX_SYNTHESIS_DIFFERING) +
     "<harvest>\n" + harvest + "\n</harvest>" +
     (language !== undefined && language.trim() !== "" ? "\n\n" + languageLine(language.trim()) : "")
   );

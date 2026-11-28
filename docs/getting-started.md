@@ -86,9 +86,9 @@ under WSL a Windows program is reachable without confinement only, and still rec
   [docker mode](#docker-mode-nothing-to-install-but-docker) its image, `ghcr.io/orkeon/orkeon:latest`: both are
   eleven commits behind the pin at this writing, and lack what it adds: the `browser` tool (they have it under its
   former name `firefox`, which Orkeon Code no longer offers), the chat tools, `--effort` on the `agent-cli`
-  provider, and the read-only agent the main loop's explorer is declared as: on `1.4.0` every turn of the
-  conversation (`/assistant`, free text) fails, until a runtime release carries Orkeon #503, and a line typed while
-  a turn runs is refused there rather than queued. `/status` says which runtime runs
+  provider, and the read-only agent the main loop's explorer is declared as: on `1.4.0` every launch of the main
+  loop fails, until a runtime release carries Orkeon #503: a turn of the conversation (`/assistant`, free text),
+  `/verify`, `/summary`, `/transcribe --then` and `/voice`. `/status` says which runtime runs
   ([ADR 0013](adr/0013-pin-on-orkeon-commit.md)).
 - The typings are those of the pin ([Development](development.md#typings)).
 
@@ -222,7 +222,8 @@ queued [t2]: <the line>`), in the order typed. A turn that ends on the approval 
 meanwhile until the plan is carried out. `/cancel --ticket=t2` drops a waiting line. Three lines wait at most: a
 fourth is refused (`Rejected: queue of 3 line(s) of 'assistant' is full.`).
 
-`Esc Esc` stops the running turn, and can drop every line that waits: the runtime frees the turn's slot before the
+`Esc Esc` stops the running turn, and so does `/cancel --ticket=t1`; either can drop every line that waits: the
+runtime frees the turn's slot before the
 stopped turn's work has ended, so each waiting line is launched at once and refused with `the turn stopped (t1) is
 still ending: this line was not sent. Type it again once that turn has ended.` The text of each refused line stays on
 its `Launching queued [t2]: …` line, to copy and type again.

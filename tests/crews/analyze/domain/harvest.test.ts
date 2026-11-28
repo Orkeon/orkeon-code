@@ -8,6 +8,7 @@ import {
   MAX_ENTRY_PACKAGES, MAX_EXPORTS_PER_PACKAGE, MAX_LISTED_PACKAGES, displayFqn, edgeEndpointToPath, entryPackages,
   isTestPackage, packageCycles, rankExports, rankPackages, renderHarvest, selectPackages, startsProcess,
   buildSynthesisUser, MAX_SYNTHESIS_CONCEPTS, MAX_SHARED_EXTERNALS, MAX_SHARED_DECLARED, MAX_DECLARED_NOTES,
+  MAX_SYNTHESIS_DIFFERING,
 } from "../../../../src/crews/analyze/domain/harvest.ts";
 import { SYNTHESIS_SYSTEM } from "../../../../src/crews/analyze/domain/prompts.ts";
 import {
@@ -740,7 +741,9 @@ describe("renderHarvest of the packages declared by several repositories", () =>
   it("says nothing was compared when no package's manifest was read", () => {
     // Arrange
     const unread = { dependencies: [], note: kindNotRead("pyproject") };
-    const input = harvestWithDeclared({ Api: unread, "Api.Tests": unread, "Platform.Sdk": unread, "Platform.Models": unread });
+    const input = harvestWithDeclared({
+      Api: unread, "Api.Tests": unread, "Platform.Sdk": unread, "Platform.Models": unread, convert: unread,
+    });
 
     // Act
     const harvest = renderHarvest(input);
@@ -759,7 +762,7 @@ describe("renderHarvest of the packages declared by several repositories", () =>
 
     // Assert
     assertMentions(harvest, [
-      "None among the manifests read (2 of 4 packages): no package id is declared by two of their repositories or " +
+      "None among the manifests read (3 of 5 packages): no package id is declared by two of their repositories or " +
       "more.\nNo manifest read in `platform`: what is declared there is not compared.",
     ]);
   });
@@ -791,11 +794,28 @@ describe("renderHarvest of the packages declared by several repositories", () =>
     // Assert
     assertMentions(harvest, [
       "None: no package id is declared by two repositories or more.\n" +
-      "Left out: 1 id(s) declared by two repositories or more, at versions that do not differ, that name a package " +
-      "of the index. The use of such a package is not read from a manifest: a C# file that imports one of its " +
-      "namespaces and names a type of it gives a dependency between repositories above, whatever the " +
+      "Left out: 1 id(s) declared by two repositories or more, at one version read wherever they are declared, that " +
+      "name a package of the index. The use of such a package is not read from a manifest: a C# file that imports " +
+      "one of its namespaces and names a type of it is a dependency between repositories, whatever the " +
       "PackageReference or ProjectReference items say; an npm import by its name stays an external dependency, " +
       "never one between repositories.",
+    ]);
+  });
+
+  it("lists an id that names a package of the index when a version of it is not read, marked so", () => {
+    // Arrange
+    const models = { name: "Platform.Models", fqn: `${WORKSPACE}::Platform.Models` };
+    const input = harvestWithDeclared({
+      Api: { dependencies: [{ ...models, version: "1.0.0" }] }, "Platform.Sdk": { dependencies: [models] },
+    });
+
+    // Act
+    const harvest = renderHarvest(input);
+
+    // Assert
+    assertMentions(harvest, [
+      "- `Platform.Models` (NuGet, a package of the index) · a version not read — `api` `1.0.0`, " +
+      "`platform` (no version read)",
     ]);
   });
 
@@ -885,6 +905,19 @@ describe("the synthesis prompts", () => {
     assertMentions(user, [
       "When it marks declared packages whose versions differ, give in part 2 one line per such package, with the " +
       "versions of each repository",
+    ]);
+  });
+
+  it(`bounds the lines of the declared packages whose versions differ to ${MAX_SYNTHESIS_DIFFERING}, the rest counted`, () => {
+    // Arrange
+    const harvest = "X";
+
+    // Act
+    const user = buildSynthesisUser(harvest);
+
+    // Assert
+    assertMentions(user, [
+      `at most ${MAX_SYNTHESIS_DIFFERING} of them, the first the harvest lists, then say how many more it marks`,
     ]);
   });
 

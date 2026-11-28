@@ -26,8 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   read is marked apart (`· a version not read`, the repository's `(no version read)`), not as a difference. NuGet ids
   are compared ignoring case, npm names as written. One declared by one repository alone is not listed; 30 are, and
   the line after them says how many were left out.
-- An id that names a package of the index is listed when its versions differ, said to be one; at versions that do
-  not differ it is left out and counted. Whether code uses it is not read from a manifest: a C# file that imports one
+- An id that names a package of the index is listed when its versions differ or one is not read, said to be one; at
+  one version read wherever it is declared it is left out and counted. Whether code uses it is not read from a manifest: a C# file that imports one
   of its namespaces and names a type of it is a dependency between repositories, whatever the `PackageReference` or
   `ProjectReference` items say; an npm import by its name stays an external dependency.
 - When no package's manifest was read (repositories in Python, Go, Rust or Maven), the section says nothing was
@@ -35,7 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repositories none of whose manifests was read. Each reason a manifest was not read (a kind other than csproj and
   `package.json`, a file not found or malformed) is said once, its path cut out, with how many packages gave it and the
   first path; what a package whose repository is unknown declares is not counted, and the harvest says so.
-- The synthesis gives a line per declared package whose versions differ between repositories.
+- The synthesis gives a line per declared package whose versions differ, between the repositories or inside one,
+  five at most, and says how many more the harvest marks.
 - The manifests are read by the `package_summary` calls the harvest already makes (`include_declared`, Orkeon #501):
   no extra call. An ordinary checkout does not ask for them and is read as before.
 
@@ -47,16 +48,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   command can queue a line (#502).
 - With this pin the conversation does not run on the release `1.4.0` of the tool and docker modes, until a runtime
   release carries #503: the main loop declares its explorer `.readOnly()`, a builder method `1.4.0` lacks, so every
-  turn of `/assistant` fails there. `1.4.0` reads `maxConcurrent` and ignores `whenBusy` and `maxQueued`: a line
-  typed while a turn runs is refused at once there, never queued. The source mode runs the pin.
+  launch of the main loop fails there: a turn of `/assistant`, `/verify`, `/summary`, `/transcribe --then` and
+  `/voice`. The source mode runs the pin.
 
 ### Changed — a line typed while a turn runs waits for it
 
 - A line of `/assistant` typed while a turn runs is kept and becomes the next turn, in the order typed (Orkeon #502):
   the prompt answers `Queued [t2] behind t1.`, the tasks list shows it `queued`, and `Launching queued [t2]: <the
   line>` starts it once the turn before it has ended. The turn that carries out an approved plan holds the lines
-  typed meanwhile until it ends; a waiting line reads the session's mode when it is launched, the mode picked for
-  the plan included, so a follow-up typed during a plan turn can edit files. `/cancel --ticket=t2` drops a waiting
+  typed meanwhile until it ends; a waiting line runs in the session's mode at its launch, which is the mode picked
+  for the plan when the session was in `plan`, so a follow-up typed during that plan turn can edit files. `/cancel --ticket=t2` drops a waiting
   line. Three lines wait at most, so a runaway paste does not queue a dozen turns: a fourth reads `Rejected: queue
   of 3 line(s) of 'assistant' is full.` `/verify`, `/summary` and the speech commands still run beside a turn.
 - The turn is still launched exclusively (Orkeon #239). Stopping a turn with `Esc Esc` while lines wait can drop
