@@ -5,13 +5,13 @@ import { describe, it } from "node:test";
 import { strictEqual, deepStrictEqual } from "node:assert";
 
 import {
-  externalName, namesNoFile, packageFolder, packageRepositories, platformName, repositoryDependencies, sharedDeclared,
-  sharedExternals,
+  externalName, namesNoFile, noteReason, packageFolder, packageRepositories, platformName, repositoryDependencies,
+  sharedDeclared, sharedExternals,
 } from "../../../../src/crews/analyze/domain/repositories.ts";
 import {
-  ACROSS, ACROSS_DEPENDENCIES, ACROSS_REPOSITORIES, DECLARED_WITH_NOTES, DECLARED_WITH_NOTES_EXPECTED, EXTERNAL_NAME_CASES,
-  FOLDER_CASES, NAMES_NO_FILE_CASES, PLATFORM_CASES, SHARED_DECLARED_CASES, SHARED_EXPECTED, SHARED_READS, declaredReads,
-  importsOf, packageIn,
+  ACROSS, ACROSS_DEPENDENCIES, ACROSS_REPOSITORIES, DECLARED_PARTLY_READ, DECLARED_WITH_NOTES,
+  DECLARED_WITH_NOTES_EXPECTED, EXTERNAL_NAME_CASES, FOLDER_CASES, NAMES_NO_FILE_CASES, NOTE_REASON_CASES,
+  PLATFORM_CASES, SHARED_DECLARED_CASES, SHARED_EXPECTED, SHARED_READS, declaredReads, importsOf, packageIn,
 } from "./repositories.fixtures.ts";
 
 describe("packageFolder", () => {
@@ -183,7 +183,7 @@ describe("sharedDeclared", () => {
     });
   }
 
-  it("leaves out an id that names a package of the index, counts each note once with its packages, and the packages outside the repositories", () => {
+  it("leaves out an id naming a package of the index at one version, counts each reason once with its packages, and the packages outside the repositories", () => {
     // Arrange
     const { scanned, repositoryOf, folders } = DECLARED_WITH_NOTES;
 
@@ -202,6 +202,32 @@ describe("sharedDeclared", () => {
     const reading = sharedDeclared(scanned, new Map([[scanned[0].fqn, "api"], [scanned[1].fqn, "billing"]]), ["api", "billing"]);
 
     // Assert
-    deepStrictEqual(reading, { shared: [], indexed: 0, notes: [], unplaced: 0 });
+    deepStrictEqual(reading, { shared: [], indexed: 0, asked: 0, read: 0, unread: [], notes: [], unplaced: 0 });
   });
+
+  it("counts the packages whose manifest was read, and names the repositories none of whose was", () => {
+    // Arrange
+    const { scanned, repositoryOf, folders } = DECLARED_PARTLY_READ;
+
+    // Act
+    const reading = sharedDeclared(scanned, repositoryOf, folders);
+
+    // Assert
+    deepStrictEqual({ asked: reading.asked, read: reading.read, unread: reading.unread }, { asked: 4, read: 2, unread: ["data"] });
+  });
+});
+
+describe("noteReason", () => {
+  for (const c of NOTE_REASON_CASES) {
+    it(`gives the reason of "${c.note}"`, () => {
+      // Arrange
+      const note = c.note;
+
+      // Act
+      const reason = noteReason(note);
+
+      // Assert
+      deepStrictEqual(reason, c.expected);
+    });
+  }
 });

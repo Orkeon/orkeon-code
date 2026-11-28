@@ -19,15 +19,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Over a folder of several repositories, the harvest adds, after the external dependencies they share, the package
   ids two repositories or more declare in their manifests (the `PackageReference` items of a csproj, the dependency
-  groups of a `package.json`), each with the versions its repositories write, as written: nothing is resolved. An id
-  whose versions differ, between the repositories or inside one, comes first and is marked:
-  ``- `Serilog` (NuGet) ⚠ versions differ — `api` `3.1.1`, `billing` `4.0.0` ``. NuGet ids are compared ignoring
-  case, npm names as written. One declared by one repository alone is not listed; 30 are, and the line after them
-  says how many were left out.
-- An id that names a package of the index is left out and counted: it is a dependency between packages of the index,
-  which the dependencies between repositories already list when code imports it. A manifest the runtime did not read
-  (a kind other than csproj and `package.json`, a file not found or malformed) is said once per reason, with how many
-  packages gave it; what a package whose repository is unknown declares is not counted, and the harvest says so.
+  groups of a `package.json`), each with the versions read in its repositories, as written in the csproj, its nearest
+  `Directory.Packages.props` or the `package.json`: no other file is read, nothing is resolved. An id whose versions
+  differ, between the repositories or inside one, comes first and is marked:
+  ``- `Serilog` (NuGet) ⚠ versions differ — `api` `3.1.1`, `billing` `4.0.0` ``. A version not read beside one
+  read is marked apart (`· a version not read`, the repository's `(no version read)`), not as a difference. NuGet ids
+  are compared ignoring case, npm names as written. One declared by one repository alone is not listed; 30 are, and
+  the line after them says how many were left out.
+- An id that names a package of the index is listed when its versions differ, said to be one; at versions that do
+  not differ it is left out and counted. Whether code uses it is not read from a manifest: a C# file that imports one
+  of its namespaces and names a type of it is a dependency between repositories, whatever the `PackageReference` or
+  `ProjectReference` items say; an npm import by its name stays an external dependency.
+- When no package's manifest was read (repositories in Python, Go, Rust or Maven), the section says nothing was
+  compared; when some were not, its "None" holds for the manifests read, with their count, and it names the
+  repositories none of whose manifests was read. Each reason a manifest was not read (a kind other than csproj and
+  `package.json`, a file not found or malformed) is said once, its path cut out, with how many packages gave it and the
+  first path; what a package whose repository is unknown declares is not counted, and the harvest says so.
+- The synthesis gives a line per declared package whose versions differ between repositories.
 - The manifests are read by the `package_summary` calls the harvest already makes (`include_declared`, Orkeon #501):
   no extra call. An ordinary checkout does not ask for them and is read as before.
 

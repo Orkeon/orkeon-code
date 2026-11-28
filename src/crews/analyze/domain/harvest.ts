@@ -21,12 +21,14 @@ import {
   repositoryDependenciesSection, repositoryDependency, repositoryLine, repositoryNotRead, repositoryUnknown,
   synthesisAsk, externalsNotRead, externalsReadSample, externalsReadWhole, inEcosystem, moreExternalsOmitted,
   NO_SHARED_EXTERNAL, platformExternal, repositoryModules, sharedExternal, sharedExternalsSection, sharedPlatform,
-  andMoreNotes, DECLARED_NOTES_JOINT, declaredIndexedLeftOut, declaredNote, declaredNotes, declaredUnplaced,
-  moreDeclaredOmitted, NO_SHARED_DECLARED, NO_VERSION_WRITTEN, repositoryVersions, sharedDeclaredLine,
-  sharedDeclaredSection, VERSIONS_DIFFER, VERSIONS_JOINT,
+  andMoreNotes, DECLARED_NOTES_JOINT, declaredIndexedLeftOut, declaredNote, declaredNoteAt, declaredNotes,
+  declaredUnplaced, moreDeclaredOmitted, NO_MANIFEST_READ, NO_SHARED_DECLARED, NO_VERSION_READ, noneAmongRead,
+  ofTheIndex, repositoryVersions, sharedDeclaredLine, sharedDeclaredSection, unreadRepositories, VERSION_NOT_READ,
+  VERSIONS_DIFFER, VERSIONS_JOINT,
 } from "./prompts.ts";
 import {
-  namesNoFile, repositoryDependencies, sharedDeclared, sharedExternals, type RepositoryImports, type SharedExternal,
+  namesNoFile, repositoryDependencies, sharedDeclared, sharedExternals, type DeclaredReading, type RepositoryImports,
+  type SharedExternal,
 } from "./repositories.ts";
 
 /** Public exports listed per summarized package — 20 names say what a package offers, 50 drown the rest. */
@@ -301,29 +303,40 @@ function renderRepositories(h: HarvestInput, total: number): string[] {
   ];
 }
 
-/** The versions one repository writes for a declared package. */
-function writtenVersions(versions: string[]): string {
-  return versions.length === 0 ? NO_VERSION_WRITTEN : versions.map((v) => `\`${v}\``).join(VERSIONS_JOINT);
+/** The versions read in one repository for a declared package, the absence of one said. */
+function readVersions(versions: string[], missing: boolean): string {
+  const read = versions.map((v) => `\`${v}\``);
+  return [...read, ...(missing || read.length === 0 ? [NO_VERSION_READ] : [])].join(VERSIONS_JOINT);
+}
+
+/** What the section says when it lists no id: nothing was read, none among what was read, or none at all. */
+function noneDeclared(reading: DeclaredReading): string {
+  if (reading.read === 0) return NO_MANIFEST_READ;
+  return reading.read < reading.asked ? noneAmongRead(reading.read, reading.asked) : NO_SHARED_DECLARED;
 }
 
 /** The package ids two repositories or more declare, those whose versions differ first and marked, the list capped
- *  and its cut said; then the ids left out because they name a package of the index, and the manifests' notes,
- *  each said once with how many packages gave it. */
+ *  and its cut said; the repositories none of whose manifests was read; then the ids left out because they name a
+ *  package of the index at versions that agree, and the manifests' notes, each reason said once with how many
+ *  packages gave it. */
 function renderSharedDeclared(h: HarvestInput, of: ReadonlyMap<string, string>, total: number): string {
   const reading = sharedDeclared(h.scanned, of, h.repositoryFolders ?? []);
   const listed = reading.shared.slice(0, MAX_SHARED_DECLARED);
-  const lines = listed.map((d) => sharedDeclaredLine(`\`${d.name}\``, d.ecosystem, d.differs ? VERSIONS_DIFFER : "",
-    d.users.map((u) => repositoryVersions(`\`${u.repository}\``, writtenVersions(u.versions))).join(", ")));
+  const lines = listed.map((d) => sharedDeclaredLine(`\`${d.name}\``, d.indexed ? ofTheIndex(d.ecosystem) : d.ecosystem,
+    (d.differs ? VERSIONS_DIFFER : "") + (d.missing ? VERSION_NOT_READ : ""),
+    d.users.map((u) => repositoryVersions(`\`${u.repository}\``, readVersions(u.versions, u.missing))).join(", ")));
   const omitted = reading.shared.length - listed.length;
   const notes = reading.notes.slice(0, MAX_DECLARED_NOTES);
   const scope = readScope(h, total) + (reading.unplaced > 0 ? declaredUnplaced(reading.unplaced) : "");
   return sharedDeclaredSection(scope) +
-    (lines.length > 0 ? lines.join("\n") : NO_SHARED_DECLARED) +
+    (lines.length > 0 ? lines.join("\n") : noneDeclared(reading)) +
     (omitted > 0 ? moreDeclaredOmitted(omitted, MAX_SHARED_DECLARED) : "") +
+    (reading.read > 0 && reading.unread.length > 0 ? unreadRepositories(ticked(reading.unread)) : "") +
     (reading.indexed > 0 ? declaredIndexedLeftOut(reading.indexed) : "") +
     (notes.length === 0 ? "" : declaredNotes(
       reading.notes.reduce((sum, n) => sum + n.packages, 0),
-      notes.map((n) => declaredNote(n.note, n.packages)).join(DECLARED_NOTES_JOINT),
+      notes.map((n) => (n.path === undefined ? declaredNote(n.reason, n.packages)
+        : declaredNoteAt(n.reason, n.packages, `\`${n.path}\``))).join(DECLARED_NOTES_JOINT),
       reading.notes.length > notes.length ? andMoreNotes(reading.notes.length - notes.length) : "",
     ));
 }

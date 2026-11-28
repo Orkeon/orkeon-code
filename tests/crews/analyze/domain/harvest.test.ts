@@ -16,7 +16,7 @@ import {
   rankedWithSmallHost, readPackage,
   HOSTS, HOSTS_ENTRIES, PROCESS_CASES, harvestAcrossRepositories, rankedAcrossRepositories,
   rankedAcrossThreeRepositories, harvestWithExternals, readImports, sharedNamespaces,
-  csproj, harvestWithDeclared, harvestWithMissingManifests, sharedIds,
+  csproj, harvestWithDeclared, harvestWithUnreadKinds, kindNotRead, sharedIds,
 } from "./harvest.fixtures.ts";
 import { assertBefore, assertMentions, assertOmits } from "../../../support/assertions/text.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
@@ -698,7 +698,7 @@ describe("renderHarvest of the packages declared by several repositories", () =>
     assertMentions(harvest, ["- `Serilog` (NuGet) ⚠ versions differ — `api` `3.1.1`, `platform` `3.1.1` and `4.0.0`"]);
   });
 
-  it("says a repository writes no version for an id", () => {
+  it("says a repository's version is not read, marked apart from a difference", () => {
     // Arrange
     const input = harvestWithDeclared({ Api: { dependencies: [{ name: "Serilog" }] }, "Platform.Sdk": csproj(["Serilog", "3.1.1"]) });
 
@@ -706,7 +706,62 @@ describe("renderHarvest of the packages declared by several repositories", () =>
     const harvest = renderHarvest(input);
 
     // Assert
-    assertMentions(harvest, ["- `Serilog` (NuGet) — `api` (no version written), `platform` `3.1.1`"]);
+    assertMentions(harvest, ["- `Serilog` (NuGet) · a version not read — `api` (no version read), `platform` `3.1.1`"]);
+  });
+
+  it("says a version is not read beside the one read in the packages of one repository", () => {
+    // Arrange
+    const input = harvestWithDeclared({
+      Api: csproj(["Serilog", "3.1.1"]), "Api.Tests": { dependencies: [{ name: "Serilog" }] },
+      "Platform.Sdk": csproj(["Serilog", "3.1.1"]),
+    });
+
+    // Act
+    const harvest = renderHarvest(input);
+
+    // Assert
+    assertMentions(harvest, ["- `Serilog` (NuGet) · a version not read — `api` `3.1.1` and (no version read), `platform` `3.1.1`"]);
+  });
+
+  it("lists an id that names a package of the index when its versions differ, and says it is one", () => {
+    // Arrange
+    const sdk = (version: string) => ({ name: "Platform.Sdk", version, fqn: `${WORKSPACE}::Platform.Sdk` });
+    const input = harvestWithDeclared({ Api: { dependencies: [sdk("1.2.0")] }, "Platform.Models": { dependencies: [sdk("1.1.0")] } });
+
+    // Act
+    const harvest = renderHarvest(input);
+
+    // Assert
+    assertMentions(harvest, [
+      "- `Platform.Sdk` (NuGet, a package of the index) ⚠ versions differ — `api` `1.2.0`, `platform` `1.1.0`",
+    ]);
+  });
+
+  it("says nothing was compared when no package's manifest was read", () => {
+    // Arrange
+    const unread = { dependencies: [], note: kindNotRead("pyproject") };
+    const input = harvestWithDeclared({ Api: unread, "Api.Tests": unread, "Platform.Sdk": unread, "Platform.Models": unread });
+
+    // Act
+    const harvest = renderHarvest(input);
+
+    // Assert
+    assertMentions(harvest, ["Read from all 5 packages.\nNothing compared: no package's manifest was read.\n"]);
+  });
+
+  it("says none holds among the manifests read alone, and names the repositories none of whose manifests was", () => {
+    // Arrange
+    const unread = { dependencies: [], note: kindNotRead("pyproject") };
+    const input = harvestWithDeclared({ "Platform.Sdk": unread, "Platform.Models": unread });
+
+    // Act
+    const harvest = renderHarvest(input);
+
+    // Assert
+    assertMentions(harvest, [
+      "None among the manifests read (2 of 4 packages): no package id is declared by two of their repositories or " +
+      "more.\nNo manifest read in `platform`: what is declared there is not compared.",
+    ]);
   });
 
   it(`lists ${MAX_SHARED_DECLARED} at most, and says how many it left out`, () => {
@@ -725,7 +780,7 @@ describe("renderHarvest of the packages declared by several repositories", () =>
     assertOmits(harvest, [`Shared.P${MAX_SHARED_DECLARED}`]);
   });
 
-  it("leaves out an id that names a package of the index, and says how many", () => {
+  it("leaves out an id that names a package of the index at one version, and says how many", () => {
     // Arrange
     const models = { name: "Platform.Models", version: "1.0.0", fqn: `${WORKSPACE}::Platform.Models` };
     const input = harvestWithDeclared({ Api: { dependencies: [models] }, "Platform.Sdk": { dependencies: [models] } });
@@ -736,17 +791,21 @@ describe("renderHarvest of the packages declared by several repositories", () =>
     // Assert
     assertMentions(harvest, [
       "None: no package id is declared by two repositories or more.\n" +
-      "Left out: 1 id(s) declared by two repositories or more that name a package of the index, a dependency between " +
-      "packages of the index: the dependencies between repositories above list it when code imports it.",
+      "Left out: 1 id(s) declared by two repositories or more, at versions that do not differ, that name a package " +
+      "of the index. The use of such a package is not read from a manifest: a C# file that imports one of its " +
+      "namespaces and names a type of it gives a dependency between repositories above, whatever the " +
+      "PackageReference or ProjectReference items say; an npm import by its name stays an external dependency, " +
+      "never one between repositories.",
     ]);
   });
 
-  it("says each note of the manifests' reads once, with how many packages gave it", () => {
+  it("says each reason of the manifests' reads once, with how many packages gave it and the first path", () => {
     // Arrange
-    const pyproject = "manifest kind 'pyproject' is not read: only csproj and package.json are";
+    const pyproject = kindNotRead("pyproject");
     const input = harvestWithDeclared({
       "Api.Tests": { dependencies: [], note: pyproject }, "Platform.Models": { dependencies: [], note: pyproject },
       "Platform.Sdk": { dependencies: [], note: `manifest ${WORKSPACE}/Platform.Sdk.csproj was not found` },
+      Api: { dependencies: [], note: `manifest ${WORKSPACE}/Api.csproj was not found` },
     });
 
     // Act
@@ -754,14 +813,14 @@ describe("renderHarvest of the packages declared by several repositories", () =>
 
     // Assert
     assertMentions(harvest, [
-      `Manifests not read, or read in part, for 3 package(s): manifest ${WORKSPACE}/Platform.Sdk.csproj was not ` +
-      `found (1 package(s)); ${pyproject} (2 package(s)).`,
+      `Manifests not read, or read in part, for 4 package(s): manifest … was not found (2 package(s), such as ` +
+      `\`${WORKSPACE}/Api.csproj\`); ${pyproject} (2 package(s)).`,
     ]);
   });
 
-  it(`quotes ${MAX_DECLARED_NOTES} notes at most, and says how many more there are`, () => {
+  it(`quotes ${MAX_DECLARED_NOTES} reasons at most, and says how many more there are`, () => {
     // Arrange
-    const input = harvestWithMissingManifests(MAX_DECLARED_NOTES + 2);
+    const input = harvestWithUnreadKinds(MAX_DECLARED_NOTES + 2);
 
     // Act
     const harvest = renderHarvest(input);
@@ -769,7 +828,7 @@ describe("renderHarvest of the packages declared by several repositories", () =>
     // Assert
     assertMentions(harvest, [
       `Manifests not read, or read in part, for ${MAX_DECLARED_NOTES + 2} package(s): `,
-      `manifest ${WORKSPACE}/M${MAX_DECLARED_NOTES - 1}.csproj was not found (1 package(s)); and 2 more.`,
+      `${kindNotRead(`k${MAX_DECLARED_NOTES - 1}`)} (1 package(s)); and 2 more.`,
     ]);
   });
 
@@ -812,6 +871,20 @@ describe("the synthesis prompts", () => {
       "When the harvest lists repositories, name the repository of each concept and of each entry package",
       "one line per dependency between repositories, naming the packages that carry it",
       "say so when the harvest shows none",
+    ]);
+  });
+
+  it("asks for a line per declared package whose versions differ, with the versions of each repository", () => {
+    // Arrange
+    const harvest = "X";
+
+    // Act
+    const user = buildSynthesisUser(harvest);
+
+    // Assert
+    assertMentions(user, [
+      "When it marks declared packages whose versions differ, give in part 2 one line per such package, with the " +
+      "versions of each repository",
     ]);
   });
 
