@@ -11,7 +11,7 @@ import {
   rankPackages, renderHarvest, selectPackages, buildSynthesisUser,
 } from "../domain/harvest.ts";
 import { SYNTHESIS_SYSTEM } from "../domain/prompts.ts";
-import { packageRepositories } from "../domain/repositories.ts";
+import { packageRepositories, type RepositoryImports } from "../domain/repositories.ts";
 import { findRepositories } from "./find-repositories.ts";
 import {
   indexed, nothingIndexed, packagesNotRead, packagesNotSummarized, parallelIgnored, PHASE_INDEXING, PHASE_MAPPING,
@@ -27,6 +27,11 @@ export const MAX_SCANNED_PACKAGES = 200;
 export const MAX_MAP_ENTRIES = 1000;
 /** Modules of the L2 graph: the whole graph of a large repository exceeds the script's memory budget. */
 export const GRAPH_NODES = 200;
+/** Modules of each repository read for their imports leaving the index, over several repositories: one
+ *  dependency_graph call each. Larger than the module graph's sample, whose edges the harvest prints: here only the
+ *  names shared between repositories are kept, and at 200 a repository of a few hundred modules was read in part
+ *  and its shared imports missed (measured on a folder of four repositories: every module read, 43 s in all). */
+export const EXTERNAL_GRAPH_NODES = 1000;
 
 const PROGRESS_TOTAL = 5;
 const phase = (step: number, message: string) =>
@@ -60,6 +65,20 @@ export interface AnalyzeDeps {
   progress: Progress;
   llm: Pick<Llm, "act">;
   log: Logger;
+}
+
+/** The imports leaving the index of each repository, one call each; a repository the index does not answer
+ *  for is read as null, and the harvest says so. */
+async function readExternalImports(index: CodeIndex, repositories: readonly string[]): Promise<RepositoryImports[]> {
+  const reads: RepositoryImports[] = [];
+  for (const repository of repositories) {
+    try {
+      reads.push({ repository, imports: await index.externalImports(`${WORKSPACE}/${repository}`, EXTERNAL_GRAPH_NODES) });
+    } catch {
+      reads.push({ repository, imports: null });
+    }
+  }
+  return reads;
 }
 
 export async function runAnalyze(input: AnalyzeInputs, deps: AnalyzeDeps): Promise<string> {
@@ -109,6 +128,9 @@ export async function runAnalyze(input: AnalyzeInputs, deps: AnalyzeDeps): Promi
     const repositoryFolders = await findRepositories(files, log);
     const repositories = packageRepositories(scanned, repositoryFolders);
     const selected = new Set(selectPackages(ranked, scanned, MAX_PACKAGES, repositories));
+    // Over several repositories, the external dependencies they share: their imports leaving the index.
+    const externals = repositoryFolders.length === 0 ? undefined
+      : { reads: await readExternalImports(index, repositoryFolders), cap: EXTERNAL_GRAPH_NODES };
 
     const harvest = renderHarvest({
       packages: scanned.filter((p) => selected.has(p.fqn)),
@@ -116,6 +138,7 @@ export async function runAnalyze(input: AnalyzeInputs, deps: AnalyzeDeps): Promi
       scanned,
       repositories,
       repositoryFolders,
+      ...(externals === undefined ? {} : { externals }),
       moduleGraph,
       graphCap: GRAPH_NODES,
       mapCap: MAX_MAP_ENTRIES,

@@ -51,6 +51,21 @@ export function withTwoRepositories(index: FakeCodeIndex, files: FakeFiles, bigC
   return small.map((p) => p.fqn);
 }
 
+/** The calls for the imports leaving the index of the two repositories of withTwoRepositories, in order. */
+export const TWO_REPOSITORIES_EXTERNAL_CALLS = [`externalImports ${WORKSPACE}/big 1000`, `externalImports ${WORKSPACE}/small 1000`];
+
+/** The calls among `calls` that read the imports leaving the index. */
+export const externalCalls = (calls: string[]): string[] => calls.filter((c) => c.startsWith("externalImports "));
+
+/** Both repositories of withTwoRepositories import `react`, from one module each. */
+export function withSharedReact(index: FakeCodeIndex): void {
+  for (const folder of ["big", "small"]) {
+    index.externals[`${WORKSPACE}/${folder}`] = {
+      edges: [{ from: `${WORKSPACE}/${folder}/src/a.ts#module@0`, to: "ext::npm::react" }], truncated: false,
+    };
+  }
+}
+
 /** The harvest rendered from the packages `fqns` (the first `summarized` of them summarized) and GRAPH. */
 export const harvestOf = (fqns: string[], summarized = fqns.length) => renderHarvest({
   packages: fqns.slice(0, summarized).map(summary),

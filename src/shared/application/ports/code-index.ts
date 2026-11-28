@@ -3,7 +3,7 @@
 
 import type { AccessCostReport } from "../../domain/dev/access-cost.ts";
 import type {
-  GraphSummary, ImpactSummary, IndexSummary, MapEntry, PackageSummary,
+  ExternalImports, GraphSummary, ImpactSummary, IndexSummary, MapEntry, PackageSummary,
 } from "../../domain/code-intel-contract.ts";
 
 /** A level of the code index that Orkeon Code reads: packages, modules or symbols (the runtime's
@@ -52,6 +52,9 @@ export interface CodeIndex {
   map(level: MapLevel, withMetrics: boolean, maxEntries?: number): Promise<CodeMap>;
   /** The dependency graph of `scope`, at most `maxNodes` nodes, without its mermaid rendering. */
   dependencyGraph(scope: MapLevel, maxNodes: number): Promise<GraphSummary>;
+  /** The imports that leave the index from the modules at or under `root` (a folder of the checkout), at most
+   *  `maxNodes` modules read: one `dependency_graph` call. */
+  externalImports(root: string, maxNodes: number): Promise<ExternalImports>;
   packageSummary(fqn: string): Promise<PackageSummary>;
   /** The hybrid code search: at most `topK` hits, best first. */
   search(query: string, topK: number): Promise<CodeSearchHit[]>;

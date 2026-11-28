@@ -7,7 +7,7 @@ import { strictEqual, deepStrictEqual, rejects } from "node:assert";
 import { createAnchorIndex, createCodeIndex, createCostIndex } from "../../../../src/shared/infrastructure/orkeon/code-index.ts";
 import { FakeTools } from "../../../support/doubles/fake-tools.ts";
 import {
-  CLOSURES, COST_REPORT, COST_WITHOUT_REPORT, FAILING_CALLS, FAILURES, GRAPH, GRAPH_REPLY, IMPACT, IMPACT_REPLY,
+  CLOSURES, COST_REPORT, COST_WITHOUT_REPORT, EXTERNAL_GRAPH_REPLY, EXTERNAL_IMPORTS, FAILING_CALLS, FAILURES, GRAPH, GRAPH_REPLY, IMPACT, IMPACT_REPLY,
   INDEX_COUNTS, INDEX_REPLY, MAP_REPLY, PACKAGE, PACKAGE_REPLY, SEARCH_HITS, SEARCH_REPLY, SOURCE, SOURCE_REPLY,
   anchorTools, costTools,
 } from "./code-index.fixtures.ts";
@@ -134,6 +134,22 @@ describe("createCodeIndex", () => {
     // Assert
     deepStrictEqual(graph, GRAPH);
     deepStrictEqual(tools.inputsOf("dependencyGraph"), [{ scope: "L2_Module", max_nodes: 200, include_mermaid: false }]);
+  });
+
+  it("reads the imports leaving the index under a folder, from its modules, with no cycle listed", async () => {
+    // Arrange
+    const tools = new FakeTools();
+    tools.replies.dependencyGraph = EXTERNAL_GRAPH_REPLY;
+
+    // Act
+    const imports = await createCodeIndex(tools).externalImports(`${WORKSPACE}/api`, 200);
+
+    // Assert
+    deepStrictEqual(imports, EXTERNAL_IMPORTS);
+    deepStrictEqual(tools.inputsOf("dependencyGraph"), [{
+      scope: "L2_Module", root_fqn: `${WORKSPACE}/api`, max_nodes: 200, include_external: true, include_mermaid: false,
+      max_cycles: 0,
+    }]);
   });
 
   it("reads a package summary", async () => {

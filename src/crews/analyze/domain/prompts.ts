@@ -61,6 +61,29 @@ export const repositoryDependency = (from: string, to: string, edges: string): s
   `- ${from} → ${to}: ${edges}`;
 export const inRepository = (name: string): string => ` (repository ${name})`;
 
+export const sharedExternalsSection = (scope: string): string =>
+  "## External dependencies shared between repositories\n" +
+  "What the modules import from outside the index, as the import names it (a namespace or a module, no package " +
+  "id nor version), when two repositories or more import it: the most shared first, each with its repositories " +
+  "and how many of their modules import it. " + scope + "\n";
+export const sharedExternal = (name: string, users: string): string => `- ${name} — ${users}`;
+export const inEcosystem = (ecosystem: string): string => ` (${ecosystem})`;
+export const repositoryModules = (repository: string, modules: number): string =>
+  `${repository} (${modules} module(s))`;
+export const NO_SHARED_EXTERNAL = "None: no external dependency is imported by two repositories or more.";
+export const moreExternalsOmitted = (omitted: number, cap: number): string =>
+  `\n… ${omitted} more external dependency(ies) omitted (cap ${cap}).`;
+export const sharedPlatform = (names: string, more: string): string =>
+  "Of the platform, apart (dotnet `System` and `Microsoft` and the namespaces under them, npm `node:` modules, " +
+  `the Go standard library, Rust \`std\`, \`core\` and \`alloc\`): ${names}${more}`;
+export const platformExternal = (name: string, repositories: number): string => `${name} in ${repositories} repositories`;
+export const externalsReadWhole = (names: string): string => `Read from every module of ${names}.`;
+export const externalsReadSample = (names: string, cap: number): string =>
+  `Read from the first ${cap} modules of ${names} only, in the index's order: the imports of their other modules ` +
+  "are not here.";
+export const externalsNotRead = (names: string): string =>
+  `Not read for ${names}: the index did not answer.`;
+
 export const NO_MODULE_CYCLE = "Cycles in the whole module graph: none.";
 export const moduleCyclesUnnamed = (count: number): string =>
   `Cycles in the whole module graph: ${count} ⚠ — the index counts them, it does not name their modules.`;

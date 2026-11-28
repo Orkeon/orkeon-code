@@ -1,6 +1,6 @@
 // CodeIndex adapter over index_status, index_codebase, codebase_map,
-// dependency_graph, package_summary, codebase_search, symbol_source and
-// impact_analysis. The payloads are read once, here,
+// dependency_graph (the graph of a scope, and the imports leaving the index under
+// a folder), package_summary, codebase_search, symbol_source and impact_analysis. The payloads are read once, here,
 // through the readers of shared/domain/code-intel-contract.ts, which pin the
 // field names of the live tools. The AnchorIndex adapter over batch_anchors
 // reads its result through tool-results.ts; the CostIndex adapter over
@@ -13,7 +13,7 @@ import { INDEXED_LANGUAGES } from "../../domain/index-languages.ts";
 import type { BatchAnchorsClosureInput } from "./runtime-tools.ts";
 import { asArray, pick } from "./tool-results.ts";
 import {
-  readGraph, readImpact, readIndexSummary, readMapEntries, readMapSymbolCount, readPackageSummary,
+  readExternalImports, readGraph, readImpact, readIndexSummary, readMapEntries, readMapSymbolCount, readPackageSummary,
   readSearchHitsWithOrigin, readSymbolLocation,
 } from "../../domain/code-intel-contract.ts";
 
@@ -49,6 +49,13 @@ export function createCodeIndex(tools: Pick<OrkeonTools, CodeIndexTools>): CodeI
     },
     async dependencyGraph(scope, maxNodes) {
       return readGraph(await tools.dependencyGraph({ scope, max_nodes: maxNodes, include_mermaid: false }));
+    },
+    async externalImports(root, maxNodes) {
+      // The external nodes are modules (L2): the import edges leave from the modules, never from a package.
+      // No cycle listed: they would only weigh on the answer.
+      return readExternalImports(await tools.dependencyGraph({
+        scope: "L2_Module", root_fqn: root, max_nodes: maxNodes, include_external: true, include_mermaid: false, max_cycles: 0,
+      }));
     },
     async packageSummary(fqn) {
       return readPackageSummary(await tools.packageSummary({ fqn }));
