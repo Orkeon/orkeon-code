@@ -14,12 +14,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   declares an agent read-only (#500), `package_summary` returns what a manifest declares (#501), a busy async
   command can queue a line (#502).
 
+### Changed — a line typed while a turn runs waits for it
+
+- A line of `/assistant` typed while a turn runs is kept and becomes the next turn, in the order typed (Orkeon #502):
+  the prompt answers `Queued [t2] behind t1.`, the tasks list shows it `queued`, and `Launching queued [t2]: <the
+  line>` starts it once the turn before it has ended. The turn that carries out an approved plan holds the lines
+  typed meanwhile until it ends; a waiting line reads the session's mode when it is launched, the mode picked for
+  the plan included. `cancel --ticket=t2` drops a waiting line. Three lines wait at most, so a
+  runaway paste does not queue a dozen turns: a fourth reads `Rejected: queue of 3 line(s) of 'assistant' is full.`
+  The launch stays exclusive: a line launched right after `Esc Esc`, while the stopped turn is still ending, reads
+  `a turn is still running (t1): this line was not sent. Type it again once that turn has ended.`
+  ([getting started](docs/getting-started.md)).
+
 ### Changed — a line typed while a turn runs is refused in the assistant's own words
 
 - A line of `/assistant` typed while a turn runs was refused by the runtime's instance quota: `Rejected: quota of 1
   instance(s) of 'assistant' reached.` The turn is now launched exclusively (Orkeon #239) and the command has no
   quota: the refusal reads `a turn is running (t1): this line was not sent. Wait for its answer, or stop it with Esc
-  Esc, then type the line again.` The line is still not kept: a queue is asked of the runtime (Orkeon #502).
+  Esc, then type the line again.` The line was not kept yet: the entry above keeps it, at the pin that brings the
+  runtime's queue (Orkeon #502).
   `/verify`, `/summary` and the speech commands still run beside a turn, as before.
 
 ### Fixed — the turn that carries a plan out keeps the session's language

@@ -20,6 +20,9 @@ import { CARRY_OUT_PLAN } from "./prompts.ts";
 
 export const PLAN_MODE = "plan";
 
+/** The lines /assistant keeps waiting while a turn runs (`maxQueued`): a few follow-ups, never a runaway paste. */
+export const MAX_WAITING_TURNS = 3;
+
 /** The state a plan turn's launch attaches, handed back to its own completion. */
 export interface PlanTurnState {
   planTurn: true;
@@ -52,9 +55,10 @@ export type PlanApprovalDeps = AssistantLaunchDeps & {
   chooser: Chooser;
 };
 
-/** A turn of /assistant: its mode is its prefix, else the session's, resolved here once and handed to the launch.
- *  A plan turn attaches the plan turn's state and is told of the approval when the console can ask it. The launch
- *  is exclusive: a line typed while a turn runs is refused, with a line that says it was not sent. */
+/** A turn of /assistant: its mode is its prefix, else the session's, resolved here once, when the turn is launched
+ *  (a line that waited reads the mode an approved plan left), and handed to the launch. A plan turn attaches the
+ *  plan turn's state and is told of the approval when the console can ask it. The launch is exclusive: one the host
+ *  refuses while another turn still runs (stopped, its work not ended yet) gives the line that says it was not sent. */
 export async function launchAssistantTurn(
   deps: AssistantLaunchDeps,
   input: { prompt: string; permissionMode: string | null; sessionStart?: StartOutput | null },
@@ -69,7 +73,8 @@ export async function launchAssistantTurn(
 }
 
 /** The turn that carries an approved plan out, in the mode picked, with no state: its completion asks nothing.
- *  Exclusive as any turn of /assistant: a line typed while the plan is carried out is refused. */
+ *  Exclusive as any turn of /assistant; launched from the plan turn's completion, it holds the command's slot, so a
+ *  line typed while the plan is carried out waits for it. */
 export function carryOutPlan(deps: AssistantLaunchDeps, mode: string): Promise<LaunchResult> {
   return launchMainLoop(deps, { prompt: CARRY_OUT_PLAN, permissionMode: mode, exclusive: true, busyLine: turnRunning });
 }

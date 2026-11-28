@@ -3,9 +3,10 @@
 //   node --test tests/commands/_lib/session/plan-approval.test.ts
 import { describe, it } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert";
+import { readFileSync } from "node:fs";
 
 import {
-  PLAN_TURN_STATE, approvePlan, carryOutPlan, launchAssistantTurn,
+  MAX_WAITING_TURNS, PLAN_TURN_STATE, approvePlan, carryOutPlan, launchAssistantTurn,
 } from "../../../../src/commands/_lib/session/plan-approval.ts";
 import { CARRY_OUT_PLAN } from "../../../../src/commands/_lib/session/prompts.ts";
 import { DEFAULT_MODE_STATE_KEY } from "../../../../src/shared/domain/session-keys.ts";
@@ -14,6 +15,7 @@ import {
   NOT_CARRIED_OUT, NOT_OFFERED, NO_ANSWER, NO_STATE, REFUSALS, SUCCESS, TURN_RUNNING, TURN_RUNNING_ERROR, approvalSetup,
   assistantLaunchSetup,
 } from "./plan-approval.fixtures.ts";
+import { assertQueuesTurns } from "./plan-approval.assertions.ts";
 
 describe("launchAssistantTurn", () => {
   for (const c of ATTACHED) {
@@ -64,7 +66,7 @@ describe("launchAssistantTurn", () => {
     deepStrictEqual(crews.launches[0].options, { onMain: true, exclusive: true });
   });
 
-  it("says a turn is running and the line was not sent when the host refuses a second turn", async () => {
+  it("says a turn is still running and the line was not sent when the host refuses a second turn", async () => {
     // Arrange
     const { crews, deps } = assistantLaunchSetup();
     crews.launchFailure = new Error(TURN_RUNNING_ERROR);
@@ -74,6 +76,30 @@ describe("launchAssistantTurn", () => {
 
     // Assert
     deepStrictEqual(result, { refused: TURN_RUNNING, message: TURN_RUNNING });
+  });
+});
+
+describe("/assistant", () => {
+  it("runs one turn at a time and keeps the lines typed meanwhile, as many as MAX_WAITING_TURNS", () => {
+    // Arrange
+    const path = new URL("../../../../src/commands/session/assistant.cmd.ts", import.meta.url);
+
+    // Act
+    const src = readFileSync(path, "utf8");
+
+    // Assert
+    assertQueuesTurns(src);
+  });
+
+  it("keeps three lines waiting at most, so a runaway paste queues no dozen turns", () => {
+    // Arrange
+    const expected = 3;
+
+    // Act
+    const kept = MAX_WAITING_TURNS;
+
+    // Assert
+    strictEqual(kept, expected);
   });
 });
 

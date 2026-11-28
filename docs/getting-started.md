@@ -213,6 +213,14 @@ The banner prints the project, the settings and the mode. In the REPL:
 
 Text typed without a leading `/` is sent to `/assistant`. The full list: [Slash commands](commands.md).
 
+One turn runs at a time. A line typed while a turn runs waits for it: the prompt answers `Queued [t2] behind t1.`,
+the tasks list shows the line as `queued behind t1`, and the line becomes the next turn when that one ends (`Launching
+queued [t2]: <the line>`), in the order typed. A turn that ends on the approval of a plan holds the lines typed
+meanwhile until the plan is carried out. `cancel --ticket=t2` drops a waiting line; `Esc Esc` stops
+the running turn, not the lines that wait. Three lines wait at most: a fourth is refused (`Rejected: queue of 3
+line(s) of 'assistant' is full.`). A line launched just after `Esc Esc`, while the stopped turn is still ending, is
+refused with `a turn is still running (t1): this line was not sent. Type it again once that turn has ended.`
+
 - On a terminal the REPL is a split-pane TUI: the transcript, the prompt, and below it the tasks list (`↓` or `F4`)
   that names the background commands (`/dev-batches`, `/analyze`).
 - A prompt is the conversation: its text, tool calls, diffs and approvals land on the `main` screen, and the list
