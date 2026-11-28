@@ -85,7 +85,8 @@ export const CODE_INTEL_PARAMS = {
   // /analyze reads the imports leaving the index, repository by repository: root_fqn, include_external, max_cycles.
   dependency_graph: ["scope", "max_nodes", "include_mermaid", "root_fqn", "include_external", "max_cycles"],
   impact_analysis: ["target", "direction", "max_depth"],
-  package_summary: ["fqn"],
+  // /analyze reads what the manifests declare over several repositories: include_declared.
+  package_summary: ["fqn", "include_declared"],
   sub_graph: ["seeds", "depth", "direction", "edge_kinds"],
   symbol_detail: ["fqn", "include_signature", "expand"],
   // Every edge of the kinds across the index, or under root_fqn, page_size at a time (200, up to 1000); the
@@ -342,6 +343,47 @@ export interface PackageSummary {
   exports: string[];
   /** `entry_points`: FQNs of the modules named after main, program or index. */
   entryPoints: string[];
+  /** What the package's manifest declares: present only when `include_declared` was asked. */
+  declared?: DeclaredManifest;
+}
+
+/** A package the manifest declares (`declared_dependencies`): its id as written, the version as written (for a
+ *  csproj without one, the nearest `Directory.Packages.props`'s), the `package.json` group that declares it (none
+ *  for a csproj), and the FQN of the indexed package of that name when exactly one answers to it. */
+export interface DeclaredDependency {
+  name: string;
+  version?: string;
+  group?: string;
+  fqn?: string;
+}
+
+/** `package_summary` with `include_declared`: the packages declared, in the manifest's order, and
+ *  `declared_note`, why the list is empty or its versions missing when the manifest could not be read whole. */
+export interface DeclaredManifest {
+  dependencies: DeclaredDependency[];
+  note?: string;
+}
+
+/** A text field of a payload, absent when it is no text or a blank one. */
+function optionalText(v: unknown): string | undefined {
+  return typeof v === "string" && v.trim() !== "" ? v : undefined;
+}
+
+/** `package_summary` → `declared_dependencies` (an entry without a name is dropped) and `declared_note`. */
+export function readDeclaredManifest(raw: any): DeclaredManifest {
+  const dependencies = arr(raw, "declared_dependencies").flatMap((d): DeclaredDependency[] => {
+    const name = optionalText(d?.name);
+    if (name === undefined) return [];
+    const version = optionalText(d?.version);
+    const group = optionalText(d?.group);
+    const fqn = optionalText(d?.fqn);
+    return [{
+      name, ...(version === undefined ? {} : { version }), ...(group === undefined ? {} : { group }),
+      ...(fqn === undefined ? {} : { fqn }),
+    }];
+  });
+  const note = optionalText(raw?.declared_note);
+  return note === undefined ? { dependencies } : { dependencies, note };
 }
 
 /** `package_summary` → `file_count`/`symbol_count` (the index_codebase naming, not files_indexed). */

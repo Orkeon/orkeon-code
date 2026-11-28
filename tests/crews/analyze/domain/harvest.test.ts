@@ -7,7 +7,7 @@ import { strictEqual, deepStrictEqual, ok } from "node:assert";
 import {
   MAX_ENTRY_PACKAGES, MAX_EXPORTS_PER_PACKAGE, MAX_LISTED_PACKAGES, displayFqn, edgeEndpointToPath, entryPackages,
   isTestPackage, packageCycles, rankExports, rankPackages, renderHarvest, selectPackages, startsProcess,
-  buildSynthesisUser, MAX_SYNTHESIS_CONCEPTS, MAX_SHARED_EXTERNALS,
+  buildSynthesisUser, MAX_SYNTHESIS_CONCEPTS, MAX_SHARED_EXTERNALS, MAX_SHARED_DECLARED, MAX_DECLARED_NOTES,
 } from "../../../../src/crews/analyze/domain/harvest.ts";
 import { SYNTHESIS_SYSTEM } from "../../../../src/crews/analyze/domain/prompts.ts";
 import {
@@ -16,6 +16,7 @@ import {
   rankedWithSmallHost, readPackage,
   HOSTS, HOSTS_ENTRIES, PROCESS_CASES, harvestAcrossRepositories, rankedAcrossRepositories,
   rankedAcrossThreeRepositories, harvestWithExternals, readImports, sharedNamespaces,
+  csproj, harvestWithDeclared, harvestWithMissingManifests, sharedIds,
 } from "./harvest.fixtures.ts";
 import { assertBefore, assertMentions, assertOmits } from "../../../support/assertions/text.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
@@ -651,6 +652,150 @@ describe("renderHarvest of the external dependencies shared between repositories
 
     // Assert
     assertOmits(harvest, ["## External dependencies"]);
+  });
+});
+
+describe("renderHarvest of the packages declared by several repositories", () => {
+  it("lists an id two repositories declare, with the version each writes, after what crosses", () => {
+    // Arrange
+    const input = harvestWithDeclared({ Api: csproj(["Serilog", "3.1.1"]), "Platform.Sdk": csproj(["Serilog", "3.1.1"]) });
+
+    // Act
+    const harvest = renderHarvest(input);
+
+    // Assert
+    assertMentions(harvest, [
+      "## Packages declared by several repositories\n",
+      "Read from all 5 packages.\n- `Serilog` (NuGet) — `api` `3.1.1`, `platform` `3.1.1`",
+    ]);
+    assertBefore(harvest, "## Dependencies between repositories", "## Packages declared by several repositories");
+  });
+
+  it("marks an id whose versions differ between the repositories, and lists it first", () => {
+    // Arrange
+    const input = harvestWithDeclared({
+      Api: csproj(["Dapper", "2.1.35"], ["Serilog", "3.1.1"]), "Platform.Sdk": csproj(["Dapper", "2.1.35"], ["Serilog", "4.0.0"]),
+    });
+
+    // Act
+    const harvest = renderHarvest(input);
+
+    // Assert
+    assertMentions(harvest, ["- `Serilog` (NuGet) ⚠ versions differ — `api` `3.1.1`, `platform` `4.0.0`"]);
+    assertBefore(harvest, "- `Serilog` (NuGet)", "- `Dapper` (NuGet)");
+  });
+
+  it("gives every version the packages of one repository write", () => {
+    // Arrange
+    const input = harvestWithDeclared({
+      Api: csproj(["Serilog", "3.1.1"]), "Platform.Sdk": csproj(["Serilog", "3.1.1"]), "Platform.Models": csproj(["Serilog", "4.0.0"]),
+    });
+
+    // Act
+    const harvest = renderHarvest(input);
+
+    // Assert
+    assertMentions(harvest, ["- `Serilog` (NuGet) ⚠ versions differ — `api` `3.1.1`, `platform` `3.1.1` and `4.0.0`"]);
+  });
+
+  it("says a repository writes no version for an id", () => {
+    // Arrange
+    const input = harvestWithDeclared({ Api: { dependencies: [{ name: "Serilog" }] }, "Platform.Sdk": csproj(["Serilog", "3.1.1"]) });
+
+    // Act
+    const harvest = renderHarvest(input);
+
+    // Assert
+    assertMentions(harvest, ["- `Serilog` (NuGet) — `api` (no version written), `platform` `3.1.1`"]);
+  });
+
+  it(`lists ${MAX_SHARED_DECLARED} at most, and says how many it left out`, () => {
+    // Arrange
+    const ids = sharedIds(MAX_SHARED_DECLARED + 2);
+    const input = harvestWithDeclared({ Api: csproj(...ids), "Platform.Sdk": csproj(...ids) });
+
+    // Act
+    const harvest = renderHarvest(input);
+
+    // Assert
+    assertMentions(harvest, [
+      `- \`Shared.P${MAX_SHARED_DECLARED - 1}\` (NuGet)`,
+      `… 2 more declared package(s) omitted (cap ${MAX_SHARED_DECLARED}).`,
+    ]);
+    assertOmits(harvest, [`Shared.P${MAX_SHARED_DECLARED}`]);
+  });
+
+  it("leaves out an id that names a package of the index, and says how many", () => {
+    // Arrange
+    const models = { name: "Platform.Models", version: "1.0.0", fqn: `${WORKSPACE}::Platform.Models` };
+    const input = harvestWithDeclared({ Api: { dependencies: [models] }, "Platform.Sdk": { dependencies: [models] } });
+
+    // Act
+    const harvest = renderHarvest(input);
+
+    // Assert
+    assertMentions(harvest, [
+      "None: no package id is declared by two repositories or more.\n" +
+      "Left out: 1 id(s) declared by two repositories or more that name a package of the index, a dependency between " +
+      "packages of the index: the dependencies between repositories above list it when code imports it.",
+    ]);
+  });
+
+  it("says each note of the manifests' reads once, with how many packages gave it", () => {
+    // Arrange
+    const pyproject = "manifest kind 'pyproject' is not read: only csproj and package.json are";
+    const input = harvestWithDeclared({
+      "Api.Tests": { dependencies: [], note: pyproject }, "Platform.Models": { dependencies: [], note: pyproject },
+      "Platform.Sdk": { dependencies: [], note: `manifest ${WORKSPACE}/Platform.Sdk.csproj was not found` },
+    });
+
+    // Act
+    const harvest = renderHarvest(input);
+
+    // Assert
+    assertMentions(harvest, [
+      `Manifests not read, or read in part, for 3 package(s): manifest ${WORKSPACE}/Platform.Sdk.csproj was not ` +
+      `found (1 package(s)); ${pyproject} (2 package(s)).`,
+    ]);
+  });
+
+  it(`quotes ${MAX_DECLARED_NOTES} notes at most, and says how many more there are`, () => {
+    // Arrange
+    const input = harvestWithMissingManifests(MAX_DECLARED_NOTES + 2);
+
+    // Act
+    const harvest = renderHarvest(input);
+
+    // Assert
+    assertMentions(harvest, [
+      `Manifests not read, or read in part, for ${MAX_DECLARED_NOTES + 2} package(s): `,
+      `manifest ${WORKSPACE}/M${MAX_DECLARED_NOTES - 1}.csproj was not found (1 package(s)); and 2 more.`,
+    ]);
+  });
+
+  it("says what packages whose repository is unknown declare is not counted", () => {
+    // Arrange
+    const input = harvestWithDeclared({ Api: csproj(["Serilog", "3.1.1"]), convert: csproj(["Serilog", "3.1.1"]) });
+
+    // Act
+    const harvest = renderHarvest(input);
+
+    // Assert
+    assertMentions(harvest, [
+      "Read from all 5 packages. What 1 package(s) whose repository is unknown declare is not counted.\n" +
+      "None: no package id is declared by two repositories or more.",
+    ]);
+  });
+
+  it("says nothing of declared packages when no manifest was read", () => {
+    // Arrange
+    const input = harvestAcrossRepositories();
+
+    // Act
+    const harvest = renderHarvest(input);
+
+    // Assert
+    assertOmits(harvest, ["## Packages declared"]);
   });
 });
 

@@ -2,7 +2,8 @@
 // index holds), `indexed` (what index() reports), `maps` per level (an unset level
 // is empty), `graph`, `packages` per fqn (an unknown fqn summarises as empty),
 // `hits` per exact query (an unknown query finds nothing), `sources` per fqn (an
-// unknown fqn throws, as the index does), `impacts` per fqn (an unknown fqn has
+// unknown fqn throws, as the index does), `declared` per fqn (what its manifest declares, joined to the summary
+// only when asked; an unknown fqn declares nothing), `impacts` per fqn (an unknown fqn has
 // no caller) and `externals` per root (an unknown root imports nothing from
 // outside the index).
 // A `failure` makes every call throw it, `searchErrors[<query>]` that search alone,
@@ -12,7 +13,7 @@ import type {
   CodeIndex, CodeMap, CodeSearchHit, MapLevel, SymbolLocation,
 } from "../../../src/shared/application/ports.ts";
 import type {
-  ExternalImports, GraphSummary, ImpactSummary, IndexSummary, PackageSummary,
+  DeclaredManifest, ExternalImports, GraphSummary, ImpactSummary, IndexSummary, PackageSummary,
 } from "../../../src/shared/domain/code-intel-contract.ts";
 
 export class FakeCodeIndex implements CodeIndex {
@@ -21,6 +22,7 @@ export class FakeCodeIndex implements CodeIndex {
   maps: Record<string, CodeMap> = {};
   graph: GraphSummary = { nodes: [], edges: [], nodeCount: 0, edgeCount: 0, cycleCount: 0, cycles: [], cyclesTruncated: false };
   packages: Record<string, PackageSummary> = {};
+  declared: Record<string, DeclaredManifest> = {};
   hits: Record<string, CodeSearchHit[]> = {};
   sources: Record<string, SymbolLocation> = {};
   impacts: Record<string, ImpactSummary> = {};
@@ -65,9 +67,10 @@ export class FakeCodeIndex implements CodeIndex {
     return this.externals[root] ?? { edges: [], truncated: false };
   }
 
-  async packageSummary(fqn: string): Promise<PackageSummary> {
-    this.record(`packageSummary ${fqn}`);
-    return this.packages[fqn] ?? { fqn, name: "", files: 0, symbols: 0, dependencies: [], exports: [], entryPoints: [] };
+  async packageSummary(fqn: string, opts?: { declared?: boolean }): Promise<PackageSummary> {
+    this.record(`packageSummary ${fqn}${opts?.declared === true ? " declared" : ""}`);
+    const p = this.packages[fqn] ?? { fqn, name: "", files: 0, symbols: 0, dependencies: [], exports: [], entryPoints: [] };
+    return opts?.declared === true ? { ...p, declared: this.declared[fqn] ?? { dependencies: [] } } : p;
   }
 
   async search(query: string, topK: number): Promise<CodeSearchHit[]> {

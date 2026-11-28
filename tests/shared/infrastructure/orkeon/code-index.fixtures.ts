@@ -36,6 +36,13 @@ export const EXTERNAL_IMPORTS = { edges: [{ from: `${WORKSPACE}/api/a.ts#module@
 
 export const PACKAGE_REPLY = { fqn: "pkg.a", name: "a", file_count: 2, symbol_count: 5, dependencies: ["pkg.b"] };
 export const PACKAGE = { fqn: "pkg.a", name: "a", files: 2, symbols: 5, dependencies: ["pkg.b"], exports: [], entryPoints: [] };
+/** PACKAGE_REPLY asked with include_declared: a csproj declaring one package, its version from Directory.Packages.props. */
+export const DECLARING_REPLY = {
+  ...PACKAGE_REPLY,
+  declared_dependencies: [{ name: "Newtonsoft.Json", version: "13.0.3", group: null, fqn: null }],
+  declared_note: null,
+};
+export const DECLARING_PACKAGE = { ...PACKAGE, declared: { dependencies: [{ name: "Newtonsoft.Json", version: "13.0.3" }] } };
 
 /** Three hits, the first without a fqn, each from another origin. */
 export const SEARCH_REPLY = {

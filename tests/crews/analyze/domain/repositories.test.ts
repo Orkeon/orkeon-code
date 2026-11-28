@@ -5,11 +5,13 @@ import { describe, it } from "node:test";
 import { strictEqual, deepStrictEqual } from "node:assert";
 
 import {
-  externalName, namesNoFile, packageFolder, packageRepositories, platformName, repositoryDependencies, sharedExternals,
+  externalName, namesNoFile, packageFolder, packageRepositories, platformName, repositoryDependencies, sharedDeclared,
+  sharedExternals,
 } from "../../../../src/crews/analyze/domain/repositories.ts";
 import {
-  ACROSS, ACROSS_DEPENDENCIES, ACROSS_REPOSITORIES, EXTERNAL_NAME_CASES, FOLDER_CASES, NAMES_NO_FILE_CASES,
-  PLATFORM_CASES, SHARED_EXPECTED, SHARED_READS, importsOf, packageIn,
+  ACROSS, ACROSS_DEPENDENCIES, ACROSS_REPOSITORIES, DECLARED_WITH_NOTES, DECLARED_WITH_NOTES_EXPECTED, EXTERNAL_NAME_CASES,
+  FOLDER_CASES, NAMES_NO_FILE_CASES, PLATFORM_CASES, SHARED_DECLARED_CASES, SHARED_EXPECTED, SHARED_READS, declaredReads,
+  importsOf, packageIn,
 } from "./repositories.fixtures.ts";
 
 describe("packageFolder", () => {
@@ -164,5 +166,42 @@ describe("sharedExternals", () => {
 
     // Assert
     deepStrictEqual(shared, []);
+  });
+});
+
+describe("sharedDeclared", () => {
+  for (const c of SHARED_DECLARED_CASES) {
+    it(c.name, () => {
+      // Arrange
+      const { scanned, repositoryOf, folders } = declaredReads(c.packages);
+
+      // Act
+      const reading = sharedDeclared(scanned, repositoryOf, folders);
+
+      // Assert
+      deepStrictEqual(reading.shared, c.expected);
+    });
+  }
+
+  it("leaves out an id that names a package of the index, counts each note once with its packages, and the packages outside the repositories", () => {
+    // Arrange
+    const { scanned, repositoryOf, folders } = DECLARED_WITH_NOTES;
+
+    // Act
+    const reading = sharedDeclared(scanned, repositoryOf, folders);
+
+    // Assert
+    deepStrictEqual(reading, DECLARED_WITH_NOTES_EXPECTED);
+  });
+
+  it("reads nothing from packages whose manifest was not asked for", () => {
+    // Arrange
+    const scanned = [packageIn("api", "Api"), packageIn("billing", "Billing")];
+
+    // Act
+    const reading = sharedDeclared(scanned, new Map([[scanned[0].fqn, "api"], [scanned[1].fqn, "billing"]]), ["api", "billing"]);
+
+    // Assert
+    deepStrictEqual(reading, { shared: [], indexed: 0, notes: [], unplaced: 0 });
   });
 });

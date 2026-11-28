@@ -66,6 +66,19 @@ export function withSharedReact(index: FakeCodeIndex): void {
   }
 }
 
+/** The package summary calls of withTwoRepositories(…, 2), each asking what the manifest declares, in order. */
+export const TWO_REPOSITORIES_SUMMARY_CALLS = ["Big.P0", "Big.P1", "Small.Core", "Small.Api"]
+  .map((name) => `packageSummary ${WORKSPACE}::${name} declared`);
+
+/** The calls among `calls` that read a package summary. */
+export const summaryCalls = (calls: string[]): string[] => calls.filter((c) => c.startsWith("packageSummary "));
+
+/** A package of each repository of withTwoRepositories declares Serilog, at its own version. */
+export function withSerilogDeclared(index: FakeCodeIndex): void {
+  index.declared[`${WORKSPACE}::Big.P0`] = { dependencies: [{ name: "Serilog", version: "3.1.1" }] };
+  index.declared[`${WORKSPACE}::Small.Core`] = { dependencies: [{ name: "Serilog", version: "4.0.0" }] };
+}
+
 /** The harvest rendered from the packages `fqns` (the first `summarized` of them summarized) and GRAPH. */
 export const harvestOf = (fqns: string[], summarized = fqns.length) => renderHarvest({
   packages: fqns.slice(0, summarized).map(summary),

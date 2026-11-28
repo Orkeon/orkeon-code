@@ -7,7 +7,7 @@ import { strictEqual, deepStrictEqual, rejects } from "node:assert";
 import { createAnchorIndex, createCodeIndex, createCostIndex } from "../../../../src/shared/infrastructure/orkeon/code-index.ts";
 import { FakeTools } from "../../../support/doubles/fake-tools.ts";
 import {
-  CLOSURES, COST_REPORT, COST_WITHOUT_REPORT, EXTERNAL_GRAPH_REPLY, EXTERNAL_IMPORTS, FAILING_CALLS, FAILURES, GRAPH, GRAPH_REPLY, IMPACT, IMPACT_REPLY,
+  CLOSURES, COST_REPORT, COST_WITHOUT_REPORT, DECLARING_PACKAGE, DECLARING_REPLY,EXTERNAL_GRAPH_REPLY, EXTERNAL_IMPORTS, FAILING_CALLS, FAILURES, GRAPH, GRAPH_REPLY, IMPACT, IMPACT_REPLY,
   INDEX_COUNTS, INDEX_REPLY, MAP_REPLY, PACKAGE, PACKAGE_REPLY, SEARCH_HITS, SEARCH_REPLY, SOURCE, SOURCE_REPLY,
   anchorTools, costTools,
 } from "./code-index.fixtures.ts";
@@ -163,6 +163,31 @@ describe("createCodeIndex", () => {
     // Assert
     deepStrictEqual(summary, PACKAGE);
     deepStrictEqual(tools.inputsOf("packageSummary"), [{ fqn: "pkg.a" }]);
+  });
+
+  it("reads what the manifest declares in the same package_summary call when told", async () => {
+    // Arrange
+    const tools = new FakeTools();
+    tools.replies.packageSummary = DECLARING_REPLY;
+
+    // Act
+    const summary = await createCodeIndex(tools).packageSummary("pkg.a", { declared: true });
+
+    // Assert
+    deepStrictEqual(summary, DECLARING_PACKAGE);
+    deepStrictEqual(tools.inputsOf("packageSummary"), [{ fqn: "pkg.a", include_declared: true }]);
+  });
+
+  it("leaves what the manifest declares out of a summary not asked for it", async () => {
+    // Arrange
+    const tools = new FakeTools();
+    tools.replies.packageSummary = DECLARING_REPLY;
+
+    // Act
+    const summary = await createCodeIndex(tools).packageSummary("pkg.a");
+
+    // Assert
+    deepStrictEqual(summary, PACKAGE);
   });
 
   it("searches in the default hybrid mode, keeping each origin on its hit", async () => {

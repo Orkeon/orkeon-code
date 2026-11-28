@@ -112,9 +112,14 @@ export async function runAnalyze(input: AnalyzeInputs, deps: AnalyzeDeps): Promi
     await progress.report(phase(3, PHASE_WALKING));
     const moduleGraph = await index.dependencyGraph("L2_Module", GRAPH_NODES);
     await progress.report(phase(4, PHASE_SUMMARIZING));
+    // A folder of several repositories, found from its top folders apart from the packages read. An ordinary
+    // checkout names no repository.
+    const repositoryFolders = await findRepositories(files, log);
+    // Over several repositories, each package summary also reads what its manifest declares, in the same call.
+    const declared = repositoryFolders.length > 0;
     const scanned: PackageSummary[] = [];
     for (const p of ranked.slice(0, MAX_SCANNED_PACKAGES)) {
-      scanned.push(await index.packageSummary(p.fqn));
+      scanned.push(await index.packageSummary(p.fqn, declared ? { declared } : undefined));
     }
     if (ranked.length > MAX_SCANNED_PACKAGES) {
       log.warn(packagesNotRead(ranked.length - MAX_SCANNED_PACKAGES, MAX_SCANNED_PACKAGES));
@@ -122,10 +127,7 @@ export async function runAnalyze(input: AnalyzeInputs, deps: AnalyzeDeps): Promi
     if (ranked.length > MAX_PACKAGES) {
       log.warn(packagesNotSummarized(ranked.length - MAX_PACKAGES, MAX_PACKAGES));
     }
-    // A folder of several repositories, found from its top folders apart from the packages read: each
-    // package goes to the one its code sits in, and each repository gets its share of the summaries. An
-    // ordinary checkout names no repository.
-    const repositoryFolders = await findRepositories(files, log);
+    // Each package goes to the repository its code sits in, and each repository gets its share of the summaries.
     const repositories = packageRepositories(scanned, repositoryFolders);
     const selected = new Set(selectPackages(ranked, scanned, MAX_PACKAGES, repositories));
     // Over several repositories, the external dependencies they share: their imports leaving the index.

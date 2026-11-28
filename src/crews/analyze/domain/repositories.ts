@@ -1,6 +1,7 @@
 // /analyze over a folder of several repositories — which repository a package belongs to, and what crosses
-// from one to another, and which external dependencies several of them import. Pure: the use case finds which
-// top folders are repositories (the Files port) and reads their imports (the CodeIndex port), and passes them here.
+// from one to another, which external dependencies several of them import and which packages several declare. Pure:
+// the use case finds which top folders are repositories (the Files port) and reads their imports and manifests (the
+// CodeIndex port), and passes them here.
 
 import {
   EXTERNAL_NODE_PREFIX, type ExternalImports, type PackageSummary,
@@ -162,4 +163,83 @@ export function sharedExternals(reads: readonly RepositoryImports[]): SharedExte
     }))
     .sort((a, b) => b.users.length - a.users.length || total(b) - total(a)
       || text(a.ecosystem, b.ecosystem) || text(a.name, b.name));
+}
+
+/** The ecosystem of a declared package, from the manifest that declares it: a `package.json` names the group of
+ *  each entry, a csproj none. */
+export type DeclaredEcosystem = "NuGet" | "npm";
+
+/** A package id two repositories or more declare in their manifests, with the versions each writes. */
+export interface SharedDeclared {
+  /** The id as written where it is first read: NuGet ids are compared ignoring case, npm names as written. */
+  name: string;
+  ecosystem: DeclaredEcosystem;
+  /** The repositories that declare it, in the order of the repository folders, each with the distinct versions its
+   *  packages write, in the order read: none when none of them writes one. */
+  users: Array<{ repository: string; versions: string[] }>;
+  /** Two distinct versions written or more, between the repositories or inside one. */
+  differs: boolean;
+}
+
+/** What the manifests of the packages read declare, over several repositories. */
+export interface DeclaredReading {
+  /** The ids two repositories or more declare, those whose versions differ first, then the most shared, then by
+   *  ecosystem and name. */
+  shared: SharedDeclared[];
+  /** The ids two repositories or more declare that name a package of the index (a `fqn`), left out of `shared`. */
+  indexed: number;
+  /** Each distinct note the manifests' reads gave, with how many packages gave it, in the order read. */
+  notes: Array<{ note: string; packages: number }>;
+  /** Packages read whose manifest declares something but whose repository is unknown: counted for none. */
+  unplaced: number;
+}
+
+/** The package ids declared by two repositories or more, from the manifests of the packages read (`declared`,
+ *  absent when not asked). A package outside every repository counts for none. */
+export function sharedDeclared(
+  scanned: readonly PackageSummary[], repositoryOf: ReadonlyMap<string, string>, folders: readonly string[],
+): DeclaredReading {
+  const found = new Map<string, {
+    name: string; ecosystem: DeclaredEcosystem; indexed: boolean; versions: Map<string, string[]>;
+  }>();
+  const notes = new Map<string, number>();
+  let unplaced = 0;
+  for (const p of scanned) {
+    if (p.declared === undefined) continue;
+    if (p.declared.note !== undefined) notes.set(p.declared.note, (notes.get(p.declared.note) ?? 0) + 1);
+    const repository = repositoryOf.get(p.fqn);
+    if (repository === undefined) {
+      if (p.declared.dependencies.length > 0) unplaced++;
+      continue;
+    }
+    for (const d of p.declared.dependencies) {
+      const ecosystem: DeclaredEcosystem = d.group === undefined ? "NuGet" : "npm";
+      const key = `${ecosystem}::${ecosystem === "NuGet" ? d.name.toLowerCase() : d.name}`;
+      let entry = found.get(key);
+      if (entry === undefined) found.set(key, entry = { name: d.name, ecosystem, indexed: false, versions: new Map() });
+      if (d.fqn !== undefined) entry.indexed = true;
+      let versions = entry.versions.get(repository);
+      if (versions === undefined) entry.versions.set(repository, versions = []);
+      if (d.version !== undefined && !versions.includes(d.version)) versions.push(d.version);
+    }
+  }
+  const order = new Map(folders.map((f, i) => [f, i]));
+  const text = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+  const several = [...found.values()].filter((e) => e.versions.size > 1);
+  const shared = several.filter((e) => !e.indexed)
+    .map((e): SharedDeclared => ({
+      name: e.name,
+      ecosystem: e.ecosystem,
+      users: [...e.versions].map(([repository, versions]) => ({ repository, versions }))
+        .sort((a, b) => (order.get(a.repository) ?? 0) - (order.get(b.repository) ?? 0)),
+      differs: new Set([...e.versions.values()].flat()).size > 1,
+    }))
+    .sort((a, b) => Number(b.differs) - Number(a.differs) || b.users.length - a.users.length
+      || text(a.ecosystem, b.ecosystem) || text(a.name.toLowerCase(), b.name.toLowerCase()));
+  return {
+    shared,
+    indexed: several.length - shared.length,
+    notes: [...notes].map(([note, packages]) => ({ note, packages })),
+    unplaced,
+  };
 }
