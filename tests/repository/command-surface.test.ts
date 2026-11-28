@@ -5,6 +5,9 @@
 // Run: node --test tests/repository/command-surface.test.ts
 import { describe, it } from "node:test";
 import { ok, strictEqual } from "node:assert";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { descriptorKeys } from "./syntax.ts";
 import {
   B12_COMMANDS, COMMAND_GROUPS, COMMANDS_DIR, collect, E1_COMMANDS, EXPECTED_COMMAND_COUNT, FOLDED_ALIASES, LOADER_DEFAULT_CAP,
   RETIRED_NAMES, topLevelExports,
@@ -12,7 +15,7 @@ import {
 import { SNIP_COMMAND_TURNS } from "../../src/shared/domain/compaction-thresholds.ts";
 import {
   assertAliasesOf, assertCommandsPresent, assertNamesAbsent, assertInAGroup, assertKebabNames, assertNoNameConflict, assertNoTopLevelExport,
-  assertOneNameEach, assertSlugsMatchNames,
+  assertOneNameEach, assertQueuesTurns, assertSlugsMatchNames,
 } from "./command-surface.assertions.ts";
 
 describe("command surface", () => {
@@ -196,5 +199,20 @@ describe("no top-level export in a *.cmd.ts (B-7 regression)", () => {
 
     // Assert
     ok(description.includes(`last N turns whole (${SNIP_COMMAND_TURNS} by default)`), `the /compact description names another default: ${description}`);
+  });
+});
+
+describe("the descriptor of /assistant (Orkeon #502)", () => {
+  // A line typed while a turn runs waits for it: the descriptor holds one instance at a time and queues the lines
+  // typed meanwhile, a bounded number of them. Read from the code, so a key left in a comment does not count.
+  it("runs one turn at a time and keeps the lines typed meanwhile waiting, a bounded number of them", () => {
+    // Arrange
+    const src = readFileSync(join(COMMANDS_DIR, "session/assistant.cmd.ts"), "utf-8");
+
+    // Act
+    const keys = descriptorKeys("assistant.cmd.ts", src, "defineAsyncCommand");
+
+    // Assert
+    assertQueuesTurns(keys);
   });
 });

@@ -20,9 +20,6 @@ import { CARRY_OUT_PLAN } from "./prompts.ts";
 
 export const PLAN_MODE = "plan";
 
-/** The lines /assistant keeps waiting while a turn runs (`maxQueued`): a few follow-ups, never a runaway paste. */
-export const MAX_WAITING_TURNS = 3;
-
 /** The state a plan turn's launch attaches, handed back to its own completion. */
 export interface PlanTurnState {
   planTurn: true;

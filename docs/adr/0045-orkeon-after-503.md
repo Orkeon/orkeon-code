@@ -36,6 +36,8 @@ The last release is still `1.4.0`, eleven commits behind the pin.
   with the versions each writes, as written, those whose versions differ first and marked. An id that names an
   indexed package is left out and counted, since the dependencies between repositories cover it. The section on
   shared imports stays: an import and a package id do not match one to one.
+- **`package_summary`'s `include_external` is not adopted.** The harvest reads the external imports of each
+  repository with one `dependency_graph` call, where `include_external` would cost one call per package.
 - **`/assistant` queues a line typed while a turn runs.** `maxConcurrent: 1`, `whenBusy: "queue"`, `maxQueued: 3`:
   the line waits, the carry-out of an approved plan included, and becomes the next turn; three waiting lines are
   enough for follow-ups and stop a runaway paste. The exclusive launch stays as a second guard, because a cancel
@@ -47,4 +49,13 @@ The last release is still `1.4.0`, eleven commits behind the pin.
 - Several spawns of one message still run one after another: the runtime left that out on purpose.
 - None of the three was run with a model or at a console when the pin moved: the two smokes pass, and the harvest
   was run without its synthesis.
-- The tool and docker modes still run `1.4.0`, which has none of the three.
+- Stopping a turn with lines waiting can drop them all: the cancel frees the slot at once, each waiting line is
+  launched while the stopped turn's work still runs, and the exclusive launch refuses it. The refusal says the
+  stopped turn is still ending, and each line's text stays on its `Launching queued` line. The fix is the runtime's: a
+  cancelled instance's slot settled only once its work has ended.
+- The tool and docker modes still run `1.4.0`, which has none of the three, and on which the conversation no longer
+  runs: the builder there has no `readOnly()`, so the main loop fails at every turn, until a runtime release
+  carries #503. `1.4.0` reads `maxConcurrent` and ignores `whenBusy` and `maxQueued`, so a line typed while a turn
+  runs is refused there, not queued. No fallback is written for it (ADR 0013): at the previous pin every
+  builder method the main loop called existed in `1.4.0`, which ran the conversation without the tools and options
+  it lacks; this pin is the first on which it does not run.

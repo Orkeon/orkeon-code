@@ -347,9 +347,10 @@ les lectures qu'il a faites restent dans son propre contexte.
 - **Sa charte** : le mode `plan` et les outils de lecture et de recherche du code (les fichiers, leurs nœuds, les
   dossiers, `glob`, `grep`, l'index du code et ses requêtes de graphe). Ni shell, ni écriture, ni construction
   d'index, ni web. Il a 30 itérations d'appels d'outils. Le crew le déclare en lecture seule (`.readOnly()`, Orkeon
-  #500) : le runtime tient chacun de ses acts à `plan` quel que soit le mode qu'ils demandent, refuse un appel pour
-  lequel son outil ne déclare pas une lecture, et refuse, tant qu'il tourne, un appel par le `tools` global qui n'est
-  pas une lecture. Il tourne sous le plus strict de `plan` et du mode du tour,
+  #500) : le runtime tient chacun de ses acts à `plan` quel que soit le mode qu'ils demandent et refuse un appel pour
+  lequel son outil ne déclare pas une lecture. Tant qu'il tourne, le runtime refuse aussi tout appel par le `tools`
+  global qui n'est pas une lecture, de n'importe quel code du moteur, celui du tour compris : un tel appel ne peut
+  dire de quel code il vient, le runtime refuse donc par prudence. Il tourne sous le plus strict de `plan` et du mode du tour,
   sur le `agents.profile` de la session, sinon son `llm.profile`, sinon le modèle par défaut de l'hôte : `/model` ne l'atteint
   pas, ni `/effort` sinon comme plafond du niveau que `route.effort` lui choisit (plus bas). Sous un `agents.profile`, le tour et son explorateur tournent sur deux profils : le tour
   reste sur `llm.profile`.
@@ -488,7 +489,8 @@ décision sur le runtime, ce profil est choisi à chaque lancement de `/dev-spec
     pick; picked 'small' at 0.90; effort 'low' (the decision model's pick; picked 'low' at 0.80))`.
 - **L'act de l'explorateur** est routé comme l'act d'un sous-agent, ci-dessous : sous le nom `explorer`, sur le
   brief que `spawn_agent` lui a remis, avec pour plafond le profil sur lequel il est construit (`agents.profile`,
-  sinon celui du tour).
+  sinon celui du tour). Son choix est journalisé mais pas gardé pour `/route why` : l'enregistrement est une
+  écriture de l'état de la session, qu'une exécution en lecture seule ne peut pas faire.
 - **L'act d'un sous-agent dans un crew** ([ADR 0029](../adr/0029-orkeon-after-333.md)) :
   - Le relecteur de `/dev-spec`, `/dev-change` et `/dev-plan`, le relecteur du lot suivant de `/dev-batches` et
     l'auditeur de `/dev-verify` font chacun un act que le même choix route.
@@ -504,7 +506,7 @@ décision sur le runtime, ce profil est choisi à chaque lancement de `/dev-spec
   - Un act peut monter comme descendre : un crew lancé sur `small` a sa relecture sur `large` quand le modèle le
     dit.
   - Chacun de ces choix est journalisé et listé par `/route why` comme un lancement, le seul barreau restant mis à
-    part.
+    part ; celui de l'explorateur est journalisé seulement.
 - **Le routage échoue ouvert** : chaque cas ci-dessous ne route rien et ne garde rien pour `/route why`. Un
   lancement tourne sur le profil de la session, un act là où tourne son crew.
   - Le réglage éteint ou illisible, un runtime sans le choix (dans un crew, un `ctx.llm.pick` qui dit que le runtime
@@ -525,7 +527,8 @@ décision sur le runtime, ce profil est choisi à chaque lancement de `/dev-spec
   Le choix est journalisé et gardé, avec ce qui est resté.
 - **La trace** :
   - Chaque choix écrit la ligne de journal `route: <crew> on '<profile>' (<why>)`, sur le profil réellement
-    utilisé, et les 5 derniers sont gardés dans la session pour `/route why`.
+    utilisé, et les 5 derniers sont gardés dans la session pour `/route why`, sauf celui de l'explorateur
+    (journalisé seulement).
   - La raison dit pourquoi, ce qui est resté quand le choix n'a rien décidé, et le choix du modèle avec sa
     probabilité quand il en a fait un.
   - Le choix est fait avant le lancement, un lancement que le runtime refuse ensuite (un crew déjà en cours) a donc

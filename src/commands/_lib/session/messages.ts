@@ -122,10 +122,11 @@ export const planApproved = (mode: string): string => `plan approved: carrying i
 
 export const planNotCarriedOut = (mode: string): string => `plan not carried out: the session stays in '${mode}'.`;
 
-/** The refusal of a turn of /assistant the host makes while another still runs: a line that waited, launched once
- *  the turn before it was stopped (Esc Esc) but before that turn's work has ended. */
+/** The refusal of a turn of /assistant the host makes while another still runs. The slot of /assistant is held
+ *  until a turn has ended, so only a stopped turn (Esc Esc, cancel) reaches it: the runtime frees the slot at once,
+ *  and a line launched then finds the stopped turn's work not ended yet. */
 export const turnRunning = (ticket: string): string =>
-  `a turn is still running (${ticket}): this line was not sent. Type it again once that turn has ended.`;
+  `the turn stopped (${ticket}) is still ending: this line was not sent. Type it again once that turn has ended.`;
 
 export const planModeNotKept = (mode: string): string =>
   `⚠ the session's mode could not be set to '${mode}': it stays in 'plan'; this turn runs in '${mode}' all the same.`;

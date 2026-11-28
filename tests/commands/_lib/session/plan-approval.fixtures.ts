@@ -39,7 +39,7 @@ export const CHAIN_LIMIT_ERROR = "chain depth 8 reached (MaxChainDepth 8, /assis
 /** The host's refusal of a second exclusive turn, and the line /assistant shows for it. */
 export const TURN_RUNNING_ERROR = "crew 'main-loop' already running (ticket t1)";
 export const TURN_RUNNING =
-  "a turn is still running (t1): this line was not sent. Type it again once that turn has ended.";
+  "the turn stopped (t1) is still ending: this line was not sent. Type it again once that turn has ended.";
 
 const PLAN = "1. Rename parseArgs in src/args.ts.\n2. Run the tests.";
 

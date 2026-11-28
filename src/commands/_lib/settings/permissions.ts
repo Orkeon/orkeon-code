@@ -175,10 +175,11 @@ async function renderShow(deps: PermissionsDeps, extras: ExtraToolsResolution, f
   const memoryByMode = scriptToolsFor(mode, MEMORY_TOOLS);
   const memory = scriptToolsFor(mode, MEMORY_TOOLS, rules);
   const offered = [...toolsetFor(mode, extras.present, families), ...memoryByMode];
-  // The host offers the ACT_TOOLS to every act, and its gate refuses them in the read-only modes only.
+  // The host offers the ACT_TOOLS to every act, and no mode withholds them: a spawn of the explorer, the one agent a
+  // turn can spawn, is a read since the crew declares it read-only, so it gets through in plan and dontAsk too.
   // The chat tools are withheld by the mode only where an account is declared: without one, no mode offers them.
   const withheld = (t: string) => (families.chat || !CHAT_TOOLS.includes(t)) && (MEMORY_TOOLS.includes(t)
-    || ((isReadOnly(mode) || !ACT_TOOLS.includes(t)) && scriptToolAccess(t) === undefined));
+    || (!ACT_TOOLS.includes(t) && scriptToolAccess(t) === undefined));
   const vocabulary = [...RULEABLE_TOOLS.filter(withheld), ...extras.present.map((t) => t.name)];
   const lines = [
     sessionDefaultLine(mode, isReadOnly(mode)),

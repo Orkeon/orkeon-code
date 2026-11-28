@@ -85,8 +85,11 @@ sous WSL un programme Windows n'est joignable que sans confinement, et reçoit e
   release) exécute la dernière release d'Orkeon, `1.4.0`, et le
   [mode docker](#mode-docker--rien-à-installer-sauf-docker) son image, `ghcr.io/orkeon/orkeon:latest` : les deux sont
   à ce jour onze commits derrière l'épingle, et n'ont pas ce qu'elle ajoute : l'outil `browser` (ils l'ont sous son
-  ancien nom `firefox`, qu'Orkeon Code n'offre plus), les outils de chat, et `--effort` sur le fournisseur
-  `agent-cli` : `/status` dit quel runtime tourne ([ADR 0013](../adr/0013-pin-on-orkeon-commit.md)).
+  ancien nom `firefox`, qu'Orkeon Code n'offre plus), les outils de chat, `--effort` sur le fournisseur
+  `agent-cli`, et l'agent en lecture seule que déclare l'explorateur de la boucle principale : sur `1.4.0` chaque
+  tour de la conversation (`/assistant`, texte libre) échoue, jusqu'à ce qu'une release du runtime porte Orkeon #503,
+  et une ligne tapée pendant un tour y est refusée plutôt que mise en attente. `/status` dit quel runtime tourne
+  ([ADR 0013](../adr/0013-pin-on-orkeon-commit.md)).
 - Les typings sont ceux de l'épingle ([Développement](development.md#typings)).
 
 Le lanceur prend le premier mode disponible, dans cet ordre, sauf si `--mode` en décide autrement.
@@ -218,10 +221,14 @@ Le texte saisi sans `/` initial est envoyé à `/assistant`. La liste complète 
 Un seul tour s'exécute à la fois. Une ligne tapée pendant un tour l'attend : l'invite répond `Queued [t2] behind t1.`,
 la liste des tâches montre la ligne comme `queued behind t1`, et la ligne devient le tour suivant quand celui-ci se
 termine (`Launching queued [t2]: <la ligne>`), dans l'ordre de saisie. Un tour qui se termine sur l'approbation d'un plan
-retient les lignes tapées entre-temps jusqu'à ce que le plan soit exécuté. `cancel --ticket=t2` retire une ligne en attente ; `Esc Esc` arrête le tour en cours, pas les lignes qui attendent. Trois lignes attendent au
-plus : une quatrième est refusée (`Rejected: queue of 3 line(s) of 'assistant' is full.`). Une ligne lancée juste après
-`Esc Esc`, pendant que le tour arrêté se termine encore, est refusée avec `a turn is still running (t1): this line was
-not sent. Type it again once that turn has ended.`
+retient les lignes tapées entre-temps jusqu'à ce que le plan soit exécuté. `/cancel --ticket=t2` retire une ligne en
+attente. Trois lignes attendent au plus : une quatrième est refusée (`Rejected: queue of 3 line(s) of 'assistant' is
+full.`).
+
+`Esc Esc` arrête le tour en cours, et peut perdre toutes les lignes qui attendent : le runtime libère la place du tour
+avant que le travail du tour arrêté soit terminé, si bien que chaque ligne en attente est lancée aussitôt et refusée
+avec `the turn stopped (t1) is still ending: this line was not sent. Type it again once that turn has ended.` Le texte
+de chaque ligne refusée reste sur sa ligne `Launching queued [t2]: …`, à copier et retaper.
 
 - Sur un terminal, le REPL est une TUI en deux volets : la transcription, l'invite, et dessous la liste des tâches
   (`↓` ou `F4`) qui nomme les commandes en arrière-plan (`/dev-batches`, `/analyze`).

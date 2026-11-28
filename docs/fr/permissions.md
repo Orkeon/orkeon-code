@@ -39,15 +39,17 @@ flowchart TD
 
 | Mode | Offert au modèle | Lectures locales | Lectures réseau (`http_api`, web) | Modifications de fichiers (`file_write`, `edit_file`, `node_*`, `edit_batch`, `structural_rewrite`), `rag_ingest` | Shell |
 |---|---|---|---|---|---|
-| `plan` | lectures locales, le shell pour ses lectures, [outils supplémentaires](#outils-supplémentaires) `read` | ✅ | ❌ | ❌ | ses [lectures](#les-lectures-du-shell) ✅, le reste ❌ |
-| `dontAsk` | lectures locales, [outils supplémentaires](#outils-supplémentaires) `read` | ✅ | ❌ | ❌ | ❌ |
+| `plan` | lectures locales, le shell pour ses lectures, [outils supplémentaires](#outils-supplémentaires) `read`, un lancement de l'[explorateur](turn.md#lexplorateur) | ✅ | ❌ | ❌ | ses [lectures](#les-lectures-du-shell) ✅, le reste ❌ |
+| `dontAsk` | lectures locales, [outils supplémentaires](#outils-supplémentaires) `read`, un lancement de l'[explorateur](turn.md#lexplorateur) | ✅ | ❌ | ❌ | ❌ |
 | `default` | tous les outils | ✅ | GET simple de `http_api` ✅, ses autres méthodes vous sont demandées, web ✅ | vous est demandé | ses lectures ✅, le reste vous est demandé |
 | `acceptEdits` | tous les outils | ✅ | GET simple de `http_api` ✅, ses autres méthodes vous sont demandées, web ✅ | ✅ | ses lectures ✅, le reste vous est demandé |
 | `bypassPermissions` | tous les outils | ✅ | ✅ | ✅ | ✅ |
 
 `plan` et `dontAsk` promettent que le tour ne change rien d'observable : aucune écriture, et aucune requête
 sortante, puisqu'une requête peut emporter ailleurs le contenu du dépôt. Leur catalogue contient les outils de
-lecture locale, et la garde refuse tout le reste sans demander. `plan` offre aussi le shell : un appel du shell n'y
+lecture locale, et la garde refuse tout le reste sans demander, sauf un lancement de l'explorateur de la boucle
+principale : le crew le déclare en lecture seule, le lancement est donc une lecture et passe sans question
+([`spawn_agent`](#ce-que-déclare-chaque-outil)). `plan` offre aussi le shell : un appel du shell n'y
 passe que lorsque le shell le déclare lecture, et le modèle apprend quelles commandes le sont. `dontAsk` n'offre pas
 le shell, puisque sa garde suit les règles allow de la session et qu'une règle allow sur `shell_command` y lancerait
 une commande qui écrit. Les écritures du chat et les outils propres à Orkeon Code qui exécutent (`run_tests`,
@@ -254,7 +256,9 @@ du catalogue.
   rien : le message suivant dit ce que le plan doit changer. Un tour échoué ou sans réponse ne pose pas la question.
   Une console sans panneaux ne la pose pas non plus et affiche comment quitter le mode plan. Une ligne tapée pendant
   que le plan est exécuté attend ce tour, comme pendant tout tour : elle est envoyée une fois le tour du plan et celui
-  qui l'exécute tous deux terminés. Le plan est la réponse du
+  qui l'exécute tous deux terminés. Une ligne tapée pendant le tour du plan, ou pendant que sa question attend, est
+  lancée après l'approbation, dans le mode que l'approbation a écrit : une suite tapée en `plan` peut alors modifier
+  des fichiers. Le plan est la réponse du
   tour, gardée dans la conversation, pas un fichier.
 - **Repli** : sans l'un ni l'autre, le mode est `default`, ou celui que fixe
   `/config set permissions.fallback <mode>` (`--session` le garde pour la seule session). Chaque tour qui utilise le

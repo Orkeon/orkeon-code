@@ -552,6 +552,9 @@ A role or a routed crew may run on another model again: the warnings speak of th
   every start: it names the state files of the dev batches a compaction wrote in the last 7 days
   (`.orkeon/dev/<code>/state-F<n>.md`, with the first open step) and the batches Code's event log leaves open.
 - It prints nothing when there is none.
+- What it printed goes with the first line typed without a `/`: when that line waits behind a turn begun with
+  `/assistant <request>`, its `Launching queued [t2]: …` line shows the printed lines before the request, and a
+  waiting line dropped or refused takes them with it.
 - Set `Orkeon__Cli__Session__StartScript` to another virtual path to run your own, or, on Linux and macOS, to an
   empty value to run none.
 - Make it a `.ork.ts`, which the runtime runs through its script host: any other file goes to `sh` through

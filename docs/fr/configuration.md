@@ -591,6 +591,9 @@ la session.
   (`.orkeon/dev/<code>/state-F<n>.md`, avec la première étape ouverte) et les lots que le journal d'événements de
   Code laisse ouverts.
 - Il n'imprime rien quand il n'y en a pas.
+- Ce qu'il a imprimé part avec la première ligne tapée sans `/` : quand cette ligne attend derrière un tour lancé par
+  `/assistant <requête>`, sa ligne `Launching queued [t2]: …` montre les lignes imprimées avant la requête, et une
+  ligne en attente retirée ou refusée les emporte avec elle.
 - Réglez `Orkeon__Cli__Session__StartScript` sur un autre chemin virtuel pour exécuter le vôtre ou, sous Linux et
   macOS, sur une valeur vide pour n'en exécuter aucun.
 - Faites-en un `.ork.ts`, que le runtime exécute par son hôte de scripts : tout autre fichier passe à `sh` par

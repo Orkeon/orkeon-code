@@ -64,3 +64,10 @@ export function assertNoTopLevelExport(found: readonly { file: string; offenders
     );
   }
 }
+
+/** The descriptor holds one instance at a time and queues the lines typed meanwhile, with a bound of its own. */
+export function assertQueuesTurns(keys: ReadonlyMap<string, string>): void {
+  strictEqual(keys.get("maxConcurrent"), "1", "/assistant does not run one turn at a time (maxConcurrent: 1)");
+  strictEqual(keys.get("whenBusy"), `"queue"`, "/assistant does not keep a line typed while a turn runs (whenBusy: \"queue\")");
+  ok(keys.has("maxQueued"), "/assistant does not bound the lines kept waiting (maxQueued)");
+}

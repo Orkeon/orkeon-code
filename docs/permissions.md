@@ -37,15 +37,16 @@ flowchart TD
 
 | Mode | Offered to the model | Local reads | Network reads (`http_api`, web) | File edits (`file_write`, `edit_file`, `node_*`, `edit_batch`, `structural_rewrite`), `rag_ingest` | Shell |
 |---|---|---|---|---|---|
-| `plan` | local reads, the shell for its reads, `read` [extra tools](#extra-tools) | ✅ | ❌ | ❌ | its [reads](#the-shells-reads) ✅, the rest ❌ |
-| `dontAsk` | local reads, `read` [extra tools](#extra-tools) | ✅ | ❌ | ❌ | ❌ |
+| `plan` | local reads, the shell for its reads, `read` [extra tools](#extra-tools), a spawn of the [explorer](turn.md#the-explorer) | ✅ | ❌ | ❌ | its [reads](#the-shells-reads) ✅, the rest ❌ |
+| `dontAsk` | local reads, `read` [extra tools](#extra-tools), a spawn of the [explorer](turn.md#the-explorer) | ✅ | ❌ | ❌ | ❌ |
 | `default` | every tool | ✅ | plain `http_api` GET ✅, its other methods ask you, web ✅ | asks you | its reads ✅, the rest asks you |
 | `acceptEdits` | every tool | ✅ | plain `http_api` GET ✅, its other methods ask you, web ✅ | ✅ | its reads ✅, the rest asks you |
 | `bypassPermissions` | every tool | ✅ | ✅ | ✅ | ✅ |
 
 `plan` and `dontAsk` promise that the turn changes nothing observable: no write, and no outbound request, since a
 request can carry the repository's content elsewhere. Their catalogue holds the local read tools, and the gate
-refuses anything else without asking. `plan` also offers the shell: a shell call runs there only when the shell
+refuses anything else without asking, save a spawn of the main loop's explorer: the crew declares it read-only, so
+the spawn is a read and runs without a question ([`spawn_agent`](#what-each-tool-declares)). `plan` also offers the shell: a shell call runs there only when the shell
 declares it a read, and the model is told which commands those are. `dontAsk` offers no shell, since its gate
 honours the session's allow rules and an allow rule on `shell_command` would run a writing command there. The chat
 writes and Orkeon Code's own tools that execute (`run_tests`, `run_build`) stay out of both modes.
@@ -236,7 +237,8 @@ of the catalogue.
   says what the plan should change. A turn that failed or gave no answer asks nothing. A console without panels does
   not ask either, and prints a line saying how to leave plan mode. A line typed while the plan is carried out
   waits for that turn, as while any turn runs: it is sent once the plan turn and the turn that carries it out have
-  both ended. The plan is the turn's
+  both ended. A line typed while the plan turn runs, or while its question waits, is launched after the approval,
+  in the mode the approval wrote: a follow-up typed in `plan` can then edit files. The plan is the turn's
   answer, kept in the conversation, not a file.
 - **Fallback**: with neither, the mode is `default`, or the one set by `/config set permissions.fallback <mode>`
   (`--session` keeps it for the session only). Every turn that uses the fallback says which mode applied and where
