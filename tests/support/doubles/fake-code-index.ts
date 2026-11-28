@@ -2,16 +2,17 @@
 // index holds), `indexed` (what index() reports), `maps` per level (an unset level
 // is empty), `graph`, `packages` per fqn (an unknown fqn summarises as empty),
 // `hits` per exact query (an unknown query finds nothing), `sources` per fqn (an
-// unknown fqn throws, as the index does) and `impacts` per fqn (an unknown fqn has
-// no caller).
-// A `failure` makes every call throw it, `searchErrors[<query>]` that search alone
-// and `graphFailure` dependencyGraph alone. Every call lands in `calls` as
-// "<method> <arguments>".
+// unknown fqn throws, as the index does), `impacts` per fqn (an unknown fqn has
+// no caller) and `externals` per root (an unknown root imports nothing from
+// outside the index).
+// A `failure` makes every call throw it, `searchErrors[<query>]` that search alone,
+// `graphFailure` dependencyGraph alone and `externalErrors[<root>]` the external
+// imports of that root alone. Every call lands in `calls` as "<method> <arguments>".
 import type {
   CodeIndex, CodeMap, CodeSearchHit, MapLevel, SymbolLocation,
 } from "../../../src/shared/application/ports.ts";
 import type {
-  GraphSummary, ImpactSummary, IndexSummary, PackageSummary,
+  ExternalImports, GraphSummary, ImpactSummary, IndexSummary, PackageSummary,
 } from "../../../src/shared/domain/code-intel-contract.ts";
 
 export class FakeCodeIndex implements CodeIndex {
@@ -26,6 +27,8 @@ export class FakeCodeIndex implements CodeIndex {
   failure: Error | null = null;
   searchErrors: Record<string, Error> = {};
   graphFailure: Error | null = null;
+  externals: Record<string, ExternalImports> = {};
+  externalErrors: Record<string, Error> = {};
   calls: string[] = [];
 
   record(call: string): void {
@@ -53,6 +56,13 @@ export class FakeCodeIndex implements CodeIndex {
     this.record(`dependencyGraph ${scope} ${maxNodes}`);
     if (this.graphFailure) throw this.graphFailure;
     return this.graph;
+  }
+
+  async externalImports(root: string, maxNodes: number): Promise<ExternalImports> {
+    this.record(`externalImports ${root} ${maxNodes}`);
+    const error = this.externalErrors[root];
+    if (error) throw error;
+    return this.externals[root] ?? { edges: [], truncated: false };
   }
 
   async packageSummary(fqn: string): Promise<PackageSummary> {

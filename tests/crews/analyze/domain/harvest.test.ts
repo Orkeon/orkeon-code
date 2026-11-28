@@ -7,7 +7,7 @@ import { strictEqual, deepStrictEqual, ok } from "node:assert";
 import {
   MAX_ENTRY_PACKAGES, MAX_EXPORTS_PER_PACKAGE, MAX_LISTED_PACKAGES, displayFqn, edgeEndpointToPath, entryPackages,
   isTestPackage, packageCycles, rankExports, rankPackages, renderHarvest, selectPackages, startsProcess,
-  buildSynthesisUser, MAX_SYNTHESIS_CONCEPTS,
+  buildSynthesisUser, MAX_SYNTHESIS_CONCEPTS, MAX_SHARED_EXTERNALS,
 } from "../../../../src/crews/analyze/domain/harvest.ts";
 import { SYNTHESIS_SYSTEM } from "../../../../src/crews/analyze/domain/prompts.ts";
 import {
@@ -15,7 +15,7 @@ import {
   L1_ENTRIES, L1_RANKED, MODULE_GRAPH, NAMED_CYCLES_GRAPH, PACKAGE, SAMPLED_GRAPH, TEST_PACKAGE_CASES, mapPackages, packageExporting,
   rankedWithSmallHost, readPackage,
   HOSTS, HOSTS_ENTRIES, PROCESS_CASES, harvestAcrossRepositories, rankedAcrossRepositories,
-  rankedAcrossThreeRepositories,
+  rankedAcrossThreeRepositories, harvestWithExternals, readImports, sharedNamespaces,
 } from "./harvest.fixtures.ts";
 import { assertBefore, assertMentions, assertOmits } from "../../../support/assertions/text.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
@@ -539,6 +539,118 @@ describe("renderHarvest over several repositories", () => {
 
     // Assert
     assertMentions(harvest, ["one with a main or program module stays an entry package when only packages that have one too depend on it"]);
+  });
+});
+
+describe("renderHarvest of the external dependencies shared between repositories", () => {
+  it("lists an external dependency two repositories import, with the modules of each, after what crosses", () => {
+    // Arrange
+    const input = harvestWithExternals([
+      readImports("api", ["ext::dotnet::Newtonsoft.Json"]), readImports("platform", ["ext::dotnet::Newtonsoft.Json"]),
+    ]);
+
+    // Act
+    const harvest = renderHarvest(input);
+
+    // Assert
+    assertMentions(harvest, [
+      "## External dependencies shared between repositories\n",
+      "Read from every module of `api`, `platform`.\n" +
+      "- `Newtonsoft.Json` (dotnet) — `api` (1 module(s)), `platform` (1 module(s))",
+    ]);
+    assertBefore(harvest, "## Dependencies between repositories", "## External dependencies shared between repositories");
+  });
+
+  it("leaves out an external dependency one repository alone imports", () => {
+    // Arrange
+    const input = harvestWithExternals([
+      readImports("api", ["ext::dotnet::Newtonsoft.Json", "ext::dotnet::Dapper"]),
+      readImports("platform", ["ext::dotnet::Newtonsoft.Json"]),
+    ]);
+
+    // Act
+    const harvest = renderHarvest(input);
+
+    // Assert
+    assertOmits(harvest, ["Dapper"]);
+  });
+
+  it(`lists ${MAX_SHARED_EXTERNALS} at most, and says how many it left out`, () => {
+    // Arrange
+    const ids = sharedNamespaces(MAX_SHARED_EXTERNALS + 2);
+    const input = harvestWithExternals([readImports("api", ids), readImports("platform", ids)]);
+
+    // Act
+    const harvest = renderHarvest(input);
+
+    // Assert
+    assertMentions(harvest, [
+      `- \`Shared.N${MAX_SHARED_EXTERNALS - 1}\` (dotnet)`,
+      `… 2 more external dependency(ies) omitted (cap ${MAX_SHARED_EXTERNALS}).`,
+    ]);
+    assertOmits(harvest, [`Shared.N${MAX_SHARED_EXTERNALS}`]);
+  });
+
+  it("says a repository whose modules the index cut was read in part", () => {
+    // Arrange
+    const input = harvestWithExternals([
+      readImports("api", ["ext::npm::react"], true), readImports("platform", ["ext::npm::react"]),
+    ]);
+
+    // Act
+    const harvest = renderHarvest(input);
+
+    // Assert
+    assertMentions(harvest, [
+      "Read from every module of `platform`. Read from the first 200 modules of `api` only, in the index's order: " +
+      "the imports of their other modules are not here.",
+    ]);
+  });
+
+  it("says a repository the index did not answer for was not read", () => {
+    // Arrange
+    const input = harvestWithExternals([readImports("api", ["ext::npm::react"]), { repository: "platform", imports: null }]);
+
+    // Act
+    const harvest = renderHarvest(input);
+
+    // Assert
+    assertMentions(harvest, ["Not read for `platform`: the index did not answer."]);
+  });
+
+  it("names the platform's own apart, after the others", () => {
+    // Arrange
+    const ids = ["ext::dotnet::System.Linq", "ext::dotnet::Newtonsoft.Json"];
+    const input = harvestWithExternals([readImports("api", ids), readImports("platform", ids)]);
+
+    // Act
+    const harvest = renderHarvest(input);
+
+    // Assert
+    assertMentions(harvest, ["`System.Linq` (dotnet) in 2 repositories"]);
+    assertBefore(harvest, "- `Newtonsoft.Json` (dotnet)", "Of the platform, apart (dotnet `System` and `Microsoft`");
+  });
+
+  it("says so when the repositories share no external dependency", () => {
+    // Arrange
+    const input = harvestWithExternals([readImports("api", ["ext::npm::react"]), readImports("platform", [])]);
+
+    // Act
+    const harvest = renderHarvest(input);
+
+    // Assert
+    assertMentions(harvest, ["None: no external dependency is imported by two repositories or more."]);
+  });
+
+  it("says nothing of external dependencies in an ordinary checkout", () => {
+    // Arrange
+    const input = { ...harvestWithExternals([]), repositories: new Map<string, string>() };
+
+    // Act
+    const harvest = renderHarvest(input);
+
+    // Assert
+    assertOmits(harvest, ["## External dependencies"]);
   });
 });
 

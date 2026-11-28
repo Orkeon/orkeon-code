@@ -82,7 +82,8 @@ export const CODE_INTEL_PARAMS = {
   // parameters code-intel-routing.ts names in the prompts (filter_kinds, edge_kinds, expand).
   // `scope` is a NodeLevel ("L1_Package" | "L2_Module" | "L3_Symbol"), the same
   // vocabulary codebase_map's `level` takes; `direction` reuses FLOW_DIRECTIONS.
-  dependency_graph: ["scope", "max_nodes", "include_mermaid"],
+  // /analyze reads the imports leaving the index, repository by repository: root_fqn, include_external, max_cycles.
+  dependency_graph: ["scope", "max_nodes", "include_mermaid", "root_fqn", "include_external", "max_cycles"],
   impact_analysis: ["target", "direction", "max_depth"],
   package_summary: ["fqn"],
   sub_graph: ["seeds", "depth", "direction", "edge_kinds"],
@@ -286,6 +287,27 @@ export function readGraph(raw: any): GraphSummary {
     cycles,
     cyclesTruncated: raw?.cycles_truncated === true,
   };
+}
+
+/** The start of the id of a node outside the index: an import the runtime could not resolve to a file of the
+ *  index, "ext::<ecosystem>::<name>" ("ext::dotnet::Newtonsoft.Json", "ext::npm::react"). */
+export const EXTERNAL_NODE_PREFIX = "ext::";
+
+/** The imports that leave the index from the modules of one page of `dependency_graph` asked with
+ *  `include_external`: each edge from a module (its node id) to an external node, and whether the scope holds
+ *  more modules than the page read. */
+export interface ExternalImports {
+  edges: Array<{ from: string; to: string }>;
+  truncated: boolean;
+}
+
+/** `dependency_graph` with `include_external` → the edges whose end is an external node, and `truncated`. The
+ *  other edges it keeps (to a module of the index outside the page) are dropped. */
+export function readExternalImports(raw: any): ExternalImports {
+  const edges = arr(raw, "edges")
+    .map((e) => ({ from: String(e?.from ?? ""), to: String(e?.to ?? "") }))
+    .filter((e) => e.from.length > 0 && e.to.startsWith(EXTERNAL_NODE_PREFIX));
+  return { edges, truncated: raw?.truncated === true };
 }
 
 export interface ImpactSummary {

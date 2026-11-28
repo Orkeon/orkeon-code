@@ -10,11 +10,11 @@ import {
   indexCacheNote, readIndexSummary, readMapEntries, readMapSymbolCount, readSearchHits,
   readSymbolSource, readFlowPathCount, firstSymbolFqn, readMatchOrigin, readRefreshedFiles,
   readGraph, readImpact, readPackageSummary, readSymbolDetail,
-  readSearchHitsWithOrigin, readSymbolLocation,
+  readSearchHitsWithOrigin, readSymbolLocation, readExternalImports,
 } from "../../../src/shared/domain/code-intel-contract.ts";
 import { READ_TOOLS } from "../../../src/shared/domain/agent-policy/permission.ts";
 import {
-  ADD_LOCATION, CYCLIC_GRAPH_CYCLES, CYCLIC_GRAPH_RAW, DEP_GRAPH_RAW, EMPTY_MAPS, FIRST_LINES, FLOW_PATH_COUNTS, HITS_WITH_HOLES, IMPACT_RAW,
+  ADD_LOCATION, CYCLIC_GRAPH_CYCLES, CYCLIC_GRAPH_RAW, DEP_GRAPH_RAW, EXTERNAL_GRAPH_RAW, EXTERNAL_IMPORTS, EMPTY_MAPS, FIRST_LINES, FLOW_PATH_COUNTS, HITS_WITH_HOLES, IMPACT_RAW,
   INDEX_CACHE_CASES, INDEX_CACHE_NOTES, INDEX_FILE_COUNTS, INDEX_RAW, LOCATION_FQNS, MAP_RAW, MAP_SYMBOL_COUNTS, MATCH_ORIGIN_CASES, NOT_SEARCH_PAYLOADS, PKG_SUMMARY_LISTS,
   PKG_SUMMARY_RAW, REFRESHED_FILES_CASES, SEARCH_RAW, SOURCE_RAW, SUB_GRAPH_RAW, SYMBOL_DETAIL_RAW,
 } from "./code-intel-contract.fixtures.ts";
@@ -452,6 +452,30 @@ describe("readGraph — dependency_graph and sub_graph", () => {
 
     // Assert
     deepStrictEqual(g, { nodes: [], edges: [], nodeCount: 0, edgeCount: 0, cycleCount: 0, cycles: [], cyclesTruncated: false });
+  });
+});
+
+describe("readExternalImports — dependency_graph with include_external", () => {
+  it("keeps the edges to an external node alone, and says the page was cut", () => {
+    // Arrange
+    const raw = EXTERNAL_GRAPH_RAW;
+
+    // Act
+    const imports = readExternalImports(raw);
+
+    // Assert
+    deepStrictEqual(imports, EXTERNAL_IMPORTS);
+  });
+
+  it("survives an empty or malformed payload", () => {
+    // Arrange
+    const raw = undefined;
+
+    // Act
+    const imports = readExternalImports(raw);
+
+    // Assert
+    deepStrictEqual(imports, { edges: [], truncated: false });
   });
 });
 

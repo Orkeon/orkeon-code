@@ -22,6 +22,18 @@ export const GRAPH = {
   nodeCount: 2, edgeCount: 1, cycleCount: 0, cycles: [], cyclesTruncated: false,
 };
 
+/** A dependency_graph reply with include_external: an edge inside the index and one to an external node. */
+export const EXTERNAL_GRAPH_REPLY = {
+  nodes: [{ fqn: `${WORKSPACE}/api/a.ts`, name: "a.ts", kind: "module" }],
+  edges: [
+    { from: `${WORKSPACE}/api/a.ts#module@0`, to: `${WORKSPACE}/api/b.ts#module@0`, kind: "imports" },
+    { from: `${WORKSPACE}/api/a.ts#module@0`, to: "ext::npm::react", kind: "imports" },
+  ],
+  truncated: false,
+};
+
+export const EXTERNAL_IMPORTS = { edges: [{ from: `${WORKSPACE}/api/a.ts#module@0`, to: "ext::npm::react" }], truncated: false };
+
 export const PACKAGE_REPLY = { fqn: "pkg.a", name: "a", file_count: 2, symbol_count: 5, dependencies: ["pkg.b"] };
 export const PACKAGE = { fqn: "pkg.a", name: "a", files: 2, symbols: 5, dependencies: ["pkg.b"], exports: [], entryPoints: [] };
 

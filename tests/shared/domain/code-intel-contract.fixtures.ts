@@ -52,6 +52,26 @@ export const DEP_GRAPH_RAW = {
   truncated: false,
 };
 
+/** dependency_graph with include_external under a folder, at the pin: an edge to a module of the index outside
+ *  the page, one to an external node, and more modules than the page under the folder. */
+export const EXTERNAL_GRAPH_RAW = {
+  nodes: [{ fqn: `${WORKSPACE}/api/src/A.cs`, name: "A.cs", kind: "module", level: "l2_Module", is_seed: false }],
+  edges: [
+    { from: `${WORKSPACE}/api/src/A.cs#module@0`, to: `${WORKSPACE}/api/src/B.cs#module@0`, kind: "imports" },
+    { from: `${WORKSPACE}/api/src/A.cs#module@0`, to: "ext::dotnet::Newtonsoft.Json", kind: "imports" },
+  ],
+  metrics: { node_count: 1, edge_count: 2, cycle_count: 0, avg_fan_in: 1, avg_fan_out: 2 },
+  cycles: [],
+  cycles_truncated: false,
+  truncated: true,
+};
+
+/** What readExternalImports reads from EXTERNAL_GRAPH_RAW. */
+export const EXTERNAL_IMPORTS = {
+  edges: [{ from: `${WORKSPACE}/api/src/A.cs#module@0`, to: "ext::dotnet::Newtonsoft.Json" }],
+  truncated: true,
+};
+
 /** dependency_graph since Orkeon #273: the cycles named, the largest first, one cut by max_cycle_members. */
 export const CYCLIC_GRAPH_RAW = {
   nodes: [],

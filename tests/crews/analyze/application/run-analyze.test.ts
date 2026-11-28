@@ -9,10 +9,11 @@ import { buildSynthesisUser } from "../../../../src/crews/analyze/domain/harvest
 import { SYNTHESIS_SYSTEM } from "../../../../src/crews/analyze/domain/prompts.ts";
 import {
   CACHE_LINES, NOTHING_INDEXED, PARALLEL_ABSENT, PARALLEL_ASKED, PARALLEL_REFUSED, RANKED_SUMMARIES, RAW_RUN_CALLS,
-  REBUILD_ASKED, REBUILD_NOT_ASKED, UNRANKED_L1, analyzeSetup, harvestOf, withSmallHost, withTwoRepositories,
+  REBUILD_ASKED, REBUILD_NOT_ASKED, TWO_REPOSITORIES_EXTERNAL_CALLS, UNRANKED_L1, analyzeSetup, externalCalls, harvestOf,
+  withSharedReact, withSmallHost, withTwoRepositories,
 } from "./run-analyze.fixtures.ts";
 import { assertDefaultIndexing } from "./run-analyze.assertions.ts";
-import { assertMentions } from "../../../support/assertions/text.ts";
+import { assertMentions, assertOmits } from "../../../support/assertions/text.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
 
 describe("runAnalyze", () => {
@@ -71,6 +72,57 @@ describe("runAnalyze", () => {
       "- `big` — 2 package(s) read, 2 summarized\n- `small` — 2 package(s) read, 2 summarized",
       "- `small` → `big`: `Small.Api` → `Big.P0`",
     ]);
+  });
+
+  it("reads the imports leaving the index of each repository, one call each, over several repositories", async () => {
+    // Arrange
+    const { index, files, deps } = analyzeSetup();
+    withTwoRepositories(index, files, 2);
+
+    // Act
+    await runAnalyze({ raw: true }, deps);
+
+    // Assert
+    deepStrictEqual(externalCalls(index.calls), TWO_REPOSITORIES_EXTERNAL_CALLS);
+  });
+
+  it("reads no import leaving the index when the checkout is a repository itself", async () => {
+    // Arrange
+    const { index, files, deps } = analyzeSetup(3);
+    files.listings.set(WORKSPACE, [".git", "src"]);
+
+    // Act
+    const out = await runAnalyze({ raw: true }, deps);
+
+    // Assert
+    deepStrictEqual(externalCalls(index.calls), []);
+    assertOmits(out, ["## External dependencies"]);
+  });
+
+  it("lists an external dependency both repositories import", async () => {
+    // Arrange
+    const { index, files, deps } = analyzeSetup();
+    withTwoRepositories(index, files, 2);
+    withSharedReact(index);
+
+    // Act
+    const out = await runAnalyze({ raw: true }, deps);
+
+    // Assert
+    assertMentions(out, ["- `react` (npm) — `big` (1 module(s)), `small` (1 module(s))"]);
+  });
+
+  it("says a repository the index did not answer for, and reads the others", async () => {
+    // Arrange
+    const { index, files, deps } = analyzeSetup();
+    withTwoRepositories(index, files, 2);
+    index.externalErrors[`${WORKSPACE}/small`] = new Error("dependency_graph failed");
+
+    // Act
+    const out = await runAnalyze({ raw: true }, deps);
+
+    // Assert
+    assertMentions(out, ["Read from every module of `big`. Not read for `small`: the index did not answer."]);
   });
 
   it("summarizes the packages of a small repository beside those of a large one", async () => {

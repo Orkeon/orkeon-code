@@ -2,6 +2,7 @@
 // package_summary and codebase_map return them at the pin (2026-10-30).
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
 import type { GraphSummary, MapEntry, PackageSummary } from "../../../../src/shared/domain/code-intel-contract.ts";
+import type { RepositoryImports } from "../../../../src/crews/analyze/domain/repositories.ts";
 
 export const MODULE_GRAPH: GraphSummary = {
   nodes: [
@@ -196,6 +197,21 @@ export function harvestAcrossRepositories() {
     ]),
   };
 }
+
+/** The imports leaving the index read in `repository`: one module of it importing each external id given. */
+export function readImports(repository: string, ids: string[], truncated = false): RepositoryImports {
+  const from = `${WORKSPACE}/${repository}/src/A.cs#module@0`;
+  return { repository, imports: { edges: ids.map((to) => ({ from, to })), truncated } };
+}
+
+/** harvestAcrossRepositories with the imports read in its repositories, 200 modules at most each. */
+export function harvestWithExternals(reads: RepositoryImports[]) {
+  return { ...harvestAcrossRepositories(), externals: { reads, cap: 200 } };
+}
+
+/** `count` dotnet namespaces of no platform, numbered so that their order is their number. */
+export const sharedNamespaces = (count: number): string[] =>
+  Array.from({ length: count }, (_, i) => `ext::dotnet::Shared.N${String(i).padStart(2, "0")}`);
 
 /** The fqns of the entry packages of HOSTED. */
 export const HOSTED_ENTRIES = [`${WORKSPACE}::Cli`, `${WORKSPACE}::Tool`];

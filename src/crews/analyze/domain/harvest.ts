@@ -19,9 +19,12 @@ import {
   NO_REPOSITORY_DEPENDENCY, OTHER_PACKAGES_HEADING, outsideRepositories, packageCyclesHeading, packageDependenciesSection,
   packageHeading, packagesHeading, pathsRelativeTo, publicExports, readFromAll, readFromLargest, repositoriesSection,
   repositoryDependenciesSection, repositoryDependency, repositoryLine, repositoryNotRead, repositoryUnknown,
-  synthesisAsk,
+  synthesisAsk, externalsNotRead, externalsReadSample, externalsReadWhole, inEcosystem, moreExternalsOmitted,
+  NO_SHARED_EXTERNAL, platformExternal, repositoryModules, sharedExternal, sharedExternalsSection, sharedPlatform,
 } from "./prompts.ts";
-import { namesNoFile, repositoryDependencies } from "./repositories.ts";
+import {
+  namesNoFile, repositoryDependencies, sharedExternals, type RepositoryImports, type SharedExternal,
+} from "./repositories.ts";
 
 /** Public exports listed per summarized package — 20 names say what a package offers, 50 drown the rest. */
 export const MAX_EXPORTS_PER_PACKAGE = 20;
@@ -31,6 +34,10 @@ export const MAX_LISTED_PACKAGES = 100;
 export const MAX_ENTRY_PACKAGES = 5;
 /** Packages in no single repository that the repositories section names. */
 export const MAX_OUTSIDE_PACKAGES = 20;
+/** External dependencies shared between repositories that the harvest lists, the most shared first. */
+export const MAX_SHARED_EXTERNALS = 30;
+/** Shared external dependencies of the platform itself named on their line apart. */
+export const MAX_PLATFORM_EXTERNALS = 20;
 
 export interface HarvestInput {
   /** The packages summarized (readPackageSummary), in rankPackages order. */
@@ -51,6 +58,9 @@ export interface HarvestInput {
   /** The top folders that are repositories (findRepositories), whether a package of theirs was read or not:
    *  absent or empty in an ordinary checkout. */
   repositoryFolders?: readonly string[];
+  /** The imports leaving the index read in each repository, and the modules each read was asked for at most:
+   *  absent in an ordinary checkout. */
+  externals?: { reads: readonly RepositoryImports[]; cap: number };
 }
 
 /** Edge endpoints are node IDs ("/path#module@0"), not FQNs — display the path half. */
@@ -279,7 +289,46 @@ function renderRepositories(h: HarvestInput, total: number): string[] {
     repositoriesSection(names.length) + lines.join("\n"),
     repositoryDependenciesSection(readScope(h, total)) +
     (crossing.length > 0 ? crossing.join("\n") : NO_REPOSITORY_DEPENDENCY),
+    ...(h.externals === undefined ? [] : [renderSharedExternals(h.externals)]),
   ];
+}
+
+const ticked = (names: string[]): string => names.map((n) => `\`${n}\``).join(", ");
+
+/** What the reads of the imports covered: the repositories read whole, those of which a sample was, those the
+ *  index did not answer for. */
+function externalsScope(reads: readonly RepositoryImports[], cap: number): string {
+  const whole = reads.filter((r) => r.imports !== null && !r.imports.truncated).map((r) => r.repository);
+  const sampled = reads.filter((r) => r.imports?.truncated === true).map((r) => r.repository);
+  const failed = reads.filter((r) => r.imports === null).map((r) => r.repository);
+  return [
+    whole.length > 0 ? externalsReadWhole(ticked(whole)) : "",
+    sampled.length > 0 ? externalsReadSample(ticked(sampled), cap) : "",
+    failed.length > 0 ? externalsNotRead(ticked(failed)) : "",
+  ].filter((s) => s !== "").join(" ");
+}
+
+function externalLabel(e: SharedExternal): string {
+  return `\`${e.name}\`` + (e.ecosystem === "" ? "" : inEcosystem(e.ecosystem));
+}
+
+/** The external dependencies two repositories or more import, the platform's own apart on one line after the
+ *  others, each list capped and its cut said. */
+function renderSharedExternals(x: { reads: readonly RepositoryImports[]; cap: number }): string {
+  const shared = sharedExternals(x.reads);
+  const own = shared.filter((e) => !e.platform);
+  const platform = shared.filter((e) => e.platform);
+  const listed = own.slice(0, MAX_SHARED_EXTERNALS);
+  const lines = listed.map((e) =>
+    sharedExternal(externalLabel(e), e.users.map((u) => repositoryModules(`\`${u.repository}\``, u.modules)).join(", ")));
+  const body = (lines.length > 0 ? lines.join("\n") : NO_SHARED_EXTERNAL) +
+    (own.length > listed.length ? moreExternalsOmitted(own.length - listed.length, MAX_SHARED_EXTERNALS) : "");
+  const named = platform.slice(0, MAX_PLATFORM_EXTERNALS);
+  const platformLine = named.length === 0 ? "" : "\n" + sharedPlatform(
+    named.map((e) => platformExternal(externalLabel(e), e.users.length)).join(", "),
+    platform.length > named.length ? andMoreAfterComma(platform.length - named.length) : "",
+  );
+  return sharedExternalsSection(externalsScope(x.reads, x.cap)) + body + platformLine;
 }
 
 /** What the packages read say of the packages: the entry packages, the dependencies, their cycles. */
