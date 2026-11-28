@@ -33,9 +33,12 @@ The last release is still `1.4.0`, eleven commits behind the pin.
 - **`/analyze` asks for the declared packages in the calls it already makes.** Over a folder of several
   repositories, `include_declared` rides on the `package_summary` call of each package, so the section costs no
   call, and an ordinary checkout does not ask. The harvest lists the package ids two repositories or more declare,
-  with the versions each writes, as written, those whose versions differ first and marked. An id that names an
-  indexed package is left out and counted, since the dependencies between repositories cover it. The section on
-  shared imports stays: an import and a package id do not match one to one.
+  with the versions read for each, as written, those whose versions differ first and marked, a version not read
+  marked apart rather than taken for a difference. An id that names an indexed package is listed when its versions
+  differ, and otherwise left out and counted: its use is read from the code, not from a manifest (a C# file that
+  names its types is a dependency between repositories, an npm import by its name stays external). When no manifest
+  was read, the section says nothing was compared rather than "none". The section on shared imports stays: an import
+  and a package id do not match one to one.
 - **`/assistant` queues a line typed while a turn runs.** `maxConcurrent: 1`, `whenBusy: "queue"`, `maxQueued: 3`:
   the line waits, the carry-out of an approved plan included, and becomes the next turn; three waiting lines are
   enough for follow-ups and stop a runaway paste. The exclusive launch stays as a second guard, because a cancel

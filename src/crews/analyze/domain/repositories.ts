@@ -169,30 +169,67 @@ export function sharedExternals(reads: readonly RepositoryImports[]): SharedExte
  *  each entry, a csproj none. */
 export type DeclaredEcosystem = "NuGet" | "npm";
 
-/** A package id two repositories or more declare in their manifests, with the versions each writes. */
+/** A package id two repositories or more declare in their manifests, with the versions read for each. */
 export interface SharedDeclared {
   /** The id as written where it is first read: NuGet ids are compared ignoring case, npm names as written. */
   name: string;
   ecosystem: DeclaredEcosystem;
-  /** The repositories that declare it, in the order of the repository folders, each with the distinct versions its
-   *  packages write, in the order read: none when none of them writes one. */
-  users: Array<{ repository: string; versions: string[] }>;
-  /** Two distinct versions written or more, between the repositories or inside one. */
+  /** It names a package of the index (a `fqn`): listed only when its versions differ. */
+  indexed: boolean;
+  /** The repositories that declare it, in the order of the repository folders, each with the distinct versions read
+   *  for its packages, in the order read, and whether one of its packages declares it with no version read. */
+  users: Array<{ repository: string; versions: string[]; missing: boolean }>;
+  /** Two distinct versions read or more, between the repositories or inside one. */
   differs: boolean;
+  /** A package declares it with no version read: no difference, since nothing is known of that version. */
+  missing: boolean;
+}
+
+/** A note of the manifests' reads, its path cut out so that the packages giving it for one reason count together. */
+export interface DeclaredNote {
+  /** The note with its path replaced by `…`, or the note itself when it names none. */
+  reason: string;
+  /** The path of the first note of that reason, when it names one. */
+  path?: string;
+  packages: number;
 }
 
 /** What the manifests of the packages read declare, over several repositories. */
 export interface DeclaredReading {
   /** The ids two repositories or more declare, those whose versions differ first, then the most shared, then by
-   *  ecosystem and name. */
+   *  ecosystem and name; an id naming a package of the index only when its versions differ. */
   shared: SharedDeclared[];
-  /** The ids two repositories or more declare that name a package of the index (a `fqn`), left out of `shared`. */
+  /** The ids two repositories or more declare that name a package of the index, at versions that do not differ,
+   *  left out of `shared`. */
   indexed: number;
-  /** Each distinct note the manifests' reads gave, with how many packages gave it, in the order read. */
-  notes: Array<{ note: string; packages: number }>;
+  /** The packages of the repositories whose manifest was asked for. */
+  asked: number;
+  /** Those of them whose manifest was read. */
+  read: number;
+  /** The repositories none of whose manifests was read, in the order of the repository folders. */
+  unread: string[];
+  /** Each reason the manifests' reads gave, with how many packages gave it, in the order read. */
+  notes: DeclaredNote[];
   /** Packages read whose manifest declares something but whose repository is unknown: counted for none. */
   unplaced: number;
 }
+
+/** What stands for the path cut out of a note. */
+const PATH_CUT = "…";
+
+/** The runtime's notes that name a path (`manifest <path> was not found`, `<path> could not be read: …`): the path
+ *  runs from its leading `/` to the first `is not`, `was not` or `could not` after it. */
+const NOTE_WITH_PATH = /^(manifest )?(\/.*?)( (?:is|was|could) not .*)$/s;
+
+/** A note's reason, its path replaced by `…`, and the path it names. */
+export function noteReason(note: string): { reason: string; path?: string } {
+  const m = NOTE_WITH_PATH.exec(note);
+  return m === null ? { reason: note } : { reason: `${m[1] ?? ""}${PATH_CUT}${m[3]}`, path: m[2] };
+}
+
+/** A manifest was read: no note, or a note beside what it declares (a `Directory.Packages.props` not read). */
+const manifestRead = (p: PackageSummary): boolean =>
+  p.declared !== undefined && (p.declared.note === undefined || p.declared.dependencies.length > 0);
 
 /** The package ids declared by two repositories or more, from the manifests of the packages read (`declared`,
  *  absent when not asked). A package outside every repository counts for none. */
@@ -200,18 +237,30 @@ export function sharedDeclared(
   scanned: readonly PackageSummary[], repositoryOf: ReadonlyMap<string, string>, folders: readonly string[],
 ): DeclaredReading {
   const found = new Map<string, {
-    name: string; ecosystem: DeclaredEcosystem; indexed: boolean; versions: Map<string, string[]>;
+    name: string; ecosystem: DeclaredEcosystem; indexed: boolean;
+    versions: Map<string, { versions: string[]; missing: boolean }>;
   }>();
-  const notes = new Map<string, number>();
+  const notes = new Map<string, DeclaredNote>();
+  const readIn = new Map<string, boolean>();
   let unplaced = 0;
+  let asked = 0;
+  let read = 0;
   for (const p of scanned) {
     if (p.declared === undefined) continue;
-    if (p.declared.note !== undefined) notes.set(p.declared.note, (notes.get(p.declared.note) ?? 0) + 1);
+    if (p.declared.note !== undefined) {
+      const { reason, path } = noteReason(p.declared.note);
+      const known = notes.get(reason);
+      if (known !== undefined) known.packages++;
+      else notes.set(reason, path === undefined ? { reason, packages: 1 } : { reason, path, packages: 1 });
+    }
     const repository = repositoryOf.get(p.fqn);
     if (repository === undefined) {
       if (p.declared.dependencies.length > 0) unplaced++;
       continue;
     }
+    asked++;
+    if (manifestRead(p)) read++;
+    readIn.set(repository, (readIn.get(repository) ?? false) || manifestRead(p));
     for (const d of p.declared.dependencies) {
       const ecosystem: DeclaredEcosystem = d.group === undefined ? "NuGet" : "npm";
       const key = `${ecosystem}::${ecosystem === "NuGet" ? d.name.toLowerCase() : d.name}`;
@@ -219,27 +268,33 @@ export function sharedDeclared(
       if (entry === undefined) found.set(key, entry = { name: d.name, ecosystem, indexed: false, versions: new Map() });
       if (d.fqn !== undefined) entry.indexed = true;
       let versions = entry.versions.get(repository);
-      if (versions === undefined) entry.versions.set(repository, versions = []);
-      if (d.version !== undefined && !versions.includes(d.version)) versions.push(d.version);
+      if (versions === undefined) entry.versions.set(repository, versions = { versions: [], missing: false });
+      if (d.version === undefined) versions.missing = true;
+      else if (!versions.versions.includes(d.version)) versions.versions.push(d.version);
     }
   }
   const order = new Map(folders.map((f, i) => [f, i]));
+  const rank = (repository: string): number => order.get(repository) ?? 0;
   const text = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-  const several = [...found.values()].filter((e) => e.versions.size > 1);
-  const shared = several.filter((e) => !e.indexed)
-    .map((e): SharedDeclared => ({
-      name: e.name,
-      ecosystem: e.ecosystem,
-      users: [...e.versions].map(([repository, versions]) => ({ repository, versions }))
-        .sort((a, b) => (order.get(a.repository) ?? 0) - (order.get(b.repository) ?? 0)),
-      differs: new Set([...e.versions.values()].flat()).size > 1,
-    }))
+  const several = [...found.values()].filter((e) => e.versions.size > 1).map((e): SharedDeclared => {
+    const users = [...e.versions].map(([repository, v]) => ({ repository, versions: v.versions, missing: v.missing }))
+      .sort((a, b) => rank(a.repository) - rank(b.repository));
+    return {
+      name: e.name, ecosystem: e.ecosystem, indexed: e.indexed, users,
+      differs: new Set(users.flatMap((u) => u.versions)).size > 1,
+      missing: users.some((u) => u.missing),
+    };
+  });
+  const shared = several.filter((e) => !e.indexed || e.differs)
     .sort((a, b) => Number(b.differs) - Number(a.differs) || b.users.length - a.users.length
       || text(a.ecosystem, b.ecosystem) || text(a.name.toLowerCase(), b.name.toLowerCase()));
   return {
     shared,
     indexed: several.length - shared.length,
-    notes: [...notes].map(([note, packages]) => ({ note, packages })),
+    asked,
+    read,
+    unread: [...readIn].filter(([, any]) => !any).map(([repository]) => repository).sort((a, b) => rank(a) - rank(b)),
+    notes: [...notes.values()],
     unplaced,
   };
 }

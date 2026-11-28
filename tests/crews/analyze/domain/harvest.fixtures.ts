@@ -226,11 +226,15 @@ export const csproj = (...packages: Array<[string, string]>): DeclaredManifest =
 export const sharedIds = (count: number): Array<[string, string]> =>
   Array.from({ length: count }, (_, i): [string, string] => [`Shared.P${String(i).padStart(2, "0")}`, "1.0.0"]);
 
-/** harvestWithDeclared({}) and `count` more packages read in the repository `api`, each manifest not found. */
-export function harvestWithMissingManifests(count: number) {
+/** The runtime's note for a manifest of a kind it does not read. */
+export const kindNotRead = (kind: string): string => `manifest kind '${kind}' is not read: only csproj and package.json are`;
+
+/** harvestWithDeclared({}) and `count` more packages read in the repository `api`, each manifest of its own kind,
+ *  none read. */
+export function harvestWithUnreadKinds(count: number) {
   const h = harvestWithDeclared({});
   const missing = Array.from({ length: count }, (_, i) => ({
-    ...readPackage(`M${i}`), declared: { dependencies: [], note: `manifest ${WORKSPACE}/M${i}.csproj was not found` },
+    ...readPackage(`M${i}`), declared: { dependencies: [], note: kindNotRead(`k${i}`) },
   }));
   return {
     ...h, scanned: [...h.scanned, ...missing],
