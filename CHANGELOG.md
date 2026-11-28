@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — a turn in plan mode can spawn the explorer
+
+- The main loop's explorer is declared read-only (`.readOnly()`, Orkeon #500): the runtime holds its acts to `plan`
+  and its calls to reads, and a `spawn_agent` of it is a read. A turn in `plan`, and in `dontAsk` without an allow
+  rule, can now hand a survey to the explorer, and the header names it there; in `default` the spawn no longer asks.
+  A deny rule that matches a spawn of it still refuses it in every mode. The explorer's routed profile is logged but
+  no longer listed by `/route why`, since a read-only agent cannot write the session's state.
+
 ### Changed — the pin moves to Orkeon `ffb543d` (#503)
 
 - The pin is Orkeon `main` after Orkeon #503, eleven commits past `1.4.0`

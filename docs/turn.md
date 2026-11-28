@@ -312,7 +312,9 @@ it made stay in its own context.
 
 - **Its charter**: `plan` mode and the read and search tools of the code (files, their nodes, folders, `glob`,
   `grep`, the code index and its graph queries). No shell, no write, no index build, no web. It has 30 tool-call
-  iterations. It runs under the stricter of `plan` and the turn's mode, on the session's `agents.profile`, else its
+  iterations. The crew declares it read-only (`.readOnly()`, Orkeon #500): the runtime holds each of its acts to
+  `plan` whatever mode they ask, denies a call its tool does not declare a read for, and refuses a call through the
+  global `tools` that is not a read while it runs. It runs under the stricter of `plan` and the turn's mode, on the session's `agents.profile`, else its
   `llm.profile`, else the host's default model: `/model` does not reach it, nor `/effort` save as the ceiling of the level
   `route.effort` picks for it (below). Under an `agents.profile`
   the turn and its explorer run on two profiles: the turn stays on `llm.profile`.
@@ -321,7 +323,8 @@ it made stay in its own context.
   `explorer`, and answers a rung of the ladder, never above the profile the explorer is built on. With `route.effort`
   on it answers the thinking level of that act too, never above the one `/effort` stored. Without a decision the act
   stays on the explorer's own profile and level, save for a session on the host's default model under a rule's floor
-  (`.orkeon/route-rules.json`), which takes the floor's rung as a launch does.
+  (`.orkeon/route-rules.json`), which takes the floor's rung as a launch does. The choice is logged, but `/route why`
+  does not list it: the record is a write of the session's state, which a read-only agent's run cannot make.
 - **How many**: a turn spawns 8 agents at most (`spawnedAgents` of `crews/main-loop/domain/turn-budget.ts`; the
   runtime allows 3 when a budget names none). The ninth `spawn_agent` is refused with a tool error the model reads,
   and the turn carries on with the reports it holds (Orkeon #423: reaching the count used to end the turn at the
@@ -349,11 +352,12 @@ it made stay in its own context.
     words: the answer to the brief first, each fact with the `path:line` it rests on, what it could not establish
     said as such and never guessed, no file content beyond the few lines a fact needs as evidence.
   - It writes in the language of the brief.
-- **Permissions**: `spawn_agent` is asked about in `default`, accepted in `acceptEdits` and `bypassPermissions`, and
-  refused in `plan` and `dontAsk`; an allow rule on it holds in `dontAsk`, never in `plan`
-  ([permissions](permissions.md#what-each-tool-declares)). The header names the explorer only where a spawn of it
-  can get through: not in `plan`, in `dontAsk` only under an allow rule that matches it, and nowhere a deny rule
-  matches it (`explorerReachable`). A rule on the brief (`input`) matches some spawns only and changes nothing there.
+- **Permissions**: a spawn of the explorer is a read, since the crew declares it read-only, so it runs without a
+  question in every mode, `plan` and `dontAsk` included, with no allow rule; a deny rule that matches it refuses it
+  in every mode ([permissions](permissions.md#what-each-tool-declares)). A turn in `plan` can therefore hand its
+  survey to the explorer. The header names the explorer only where a spawn of it can get through: in every mode,
+  save where a deny rule matches it (`explorerReachable`). A rule on the brief (`input`) matches some spawns only and
+  changes nothing there.
 
 ## Routing a crew to a profile
 

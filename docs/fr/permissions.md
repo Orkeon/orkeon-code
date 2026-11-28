@@ -164,7 +164,7 @@ appel.
 | `browser` | `navigate`, `back`, `snapshot`, `read`, `find`, `search`, `tabs`, `new_tab`, `switch_tab` | `screenshot` | `click`, `type`, `press`, `evaluate`, `close_tab`, `close` |
 | `chat_accounts`, `chat_list`, `chat_read`, `chat_search`, `chat_members`, `chat_meetings` | tout appel | | |
 | `chat_send`, `chat_edit`, `chat_delete`, `chat_react` | | | tout appel |
-| `spawn_agent` | | tout appel | |
+| `spawn_agent` | un lancement d'un agent déclaré en lecture seule (l'explorateur) | tout autre appel | |
 | `memory_recall` | tout appel | | |
 | `memory_push` | | tout appel | |
 | un outil MCP | ce que disent ses annotations, une fois son serveur de confiance ([Outils supplémentaires](#outils-supplémentaires)) | | |
@@ -180,12 +180,15 @@ Ce que le tableau ne dit pas, outil par outil :
   quoi qu'un appel déclare. `github` peut ouvrir une pull request ; `rag_eval` ingère son corpus dans une collection
   de l'index de connaissances et écrit ses rapports. Aucun des deux n'a sa place dans un mode qui promet que rien ne
   change.
-- **`spawn_agent`.** Le runtime l'offre à chaque act, quel que soit le catalogue : demandé en `default`, refusé en
-  `plan` et en `dontAsk`. Une règle peut le nommer, et une règle allow sur lui vaut aussi en `dontAsk` (`/permissions`
-  avertit quand vous en ajoutez une). L'enfant qu'il lance tourne sous le plus strict de son propre mode et de celui
-  de son parent. L'explorateur de la boucle principale, le seul type d'agent qu'un tour peut lancer (jusqu'à 8 par
-  tour), nomme `plan` : il ne change donc jamais rien ([tour](turn.md#lexplorateur)). Les autres enfants d'Orkeon Code n'en nomment aucun : ils
-  prennent celui du parent.
+- **`spawn_agent`.** Le runtime l'offre à chaque act, quel que soit le catalogue. Le lancement d'un agent que son
+  crew déclare en lecture seule est une lecture : il passe dans tous les modes, `plan` et `dontAsk` compris, sans
+  question. Le lancement de tout autre agent est une modification : demandé en `default`, refusé en `plan` et en
+  `dontAsk`. Une règle peut le nommer, et une règle allow sur lui vaut aussi en `dontAsk` (`/permissions` avertit
+  quand vous en ajoutez une) ; une règle deny le refuse dans tous les modes. L'enfant qu'il lance tourne sous le plus
+  strict de son propre mode et de celui de son parent. L'explorateur de la boucle principale, le seul type d'agent
+  qu'un tour peut lancer (jusqu'à 8 par tour), est déclaré en lecture seule : un tour l'atteint dans tous les modes,
+  et le runtime tient ses acts à `plan`, il ne change donc jamais rien ([tour](turn.md#lexplorateur)). Les autres
+  enfants d'Orkeon Code ne nomment aucun mode : ils prennent celui du parent.
 
 ### Outils réseau
 

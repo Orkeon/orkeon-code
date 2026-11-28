@@ -80,7 +80,7 @@ const ports = {
   memory: orkeonMemoryStore(), tools: orkeonToolCalls(), config: orkeonConfigStore(),
 };
 
-/** The read-only explorer `spawn_agent` reaches by name (docs/turn.md, "The explorer"), added to the crew by the
+/** The read-only explorer (`.readOnly()`) `spawn_agent` reaches by name (docs/turn.md, "The explorer"), added to the crew by the
  *  coder's turn: the runtime runs an agent the crew holds, never the coder inside itself. Each spawn runs its body on
  *  its own `ctx`, and every route it builds shares `routes`, the crew run's: a misread ladder or a refused level is
  *  said once for all the explorers of the run. */
@@ -90,6 +90,8 @@ const explorer = (routes: RouteRun) => orkeonSpawnedAgent()
   .goal(EXPLORER_CHARTER.goal)
   .tools(charterCatalogue(EXPLORER_CHARTER))
   .maxIterations(EXPLORER_CHARTER.maxIterations)
+  // Read-only (Orkeon #500): its acts held to plan, its calls to reads, and a spawn of it a read, so plan reaches it.
+  .readOnly()
   .body(async (input: unknown, ctx: any) => await runExplorer(input, { llm: agentLlm(ctx), log: ctx.log, route: orkeonSpawnedActRoute(ctx, routes) }));
 
 const coder = orkeonAgent()

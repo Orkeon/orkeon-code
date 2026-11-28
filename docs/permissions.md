@@ -152,7 +152,7 @@ write. Where the access depends on the arguments, the gate reads it per call.
 | `browser` | `navigate`, `back`, `snapshot`, `read`, `find`, `search`, `tabs`, `new_tab`, `switch_tab` | `screenshot` | `click`, `type`, `press`, `evaluate`, `close_tab`, `close` |
 | `chat_accounts`, `chat_list`, `chat_read`, `chat_search`, `chat_members`, `chat_meetings` | every call | | |
 | `chat_send`, `chat_edit`, `chat_delete`, `chat_react` | | | every call |
-| `spawn_agent` | | every call | |
+| `spawn_agent` | a spawn of an agent declared read-only (the explorer) | every other call | |
 | `memory_recall` | every call | | |
 | `memory_push` | | every call | |
 | an MCP tool | what its annotations say, once its server is trusted ([Extra tools](#extra-tools)) | | |
@@ -167,12 +167,14 @@ What the table does not say, tool by tool:
 - **`github` and `rag_eval`.** They are offered with the file edits, in the writing modes only, whatever a call
   declares. `github` can open a pull request, and `rag_eval` ingests its corpus into a collection of the knowledge
   index and writes its reports. Neither belongs to a mode that promises nothing changes.
-- **`spawn_agent`.** The runtime offers it to every act, whatever the catalogue: asked about in `default`, refused in
-  `plan` and `dontAsk`. A rule may name it, and an allow rule on it holds in `dontAsk` too (`/permissions` warns when
-  you add one). The child it spawns runs under the stricter of its own mode and its spawner's. The main loop's
-  explorer, the only kind of agent a turn can spawn (up to 8 per turn), names `plan`, so it never changes anything
-  ([turn](turn.md#the-explorer)). Orkeon Code's other
-  children name none, so they take the spawner's.
+- **`spawn_agent`.** The runtime offers it to every act, whatever the catalogue. A spawn of an agent its crew
+  declares read-only is a read: it runs in every mode, `plan` and `dontAsk` included, without a question. A spawn of
+  any other agent is an edit: asked about in `default`, refused in `plan` and `dontAsk`. A rule may name it, and an
+  allow rule on it holds in `dontAsk` too (`/permissions` warns when you add one); a deny rule refuses it in every
+  mode. The child it spawns runs under the stricter of its own mode and its spawner's. The main loop's explorer, the
+  only kind of agent a turn can spawn (up to 8 per turn), is declared read-only: a turn reaches it in every mode, and
+  the runtime holds its acts to `plan`, so it never changes anything ([turn](turn.md#the-explorer)). Orkeon Code's
+  other children name no mode, so they take the spawner's.
 
 ### Network tools
 

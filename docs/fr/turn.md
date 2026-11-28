@@ -346,7 +346,10 @@ les lectures qu'il a faites restent dans son propre contexte.
 
 - **Sa charte** : le mode `plan` et les outils de lecture et de recherche du code (les fichiers, leurs nœuds, les
   dossiers, `glob`, `grep`, l'index du code et ses requêtes de graphe). Ni shell, ni écriture, ni construction
-  d'index, ni web. Il a 30 itérations d'appels d'outils. Il tourne sous le plus strict de `plan` et du mode du tour,
+  d'index, ni web. Il a 30 itérations d'appels d'outils. Le crew le déclare en lecture seule (`.readOnly()`, Orkeon
+  #500) : le runtime tient chacun de ses acts à `plan` quel que soit le mode qu'ils demandent, refuse un appel pour
+  lequel son outil ne déclare pas une lecture, et refuse, tant qu'il tourne, un appel par le `tools` global qui n'est
+  pas une lecture. Il tourne sous le plus strict de `plan` et du mode du tour,
   sur le `agents.profile` de la session, sinon son `llm.profile`, sinon le modèle par défaut de l'hôte : `/model` ne l'atteint
   pas, ni `/effort` sinon comme plafond du niveau que `route.effort` lui choisit (plus bas). Sous un `agents.profile`, le tour et son explorateur tournent sur deux profils : le tour
   reste sur `llm.profile`.
@@ -356,7 +359,8 @@ les lectures qu'il a faites restent dans son propre contexte.
   `route.effort` sur `on`, il répond aussi le niveau de réflexion de cet act, jamais au-dessus de celui que `/effort` a
   enregistré. Sans décision, l'act reste sur le profil et le niveau de l'explorateur, sauf pour une session sur le
   modèle par défaut de l'hôte sous le plancher d'une règle (`.orkeon/route-rules.json`), qui prend le barreau du
-  plancher comme un lancement.
+  plancher comme un lancement. Le choix est journalisé, mais `/route why` ne le liste pas : l'enregistrement est une
+  écriture de l'état de la session, que le run d'un agent en lecture seule ne peut pas faire.
 - **Combien** : un tour lance 8 agents au plus (`spawnedAgents` de `crews/main-loop/domain/turn-budget.ts` ; le
   runtime en permet 3 quand un budget n'en nomme aucun). Le neuvième `spawn_agent` est refusé par une erreur d'outil que
   le modèle lit, et le tour continue avec les rapports qu'il tient (Orkeon #423 : atteindre le compte mettait fin au
@@ -386,12 +390,12 @@ les lectures qu'il a faites restent dans son propre contexte.
     pas pu établir dit comme tel et jamais deviné, aucun contenu de fichier au-delà des quelques lignes dont un fait a
     besoin comme preuve.
   - Il écrit dans la langue du brief.
-- **Permissions** : `spawn_agent` est demandé en `default`, accepté en `acceptEdits` et `bypassPermissions`, et
-  refusé en `plan` et `dontAsk` ; une règle allow sur lui tient en `dontAsk`, jamais en `plan`
-  ([permissions](permissions.md#ce-que-chaque-outil-déclare)). L'en-tête ne nomme l'explorateur que là où un
-  lancement peut passer : pas en `plan`, en `dontAsk` seulement sous une règle allow qui le couvre, et nulle part où
-  une règle deny le couvre (`explorerReachable`). Une règle sur le brief (`input`) ne couvre que certains lancements et
-  n'y change rien.
+- **Permissions** : un lancement de l'explorateur est une lecture, puisque le crew le déclare en lecture seule : il
+  passe donc sans question dans tous les modes, `plan` et `dontAsk` compris, sans règle allow ; une règle deny qui le
+  couvre le refuse dans tous les modes ([permissions](permissions.md#ce-que-chaque-outil-déclare)). Un tour en `plan`
+  peut donc confier son relevé à l'explorateur. L'en-tête ne nomme l'explorateur que là où un lancement peut passer :
+  dans tous les modes, sauf là où une règle deny le couvre (`explorerReachable`). Une règle sur le brief (`input`) ne
+  couvre que certains lancements et n'y change rien.
 
 ## Router un crew vers un profil
 

@@ -451,7 +451,7 @@ describe("buildStaticHeader", () => {
       const opts = {
         toolNames: toolsetFor(mode, WEB_EXTRA_TOOLS),
         scriptTools: scriptToolsFor(mode, MEMORY_TOOLS),
-        explorer: explorerReachable(mode, LONGEST_HEADER_RULES),
+        explorer: explorerReachable(LONGEST_HEADER_RULES),
         shellReadsOnly: shellReadsOnly(mode),
       };
 
@@ -1087,7 +1087,7 @@ describe("buildStaticHeader, the chat family", () => {
       const opts = {
         toolNames: toolsetFor(mode, WEB_EXTRA_TOOLS, CHAT_FAMILY),
         scriptTools: scriptToolsFor(mode, MEMORY_TOOLS),
-        explorer: explorerReachable(mode, LONGEST_HEADER_RULES),
+        explorer: explorerReachable(LONGEST_HEADER_RULES),
         shellReadsOnly: shellReadsOnly(mode),
       };
 
