@@ -58,9 +58,10 @@ The last release is still `1.4.0`, eleven commits behind the pin.
   launched while the stopped turn's work still runs, and the exclusive launch refuses it. The refusal says the
   stopped turn is still ending, and each line's text stays on its `Launching queued` line. The fix is the runtime's: a
   cancelled instance's slot settled only once its work has ended.
-- The tool and docker modes still run `1.4.0`, which has none of the three, and on which the conversation no longer
-  runs: the builder there has no `readOnly()`, so the main loop fails at every turn, until a runtime release
-  carries #503. `1.4.0` reads `maxConcurrent` and ignores `whenBusy` and `maxQueued`, so a line typed while a turn
-  runs is refused there, not queued. No fallback is written for it (ADR 0013): at the previous pin every
+- The tool and docker modes still run `1.4.0`, which has none of the three, and on which the main loop no longer
+  runs: the builder there has no `readOnly()`, so every launch of it fails (`/assistant`, `/verify`, `/summary`,
+  `/transcribe --then`, `/voice`), until a runtime release carries #503. This is read from the sources of `1.4.0`,
+  not run there. `1.4.0` reads `maxConcurrent` and ignores `whenBusy` and `maxQueued`. No fallback is written for
+  it (ADR 0013): at the previous pin every
   builder method the main loop called existed in `1.4.0`, which ran the conversation without the tools and options
   it lacks; this pin is the first on which it does not run.
