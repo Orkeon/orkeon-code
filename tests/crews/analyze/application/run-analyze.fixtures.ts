@@ -52,7 +52,7 @@ export function withTwoRepositories(index: FakeCodeIndex, files: FakeFiles, bigC
 }
 
 /** The calls for the imports leaving the index of the two repositories of withTwoRepositories, in order. */
-export const TWO_REPOSITORIES_EXTERNAL_CALLS = [`externalImports ${WORKSPACE}/big 200`, `externalImports ${WORKSPACE}/small 200`];
+export const TWO_REPOSITORIES_EXTERNAL_CALLS = [`externalImports ${WORKSPACE}/big 1000`, `externalImports ${WORKSPACE}/small 1000`];
 
 /** The calls among `calls` that read the imports leaving the index. */
 export const externalCalls = (calls: string[]): string[] => calls.filter((c) => c.startsWith("externalImports "));

@@ -39,7 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   many of their modules import it: ``- `Newtonsoft.Json` (dotnet) — `api` (12 module(s)), `billing` (3 module(s))``.
   An external dependency is named as the import names it, a namespace or a module (an npm import of a file inside a
   package names the package), never a package id nor a version. One imported by one repository alone is not listed.
-- The imports are read with one `dependency_graph` call per repository, its first 200 modules at most: a repository
+- The imports are read with one `dependency_graph` call per repository, its first 1000 modules at most: a repository
   with more is said to be read in part, and one the index does not answer for is named. 30 are listed, and the
   line after them says how many were left out.
 - The platform's own (dotnet `System` and `Microsoft` and the namespaces under them, npm `node:` modules, the Go

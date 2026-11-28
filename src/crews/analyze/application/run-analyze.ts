@@ -28,8 +28,10 @@ export const MAX_MAP_ENTRIES = 1000;
 /** Modules of the L2 graph: the whole graph of a large repository exceeds the script's memory budget. */
 export const GRAPH_NODES = 200;
 /** Modules of each repository read for their imports leaving the index, over several repositories: one
- *  dependency_graph call each, under the same budget as the module graph. */
-export const EXTERNAL_GRAPH_NODES = 200;
+ *  dependency_graph call each. Larger than the module graph's sample, whose edges the harvest prints: here only the
+ *  names shared between repositories are kept, and at 200 a repository of a few hundred modules was read in part
+ *  and its shared imports missed (measured on a folder of four repositories: every module read, 43 s in all). */
+export const EXTERNAL_GRAPH_NODES = 1000;
 
 const PROGRESS_TOTAL = 5;
 const phase = (step: number, message: string) =>
