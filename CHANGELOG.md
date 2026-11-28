@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — the pin moves to Orkeon `ffb543d` (#503)
+
+- The pin is Orkeon `main` after Orkeon #503, eleven commits past `1.4.0`
+  ([ADR 0045](docs/adr/0045-orkeon-after-503.md)). It answers three issues opened from this project: a crew
+  declares an agent read-only (#500), `package_summary` returns what a manifest declares (#501), a busy async
+  command can queue a line (#502).
+
 ### Changed — a line typed while a turn runs is refused in the assistant's own words
 
 - A line of `/assistant` typed while a turn runs was refused by the runtime's instance quota: `Rejected: quota of 1
