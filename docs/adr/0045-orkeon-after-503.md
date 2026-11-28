@@ -25,8 +25,26 @@ The last release is still `1.4.0`, eleven commits behind the pin.
 
 ## Decision
 
-Each adoption is a change of its own, recorded with it below.
+- **The explorer is declared read-only, and a turn in `plan` can spawn it.** The runtime holds its acts to `plan`
+  and its calls to reads, and a `spawn_agent` of it declares a read, so it passes in every mode without a question
+  nor an allow rule. `explorerReachable` reads the deny rules alone. The explorer's act still asks `plan`, which
+  states its charter. Its routed choice is logged but not recorded for `/route why`: a read-only run cannot write
+  the session state.
+- **`/analyze` asks for the declared packages in the calls it already makes.** Over a folder of several
+  repositories, `include_declared` rides on the `package_summary` call of each package, so the section costs no
+  call, and an ordinary checkout does not ask. The harvest lists the package ids two repositories or more declare,
+  with the versions each writes, as written, those whose versions differ first and marked. An id that names an
+  indexed package is left out and counted, since the dependencies between repositories cover it. The section on
+  shared imports stays: an import and a package id do not match one to one.
+- **`/assistant` queues a line typed while a turn runs.** `maxConcurrent: 1`, `whenBusy: "queue"`, `maxQueued: 3`:
+  the line waits, the carry-out of an approved plan included, and becomes the next turn; three waiting lines are
+  enough for follow-ups and stop a runaway paste. The exclusive launch stays as a second guard, because a cancel
+  frees the command's slot before the stopped turn's work has ended.
 
 ## Consequences
 
+- In `default`, a spawn of the explorer no longer asks: a deny rule on `spawn_agent` is what refuses it.
+- Several spawns of one message still run one after another: the runtime left that out on purpose.
+- None of the three was run with a model or at a console when the pin moved: the two smokes pass, and the harvest
+  was run without its synthesis.
 - The tool and docker modes still run `1.4.0`, which has none of the three.

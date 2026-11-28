@@ -84,6 +84,31 @@ export const externalsReadSample = (names: string, cap: number): string =>
 export const externalsNotRead = (names: string): string =>
   `Not read for ${names}: the index did not answer.`;
 
+export const sharedDeclaredSection = (scope: string): string =>
+  "## Packages declared by several repositories\n" +
+  "The package ids two repositories or more declare in their manifests (the PackageReference items of a csproj, " +
+  "the dependency groups of a package.json), each with its repositories and the versions they write, as written: " +
+  "nothing is resolved. Those whose versions differ come first, marked ⚠. " + scope + "\n";
+export const declaredUnplaced = (packages: number): string =>
+  ` What ${packages} package(s) whose repository is unknown declare is not counted.`;
+export const sharedDeclaredLine = (name: string, ecosystem: string, differs: string, users: string): string =>
+  `- ${name} (${ecosystem})${differs} — ${users}`;
+export const VERSIONS_DIFFER = " ⚠ versions differ";
+export const repositoryVersions = (repository: string, versions: string): string => `${repository} ${versions}`;
+export const VERSIONS_JOINT = " and ";
+export const NO_VERSION_WRITTEN = "(no version written)";
+export const NO_SHARED_DECLARED = "None: no package id is declared by two repositories or more.";
+export const moreDeclaredOmitted = (omitted: number, cap: number): string =>
+  `\n… ${omitted} more declared package(s) omitted (cap ${cap}).`;
+export const declaredIndexedLeftOut = (count: number): string =>
+  `\nLeft out: ${count} id(s) declared by two repositories or more that name a package of the index, a dependency ` +
+  "between packages of the index: the dependencies between repositories above list it when code imports it.";
+export const declaredNotes = (packages: number, notes: string, more: string): string =>
+  `\nManifests not read, or read in part, for ${packages} package(s): ${notes}${more}.`;
+export const declaredNote = (note: string, packages: number): string => `${note} (${packages} package(s))`;
+export const DECLARED_NOTES_JOINT = "; ";
+export const andMoreNotes = (more: number): string => `; and ${more} more`;
+
 export const NO_MODULE_CYCLE = "Cycles in the whole module graph: none.";
 export const moduleCyclesUnnamed = (count: number): string =>
   `Cycles in the whole module graph: ${count} ⚠ — the index counts them, it does not name their modules.`;

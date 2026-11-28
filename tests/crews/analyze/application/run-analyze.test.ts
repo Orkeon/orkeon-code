@@ -9,8 +9,9 @@ import { buildSynthesisUser } from "../../../../src/crews/analyze/domain/harvest
 import { SYNTHESIS_SYSTEM } from "../../../../src/crews/analyze/domain/prompts.ts";
 import {
   CACHE_LINES, NOTHING_INDEXED, PARALLEL_ABSENT, PARALLEL_ASKED, PARALLEL_REFUSED, RANKED_SUMMARIES, RAW_RUN_CALLS,
-  REBUILD_ASKED, REBUILD_NOT_ASKED, TWO_REPOSITORIES_EXTERNAL_CALLS, UNRANKED_L1, analyzeSetup, externalCalls, harvestOf,
-  withSharedReact, withSmallHost, withTwoRepositories,
+  REBUILD_ASKED, REBUILD_NOT_ASKED, TWO_REPOSITORIES_EXTERNAL_CALLS, TWO_REPOSITORIES_SUMMARY_CALLS, UNRANKED_L1,
+  analyzeSetup, externalCalls, harvestOf, summaryCalls, withSerilogDeclared, withSharedReact, withSmallHost,
+  withTwoRepositories,
 } from "./run-analyze.fixtures.ts";
 import { assertDefaultIndexing } from "./run-analyze.assertions.ts";
 import { assertMentions, assertOmits } from "../../../support/assertions/text.ts";
@@ -110,6 +111,44 @@ describe("runAnalyze", () => {
 
     // Assert
     assertMentions(out, ["- `react` (npm) — `big` (1 module(s)), `small` (1 module(s))"]);
+  });
+
+  it("reads what each manifest declares in the package's own summary call over several repositories", async () => {
+    // Arrange
+    const { index, files, deps } = analyzeSetup();
+    withTwoRepositories(index, files, 2);
+
+    // Act
+    await runAnalyze({ raw: true }, deps);
+
+    // Assert
+    deepStrictEqual(summaryCalls(index.calls), TWO_REPOSITORIES_SUMMARY_CALLS);
+  });
+
+  it("asks no manifest when the checkout is a repository itself", async () => {
+    // Arrange
+    const { index, files, fqns, deps } = analyzeSetup(3);
+    files.listings.set(WORKSPACE, [".git", "src"]);
+
+    // Act
+    const out = await runAnalyze({ raw: true }, deps);
+
+    // Assert
+    deepStrictEqual(summaryCalls(index.calls), fqns.map((fqn) => `packageSummary ${fqn}`));
+    assertOmits(out, ["## Packages declared"]);
+  });
+
+  it("lists a package both repositories declare, marked when their versions differ", async () => {
+    // Arrange
+    const { index, files, deps } = analyzeSetup();
+    withTwoRepositories(index, files, 2);
+    withSerilogDeclared(index);
+
+    // Act
+    const out = await runAnalyze({ raw: true }, deps);
+
+    // Assert
+    assertMentions(out, ["- `Serilog` (NuGet) ⚠ versions differ — `big` `3.1.1`, `small` `4.0.0`"]);
   });
 
   it("says a repository the index did not answer for, and reads the others", async () => {

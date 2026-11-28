@@ -55,7 +55,9 @@ export interface CodeIndex {
   /** The imports that leave the index from the modules at or under `root` (a folder of the checkout), at most
    *  `maxNodes` modules read: one `dependency_graph` call. */
   externalImports(root: string, maxNodes: number): Promise<ExternalImports>;
-  packageSummary(fqn: string): Promise<PackageSummary>;
+  /** One package: its counts, dependencies, entry modules and exports; `declared` also reads, in the same call, what
+   *  its manifest declares (`include_declared`), left out of the summary otherwise. */
+  packageSummary(fqn: string, opts?: { declared?: boolean }): Promise<PackageSummary>;
   /** The hybrid code search: at most `topK` hits, best first. */
   search(query: string, topK: number): Promise<CodeSearchHit[]>;
   /** Where `fqn` lives: its file and lines. Throws when the index has no such symbol. */

@@ -21,9 +21,12 @@ import {
   repositoryDependenciesSection, repositoryDependency, repositoryLine, repositoryNotRead, repositoryUnknown,
   synthesisAsk, externalsNotRead, externalsReadSample, externalsReadWhole, inEcosystem, moreExternalsOmitted,
   NO_SHARED_EXTERNAL, platformExternal, repositoryModules, sharedExternal, sharedExternalsSection, sharedPlatform,
+  andMoreNotes, DECLARED_NOTES_JOINT, declaredIndexedLeftOut, declaredNote, declaredNotes, declaredUnplaced,
+  moreDeclaredOmitted, NO_SHARED_DECLARED, NO_VERSION_WRITTEN, repositoryVersions, sharedDeclaredLine,
+  sharedDeclaredSection, VERSIONS_DIFFER, VERSIONS_JOINT,
 } from "./prompts.ts";
 import {
-  namesNoFile, repositoryDependencies, sharedExternals, type RepositoryImports, type SharedExternal,
+  namesNoFile, repositoryDependencies, sharedDeclared, sharedExternals, type RepositoryImports, type SharedExternal,
 } from "./repositories.ts";
 
 /** Public exports listed per summarized package — 20 names say what a package offers, 50 drown the rest. */
@@ -38,6 +41,10 @@ export const MAX_OUTSIDE_PACKAGES = 20;
 export const MAX_SHARED_EXTERNALS = 30;
 /** Shared external dependencies of the platform itself named on their line apart. */
 export const MAX_PLATFORM_EXTERNALS = 20;
+/** Package ids declared by several repositories that the harvest lists, those whose versions differ first. */
+export const MAX_SHARED_DECLARED = 30;
+/** Distinct notes of the manifests' reads the harvest quotes, each once with how many packages gave it. */
+export const MAX_DECLARED_NOTES = 5;
 
 export interface HarvestInput {
   /** The packages summarized (readPackageSummary), in rankPackages order. */
@@ -290,7 +297,35 @@ function renderRepositories(h: HarvestInput, total: number): string[] {
     repositoryDependenciesSection(readScope(h, total)) +
     (crossing.length > 0 ? crossing.join("\n") : NO_REPOSITORY_DEPENDENCY),
     ...(h.externals === undefined ? [] : [renderSharedExternals(h.externals)]),
+    ...(h.scanned.some((p) => p.declared !== undefined) ? [renderSharedDeclared(h, of, total)] : []),
   ];
+}
+
+/** The versions one repository writes for a declared package. */
+function writtenVersions(versions: string[]): string {
+  return versions.length === 0 ? NO_VERSION_WRITTEN : versions.map((v) => `\`${v}\``).join(VERSIONS_JOINT);
+}
+
+/** The package ids two repositories or more declare, those whose versions differ first and marked, the list capped
+ *  and its cut said; then the ids left out because they name a package of the index, and the manifests' notes,
+ *  each said once with how many packages gave it. */
+function renderSharedDeclared(h: HarvestInput, of: ReadonlyMap<string, string>, total: number): string {
+  const reading = sharedDeclared(h.scanned, of, h.repositoryFolders ?? []);
+  const listed = reading.shared.slice(0, MAX_SHARED_DECLARED);
+  const lines = listed.map((d) => sharedDeclaredLine(`\`${d.name}\``, d.ecosystem, d.differs ? VERSIONS_DIFFER : "",
+    d.users.map((u) => repositoryVersions(`\`${u.repository}\``, writtenVersions(u.versions))).join(", ")));
+  const omitted = reading.shared.length - listed.length;
+  const notes = reading.notes.slice(0, MAX_DECLARED_NOTES);
+  const scope = readScope(h, total) + (reading.unplaced > 0 ? declaredUnplaced(reading.unplaced) : "");
+  return sharedDeclaredSection(scope) +
+    (lines.length > 0 ? lines.join("\n") : NO_SHARED_DECLARED) +
+    (omitted > 0 ? moreDeclaredOmitted(omitted, MAX_SHARED_DECLARED) : "") +
+    (reading.indexed > 0 ? declaredIndexedLeftOut(reading.indexed) : "") +
+    (notes.length === 0 ? "" : declaredNotes(
+      reading.notes.reduce((sum, n) => sum + n.packages, 0),
+      notes.map((n) => declaredNote(n.note, n.packages)).join(DECLARED_NOTES_JOINT),
+      reading.notes.length > notes.length ? andMoreNotes(reading.notes.length - notes.length) : "",
+    ));
 }
 
 const ticked = (names: string[]): string => names.map((n) => `\`${n}\``).join(", ");

@@ -1,7 +1,9 @@
 // The payload shapes the harvest tests render: the graph as captured live 2026-08-06, the packages as
 // package_summary and codebase_map return them at the pin (2026-10-30).
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
-import type { GraphSummary, MapEntry, PackageSummary } from "../../../../src/shared/domain/code-intel-contract.ts";
+import type {
+  DeclaredManifest, GraphSummary, MapEntry, PackageSummary,
+} from "../../../../src/shared/domain/code-intel-contract.ts";
 import type { RepositoryImports } from "../../../../src/crews/analyze/domain/repositories.ts";
 
 export const MODULE_GRAPH: GraphSummary = {
@@ -207,6 +209,33 @@ export function readImports(repository: string, ids: string[], truncated = false
 /** harvestAcrossRepositories with the imports read in its repositories, 200 modules at most each. */
 export function harvestWithExternals(reads: RepositoryImports[]) {
   return { ...harvestAcrossRepositories(), externals: { reads, cap: 200 } };
+}
+
+/** harvestAcrossRepositories whose packages were read with their manifests: each package named in `declared`
+ *  declares what it gives, the others nothing. */
+export function harvestWithDeclared(declared: Record<string, DeclaredManifest>) {
+  const h = harvestAcrossRepositories();
+  return { ...h, scanned: h.scanned.map((p) => ({ ...p, declared: declared[p.name] ?? { dependencies: [] } })) };
+}
+
+/** A csproj declaring the NuGet packages given, each as [id, version]. */
+export const csproj = (...packages: Array<[string, string]>): DeclaredManifest =>
+  ({ dependencies: packages.map(([name, version]) => ({ name, version })) });
+
+/** `count` NuGet ids, numbered so that their order is their number, each at version 1.0.0. */
+export const sharedIds = (count: number): Array<[string, string]> =>
+  Array.from({ length: count }, (_, i): [string, string] => [`Shared.P${String(i).padStart(2, "0")}`, "1.0.0"]);
+
+/** harvestWithDeclared({}) and `count` more packages read in the repository `api`, each manifest not found. */
+export function harvestWithMissingManifests(count: number) {
+  const h = harvestWithDeclared({});
+  const missing = Array.from({ length: count }, (_, i) => ({
+    ...readPackage(`M${i}`), declared: { dependencies: [], note: `manifest ${WORKSPACE}/M${i}.csproj was not found` },
+  }));
+  return {
+    ...h, scanned: [...h.scanned, ...missing],
+    repositories: new Map([...h.repositories, ...missing.map((p): [string, string] => [p.fqn, "api"])]),
+  };
 }
 
 /** `count` dotnet namespaces of no platform, numbered so that their order is their number. */

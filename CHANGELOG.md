@@ -15,6 +15,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A deny rule that matches a spawn of it still refuses it in every mode. The explorer's routed profile is logged but
   no longer listed by `/route why`, since a read-only agent cannot write the session's state.
 
+### Added — `/analyze` lists the packages several repositories declare, with their versions
+
+- Over a folder of several repositories, the harvest adds, after the external dependencies they share, the package
+  ids two repositories or more declare in their manifests (the `PackageReference` items of a csproj, the dependency
+  groups of a `package.json`), each with the versions its repositories write, as written: nothing is resolved. An id
+  whose versions differ, between the repositories or inside one, comes first and is marked:
+  ``- `Serilog` (NuGet) ⚠ versions differ — `api` `3.1.1`, `billing` `4.0.0` ``. NuGet ids are compared ignoring
+  case, npm names as written. One declared by one repository alone is not listed; 30 are, and the line after them
+  says how many were left out.
+- An id that names a package of the index is left out and counted: it is a dependency between packages of the index,
+  which the dependencies between repositories already list when code imports it. A manifest the runtime did not read
+  (a kind other than csproj and `package.json`, a file not found or malformed) is said once per reason, with how many
+  packages gave it; what a package whose repository is unknown declares is not counted, and the harvest says so.
+- The manifests are read by the `package_summary` calls the harvest already makes (`include_declared`, Orkeon #501):
+  no extra call. An ordinary checkout does not ask for them and is read as before.
+
 ### Changed — the pin moves to Orkeon `ffb543d` (#503)
 
 - The pin is Orkeon `main` after Orkeon #503, eleven commits past `1.4.0`

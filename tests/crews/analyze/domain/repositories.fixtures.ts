@@ -1,8 +1,8 @@
 // The packages the repository tests place: each with the paths of its exports, as package_summary returns them;
 // the imports leaving the index read in each repository, and the external names they give.
-import type { PackageSummary } from "../../../../src/shared/domain/code-intel-contract.ts";
+import type { DeclaredDependency, PackageSummary } from "../../../../src/shared/domain/code-intel-contract.ts";
 import type {
-  ExternalName, RepositoryImports, SharedExternal,
+  ExternalName, RepositoryImports, SharedDeclared, SharedExternal,
 } from "../../../../src/crews/analyze/domain/repositories.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
 
@@ -129,3 +129,116 @@ export const SHARED_EXPECTED: SharedExternal[] = [
   { ecosystem: "dotnet", name: "System.Linq", platform: true,
     users: [{ repository: "api", modules: 1 }, { repository: "billing", modules: 1 }] },
 ];
+
+/** A package placed in `repository` (null: in none) whose manifest declares `dependencies`, its read giving `note`
+ *  when one is given. */
+export function declaring(repository: string | null, name: string, dependencies: DeclaredDependency[], note?: string) {
+  const pkg: PackageSummary = {
+    ...packageIn(repository ?? "tools", name), declared: note === undefined ? { dependencies } : { dependencies, note },
+  };
+  return { pkg, repository };
+}
+
+type Declaring = ReturnType<typeof declaring>;
+
+/** What sharedDeclared reads of `declaring` results: the packages, their repositories, the repository folders. */
+export function declaredReads(packages: readonly Declaring[]) {
+  return {
+    scanned: packages.map((p) => p.pkg),
+    repositoryOf: new Map(packages.flatMap((p) => (p.repository === null ? [] : [[p.pkg.fqn, p.repository] as const]))),
+    folders: [...new Set(packages.flatMap((p) => (p.repository === null ? [] : [p.repository])))],
+  };
+}
+
+const nuget = (name: string, version?: string): DeclaredDependency => (version === undefined ? { name } : { name, version });
+const npm = (name: string, version: string): DeclaredDependency => ({ name, version, group: "dependencies" });
+
+/** Cases of sharedDeclared: the packages read, and the ids it reports as shared. */
+export const SHARED_DECLARED_CASES: readonly {
+  readonly name: string; readonly packages: readonly Declaring[]; readonly expected: SharedDeclared[];
+}[] = [
+  {
+    name: "lists an id two repositories declare, with the version each writes",
+    packages: [declaring("api", "Api", [nuget("Serilog", "3.1.1")]), declaring("billing", "Billing", [nuget("Serilog", "3.1.1")])],
+    expected: [{ name: "Serilog", ecosystem: "NuGet", differs: false,
+      users: [{ repository: "api", versions: ["3.1.1"] }, { repository: "billing", versions: ["3.1.1"] }] }],
+  },
+  {
+    name: "leaves out an id one repository alone declares, however many of its packages do",
+    packages: [declaring("api", "Api", [nuget("Dapper", "2.1.35")]), declaring("api", "Api.Data", [nuget("Dapper", "2.1.35")]),
+      declaring("billing", "Billing", [])],
+    expected: [],
+  },
+  {
+    name: "puts the ids whose versions differ first, the most shared next",
+    packages: [
+      declaring("api", "Api", [nuget("Dapper", "2.1.35"), nuget("Serilog", "3.1.1"), nuget("Polly", "8.4.0")]),
+      declaring("billing", "Billing", [nuget("Dapper", "2.1.35"), nuget("Serilog", "4.0.0"), nuget("Polly", "8.4.0")]),
+      declaring("admin", "Admin", [nuget("Polly", "8.4.0")]),
+    ],
+    expected: [
+      { name: "Serilog", ecosystem: "NuGet", differs: true,
+        users: [{ repository: "api", versions: ["3.1.1"] }, { repository: "billing", versions: ["4.0.0"] }] },
+      { name: "Polly", ecosystem: "NuGet", differs: false, users: [
+        { repository: "api", versions: ["8.4.0"] }, { repository: "billing", versions: ["8.4.0"] },
+        { repository: "admin", versions: ["8.4.0"] }] },
+      { name: "Dapper", ecosystem: "NuGet", differs: false,
+        users: [{ repository: "api", versions: ["2.1.35"] }, { repository: "billing", versions: ["2.1.35"] }] },
+    ],
+  },
+  {
+    name: "keeps the distinct versions the packages of one repository write, and marks them as differing",
+    packages: [declaring("api", "Api", [nuget("Serilog", "3.1.1")]), declaring("api", "Api.Jobs", [nuget("Serilog", "4.0.0")]),
+      declaring("billing", "Billing", [nuget("Serilog", "3.1.1")])],
+    expected: [{ name: "Serilog", ecosystem: "NuGet", differs: true,
+      users: [{ repository: "api", versions: ["3.1.1", "4.0.0"] }, { repository: "billing", versions: ["3.1.1"] }] }],
+  },
+  {
+    name: "does not take a version left unwritten for a different one",
+    packages: [declaring("api", "Api", [nuget("Serilog")]), declaring("billing", "Billing", [nuget("Serilog", "3.1.1")])],
+    expected: [{ name: "Serilog", ecosystem: "NuGet", differs: false,
+      users: [{ repository: "api", versions: [] }, { repository: "billing", versions: ["3.1.1"] }] }],
+  },
+  {
+    name: "compares NuGet ids ignoring case, and names one as it is first written",
+    packages: [declaring("api", "Api", [nuget("Newtonsoft.Json", "13.0.3")]),
+      declaring("billing", "Billing", [nuget("newtonsoft.json", "13.0.3")])],
+    expected: [{ name: "Newtonsoft.Json", ecosystem: "NuGet", differs: false,
+      users: [{ repository: "api", versions: ["13.0.3"] }, { repository: "billing", versions: ["13.0.3"] }] }],
+  },
+  {
+    name: "compares npm names as written, apart from NuGet ids",
+    packages: [declaring("web", "web", [npm("react", "^18.2.0"), npm("Moment", "2.30.1")]),
+      declaring("admin", "admin", [npm("react", "^17.0.2"), npm("moment", "2.30.1")]),
+      declaring("api", "Api", [nuget("react", "1.0.0")])],
+    expected: [{ name: "react", ecosystem: "npm", differs: true,
+      users: [{ repository: "web", versions: ["^18.2.0"] }, { repository: "admin", versions: ["^17.0.2"] }] }],
+  },
+  {
+    name: "counts for no repository what a package outside them declares",
+    packages: [declaring("api", "Api", [nuget("Serilog", "3.1.1")]), declaring(null, "convert", [nuget("Serilog", "4.0.0")])],
+    expected: [],
+  },
+];
+
+const PYPROJECT_NOTE = "manifest kind 'pyproject' is not read: only csproj and package.json are";
+const MISSING_NOTE = `manifest ${WORKSPACE}/billing/src/Billing.Old/Billing.Old.csproj was not found`;
+
+/** Two repositories declaring the indexed package `Platform.Sdk` (its fqn known); two packages whose manifests were
+ *  not read for one reason, one for another; a package outside the repositories that declares one. */
+export const DECLARED_WITH_NOTES = declaredReads([
+  declaring("api", "Api", [{ name: "Platform.Sdk", version: "1.2.0", fqn: fqnOf("Platform.Sdk") }]),
+  declaring("billing", "Billing", [{ name: "Platform.Sdk", version: "1.1.0", fqn: fqnOf("Platform.Sdk") }]),
+  declaring("api", "api-scripts", [], PYPROJECT_NOTE),
+  declaring("billing", "billing-scripts", [], PYPROJECT_NOTE),
+  declaring("billing", "Billing.Old", [], MISSING_NOTE),
+  declaring(null, "convert", [nuget("Serilog", "4.0.0")]),
+]);
+
+/** What sharedDeclared tells of DECLARED_WITH_NOTES. */
+export const DECLARED_WITH_NOTES_EXPECTED = {
+  shared: [],
+  indexed: 1,
+  notes: [{ note: PYPROJECT_NOTE, packages: 2 }, { note: MISSING_NOTE, packages: 1 }],
+  unplaced: 1,
+};
