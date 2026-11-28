@@ -215,6 +215,14 @@ La bannière affiche le projet, les settings et le mode. Dans le REPL :
 
 Le texte saisi sans `/` initial est envoyé à `/assistant`. La liste complète : [Commandes](commands.md).
 
+Un seul tour s'exécute à la fois. Une ligne tapée pendant un tour l'attend : l'invite répond `Queued [t2] behind t1.`,
+la liste des tâches montre la ligne comme `queued behind t1`, et la ligne devient le tour suivant quand celui-ci se
+termine (`Launching queued [t2]: <la ligne>`), dans l'ordre de saisie. Un tour qui se termine sur l'approbation d'un plan
+retient les lignes tapées entre-temps jusqu'à ce que le plan soit exécuté. `cancel --ticket=t2` retire une ligne en attente ; `Esc Esc` arrête le tour en cours, pas les lignes qui attendent. Trois lignes attendent au
+plus : une quatrième est refusée (`Rejected: queue of 3 line(s) of 'assistant' is full.`). Une ligne lancée juste après
+`Esc Esc`, pendant que le tour arrêté se termine encore, est refusée avec `a turn is still running (t1): this line was
+not sent. Type it again once that turn has ended.`
+
 - Sur un terminal, le REPL est une TUI en deux volets : la transcription, l'invite, et dessous la liste des tâches
   (`↓` ou `F4`) qui nomme les commandes en arrière-plan (`/dev-batches`, `/analyze`).
 - Une invite est la conversation : son texte, ses appels d'outils, ses diffs et ses approbations arrivent sur
