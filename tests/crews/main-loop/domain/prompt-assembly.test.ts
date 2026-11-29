@@ -596,7 +596,7 @@ describe("buildStaticHeader", () => {
   });
 
   for (const mode of PERMISSION_MODES) {
-    it(`keeps the authored header under its ceiling in the ${mode} mode, with the web tools, the explorer and the writer`, () => {
+    it(`keeps the authored header under its ceiling in the ${mode} mode, with the web tools, the explorer, the writer and the verifier`, () => {
       // Arrange
       const opts = {
         toolNames: toolsetFor(mode, WEB_EXTRA_TOOLS),
@@ -1234,7 +1234,7 @@ describe("buildStaticHeader, the chat family", () => {
   }
 
   for (const mode of PERMISSION_MODES) {
-    it(`keeps the authored header under its ceiling in the ${mode} mode, with a chat account, the web tools, the explorer and the writer`, () => {
+    it(`keeps the authored header under its ceiling in the ${mode} mode, with a chat account, the web tools, the explorer, the writer and the verifier`, () => {
       // Arrange
       const opts = {
         toolNames: toolsetFor(mode, WEB_EXTRA_TOOLS, CHAT_FAMILY),

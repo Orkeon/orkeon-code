@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   re-reads the cited lines itself. It runs in `plan` and `dontAsk`; a deny rule on `spawn_agent agent=verifier` or on
   `verify_claims` takes it away. The new session key `agents.verifier.profile` names the verifier's profile
   ([ADR 0051](docs/adr/0051-verifier-kind.md)).
+- A turn may spawn 12 agents instead of 8, explorers, verifiers and the writer together, so the widest fan-out, a
+  full verification and the writer fit in one turn; the wait of one `explore_parallel` call stays 20 minutes.
 
 ### Added — a fan-out is sized by the permits the waiting bodies leave it
 

@@ -220,7 +220,7 @@ un changement comme un diff.
     si bien que le contexte du tour reste petit (la ligne de `file_read`, au-dessus, dit que chaque appel renvoie tout
     le contexte). Le budget est donné en toutes
     lettres, depuis `MAIN_LOOP_BUDGET.spawnedAgents` (l'en-tête ne contient aucun chiffre, et un test lie le mot au
-    compte) : huit lancements par tour au plus, un par brief ; au-delà un lancement est refusé. Comment plusieurs
+    compte) : douze lancements par tour au plus, un par brief ; au-delà un lancement est refusé. Comment plusieurs
     briefs partent est la règle de la section de recherche : tous ceux qui sont indépendants en un seul appel
     `explore_parallel`, dont les explorateurs tournent ensemble ([L'explorateur](#lexplorateur)), puisque plusieurs
     appels `spawn_agent` d'un même message s'exécutent l'un après l'autre. Le brief est tout ce que
@@ -434,14 +434,23 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
   modèle par défaut de l'hôte sous le plancher d'une règle (`.orkeon/route-rules.json`), qui prend le barreau du
   plancher comme un lancement. Le choix est journalisé, mais `/route why` ne le liste pas : l'enregistrement est une
   écriture de l'état de la session, que le run d'un agent en lecture seule ne peut pas faire.
-- **Combien** : un tour lance 8 agents au plus (`spawnedAgents` de `crews/main-loop/domain/turn-budget.ts` ; le
-  runtime en permet 3 quand un budget n'en nomme aucun). Le neuvième `spawn_agent` est refusé par une erreur d'outil que
+- **Combien** : un tour lance 12 agents au plus (`spawnedAgents` de `crews/main-loop/domain/turn-budget.ts` ; le
+  runtime en permet 3 quand un budget n'en nomme aucun), explorateurs, vérificateurs et rédacteur ensemble : la plus
+  large répartition d'un audit (six), un `verify_claims` complet (quatre), le rédacteur et une relance tiennent dans un
+  tour. Le treizième `spawn_agent` est refusé par une erreur d'outil que
   le modèle lit, et le tour continue avec les rapports qu'il tient (Orkeon #423 : atteindre le compte mettait fin au
   tour à l'appel au modèle suivant, les rapports déjà reçus perdus). L'en-tête donne au modèle le compte, un lancement
   par brief, et qu'au-delà du budget un lancement est refusé. Plusieurs appels `spawn_agent` s'exécutent l'un après
   l'autre ; les explorateurs d'un même appel `explore_parallel` tournent ensemble. Dans les deux cas dans le temps du tour :
   chaque explorateur part avec ce qui reste au tour pour plafond, et l'horloge du tour tourne pendant qu'il
   travaille.
+- **Qui attend quoi** : le crew a 5 permis (`MAIN_LOOP_CONCURRENCY`). Le tour en tient un pendant qu'il attend un
+  enfant ; les quatre autres sont partagés par tous les enfants en cours : les emplacements d'explorateur
+  d'`explore_parallel`, les emplacements de vérificateur de `verify_claims`, et l'explorateur, le vérificateur ou le
+  rédacteur qu'atteint `spawn_agent`. Les appels d'outils d'un même message s'exécutent l'un après l'autre, si bien
+  qu'une répartition, une vérification et un lancement ne se chevauchent jamais : chacun trouve les quatre libres.
+  S'ils tournaient un jour ensemble, un enfant attendrait un permis dans le plafond de son appel, et un agent dont
+  l'instance tourne déjà (le rédacteur, l'`explorer` lui-même) attend qu'elle finisse.
 - **Plusieurs à la fois** : `explore_parallel` prend `briefs`, chacun un texte ou `{ question, paths?, excluded?,
   expect?, label? }` ([ADR 0050](../adr/0050-brief-and-report-contract.md) ; l'ancien `{ brief, label?, paths? }` est
   encore lu, `brief` comme question). La question seule fait le brief ; avec les autres champs, l'explorateur reçoit la
@@ -493,8 +502,8 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
     de question.
   - **L'attente** : chaque enfant est connu par la ligne d'instance que le runtime enregistre, en cours, au retour de
     son lancement ; une ligne qui se termine sans résultat sous la clé de l'enfant le règle `failed`, quoi qu'ait
-    arrêté son corps avant qu'il en écrive un. L'attente dure 20 minutes au plus (`EXPLORE_PARALLEL_CEILING_MS` : les
-    deux vagues que les quatre emplacements font des 8 lancements, chacune un explorateur à ses 30 itérations de 20 s) ;
+    arrêté son corps avant qu'il en écrive un. L'attente dure 20 minutes au plus (`EXPLORE_PARALLEL_CEILING_MS` : deux
+    vagues des quatre emplacements (`EXPLORE_PARALLEL_WAVES`, huit explorateurs), chacune un explorateur à ses 30 itérations de 20 s) ;
     au-delà, ou après trois pauses de suite qui reviennent aussitôt, tout explorateur encore dehors est arrêté et
     rapporté `failed`. Un tour annulé arrête tout explorateur encore en cours et le marque `cancelled`, ce qui était
     revenu gardé ; le runtime les arrête aussi quand l'act du tour se termine.
@@ -521,7 +530,7 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
     le brief tait, et dit comment il l'a compris.
   - Il ne change rien : il lit et cherche seulement, et ne présente aucun changement comme fait.
   - Quand le brief nomme les chemins, il commence par eux, pas par `codebase_map` : le tour a déjà fait l'unique
-    appel d'orientation, et les explorateurs d'un tour, jusqu'à huit, le referaient chacun.
+    appel d'orientation, et les explorateurs d'un tour, jusqu'à douze, le referaient chacun.
   - Une question sur le code va d'abord à l'index du code, aux chemins que nomme le brief aussi (la boucle principale
     en nomme toujours, si bien qu'une règle pour le code au-delà d'eux ne s'appliquerait pas là où l'explorateur
     travaille) : un symbole, ses appelants, ce qu'un changement de ce symbole casse, comment les paquets dépendent les
@@ -586,9 +595,8 @@ dans le contexte du rédacteur et que seul son résumé revienne.
   écrit `path` autrement (`Path`, `PATH`, ou deux clés que le runtime lit comme une) est refusée, puisque le runtime
   garde la dernière. Un lien symbolique n'est pas suivi ([permissions](permissions.md#ce-que-chaque-outil-déclare)).
 - **Un à la fois** : le runtime fait tourner les instances d'un même agent l'une après l'autre, si bien qu'un second
-  lancement du rédacteur attend que le premier ait fini. Un rédacteur prend aussi l'un des cinq permis du crew (le
-  tour et les quatre emplacements d'explorateur) : lancé pendant une répartition complète, il attend qu'un
-  emplacement en libère un.
+  lancement du rédacteur attend que le premier ait fini. Il prend l'un des quatre permis que le tour laisse à ses
+  enfants ([qui attend quoi](#lexplorateur)).
 - **Son message système** (`WRITER_SYSTEM`) :
   - N'écrire que la cible ; toute autre écriture est refusée.
   - Le document s'écrit en un seul `file_write` quand il tient, puisque chaque appel peut interroger l'utilisateur ;
@@ -624,7 +632,7 @@ seule comme l'explorateur, avec moins d'outils et d'itérations : `file_read`, `
 - **Ses vérificateurs** : les affirmations sont réparties dans leur ordre entre des vérificateurs de 6 affirmations
   au plus, en groupes de tailles égales, qui tournent ensemble sur des créneaux à eux (`verifier-1` à `verifier-4`),
   avec des clés que le tour émet sous `main-loop:verify`, comme les explorateurs d'`explore_parallel`. Chaque
-  vérificateur compte parmi les 8 lancements du tour, partagés avec les explorateurs ; un groupe au-delà, ou qu'une
+  vérificateur compte parmi les 12 lancements du tour, partagés avec les explorateurs et le rédacteur ; un groupe au-delà, ou qu'une
   règle deny sur `spawn_agent` avec `agent=verifier` couvre, n'est pas lancé. L'appel attend 400 secondes au plus
   (une vague de 20 itérations de 20 s).
 - **Son résultat** : une ligne `Verdicts: N confirmed, N refuted, N unverifiable`, puis une ligne par affirmation,

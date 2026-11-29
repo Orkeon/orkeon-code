@@ -195,7 +195,7 @@ prompt as the model reads it, to review a change as a diff.
     own context and only its report comes back, so the turn's context stays small (the `file_read` line above says that every call sends the whole
     context again). The budget is given in words, from
     `MAIN_LOOP_BUDGET.spawnedAgents` (the header holds no digit, and a test ties the word to the count): at most
-    eight spawns a turn, one per brief; past them one is refused. How several briefs go out is the search section's
+    twelve spawns a turn, one per brief; past them one is refused. How several briefs go out is the search section's
     rule: all the independent ones in a single `explore_parallel` call, whose explorers run together ([The
     explorer](#the-explorer)), since several `spawn_agent` calls in one message run one after another. The brief is all the explorer sees: one question a few dozen reads can answer (a spawn that
     reaches its iteration cap returns nothing), the paths, what to report. Its report is a lead: the `path:line` a
@@ -389,13 +389,20 @@ of them at once, below.
   stays on the explorer's own profile and level, save for a session on the host's default model under a rule's floor
   (`.orkeon/route-rules.json`), which takes the floor's rung as a launch does. The choice is logged, but `/route why`
   does not list it: the record is a write of the session's state, which a read-only agent's run cannot make.
-- **How many**: a turn spawns 8 agents at most (`spawnedAgents` of `crews/main-loop/domain/turn-budget.ts`; the
-  runtime allows 3 when a budget names none). The ninth `spawn_agent` is refused with a tool error the model reads,
+- **How many**: a turn spawns 12 agents at most (`spawnedAgents` of `crews/main-loop/domain/turn-budget.ts`; the
+  runtime allows 3 when a budget names none), explorers, verifiers and the writer together: the widest fan-out of an
+  audit (six), a full `verify_claims` (four), the writer and one follow-up fit in one turn. The thirteenth `spawn_agent` is refused with a tool error the model reads,
   and the turn carries on with the reports it holds (Orkeon #423: reaching the count used to end the turn at the
   next model call, the reports already received lost). The header gives the model the count, one spawn per brief,
   and that past the budget a spawn is refused. Several `spawn_agent` calls run one after another; the explorers of one
   `explore_parallel` call run together. Either way inside the turn's wall time: each explorer starts
   with what the turn has left as its ceiling, and the turn's wall clock runs while it works.
+- **What waits for what**: the crew has 5 permits (`MAIN_LOOP_CONCURRENCY`). The turn holds one while it waits on a
+  child; the other four are shared by every child running: the explorer slots of `explore_parallel`, the verifier
+  slots of `verify_claims`, and the explorer, the verifier or the writer `spawn_agent` reaches. The tool calls of one
+  message run one after another, so a fan-out, a verification and a spawn never overlap: each finds the four free.
+  Were they ever run together, a child would wait for a permit inside its call's ceiling, and an agent whose
+  instance already runs (the writer, the `explorer` itself) waits for it to finish.
 - **Several at once**: `explore_parallel` takes `briefs`, each a text or `{ question, paths?, excluded?, expect?,
   label? }` ([ADR 0050](adr/0050-brief-and-report-contract.md); the older `{ brief, label?, paths? }` is still read,
   `brief` as the question). The question alone is the brief; with the other fields the explorer is handed the
@@ -427,7 +434,7 @@ of them at once, below.
     on a report, goes to `spawn_agent`. Its fields say: the question is all the explorer sees, the paths are where
     it starts, `excluded` is what the turn already knows or ruled out so the explorer does not establish it again,
     `expect` is the shape of the report wanted, the label names the header.
-  - **What it counts**: each brief counts toward the 8 of `explore_parallel`
+  - **What it counts**: each brief counts toward the 12 of `explore_parallel`
     alone (`treeSpawnsLeft` gates that tool; `spawn_agent` stays capped per spawner by the runtime). The spawns the turn started already are counted first, from
     the runtime's instance rows, numbered across the whole tree in the order it registers them (`newestInstance`,
     `treeSpawnsLeft`; the runtime's own budget counts per spawner): its `spawn_agent` calls
@@ -440,8 +447,8 @@ of them at once, below.
     spawn is a read), so no brief waits on a question.
   - **The wait**: each child is known by the instance row the runtime registers, running, as its spawn returns; a row
     that ends without an outcome under the child's key settles it `failed`, whatever stopped its body before it
-    could write one. The wait lasts 20 minutes at most (`EXPLORE_PARALLEL_CEILING_MS`: the two waves the four slots
-    make of the 8 spawns, each an explorer at its 30 iterations of 20 s); past it, or after three pauses in a row that
+    could write one. The wait lasts 20 minutes at most (`EXPLORE_PARALLEL_CEILING_MS`: two waves of the four slots
+    (`EXPLORE_PARALLEL_WAVES`, eight explorers), each an explorer at its 30 iterations of 20 s); past it, or after three pauses in a row that
     return at once, every explorer still out is stopped and reported `failed`. A cancelled turn stops every explorer
     still running and marks it `cancelled`, what had come back kept; the runtime also stops them when the turn's act
     ends.
@@ -466,7 +473,7 @@ of them at once, below.
     brief leaves out, and says how it read the brief.
   - It changes nothing: it reads and searches only, and presents no change as made.
   - When the brief names the paths, it starts there, not with `codebase_map`: the turn already made the one
-    orienting call, and the explorers of a turn, up to eight, would each repeat it.
+    orienting call, and the explorers of a turn, up to twelve, would each repeat it.
   - A question about code goes to the code index first, at the paths the brief names too (the main loop always
     names some, so a rule for the code past them would not apply where the explorer works): a symbol, its callers,
     what a change to it breaks, how packages depend on each other are answered by the index tools, not by `grep`.
@@ -524,8 +531,8 @@ context and only its summary comes back.
   (`Path`, `PATH`, or two keys the runtime reads as one) is refused, since the runtime keeps the last of them. A
   symbolic link is not followed ([permissions](permissions.md#what-each-tool-declares)).
 - **One at a time**: the runtime runs the instances of one agent one after the other, so a second spawn of the writer
-  waits for the first to finish. A writer also takes one of the crew's five permits (the turn and the four explorer
-  slots): spawned while a full fan-out runs, it waits for a slot to free one.
+  waits for the first to finish. It takes one of the four permits the turn leaves its children
+  ([what waits for what](#the-explorer)).
 - **Its system message** (`WRITER_SYSTEM`):
   - Write the target alone; every other write is refused.
   - The document is written in one `file_write` when it fits, since each call may ask the user; a long one in parts,
@@ -558,8 +565,8 @@ tools and iterations: `file_read`, `node_outline`, `node_read`, `glob`, `grep` a
   refused before any spawn, with the first claim at fault.
 - **Its verifiers**: the claims are split in their order across verifiers of at most 6 claims each, of even sizes,
   run together on slots of their own (`verifier-1` to `verifier-4`), with keys the turn issues under
-  `main-loop:verify`, as the explorers of `explore_parallel` are. Each verifier counts toward the turn's 8 spawns,
-  shared with the explorers; a group past them, or one a deny rule on `spawn_agent` with `agent=verifier` covers,
+  `main-loop:verify`, as the explorers of `explore_parallel` are. Each verifier counts toward the turn's 12 spawns,
+  shared with the explorers and the writer; a group past them, or one a deny rule on `spawn_agent` with `agent=verifier` covers,
   is not run. The call waits at most 400 seconds (one wave of 20 iterations of 20 s).
 - **Its result**: a line `Verdicts: N confirmed, N refuted, N unverifiable`, then one line per claim, in the call's
   order: `<id> confirmed|refuted|unverifiable — <path:line> <evidence>`. The verifier's reply is read tolerantly

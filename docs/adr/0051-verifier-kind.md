@@ -32,8 +32,11 @@ small, and a turn that checks only a few still answers on the rest unchecked.
 ## Consequences
 
 - The turn answers on claims checked outside its context; a `refuted` or `unverifiable` claim is not stated as fact.
-- Each verifier is a spawn of the turn's 8: a turn that explores wide has less room left to verify.
-- The verifier and explorer slots share the crew's 5 permits. Tool calls of one message run one after the other, so a
+- Each verifier is a spawn of the turn's, shared with the explorers and the writer. At 8, a fan-out of six left one
+  verifier and no writer, so the budget is raised to 12: the widest fan-out (six), a full verification (four), the
+  writer and one follow-up. The fan-out's wait no longer follows the budget: it stays two waves of the four slots
+  (`EXPLORE_PARALLEL_WAVES`), since three would reach the turn's whole wall time.
+- The verifier and explorer slots, and the writer, share the four permits the turn leaves of the crew's 5. Tool calls of one message run one after the other, so a
   `verify_claims` call does not wait on `explore_parallel`'s explorers; were they ever run together, the verifiers
   would wait for permits inside their 400 s ceiling.
 - Where the verifier cannot be reached (a deny rule), the header keeps the turn's own check of a few cited lines.

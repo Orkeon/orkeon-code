@@ -190,7 +190,7 @@ Ce que le tableau ne dit pas, outil par outil :
   `dontAsk`. Une règle peut le nommer, et une règle allow sur lui vaut aussi en `dontAsk` (`/permissions` avertit
   quand vous en ajoutez une) ; une règle deny le refuse dans tous les modes. L'enfant qu'il lance tourne sous le plus
   strict de son propre mode et de celui de son parent. L'explorateur et le vérificateur de la boucle principale, deux
-  des trois types d'agent qu'un tour peut lancer (jusqu'à 8 par tour), sont déclarés en lecture seule : un tour les
+  des trois types d'agent qu'un tour peut lancer (jusqu'à 12 par tour), sont déclarés en lecture seule : un tour les
   atteint dans tous les modes, et le runtime tient leurs acts à `plan`, ils ne changent donc jamais rien
   ([tour](turn.md#lexplorateur), [le vérificateur](turn.md#le-vérificateur)). Le rédacteur
   de la boucle principale ne l'est pas : un lancement de lui est une modification, si bien que `plan` et `dontAsk` ne

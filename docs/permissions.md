@@ -175,7 +175,7 @@ What the table does not say, tool by tool:
   any other agent is an edit: asked about in `default`, refused in `plan` and `dontAsk`. A rule may name it, and an
   allow rule on it holds in `dontAsk` too (`/permissions` warns when you add one); a deny rule refuses it in every
   mode. The child it spawns runs under the stricter of its own mode and its spawner's. The main loop's explorer and
-  verifier, two of the three kinds of agent a turn can spawn (up to 8 per turn), are declared read-only: a turn reaches
+  verifier, two of the three kinds of agent a turn can spawn (up to 12 per turn), are declared read-only: a turn reaches
   them in every mode, and the runtime holds their acts to `plan`, so they never change anything
   ([turn](turn.md#the-explorer), [the verifier](turn.md#the-verifier)). The main loop's
   writer is not: a spawn of it is an edit, so `plan` and `dontAsk` never offer it, and their header never names it.

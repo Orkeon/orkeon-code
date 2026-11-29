@@ -6,6 +6,7 @@ import { deepStrictEqual } from "node:assert";
 
 import { verifyClaims } from "../../../../src/crews/main-loop/application/verify-claims.ts";
 import { VERIFY_KEY_PREFIX } from "../../../../src/crews/main-loop/domain/verify-claims.ts";
+import { MAIN_LOOP_BUDGET } from "../../../../src/crews/main-loop/domain/turn-budget.ts";
 import { NO_SPAWN_LEFT, VERIFY_CLAIMS_NO_CLAIMS, verifyClaimsDenied } from "../../../../src/crews/main-loop/domain/prompts.ts";
 import { DENY_VERIFIER, SEVEN_CONFIRMED, claimsInput, verifySetup } from "./verify-claims.fixtures.ts";
 
@@ -34,7 +35,7 @@ describe("verifyClaims", () => {
 
   it("counts the spawns the turn already started, explorers included, and leaves the claims past them unverifiable", async () => {
     // Arrange
-    const { runtime, deps } = verifySetup(7);
+    const { runtime, deps } = verifySetup(MAIN_LOOP_BUDGET.spawnedAgents - 1);
 
     // Act
     const result = await verifyClaims(claimsInput(7), deps);

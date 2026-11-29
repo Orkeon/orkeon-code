@@ -7,7 +7,7 @@ import { MAIN_LOOP_BUDGET } from "../../../../src/crews/main-loop/domain/turn-bu
 import { assertRuntimeBudget } from "../../../support/assertions/budget.ts";
 
 describe("MAIN_LOOP_BUDGET", () => {
-  it("lets a turn spawn eight agents, past the runtime's default of three", () => {
+  it("lets a turn spawn twelve agents: a fan-out of six, four verifiers, the writer and a follow-up", () => {
     // Arrange
     const budget = MAIN_LOOP_BUDGET;
 
@@ -15,7 +15,7 @@ describe("MAIN_LOOP_BUDGET", () => {
     const spawned = budget.spawnedAgents;
 
     // Assert
-    strictEqual(spawned, 8);
+    strictEqual(spawned, 12);
   });
 
   it("holds only limits of 1 or more, which the runtime accepts (Orkeon #436)", () => {

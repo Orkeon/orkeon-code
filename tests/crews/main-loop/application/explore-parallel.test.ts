@@ -6,6 +6,7 @@ import { deepStrictEqual } from "node:assert";
 
 import { exploreParallel } from "../../../../src/crews/main-loop/application/explore-parallel.ts";
 import { EXPLORE_PARALLEL_NO_BRIEFS } from "../../../../src/crews/main-loop/domain/prompts.ts";
+import { MAIN_LOOP_BUDGET } from "../../../../src/crews/main-loop/domain/turn-budget.ts";
 import {
   BRIEF_WITH_PATHS, DENIED_B_REPORT, DENY_B, INPUT_WITH_PATHS, NONE_RUN_REPORT, TRIMMED_REPORT, exploreSetup,
 } from "./explore-parallel.fixtures.ts";
@@ -13,7 +14,7 @@ import {
 describe("exploreParallel", () => {
   it("counts the spawns the turn already started toward the budget, and reports the brief past it as not run", async () => {
     // Arrange
-    const { runtime, deps } = exploreSetup(6);
+    const { runtime, deps } = exploreSetup(MAIN_LOOP_BUDGET.spawnedAgents - 2);
 
     // Act
     const result = await exploreParallel({ briefs: ["a", "b", "c"] }, deps);
@@ -24,7 +25,7 @@ describe("exploreParallel", () => {
 
   it("starts no explorer and reports every brief as not run when the turn has no spawn left", async () => {
     // Arrange
-    const { runtime, deps } = exploreSetup(8);
+    const { runtime, deps } = exploreSetup(MAIN_LOOP_BUDGET.spawnedAgents);
 
     // Act
     const result = await exploreParallel({ briefs: ["a", "b", "c"] }, deps);
