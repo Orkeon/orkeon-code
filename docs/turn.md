@@ -197,18 +197,20 @@ prompt as the model reads it, to review a change as a diff.
     `MAIN_LOOP_BUDGET.spawnedAgents` (the header holds no digit, and a test ties the word to the count): at most
     twelve spawns a turn, one per brief; more are refused. How several briefs go out is the search section's
     rule: all the independent ones in a single `explore_parallel` call, whose explorers run together ([The
-    explorer](#the-explorer)), since several `spawn_agent` calls in one message run one after another. The brief is all the explorer sees: one question a few dozen reads can answer (a spawn that
-    reaches its iteration cap returns nothing), the paths, what to report. Its report is a lead: the `path:line` a
-    change rests on is read again before the change; the answer cites the report's own `path:line`, not read
-    again.
+    explorer](#the-explorer)), since several `spawn_agent` calls in one message run one after another. The rule of the
+    brief is the explorer's, named so (the verifier, named with its claims sent through `verify_claims`, takes claim
+    lines, not a question): an explorer's brief is all it sees, one question a few dozen reads can answer (a spawn
+    that reaches its iteration cap returns nothing), the paths, what to report. Its report is a lead: the answer
+    cites the report's own `path:line`, and reads again only the lines the search section has it spot-check; that a
+    change reads the ranges it rests on is the search section's rule.
   - Where a spawn can reach the writer (its permissions are in [The writer](#the-writer)), a line follows the
     explorer's: the writer (`agent: "writer"`) drafts a long document; its brief opens with `Target: <path>`, then the
     outline and the material (the explorers' reports, `path:line`); it writes that file alone, one writer at a time;
     the turn reads back only what it checks. With the writer the explorer's line says `spawn_agent` takes the explorer
-    and the writer (and the verifier where a spawn reaches it), and that only a report returns; without the explorer the writer's line names `spawn_agent` itself.
+    and the writer (and the verifier, its claims through `verify_claims`, where a spawn reaches it), and that only a report returns; without the explorer the writer's line names `spawn_agent` itself.
     The line was paid for by shorter wording elsewhere (the long result, `file_write`, `edit_file`, the shell's
     refusals, the session block, the routing by file type, `rag_ingest`, the chat's reads), so the longest header
-    stays under its ceiling of 13 000 characters (12 993, writing modes with the chat tools, the verifier reachable).
+    stays under its ceiling of 13 000 characters (12 988, writing modes with the chat tools, the verifier reachable).
   - The lines about writing, editing, the shell and the web appear only in the modes that offer those tools, the
     line about the explorer only where a spawn can reach it, the line about the writer only where a spawn can reach it.
 - **Refusals**: a tool not offered (the script tools are offered without being listed) or a refused call is a
@@ -259,17 +261,18 @@ crew. Where the family is offered, the tools section carries its rules, those of
   - Repositories that call each other get, besides those briefs, one brief per boundary, with the consumer and the
     service named: the calls from one to the other, the fields the service sends against those the client reads,
     the client or SDK version consumed against the service's, and any mismatch. Every brief, a boundary's included,
-    is a spawn. An explorer bound to one repository cannot see a boundary: on a live plan turn
+    is a spawn (the explorer's line says one spawn per brief). An explorer bound to one repository cannot see a boundary: on a live plan turn
     comparing four repositories, the briefs went one per repository or theme, and the comparison missed its most
     serious finding, a client still reading fields the other service had renamed, through an SDK older than the
     service.
   - The reports are checked, not taken whole: where a conclusion of the answer rests on them, the turn reads a few
-    of the `path:line` they cite itself (the explorer's line adds that a change re-reads the lines it rests on);
-    where the verifier can be reached, the claims an answer rests on go to `verify_claims` instead
+    of the `path:line` they cite itself;
+    where the verifier can be reached, the reports' claims an answer rests on go to `verify_claims` instead (an
+    answer from the turn's own handful of reads spends no spawn on them)
     ([The verifier](#the-verifier)), then the turn reads one confirmed `path:line` itself, a spot-check of the
     verifier. That clause was paid for by shorter wording of the long result's line, the chat's lines and the index's freshness.
-  - A change past a handful of reads goes the same way: the turn briefs the search, then reads and edits only the
-    ranges the reports cite, rather than reading again the files the explorers read. In a mode that cannot edit
+  - A change past a handful of reads goes the same way, the clause closing the stop rule: the turn briefs the
+    search, then reads and edits only the ranges the reports cite (a small change in a named file stays the turn's), rather than reading again the files the explorers read. In a mode that cannot edit
     (`plan`, `dontAsk`) the change it plans reads only those ranges, and the line says nothing of editing.
   - A stop rule the model can check during the turn: a question first sized small that grows past a handful of reads or
     index calls of the model's own sends the rest to explorers (a wide question gets the one orienting call alone,
@@ -278,7 +281,8 @@ crew. Where the family is offered, the tools section carries its rules, those of
   - What the turn keeps, since each spawn costs a routing pick, an act of up to 30 iterations and wall time: what
     one call or a handful of reads settle; then the model searches itself, by the steps that follow.
   - A session the explorer cannot reach gets none of this: the section opens with the routing by file type, after
-    the clause on `verify_claims` alone where the verifier can be reached.
+    the clause on `verify_claims` alone where the verifier can be reached: past a handful of the turn's own reads,
+    the claims an answer rests on go to it.
 - **Search**:
   - Route by file type: code goes to the index (`codebase_search`, whose own description says it matches words and
     meaning).
@@ -419,7 +423,8 @@ of them at once, below.
   establish again:` what the turn excluded, `Report as:` the shape it expects; each field but the question is read on
   one line, its newlines turned to spaces, so none can open a line of the brief. A brief with no question, an `expect` that is not a text, or one over 24 000 characters once
   rendered, refuses the call, as do more than eight briefs (`MAX_BRIEFS`: the two waves of the four slots the wait is
-  sized for), with a refusal that says to group them or send the rest once these are back. It starts one explorer per brief as a background child of the turn
+  sized for), with a refusal that says to group the questions into eight briefs at most and call again (the header allows one
+  call, never two). It starts one explorer per brief as a background child of the turn
   (`ctx.spawnBackground`). The runtime runs the instances of one agent one at a time, so the briefs run on four slots,
   `explorer-1` to `explorer-4` (`EXPLORER_SLOTS`, `EXPLORER_CONCURRENCY`), agents the turn adds to the crew from the
   explorer's own builder: the same charter, the same profile, read-only. A brief starts on a free slot, at most one
@@ -620,10 +625,11 @@ tools and iterations: `file_read`, `node_outline`, `node_read`, `glob`, `grep` a
   of the claims.
 - **Where it is offered**: where a spawn reaches the verifier and no deny rule covers every call of
   `verify_claims` (`verifierReachable`). It declares a read, so it runs in `plan` and `dontAsk`. There the header's
-  search step hands the claims an answer rests on to `verify_claims`, in place of the turn's own check of a few
-  cited lines, the turn then reading one confirmed `path:line` itself; elsewhere the turn checks them itself. The
-  tool's description (`VERIFY_CLAIMS_DESCRIPTION`) states the same rule: read one confirmed `path:line` yourself, not
-  all of them. `spawn_agent` with `agent: "verifier"` reaches it too, its
+  search step hands the reports' claims an answer rests on to `verify_claims`, in place of the turn's own check of a
+  few cited lines, the turn then reading one confirmed `path:line` itself; where the explorer is out of reach, the
+  claims past a handful of the turn's own reads; elsewhere the turn checks them itself. The tool's description
+  (`VERIFY_CLAIMS_DESCRIPTION`) states the same rules: the claims from agents' reports or past a handful of the turn's
+  own reads, and read one confirmed `path:line` yourself, not all of them. `spawn_agent` with `agent: "verifier"` reaches it too, its
   input the claims as text, one per line.
 - **Its profile**: `agents.verifier.profile` ([configuration](configuration.md)), as `agents.explorer.profile` for
   the explorer.

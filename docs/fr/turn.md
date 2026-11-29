@@ -223,22 +223,23 @@ un changement comme un diff.
     compte) : douze lancements par tour au plus, un par brief ; les suivants sont refusés. Comment plusieurs
     briefs partent est la règle de la section de recherche : tous ceux qui sont indépendants en un seul appel
     `explore_parallel`, dont les explorateurs tournent ensemble ([L'explorateur](#lexplorateur)), puisque plusieurs
-    appels `spawn_agent` d'un même message s'exécutent l'un après l'autre. Le brief est tout ce que
-    voit l'explorateur : une
-    question à laquelle quelques dizaines de lectures répondent (un lancement qui atteint son plafond d'itérations
-    ne rend rien), les chemins, ce qu'il faut rapporter. Son rapport est une piste : le `path:line` sur lequel
-    repose un changement est relu avant le changement ; la réponse cite le `path:line` du rapport, sans le
-    relire.
+    appels `spawn_agent` d'un même message s'exécutent l'un après l'autre. La règle du
+    brief est celle de l'explorateur, nommée ainsi (le vérificateur, nommé avec ses affirmations envoyées par
+    `verify_claims`, prend des lignes d'affirmation, pas une question) : le brief d'un explorateur est tout ce qu'il
+    voit, une question à laquelle quelques dizaines de lectures répondent (un lancement qui atteint son plafond
+    d'itérations ne rend rien), les chemins, ce qu'il faut rapporter. Son rapport est une piste : la réponse cite le
+    `path:line` du rapport, et ne relit que les lignes que la section de recherche lui fait sonder ; qu'un changement
+    lise les plages sur lesquelles il repose est la règle de la section de recherche.
   - Là où un lancement peut atteindre le rédacteur (ses permissions sont dans [Le rédacteur](#le-rédacteur)), une
     ligne suit celle de l'explorateur : le rédacteur (`agent: "writer"`) rédige un long document ; son brief s'ouvre
     sur `Target: <path>`, puis le plan et la matière (les rapports des explorateurs, `path:line`) ; il écrit ce seul
     fichier, un rédacteur à la fois ; le tour ne relit que ce qu'il vérifie. Avec le rédacteur, la ligne de
-    l'explorateur dit que `spawn_agent` prend l'explorateur et le rédacteur (et le vérificateur là où un lancement
-    l'atteint), et que seul un rapport revient ; sans
+    l'explorateur dit que `spawn_agent` prend l'explorateur et le rédacteur (et le vérificateur, ses affirmations par
+    `verify_claims`, là où un lancement l'atteint), et que seul un rapport revient ; sans
     l'explorateur, la ligne du rédacteur nomme `spawn_agent` elle-même. La ligne a été payée par une formulation plus
     courte ailleurs (le résultat long, `file_write`, `edit_file`, les refus du shell, le bloc de session, l'aiguillage
     par type de fichier, `rag_ingest`, les lectures de discussion), si bien que l'en-tête le plus long reste sous son
-    plafond de 13 000 caractères (12 993, modes qui écrivent avec les outils de discussion, le vérificateur
+    plafond de 13 000 caractères (12 988, modes qui écrivent avec les outils de discussion, le vérificateur
     atteignable).
   - Les lignes sur l'écriture, l'édition, le shell et le web n'apparaissent que dans les modes qui offrent ces
     outils, celle sur l'explorateur que là où un lancement peut l'atteindre, celle sur le rédacteur que là où un
@@ -295,18 +296,18 @@ est offerte :
   - Des dépôts qui s'appellent l'un l'autre reçoivent, en plus de ces briefs, un brief par frontière, le
     consommateur et le service nommés : les appels de l'un à l'autre, les champs que le service envoie face à ceux
     que le client lit, la version du client ou du SDK consommée face à celle du service, et tout écart. Chaque
-    brief, celui d'une frontière compris, est un lancement. Un explorateur tenu à un seul dépôt ne peut
+    brief, celui d'une frontière compris, est un lancement (la ligne de l'explorateur dit un lancement par brief). Un explorateur tenu à un seul dépôt ne peut
     pas voir une frontière : sur un tour `plan` réel qui comparait quatre dépôts, les briefs sont partis un par dépôt
     ou par thème, et la comparaison a manqué sa constatation la plus grave, un client qui lisait encore des champs
     que l'autre service avait renommés, par un SDK plus ancien que le service.
   - Les rapports sont vérifiés, pas pris en bloc : là où une conclusion de la réponse repose sur eux, le tour relit
-    lui-même quelques-uns des `path:line` qu'ils citent (la ligne de l'explorateur ajoute qu'un changement relit les
-    lignes sur lesquelles il repose) ; là où le vérificateur peut être atteint, les affirmations sur lesquelles une
-    réponse repose vont plutôt à `verify_claims` ([Le vérificateur](#le-vérificateur)), puis le tour lit lui-même un
+    lui-même quelques-uns des `path:line` qu'ils citent ; là où le vérificateur peut être atteint, les affirmations
+    des rapports sur lesquelles une réponse repose vont plutôt à `verify_claims` (une réponse tirée de la poignée de
+    lectures du tour lui-même n'y dépense aucun lancement) ([Le vérificateur](#le-vérificateur)), puis le tour lit lui-même un
     `path:line` confirmé, un contrôle par sondage du vérificateur. Cette clause a été payée par une formulation plus
     courte de la ligne du résultat long, des lignes de discussion et de la fraîcheur de l'index.
-  - Un changement qui dépasse une poignée de lectures suit le même chemin : le tour confie la recherche à des briefs,
-    puis ne lit et ne modifie que les plages que les rapports citent, au lieu de relire les fichiers que les
+  - Un changement qui dépasse une poignée de lectures suit le même chemin, la clause qui clôt la règle d'arrêt : le
+    tour confie la recherche à des briefs (un petit changement dans un fichier nommé reste au tour), puis ne lit et ne modifie que les plages que les rapports citent, au lieu de relire les fichiers que les
     explorateurs ont lus. Dans un mode qui ne peut modifier (`plan`, `dontAsk`), le changement qu'il prépare ne lit
     que ces plages, et la ligne ne dit rien de la modification.
   - Une règle d'arrêt que le modèle peut vérifier pendant le tour : une question d'abord jugée petite qui grandit
@@ -317,7 +318,8 @@ est offerte :
     temps du tour : ce qu'un appel ou une poignée de lectures règlent ; le modèle cherche alors lui-même, selon les étapes
     qui suivent.
   - Une session que l'explorateur ne peut atteindre n'a rien de tout cela : la section s'ouvre sur le routage par type
-    de fichier, après la seule clause sur `verify_claims` là où le vérificateur peut être atteint.
+    de fichier, après la seule clause sur `verify_claims` là où le vérificateur peut être atteint : au-delà d'une
+    poignée de lectures du tour lui-même, les affirmations sur lesquelles une réponse repose y vont.
 - **Recherche** :
   - Router par type de fichier : le code va à l'index (`codebase_search`, dont la description dit qu'il cherche par
     les mots et par le sens).
@@ -471,7 +473,8 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
   sur une ligne, ses retours à la ligne devenus des espaces, si bien qu'aucun n'ouvre une ligne du brief. Un brief sans
   question, un `expect` qui n'est pas un texte, ou de plus de 24 000 caractères une fois rendu, fait refuser
   l'appel, comme plus de huit briefs (`MAX_BRIEFS` : les deux vagues des quatre emplacements pour lesquelles l'attente
-  est dimensionnée), avec un refus qui dit de les regrouper ou d'envoyer le reste une fois ceux-ci revenus. Il lance un explorateur par brief comme enfant d'arrière-plan
+  est dimensionnée), avec un refus qui dit de regrouper les questions en huit briefs au plus et de rappeler l'outil (l'en-tête
+  permet un appel, jamais deux). Il lance un explorateur par brief comme enfant d'arrière-plan
   du tour (`ctx.spawnBackground`). Le runtime exécute les instances d'un même agent l'une après l'autre : les briefs
   tournent donc sur quatre emplacements, `explorer-1` à `explorer-4` (`EXPLORER_SLOTS`, `EXPLORER_CONCURRENCY`), des
   agents que le tour ajoute au crew depuis le constructeur de l'explorateur : la même charte, le même profil, en
@@ -693,10 +696,12 @@ seule comme l'explorateur, avec moins d'outils et d'itérations : `file_read`, `
   des affirmations.
 - **Où il est offert** : là où un lancement atteint le vérificateur et où aucune règle deny ne couvre tous les appels
   de `verify_claims` (`verifierReachable`). Il déclare une lecture, il tourne donc en `plan` et en `dontAsk`. L'étape
-  de recherche de l'en-tête confie alors à `verify_claims` les affirmations sur lesquelles une réponse repose, à la
-  place de la vérification par le tour de quelques lignes citées, le tour lisant ensuite lui-même un `path:line`
-  confirmé ; ailleurs, le tour les vérifie lui-même. La description de l'outil (`VERIFY_CLAIMS_DESCRIPTION`) pose
-  la même règle : lire soi-même un `path:line` confirmé, pas tous.
+  de recherche de l'en-tête confie alors à `verify_claims` les affirmations des rapports sur lesquelles une réponse
+  repose, à la place de la vérification par le tour de quelques lignes citées, le tour lisant ensuite lui-même un
+  `path:line` confirmé ; là où l'explorateur est hors d'atteinte, les affirmations au-delà d'une poignée de lectures
+  du tour lui-même ; ailleurs, le tour les vérifie lui-même. La description de l'outil (`VERIFY_CLAIMS_DESCRIPTION`)
+  pose les mêmes règles : les affirmations tirées des rapports d'agents ou au-delà d'une poignée de ses propres
+  lectures, et lire soi-même un `path:line` confirmé, pas tous.
   `spawn_agent` avec `agent: "verifier"` l'atteint aussi, son input étant les affirmations en texte, une par ligne.
 - **Son profil** : `agents.verifier.profile` ([configuration](configuration.md)), comme `agents.explorer.profile`
   pour l'explorateur.

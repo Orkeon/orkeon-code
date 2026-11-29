@@ -62,7 +62,8 @@ export const EXPLORE_EXPECT = "The shape of the report you want back (a table of
 
 // verify_claims
 export const VERIFY_CLAIMS_DESCRIPTION =
-  "Check the claims your answer rests on before you give it: read-only verifiers read the lines each claim cites " +
+  "Check the claims your answer rests on before you give it, when they come from agents' reports or past a " +
+  "handful of your own reads: read-only verifiers read the lines each claim cites " +
   "and return one line per claim, confirmed, refuted or unverifiable, with the path:line that decides it; then read " +
   "one confirmed path:line yourself, not all of them. A refuted or unverifiable claim is not stated as fact. Each " +
   "verifier, a few claims, counts toward the turn's spawns.";

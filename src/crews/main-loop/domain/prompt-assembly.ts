@@ -76,7 +76,10 @@ import { MAX_BRIEFS } from "./explore-parallel.ts";
  *  reports cite, paid for by trimming the step (12 987); the writer's line, offered only where a spawn reaches it, paid for
  *  by shorter wording in other lines (ADR 0049, 12 994); the claims an answer rests on then went to the verifier where it
  *  can be reached, in place of the turn's check of a few cited lines (ADR 0051), the spawn budget then twelve (12 996);
- *  the turn's spot-check of one confirmed line, paid for by the long result's, the chat's and the index freshness lines (12 998). */
+ *  the turn's spot-check of one confirmed line, paid for by the long result's, the chat's and the index freshness lines (12 998);
+ *  the reports' claims alone then went to the verifier, the brief rule became the explorer's, the answer re-read only
+ *  spot-checked lines and a change briefed only past a handful of reads, paid for by the boundary's spawn clause the
+ *  explorer's line already states and the change rule folded into the stop rule (12 988). */
 export const MAX_STATIC_HEADER_CHARS = 13_000;
 
 /** What the session lets the turn deliver — chosen from the catalogue, so stable per mode. A read-only session that
