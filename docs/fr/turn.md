@@ -121,7 +121,11 @@ un changement comme un diff.
   de permission que l'utilisateur a choisi ; un tour se termine par une réponse finale unique, la seule chose que
   l'utilisateur lit.
 - **La session** : ce que le tour peut livrer, d'après le catalogue. En lecture seule : une évaluation, ou un plan que
-  l'utilisateur peut approuver (fichiers, étapes, risques, comment ce sera vérifié). Sinon le projet peut changer, et
+  l'utilisateur peut approuver (fichiers, étapes, risques, comment ce sera vérifié) ; là où un lancement peut atteindre
+  l'explorateur et que la section de recherche est offerte, un survol de plusieurs dépôts ou de plus d'une dizaine de
+  fichiers lui revient, comme le dit cette section
+  (`plan` est le mode qui survole avant de répondre, et le bloc de session est le premier endroit où il lit comment
+  commencer). Sinon le projet peut changer, et
   une action destructrice ou tournée vers l'extérieur que la requête n'appelle pas clairement est proposée dans la
   réponse, pas exécutée, puisque certains modes ne demandent rien à personne.
 - **Compte rendu** : la réponse porte chaque résultat et s'ouvre sur l'issue ; quand quelque chose a échoué ou n'a pas
@@ -204,21 +208,20 @@ un changement comme un diff.
     passe avant le web : un port, une commande ou une image que sa documentation et ses réglages d'exemple donnent
     l'emporte sur une valeur trouvée sur le web, et une valeur lue nulle part n'est pas donnée comme un fait.
   - Là où un lancement peut atteindre l'explorateur (ses permissions sont dans [L'explorateur](#lexplorateur)), sa
-    ligne suit les lignes sur la lecture, puisqu'elle répond au même coût. Elle s'ouvre sur quand y recourir, jamais
-    sur quand s'en passer : une question qui couvre plusieurs dépôts, ou qui demande de lire plus d'une dizaine de
-    fichiers, commence par `spawn_agent` avec `agent: "explorer"`, le seul agent qu'il accepte (nommé pour que le
-    modèle n'en invente aucun autre : il appelait `spawn_agent` avec des noms inventés), un brief par dépôt ou par
-    dossier au lieu de ses propres lectures. La règle est la même dans tous les modes qui l'offrent ; en `plan`,
-    c'est ainsi que se fait le survol qui précède un plan. Le tour n'apprend pas combien de dépôts le dossier
-    contient (l'environnement ne donne que le dossier et son état git) : le déclencheur lit la demande. Puis ce que
-    le modèle y gagne : l'explorateur fait ces lectures dans son propre contexte et seul son rapport revient, si
-    bien que le contexte du tour reste petit (la ligne de `file_read`, au-dessus, dit que chaque appel renvoie tout
-    le contexte). Puis quand ne pas lancer, puisque chaque lancement coûte un choix de routage, un act de 30
-    itérations au plus et du temps du tour : quelques fichiers, des fichiers déjà dans la conversation, ou ce qu'un
-    seul appel d'index répond (la section de recherche, plus bas, nomme ces appels). Le budget est donné en toutes
+    ligne suit les lignes sur la lecture, puisqu'elle répond au même coût. Elle ne dit plus quand lancer : cette
+    décision est la première étape de la section de recherche, plus bas, là où le modèle décide comment commencer (un
+    tour `plan` réel citait le déclencheur quand il était dans cette ligne, et pourtant commençait par `codebase_map`
+    et faisait quelque 75 lectures lui-même, en suivant les étapes de la section de recherche). La ligne dit
+    que `spawn_agent` est offert sans être listé (la note sur les refus lit un outil non offert comme une décision du
+    mode, et le catalogue ne le nomme jamais), nomme `agent: "explorer"` comme le seul agent qu'il accepte (nommé
+    pour que le modèle n'en invente aucun autre : il appelait `spawn_agent` avec des noms inventés) et dit ce que le
+    modèle y gagne : l'explorateur fait ces lectures dans son propre contexte et seul son rapport revient,
+    si bien que le contexte du tour reste petit (la ligne de `file_read`, au-dessus, dit que chaque appel renvoie tout
+    le contexte). Le budget est donné en toutes
     lettres, depuis `MAIN_LOOP_BUDGET.spawnedAgents` (l'en-tête ne contient aucun chiffre, et un test lie le mot au
-    compte) : huit lancements par tour au plus, l'un après l'autre (le runtime ne les exécute pas ensemble), et
-    au-delà un lancement est refusé. L'`input` de l'appel est le brief et tout ce que voit l'explorateur : une
+    compte) : huit lancements par tour au plus ; plusieurs briefs partent dans un même message, ce qui
+    épargne à chacun un appel du modèle principal, et le runtime les exécute l'un après l'autre ; au-delà un
+    lancement est refusé. L'`input` de l'appel est le brief et tout ce que voit l'explorateur : une
     question à laquelle quelques dizaines de lectures répondent (un lancement qui atteint son plafond d'itérations
     ne rend rien), les chemins, ce qu'il faut rapporter. Son rapport est une piste : le `path:line` sur lequel
     repose un changement est relu avant le changement ; un constat de la réponse cite le `path:line` du rapport,
@@ -255,6 +258,25 @@ est offerte :
   pour voir si elle est arrivée.
 #### Chercher dans le code
 
+- **Mesurer la question d'abord**, là où un lancement peut atteindre l'explorateur : la section s'ouvre sur elle,
+  avant le routage par type de fichier et avant les lignes de la question à l'outil (dont la première, `codebase_map`
+  pour la forme du dépôt, est sinon l'appel par lequel le modèle commence et à partir duquel il continue).
+  - Une question qui couvre plusieurs dépôts, ou qui demande de lire plus d'une dizaine de fichiers, a droit à un
+    appel au plus pour s'orienter (`codebase_map`, ou `directory_read` de la racine, pour nommer les dépôts et écrire les briefs),
+    dit exactement ainsi pour que l'orientation ne glisse pas vers la lecture ; puis `spawn_agent` avec
+    `agent: "explorer"`, un brief par dépôt ou par dossier au lieu de ses propres lectures, les dossiers regroupés quand ils
+    dépassent les lancements ; puis seul ce que les
+    rapports désignent est lu. La règle est la même dans tous les modes qui offrent l'explorateur ; en `plan`, c'est
+    ainsi que se fait le survol qui précède un plan. Le tour n'apprend pas combien de dépôts le dossier contient
+    (l'environnement ne donne que le dossier et son état git) : le déclencheur lit la demande.
+  - Une règle d'arrêt que le modèle peut vérifier pendant le tour : dès qu'il a fait lui-même une dizaine de lectures
+    ou d'appels d'index sur une question, le reste revient à l'explorateur (les appels d'index comptent aussi : les
+    lignes de la question à l'outil qui suivent pourraient sinon en remplir un tour).
+  - Quand ne pas lancer, puisque chaque lancement coûte un choix de routage, un act de 30 itérations au plus et du
+    temps du tour : moins de fichiers, des fichiers déjà dans la conversation, ou une question à laquelle un seul
+    appel d'index répond en entier ; le modèle cherche alors lui-même, selon les étapes qui suivent.
+  - Une session que l'explorateur ne peut atteindre n'a rien de tout cela : la section s'ouvre sur le routage par type
+    de fichier.
 - **Recherche** :
   - Router par type de fichier : le code va à l'index (`codebase_search`, dont la description dit qu'il cherche par
     les mots et par le sens).

@@ -15,10 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A deny rule that matches a spawn of it still refuses it in every mode. The explorer's routed profile is logged but
   no longer listed by `/route why`, since a read-only agent cannot write the session's state.
 - A turn asked a question across several repositories, or one that needs more than about ten files read, now hands
-  the survey to the explorer, one brief per repository or folder, instead of making every read itself: its context
-  stays small. It still reads a few files, files already in the conversation and what one index call answers itself.
-  The header gives the spawn budget of a turn (eight, run one after another) and asks each brief for one question a
-  few dozen reads can answer.
+  the survey to the explorer instead of making every read itself, so its context stays small. The header's search
+  section opens with that decision: size the question first, at most one call to orient (`codebase_map`, or
+  `directory_read` of the root), then one brief per repository or folder, sent together in one message, then read
+  only what the reports point to; once about ten reads or index calls have been made on one question, the rest goes
+  to the explorer. Fewer files, files already in the conversation and a question one index call answers whole stay
+  the turn's own. A read-only session, `plan` among them, is pointed to that step. The header says `spawn_agent` is
+  offered though not listed, gives the spawn budget of a turn (eight, run one after another) and asks each brief for
+  one question a few dozen reads can answer.
 
 ### Added — `/analyze` lists the packages several repositories declare, with their versions
 

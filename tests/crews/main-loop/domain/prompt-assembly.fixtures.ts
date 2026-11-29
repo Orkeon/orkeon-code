@@ -108,22 +108,47 @@ export const COMPACTED_IN_HISTORY_RULE: readonly string[] = [
   "report the gap it names, never fill it in",
 ];
 
-/** The explorer's line (docs/turn.md, "Its tools"): when to reach for it, the agent it names, what it gains, its
- *  budget, what is sent to it, what its report is. */
+/** The explorer's line (docs/turn.md, "Its tools"): the agent it names, what it gains, its budget, what is sent to
+ *  it, what its report is. When to reach for it is the playbook's first step (EXPLORER_FIRST_STEP_RULE). */
 export const EXPLORER_RULE: readonly string[] = [
-  "A question across several repositories, or more than about ten files to read, starts with",
-  '`spawn_agent` with `agent: "explorer"`',
-  "the only agent it takes",
-  "one brief per repository or folder, instead of your own reads",
-  "Only its report returns: your context stays small",
-  "Not for a few files, files already in this conversation, or what one index call answers",
-  "spawns a turn, in sequence",
+  "`spawn_agent` is offered without being listed",
+  "the explorer is the only agent it takes",
+  "only its report returns, so your context stays small",
+  "several briefs go out in one message and run one after another",
   "past them one is refused",
   "Its `input` is all it sees",
   "one question a few dozen reads answer, the paths, what to report",
   "Its report is a lead: re-read the `path:line` a change rests on",
   "a finding cites the report's",
 ];
+
+/** The first step of How to search where a spawn can reach the explorer (docs/turn.md, "Searching the code"): the
+ *  question sized first, one orienting call at most, the briefs, the stop rule, when not to spawn. */
+export const EXPLORER_FIRST_STEP_RULE: readonly string[] = [
+  "Size the question first",
+  "Several repositories, or more than about ten files to read",
+  "one call at most to orient (`codebase_map`, or `directory_read` of the root)",
+  'then `spawn_agent` with `agent: "explorer"`, one brief per repository or folder, grouped past the spawns',
+  "read only what the reports point to",
+  "Once you have made about ten reads or index calls yourself on one question, the rest goes to the explorer",
+  "Not for fewer files, files already in this conversation, or a question one index call answers whole",
+];
+
+/** Where the first step sits: the playbook's heading, the step, then the routing by file type it comes before. */
+export const EXPLORER_FIRST_STEP_ORDER: readonly string[] = ["## How to search", "Size the question first", "Route by FILE TYPE"];
+
+/** The trigger said once: the tools section no longer holds it. */
+export const EXPLORER_TRIGGER = "more than about ten files to read";
+
+/** The read-only session's pointer to the explorer for a wide survey (the plan mode's survey). */
+export const EXPLORER_SURVEY_RULE =
+  "A survey of several repositories or more than about ten files goes to the explorer (How to search)";
+
+/** The tools a read-only catalogue with the playbook holds, as `plan` offers them in part. */
+export const READ_ONLY_SEARCH_TOOLS: readonly string[] = ["file_read", "codebase_search", "codebase_map"];
+
+/** The same catalogue with a write: a session that may change the project. */
+export const WRITABLE_SEARCH_TOOLS: readonly string[] = [...READ_ONLY_SEARCH_TOOLS, "file_write"];
 
 /** How the header states the turn's spawn budget, given the budget's word. */
 export function spawnBudgetMarker(word: string): string {

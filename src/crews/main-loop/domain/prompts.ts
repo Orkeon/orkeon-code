@@ -12,8 +12,9 @@ export const IDENTITY_BLOCK =
   "call tools as the work needs, within the turn's budget, then write one final answer. That " +
   "answer is all the user reads.";
 
-/** What the session lets the turn deliver: a change of the project, or an assessment or plan when it is read-only. */
-export function sessionBlock(canChange: boolean): string {
+/** What the session lets the turn deliver: a change of the project, or an assessment or plan when it is read-only,
+ *  whose survey goes to the explorer when it is too wide (`explorer`: a spawn can reach it). */
+export function sessionBlock(canChange: boolean, explorer: boolean): string {
   return canChange
     ? "## This session\n" +
         "You may change the project: edit files and run commands as the task needs. An action " +
@@ -23,8 +24,12 @@ export function sessionBlock(canChange: boolean): string {
     : "## This session\n" +
         "Read-only: read and search, change nothing. The answer is an assessment, or a plan the " +
         "user can approve: the files to change, the steps in order, the risks, and how the " +
-        "change will be checked.";
+        "change will be checked." + (explorer ? " " + EXPLORER_SURVEY_CLAUSE : "");
 }
+
+/** The read-only session's pointer to the first step of How to search, where the survey is sized. */
+export const EXPLORER_SURVEY_CLAUSE =
+  "A survey of several repositories or more than about ten files goes to the explorer (How to search).";
 
 export const REPORTING_BLOCK =
   "## Reporting back\n" +
@@ -157,16 +162,25 @@ export const NUMBER_WORDS: readonly string[] = [
   "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
 ];
 
-/** The explorer's line: when to spawn it, what the turn gains, when not to, its budget (`spawns`, a word), its brief
- *  and what its report is worth. */
+/** The explorer's line: the only agent, what the turn gains, its budget (`spawns`, a word), its brief and what its
+ *  report is worth. When to spawn it is the first step of the search playbook (EXPLORER_FIRST_STEP). */
 export function explorerLine(spawns: string): string {
-  return "A question across several repositories, or more than about ten files to read, starts with `spawn_agent` " +
-    `with \`agent: "${EXPLORER_CHARTER.name}"\`, the only agent it takes: one brief per repository or folder, ` +
-    "instead of your own reads. Only its report returns: your context stays small. Not for a few files, files " +
-    `already in this conversation, or what one index call answers. At most ${spawns} spawns a turn, in sequence; ` +
+  return "`spawn_agent` is offered without being listed; the explorer is the only agent it takes, and only its " +
+    "report returns, so your context stays small. " +
+    `At most ${spawns} spawns a turn; several briefs go out in one message and run one after another; ` +
     "past them one is refused. Its `input` is all it sees: one question a few dozen reads answer, the paths, what " +
     "to report. Its report is a lead: re-read the `path:line` a change rests on; a finding cites the report's.";
 }
+
+/** The first step of the search playbook where a spawn can reach the explorer: the question is sized first, one call
+ *  at most orients, the briefs go out, the stop rule, and what stays the turn's own reads. */
+export const EXPLORER_FIRST_STEP =
+  "Size the question first. Several repositories, or more than about ten files to read: one call at most to orient " +
+  "(`codebase_map`, or `directory_read` of the root), then `spawn_agent` " +
+  `with \`agent: "${EXPLORER_CHARTER.name}"\`, one brief per repository or folder, grouped past the spawns; read ` +
+  "only what the reports point to. Once you have made about ten reads or index calls yourself on one question, the " +
+  "rest goes to the explorer. Not for fewer files, files already in this conversation, or a question one index call " +
+  "answers whole.";
 
 /** What the offered tools can and cannot do, one line each:a read-only mode is not told how to write, and the line
  *  about the shell appears only where the shell is offered. */
@@ -241,10 +255,12 @@ export function toolsBlock(tools: readonly string[], realities: string): string 
   return "## Tools\n" + tools.join(", ") + "\n" + realities + "\n" + REFUSAL_NOTE;
 }
 
-/** The search playbook: the routing by file type, the last resort (the shell where it is offered, a plain read where
- *  it is not), the question-to-tool routing, and the freshness of the code results. */
+/** The search playbook: the sizing of the question first where the explorer can be spawned, the routing by file type,
+ *  the last resort (the shell where it is offered, a plain read where it is not), the question-to-tool routing, and the
+ *  freshness of the code results. */
 export function searchPlaybook(p: {
   searchRouting: string; codeIntelRouting: string; shell: boolean; shellReadsOnly: boolean; ragIngest: boolean;
+  explorer: boolean;
 }): string {
   const lastResort = p.shell && p.shellReadsOnly
     ? "- The shell adds little in this mode: never use it for reading, listing or searching files (`cat`, `ls`, " +
@@ -258,6 +274,7 @@ export function searchPlaybook(p: {
     : "";
   return (
     "## How to search\n" +
+    (p.explorer ? EXPLORER_FIRST_STEP + "\n" : "") +
     "Route by FILE TYPE — the indexes cover disjoint ground, and querying the wrong one " +
     "returns a guaranteed-empty answer that reads as \"not found\":\n" +
     p.searchRouting + "\n" +

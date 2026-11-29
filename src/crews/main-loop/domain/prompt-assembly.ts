@@ -53,12 +53,21 @@ import { MAIN_LOOP_BUDGET } from "./turn-budget.ts";
  *  written by others, writes on request, no resend, refusals told and not worked around) take some 900 characters, then
  *  from 12 200 for the explorer's trigger: a plan-mode turn asked to compare two repositories never spawned it and made
  *  every read itself, so the line now says when to spawn, when not to (a few files, files already read, one index
- *  call), the budget as a word and a brief one question wide, some 110 characters more than the line it replaced. */
-export const MAX_STATIC_HEADER_CHARS = 12_310;
+ *  call), the budget as a word and a brief one question wide, some 110 characters more than the line it replaced, then
+ *  from 12 310 for the explorer as the playbook's first step: a live plan turn quoted that trigger from the tools
+ *  section yet opened with `codebase_map` and made some 75 reads itself, so the trigger moved to where the model
+ *  decides how to start, with the two rules it lacked there (one orienting call at most, a stop after about ten
+ *  files read), some 185 characters once the tools line kept only what it must still say, then from 12 500 for what a
+ *  review of that step found open: index calls count toward the stop as reads do, `spawn_agent` is said to be offered
+ *  though not listed (the refusal note reads an unlisted tool as not offered), several briefs go out in one message
+ *  rather than "in sequence" against the line that sends independent reads together, and briefs are grouped past
+ *  the budget, some 165 characters. */
+export const MAX_STATIC_HEADER_CHARS = 12_700;
 
-/** What the session lets the turn deliver — chosen from the catalogue, so stable per mode. */
-function describeSession(tools: readonly string[]): string {
-  return sessionBlock(tools.includes("file_write"));
+/** What the session lets the turn deliver — chosen from the catalogue, so stable per mode. A read-only session that
+ *  can spawn the explorer is pointed to the first step of the playbook, where a wide survey goes to it. */
+function describeSession(tools: readonly string[], explorer: boolean): string {
+  return sessionBlock(tools.includes("file_write"), explorer && tools.includes("codebase_search"));
 }
 
 /** Where instructions come from, and how a request to remember is kept. The shared lessons tool, when the session
@@ -104,13 +113,15 @@ function describeToolRealities(tools: readonly string[], explorer: boolean, shel
  * index_codebase again "just in case". The last resort depends on the catalogue:
  * the shell where it is offered, a plain read where it is not.
  */
-function describeSearchPlaybook(tools: readonly string[], shellReadsOnly: boolean): string {
+function describeSearchPlaybook(tools: readonly string[], shellReadsOnly: boolean, explorer: boolean): string {
   return searchPlaybook({
     searchRouting: describeSearchRouting(tools),
     codeIntelRouting: describeCodeIntelRouting(tools),
     shell: tools.includes("shell_command"),
     shellReadsOnly,
     ragIngest: tools.includes("rag_ingest"),
+    // When to spawn the explorer is the playbook's first step: the model decides there how to start.
+    explorer,
   });
 }
 
@@ -137,20 +148,21 @@ export function buildStaticHeader(opts: {
   shellReadsOnly?: boolean;
 }): string {
   const shellReadsOnly = opts.shellReadsOnly === true;
+  const explorer = opts.explorer === true;
   // Sorted so a differently-ordered catalogue still yields the same bytes.
   const tools = [...opts.toolNames].sort();
   const parts = [
-    IDENTITY_BLOCK, describeSession(tools), REPORTING_BLOCK, TONE_BLOCK, SCOPE_BLOCK,
+    IDENTITY_BLOCK, describeSession(tools, explorer), REPORTING_BLOCK, TONE_BLOCK, SCOPE_BLOCK,
     FINISHING_BLOCK, ASKING_BLOCK, VERIFICATION_BLOCK, CARE_BLOCK, describeTrust([...tools, ...(opts.scriptTools ?? [])]),
   ];
   if (tools.length > 0) {
-    parts.push(toolsBlock(tools, describeToolRealities(tools, opts.explorer === true, shellReadsOnly)));
+    parts.push(toolsBlock(tools, describeToolRealities(tools, explorer, shellReadsOnly)));
   }
   // The playbook only makes sense when the search tools are actually granted
   // (plan/dontAsk keep them; a hypothetical catalogue without codebase_search
   // must not advertise it).
   if (tools.includes("codebase_search")) {
-    parts.push(describeSearchPlaybook(tools, shellReadsOnly));
+    parts.push(describeSearchPlaybook(tools, shellReadsOnly, explorer));
   }
   const instructions = opts.instructions;
   if (instructions !== undefined && instructions.content.trim().length > 0) {

@@ -104,7 +104,9 @@ prompt as the model reads it, to review a change as a diff.
 - **Identity**: an agent working on the project mounted at `/workspace`, acting through tool calls under the
   permission mode the user chose; a turn ends with one final answer, the only thing the user reads.
 - **The session**: what the turn may deliver, from the catalogue. Read-only: an assessment, or a plan the user can
-  approve (files, steps, risks, how it will be checked). Otherwise the project may change, and a destructive or
+  approve (files, steps, risks, how it will be checked); where a spawn can reach the explorer and the search section
+  is offered, a survey of several repositories or more than about ten files goes to it, as that section says (`plan` is the mode that surveys before it answers, and
+  the session block is the first place it reads how to begin). Otherwise the project may change, and a destructive or
   outward-facing action the request does not clearly call for is proposed in the answer, not performed, since some
   modes ask nobody first.
 - **Reporting**: the answer carries every result and opens with the outcome; when something failed or could not be
@@ -181,19 +183,18 @@ prompt as the model reads it, to review a change as a diff.
     comes before the web: a port, a command or an image its documentation and example settings give wins over one
     found on the web, and a value read nowhere is not given as a fact.
   - Where a spawn can reach the explorer (its permissions are in [The explorer](#the-explorer)), its line follows
-    the lines on reading, since it answers the same cost. It opens with when to reach for it, never with when not
-    to: a question that spans several repositories, or that needs more than about ten files read, starts with
-    `spawn_agent` and `agent: "explorer"`, the only agent it takes (named so that the model makes no other up: it
-    called `spawn_agent` with invented names before), one brief per repository or folder instead of the model's
-    own reads. The rule is the same in every mode that offers it; in `plan` it is how the survey before a plan is
-    made. The turn is not told how many repositories the folder holds (the environment gives the folder and its git
-    status alone): the trigger reads the request. Then what the model gains: the explorer makes those reads in its
-    own context and only its report comes back, so the turn's context stays small (the `file_read` line above says
-    that every call sends the whole context again). Then when not to spawn, since each spawn costs a routing pick,
-    an act of up to 30 iterations and wall time: a few files, files already in the conversation, or what one index
-    call answers (the search section below names those calls). The budget is given in words, from
+    the lines on reading, since it answers the same cost. It no longer says when to spawn: that decision is the
+    first step of the search section below, where the model decides how to start (a live `plan` turn quoted the
+    trigger when it sat in this line, yet opened with `codebase_map` and made some 75 reads itself, following the
+    search section's steps). The line says `spawn_agent` is offered though not listed (the
+    refusal note reads a tool not offered as the mode's decision, and the catalogue never names it), names
+    `agent: "explorer"` as the only agent it takes (named so that the model makes no other up: it called
+    `spawn_agent` with invented names before) and says what the model gains: the explorer makes those reads in its
+    own context and only its report comes back, so the turn's context stays small (the `file_read` line above says that every call sends the whole
+    context again). The budget is given in words, from
     `MAIN_LOOP_BUDGET.spawnedAgents` (the header holds no digit, and a test ties the word to the count): at most
-    eight spawns a turn, in sequence (the runtime does not run them together), and past them one is refused. The
+    eight spawns a turn; several briefs go out in one message, which saves a call of the main model each, and the
+    runtime runs them one after another; past them one is refused. The
     call's `input` is the brief and all the explorer sees: one question a few dozen reads can answer (a spawn that
     reaches its iteration cap returns nothing), the paths, what to report. Its report is a lead: the `path:line` a
     change rests on is read again before the change; a finding of the answer cites the report's own `path:line`,
@@ -227,6 +228,23 @@ crew. Where the family is offered, the tools section carries its rules, those of
   whether it arrived.
 #### Searching the code
 
+- **Size the question first**, where a spawn can reach the explorer: the section opens with it, before the routing
+  by file type and before the question-to-tool lines (whose first one, `codebase_map` for the repository's shape, is
+  otherwise the call the model starts with and carries on from).
+  - A question across several repositories, or one that needs more than about ten files read, gets at most one call
+    to orient (`codebase_map`, or `directory_read` of the root, to name the repositories and write the briefs), stated as exactly
+    that so that orienting does not slide into reading; then `spawn_agent` with `agent: "explorer"`, one brief per
+    repository or folder instead of the model's own reads, folders grouped when they outnumber the spawns; then only what the reports point to is read. The rule is
+    the same in every mode that offers the explorer; in `plan` it is how the survey before a plan is made. The turn
+    is not told how many repositories the folder holds (the environment gives the folder and its git status
+    alone): the trigger reads the request.
+  - A stop rule the model can check during the turn: once it has made about ten reads or index calls itself on one
+    question, the rest goes to the explorer (index calls count too: the question-to-tool lines that follow could
+    otherwise fill a turn with them).
+  - When not to spawn, since each spawn costs a routing pick, an act of up to 30 iterations and wall time: fewer
+    files, files already in the conversation, or a question one index call answers whole; then the model searches itself, by
+    the steps that follow.
+  - A session the explorer cannot reach gets none of this: the section opens with the routing by file type.
 - **Search**:
   - Route by file type: code goes to the index (`codebase_search`, whose own description says it matches words and
     meaning).
