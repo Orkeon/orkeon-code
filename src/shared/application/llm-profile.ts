@@ -1,7 +1,7 @@
 // The profiles a command reads before it launches a crew. `llm.profile` is the session's: the main turn runs on it.
-// `agents.profile` is the one of every other agent: the crews the commands launch and the explorer the main turn
+// `agents.profile` is the one of every other agent: the crews the commands launch and the agents the main turn
 // spawns; omitted, they follow `llm.profile`. `agents.<kind>.profile` is the one of the spawned agents of one kind
-// (the explorer); omitted, they follow `agents.profile`. Each read answers the profile's name, or the line to warn with when
+// (the explorer, the writer, the verifier); omitted, they follow `agents.profile`. Each read answers the profile's name, or the line to warn with when
 // the setting cannot be read or holds no profile name (the launch then goes on without it).
 
 import type { ConfigStore } from "./config-store.ts";

@@ -448,6 +448,8 @@ export const routeSet = (on: boolean, model: boolean): string =>
 /** Under the status: what a rung's model takes, or what the stored effort becomes on it. */
 export const routeOutsideLadder = (profile: string, key: string): string =>
   `  ⚠ ${key} is '${profile}', which is not on the ladder: nothing is routed. Set it to a rung, or unset it.`;
+/** Under the status: a line a launch warns with when an `agents.<kind>.profile` holds no profile name. */
+export const routeProfileWarning = (warning: string): string => `  ⚠ ${warning}`;
 /** Under the status: the level /effort stored, refused by the runtime for the test pick, with its message. */
 export const routeLevelRefusedLine = (message: string): string =>
   `  ⚠ route.effort is on and the runtime refuses the level /effort stored: route.effort picks no level, a launch asks ` +

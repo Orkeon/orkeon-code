@@ -71,8 +71,8 @@ export const LLM_PROFILE_DOC: ConfigKeyDoc = {
 export const AGENTS_PROFILE_DOC: ConfigKeyDoc = {
   description:
     "The host profile of every agent but the main turn's: the crews the commands launch (the dev steps, /review, " +
-    "/commit, /advisor, /compact and the others) and the explorer the main turn spawns, e.g. 'subscription' while " +
-    "the turns of /assistant stay on llm.profile or the host's default model. A name as llm.profile takes them; " +
+    "/commit, /advisor, /compact and the others) and the agents the main turn spawns (the explorer, the writer, the " +
+    "verifier; agents.<kind>.profile pins one kind), e.g. 'subscription' while the turns of /assistant stay on llm.profile or the host's default model. A name as llm.profile takes them; " +
     "one the host does not declare fails the crew's load, or the turn that spawns. Omitted = they follow llm.profile.",
   consumedBy: "/assistant (the agents its turn spawns), /review, /commit, /advisor, /memory admit, the dev steps and every other command that launches a crew other than the main loop (the model their agents run on)",
 };
@@ -169,7 +169,7 @@ export const ROUTE_AGENTS_DOC: ConfigKeyDoc = {
     "unset (without either, any rung), and the floors of .orkeon/route-rules.json apply. A rung the host does not " +
     "declare leaves that same profile. Needs a decision provider on the host; without one that profile stands. " +
     "Omitted = 'off'.",
-  consumedBy: "/route, the commands that launch a crew routed by it (/dev-spec, /dev-change, /dev-plan, /dev-learn, /review, /analyze, /commit, /init, /init-verifiers) and the explorer a turn spawns",
+  consumedBy: "/route, the commands that launch a crew routed by it (/dev-spec, /dev-change, /dev-plan, /dev-learn, /review, /analyze, /commit, /init, /init-verifiers) and the agents a turn spawns (the explorer, the writer, the verifier)",
 };
 
 export const ROUTE_EFFORT_DOC: ConfigKeyDoc = {

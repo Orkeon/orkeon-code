@@ -17,7 +17,7 @@ export const CONSUMERS: Record<string, string> = {
   "answer.language": "/assistant, /summary, /transcribe --then, /voice send and /voice --go (the main loop's prompt)",
   "compaction.trigger": "/assistant (the automatic compaction at the head and the tail of a turn), /usage",
   "compaction.prune": "/assistant, /summary, /transcribe --then, /voice send and /voice --go (the tool results of a turn in progress, the joined reports of explore_parallel); /dev-spec, /dev-change, /dev-plan, /dev-implement, /dev-verify and /dev-batches (the acts of their reviewer, roles and auditor)",
-  "route.agents": "/route, the commands that launch a crew routed by it (/dev-spec, /dev-change, /dev-plan, /dev-learn, /review, /analyze, /commit, /init, /init-verifiers) and the explorer a turn spawns",
+  "route.agents": "/route, the commands that launch a crew routed by it (/dev-spec, /dev-change, /dev-plan, /dev-learn, /review, /analyze, /commit, /init, /init-verifiers) and the agents a turn spawns (the explorer, the writer, the verifier)",
   "route.effort": "/route, the launches that forward /effort (/dev-spec, /dev-change, /dev-plan) and the acts route.agents routes",
   "route.ladder": "/route, and the commands route.agents routes",
   "verify.rank": "/assistant, /summary, /transcribe --then, /voice send and /voice --go (the result of verify_claims)",

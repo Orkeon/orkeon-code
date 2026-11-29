@@ -11,8 +11,9 @@
 // nothing, and the status says so. A launch profile on the lowest rung, or outside the ladder, asks nothing at a
 // launch: no test pick is made then, and the state says why. With route.effort on the test pick asks the level a
 // launch asks; a level the runtime refuses is a warning line, the state then the one of the profile asked alone.
-// A stored route.ladder that is no ladder is a warning line under the status, naming the ladder used instead. A
-// setting that cannot be read reads as unset.
+// A stored route.ladder that is no ladder is a warning line under the status, naming the ladder used instead. With
+// the routing on, an agents.<kind>.profile that holds no profile name, or cannot be read, is the line a launch warns
+// with (readAgentKindProfiles). Any other setting that cannot be read reads as unset.
 import type { DecisionModel, ProfilePicker, ReasoningReader, SessionStore } from "../../../shared/application/ports.ts";
 import type { ConfigStore } from "../../../shared/application/config-store.ts";
 import {
@@ -23,20 +24,21 @@ import { AGENTS_PROFILE_CONFIG_KEY, LLM_PROFILE_CONFIG_KEY, SPAWNED_AGENT_KINDS,
 import { providerEffort } from "../../../shared/domain/agent-policy/behavior-flags.ts";
 import type { EffortLevel } from "../../../shared/domain/agent-policy/behavior-flags.ts";
 import { EFFORT_STATE_KEY, ROUTE_RECENT_STATE_KEY } from "../../../shared/domain/session-keys.ts";
+import { readAgentKindProfiles } from "../../../shared/application/llm-profile.ts";
 import { pickProfile, routeEffortBounds, routeWhy } from "../../../shared/application/agents/route-agent.ts";
 import type { Picked } from "../../../shared/application/agents/route-agent.ts";
 import { HOST_DEFAULT_MODEL } from "../../../shared/application/agents/messages.ts";
 import type { CommandView } from "../view.ts";
 import { effortWarningNote } from "./effort.ts";
 import {
-  NOTHING_ROUTED_YET, ROUTE_USAGE, modelTakes, routeLadderInvalid, routeLevelRefusedLine, routeOutsideLadder, routeSet, routeStatus, routedRecord,
+  NOTHING_ROUTED_YET, ROUTE_USAGE, modelTakes, routeLadderInvalid, routeLevelRefusedLine, routeOutsideLadder, routeProfileWarning, routeSet, routeStatus, routedRecord,
   rungLine,
 } from "./messages.ts";
 import type { DecisionModelState } from "./messages.ts";
 import { ROUTE_PROBE_REQUEST } from "./prompts.ts";
 
 export interface RouteCommandDeps {
-  config: Pick<ConfigStore, "readValue" | "readSession" | "writeSession">;
+  config: Pick<ConfigStore, "readValue" | "readFile" | "readSession" | "writeSession">;
   session: Pick<SessionStore, "readState">;
   decision: Pick<DecisionModel, "available">;
   /** The runtime's pick, which a bare /route with the routing on tries once on the ladder. */
@@ -118,15 +120,15 @@ async function decisionState(
   }
 }
 
-/** The kinds of spawned agent whose `agents.<kind>.profile` names a profile, with the key that names it. */
-async function kindLaunchProfiles(config: RouteCommandDeps["config"]): Promise<LaunchProfile[]> {
-  const found: LaunchProfile[] = [];
-  for (const kind of SPAWNED_AGENT_KINDS) {
-    const key = agentKindProfileConfigKey(kind);
-    const value = await setting(config, key);
-    if (typeof value === "string" && llmProfileProblem(value) === undefined) found.push({ profile: value.trim(), key });
-  }
-  return found;
+/** The kinds of spawned agent whose `agents.<kind>.profile` names a profile, with the key that names it, and the
+ *  lines a launch warns with on the way (readAgentKindProfiles). */
+async function kindLaunchProfiles(config: RouteCommandDeps["config"]): Promise<{ found: LaunchProfile[]; warnings: string[] }> {
+  const { profiles, warnings } = await readAgentKindProfiles(config);
+  const found = SPAWNED_AGENT_KINDS.flatMap((kind) => {
+    const profile = profiles[kind];
+    return profile === undefined ? [] : [{ profile, key: agentKindProfileConfigKey(kind) }];
+  });
+  return { found, warnings };
 }
 
 async function status(deps: RouteCommandDeps): Promise<CommandView> {
@@ -140,9 +142,10 @@ async function status(deps: RouteCommandDeps): Promise<CommandView> {
   const levelLine = standing.levelRefused === undefined ? null : routeLevelRefusedLine(standing.levelRefused);
   const misread = ladderMisread(stored) ? routeLadderInvalid(stored, ladder.join(",")) : null;
   const outside = launch !== null && !routable(launch.profile, ladder) ? routeOutsideLadder(launch.profile, launch.key) : null;
-  const kinds = on ? await kindLaunchProfiles(deps.config) : [];
-  const outsideKinds = kinds.filter((kind) => !routable(kind.profile, ladder)).map((kind) => routeOutsideLadder(kind.profile, kind.key));
-  const top = [head, levelLine, misread, outside, ...outsideKinds].filter((line) => line !== null);
+  const kinds = on ? await kindLaunchProfiles(deps.config) : { found: [], warnings: [] };
+  const outsideKinds = kinds.found.filter((kind) => !routable(kind.profile, ladder)).map((kind) => routeOutsideLadder(kind.profile, kind.key));
+  const kindWarnings = kinds.warnings.map(routeProfileWarning);
+  const top = [head, levelLine, misread, outside, ...outsideKinds, ...kindWarnings].filter((line) => line !== null);
   const { reasoning } = deps;
   if (reasoning === undefined) return { text: top.join("\n") };
   const effort = providerEffort(await deps.session.readState(EFFORT_STATE_KEY).catch(() => null));
