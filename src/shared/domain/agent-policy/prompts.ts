@@ -24,6 +24,10 @@ export const PROACTIVE_CLAUSE =
   "(Proactive mode: after the answer, suggest at most three concrete next steps under " +
   "'Next steps'; leave the list out when the work is self-contained.)";
 
+/** The refusal of a write that asks for a backup: the tool would write a second file beside the one the call names. */
+export const backupArgumentRefused = (tool: string, key: string): string =>
+  `${tool} is refused: '${key}' writes a backup, a second file beside the one this call may write; send the call without it`;
+
 /** The refusal of a call whose input spells an argument in a way the runtime reads as another (ambiguousInputKey). */
 export const ambiguousArgument = (tool: string, key: string): string =>
   `${tool} is refused: its argument '${key}' could be read as another of its arguments; ` +

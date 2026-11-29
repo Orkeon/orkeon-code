@@ -60,6 +60,17 @@ export interface TurnPrompt {
   request: string;
 }
 
+/** Which agents a spawn reaches this turn, as the crew was built (loadCatalogue decides them once, at load time). */
+export interface TurnReach {
+  explorer: boolean;
+  writer: boolean;
+  verifier: boolean;
+}
+
+/** The reach of `mode` under `rules`, for a caller that did not load a catalogue. */
+const reachOf = (mode: string, rules: readonly PermissionRule[]): TurnReach =>
+  ({ explorer: explorerReachable(rules), writer: writerReachable(mode, rules), verifier: verifierReachable(rules) });
+
 /**
  * Assemble the act() messages of this turn: the byte-stable static header
  * (behaviour rules + tools + the project's instructions file) is the SYSTEM prompt,
@@ -77,6 +88,7 @@ export async function buildTurnPrompt(
   rules: readonly PermissionRule[] = [],
   families?: ToolFamilies,
   planApproval = false,
+  reach: TurnReach = reachOf(mode, rules),
 ): Promise<TurnPrompt> {
   // /fast: skip the two advisory reads entirely, not just their rendering.
   // Rendering-only would keep paying for the memory listing and every skill file
@@ -100,9 +112,9 @@ export async function buildTurnPrompt(
 
   return {
     system: buildStaticHeader({
-      toolNames: toolsetFor(mode, extras, families), scriptTools, instructions, explorer: explorerReachable(rules),
-      writer: writerReachable(mode, rules),
-      verifier: verifierReachable(rules),
+      toolNames: toolsetFor(mode, extras, families), scriptTools, instructions, explorer: reach.explorer,
+      writer: reach.writer,
+      verifier: reach.verifier,
       shellReadsOnly: shellReadsOnly(mode),
     }),
     context: assembleContext({

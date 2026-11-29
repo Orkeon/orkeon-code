@@ -4,7 +4,7 @@
 // (`clock`, from `now`) by its ms unless `advance` is false. A stop lands in `stops` and turns a running row into
 // `stoppedAs`, leaving the rejected act of the child in `memory` when `stopLeavesFailure`; `finish(n, outcome)` ends
 // child n with its outcome. `read` answers from `memory`, `delete` forgets a key and lands in `deleted`, `nextKey`
-// numbers its keys from 1. For a fan-out: a spawn whose number is in `refuseSpawns` throws `spawnRefusal` (and starts
+// numbers its keys from 1, `retire` lands in `retired`. For a fan-out: a spawn whose number is in `refuseSpawns` throws `spawnRefusal` (and starts
 // nothing), a spawn whose number is in `rowless` starts a child the rows never list, and the pause numbered
 // `failPauseAt` throws `pauseFailure` (a cancelled wait).
 import type { ChildRuntime } from "../../../src/shared/application/ports.ts";
@@ -16,6 +16,7 @@ export class FakeChildRuntime implements ChildRuntime {
   spawned: Array<{ agent: string; input: string; id: string }> = [];
   stops: string[] = [];
   deleted: string[] = [];
+  retired: string[] = [];
   pauses = 0;
   advance = true;
   /** Called after each pause with its number: what the child does meanwhile. */
@@ -58,6 +59,7 @@ export class FakeChildRuntime implements ChildRuntime {
     this.memory.delete(key);
   }
   nextKey(prefix: string): string { return `${prefix}:${++this.keys}`; }
+  retire(key: string): void { this.retired.push(key); }
   async pause(ms: number): Promise<void> {
     this.pauses += 1;
     if (this.pauses === this.failPauseAt) throw new Error(this.pauseFailure);

@@ -7,7 +7,7 @@ import { deepStrictEqual, rejects } from "node:assert";
 import { runChildFanOut } from "../../../../src/shared/application/agents/child-agent.ts";
 import { MAX_EARLY_WAKES } from "../../../../src/shared/application/agents/child-agent.ts";
 import { CHILD_ENDED_WITHOUT_REPLY, NO_FAN_OUT_ROOM, fanOutTimedOut, waitReturnedAtOnce } from "../../../../src/shared/application/agents/messages.ts";
-import { CEILING_MS, SLOTS, end, fanOutCalls, fanOutSetup, keyOf, settle, spawnedOn } from "./child-agent.fan-out.fixtures.ts";
+import { CEILING_MS, RETIRE_CASES, SLOTS, end, fanOutCalls, fanOutSetup, keyOf, settle, spawnedOn } from "./child-agent.fan-out.fixtures.ts";
 
 describe("runChildFanOut", () => {
   it("returns every settled child in the order of the calls, whichever ends first", async () => {
@@ -239,4 +239,20 @@ describe("runChildFanOut", () => {
       [{ status: "refused", error: NO_FAN_OUT_ROOM }, { status: "refused", error: NO_FAN_OUT_ROOM }], [],
     ]);
   });
+});
+
+describe("runChildFanOut, the keys it retires", () => {
+  for (const c of RETIRE_CASES) {
+    it(c.name, async () => {
+      // Arrange
+      const { runtime, deps } = fanOutSetup();
+      c.arrange(runtime);
+
+      // Act
+      await runChildFanOut({ ...deps, cancelled: () => c.cancelled }, fanOutCalls(c.calls), c.ceilingMs, SLOTS).catch(() => undefined);
+
+      // Assert
+      deepStrictEqual(runtime.retired, c.retired);
+    });
+  }
 });

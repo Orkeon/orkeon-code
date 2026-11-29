@@ -63,7 +63,7 @@ import { loadCatalogue, runMainLoop } from "./application/run-main-loop.ts";
 import { contextPruning } from "../../shared/application/compaction/prune-context.ts";
 import { suggestSkills } from "../../shared/application/skills/suggest-skills.ts";
 import { CODER_GOAL, CODER_ROLE } from "./application/prompts.ts";
-import { takeIssuedKey } from "../../shared/infrastructure/orkeon/child-agents.ts";
+import { liveIssuedKey, takeIssuedKey } from "../../shared/infrastructure/orkeon/child-agents.ts";
 import { runExplorerChild } from "./application/run-explorer.ts";
 import { runVerifierChild } from "./application/run-verifier.ts";
 import { EXPLORER_SLOTS, MAIN_LOOP_CONCURRENCY } from "./domain/explore-parallel.ts";
@@ -104,7 +104,7 @@ const explorer = (routes: RouteRun, name: string) => orkeonSpawnedAgent("explore
   // A brief of explore_parallel leaves its report in the crew's memory and answers a short line (runExplorerChild).
   .body(async (input: unknown, ctx: any) => await runExplorerChild(input, {
     llm: agentLlm(ctx), log: ctx.log, route: orkeonSpawnedActRoute(ctx, routes, "explorer"), memory: createCrewMemory(ctx),
-    slot: name !== EXPLORER_CHARTER.name, issued: takeIssuedKey,
+    slot: name !== EXPLORER_CHARTER.name, issued: takeIssuedKey, live: liveIssuedKey,
   }));
 
 /** The writer `spawn_agent` reaches by name where the mode edits (docs/turn.md, "The writer"), added by the coder's
@@ -134,7 +134,7 @@ const verifier = (routes: RouteRun, name: string) => orkeonSpawnedAgent("verifie
   // The claims of verify_claims leave their verdicts in the crew's memory and answer a short line (runVerifierChild).
   .body(async (input: unknown, ctx: any) => await runVerifierChild(input, {
     llm: agentLlm(ctx), log: ctx.log, route: orkeonSpawnedActRoute(ctx, routes, "verifier"), memory: createCrewMemory(ctx),
-    slot: name !== VERIFIER_CHARTER.name, issued: takeIssuedKey,
+    slot: name !== VERIFIER_CHARTER.name, issued: takeIssuedKey, live: liveIssuedKey,
   }));
 
 /** What explore_parallel and verify_claims call, bound by the coder's body for its run: the runtime hands a script tool no context. */
@@ -161,12 +161,15 @@ const coder = orkeonAgent()
     // Each result is recorded on the way (tool-trace-recorder): the turn stores its calls as a [tools] message.
     // The explorer spawn_agent reaches, and its slots explore_parallel runs one brief each on: the runtime runs the
     // instances of one agent one at a time, so a slot is an agent of its own, built alike.
+    // Each is added only where a spawn reaches it under the session's rules, as the writer is: an agent a rule denies
+    // is not in the crew, whatever key spelling a spawn_agent call tries.
     const routes = routeRun();
-    for (const name of [EXPLORER_CHARTER.name, ...EXPLORER_SLOTS]) if (!ctx.crew.has(name)) ctx.spawn(explorer(routes, name));
+    if (loaded.explorer) for (const name of [EXPLORER_CHARTER.name, ...EXPLORER_SLOTS]) if (!ctx.crew.has(name)) ctx.spawn(explorer(routes, name));
     if (loaded.writer && !ctx.crew.has(WRITER_CHARTER.name)) ctx.spawn(writer(routes));
-    for (const name of [VERIFIER_CHARTER.name, ...VERIFIER_SLOTS]) if (!ctx.crew.has(name)) ctx.spawn(verifier(routes, name));
+    if (loaded.verifier) for (const name of [VERIFIER_CHARTER.name, ...VERIFIER_SLOTS]) if (!ctx.crew.has(name)) ctx.spawn(verifier(routes, name));
     const trace = createToolTrace();
-    const llm = agentLlm(ctx, tracedCallbacks(memoryGuardCallbacks(memoryDirOf(ports.config)), trace));
+    // The session's rules too: a call whose keys the host's gate would read otherwise than the tool is refused.
+    const llm = agentLlm(ctx, tracedCallbacks(memoryGuardCallbacks(memoryDirOf(ports.config), loaded.rules), trace));
     const log = ctx.log;
     // The spawns the turn starts from here on, spawn_agent's, explore_parallel's and verify_claims', count toward
     // the room of both tools.

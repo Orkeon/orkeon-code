@@ -82,6 +82,18 @@ describe("prunedEntries", () => {
     strictEqual(entries, LONG_ENTRIES);
   });
 
+  it("leaves the reports as they came when asking whether a decision model exists throws", async () => {
+    // Arrange
+    const { decision, log, judge } = judgeSetup({ "compaction.prune": "on" });
+    decision.availabilityFailure = new Error("host gone");
+
+    // Act
+    const entries = await prunedEntries(LONG_ENTRIES, judge, log);
+
+    // Assert
+    strictEqual(entries, LONG_ENTRIES);
+  });
+
   it("leaves the reports as they came when the host has no decision model", async () => {
     // Arrange
     const { decision, log, judge } = judgeSetup({ "compaction.prune": "on" });
@@ -197,6 +209,18 @@ describe("spotCheck", () => {
 
     // Assert
     deepStrictEqual([spot, log.lines], [undefined, [`warn: ${VERIFY_RANK_WITHOUT_DECISION_MODEL}`]]);
+  });
+
+  it("names none when asking whether a decision model exists throws", async () => {
+    // Arrange
+    const { decision, log, judge } = judgeSetup({ "verify.rank": "on" });
+    decision.availabilityFailure = new Error("host gone");
+
+    // Act
+    const spot = await spotCheck(CLAIMS, TWO_CONFIRMED, judge, log);
+
+    // Assert
+    strictEqual(spot, undefined);
   });
 
   it("names none when the decision model throws", async () => {

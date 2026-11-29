@@ -63,18 +63,23 @@ const firstLine = (error: unknown): string => String((error as Error)?.message ?
  * The child's side of the protocol: it says its instance id under instanceKey(key) when it knows it, runs `work`, and
  * leaves the outcome under `key` before it returns: the reply, or the first line of the failure, which it then
  * throws. A failed write of the id is let go (the parent finds the child by its row too); a failed write of the reply
- * is the child's failure.
+ * is the child's failure. Each write is made only while `live()` says the key still is: a body stopped late, whose
+ * parent already settled and forgot the key, leaves nothing behind it.
  */
 export async function leaveChildOutcome(
   memory: Pick<CrewMemory, "store">, key: string, instanceId: string | undefined, work: () => Promise<string>,
+  live: () => boolean = () => true,
 ): Promise<string> {
-  if (instanceId !== undefined) await memory.store(instanceKey(key), instanceId).catch(() => undefined);
+  const store = async (k: string, value: unknown): Promise<void> => {
+    if (live()) await memory.store(k, value);
+  };
+  if (instanceId !== undefined) await store(instanceKey(key), instanceId).catch(() => undefined);
   try {
     const reply = await work();
-    await memory.store(key, { ok: true, reply });
+    await store(key, { ok: true, reply });
     return reply;
   } catch (error) {
-    await memory.store(key, { ok: false, error: firstLine(error) }).catch(() => undefined);
+    await store(key, { ok: false, error: firstLine(error) }).catch(() => undefined);
     throw error;
   }
 }
@@ -304,7 +309,9 @@ function spawnedRow(rows: ReadonlyArray<{ id: string }>, before: ReadonlySet<str
  * child still out is stopped and every call still out, started or waiting, settled as failed. A wait that throws (the
  * run was cancelled) stops every child still running and settles every call still out as cancelled: what had settled
  * is kept, unless the run itself was cancelled (`cancelled()`): the children are stopped and the keys forgotten as
- * well, then the error is thrown again so the body that waited stops too. Each key is forgotten once the wait is over. The board of /tasks is not kept: the children are the turn's,
+ * well, then the error is thrown again so the body that waited stops too. Each key is retired (runtime.retire) when its
+ * spawn is refused and once the wait is over, whatever ended it, then forgotten: a body that starts or ends late can
+ * neither take it nor write under it. The board of /tasks is not kept: the children are the turn's,
  * which waits for them in one tool call. With no slot (a caller that sized them with orchestratorRoom
  * and found no permit left; the main loop's own never do) every call is refused at once rather than left waiting. Resolves in the order of `calls`.
  */
@@ -335,6 +342,7 @@ export async function runChildFanOut(
           ids[i] = spawnedRow(runtime.instances(), before);
         } catch (error) {
           settled[i] = { status: "refused", error: firstLine(error) };
+          runtime.retire(calls[i].key);
         }
       }
     }
@@ -389,6 +397,7 @@ export async function runChildFanOut(
     for (const i of pending()) settled[i] = { status: "cancelled", error: why };
     failure = error;
   }
+  for (const call of calls) runtime.retire(call.key);
   for (const call of calls) await runtime.delete(call.key).catch(() => undefined);
   if (failure !== undefined && deps.cancelled?.() === true) throw failure;
   const done = settled.map((s) => s ?? { status: "failed" as const, error: CHILD_ENDED_WITHOUT_REPLY });

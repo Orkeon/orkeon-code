@@ -201,6 +201,21 @@ describe("runExplorerChild", () => {
     deepStrictEqual([answer, [...memory.stored]], [EXPLORE_PARALLEL_ACK, [[KEY, { ok: true, reply: "the report" }]]]);
   });
 
+  it("stores nothing for an explore_parallel brief whose key its fan-out retired meanwhile, and answers the short line", async () => {
+    // Arrange
+    const llm = new FakeLlm();
+    llm.answers = ["the report"];
+    const memory = new FakeCrewMemory();
+
+    // Act
+    const answer = await runExplorerChild(fanOutInput(KEY, "survey the crews"), {
+      llm, log: new FakeLogger(), memory, slot: true, issued: issuing(KEY), live: () => false,
+    });
+
+    // Assert
+    deepStrictEqual([answer, [...memory.stored]], [EXPLORE_PARALLEL_ACK, []]);
+  });
+
   it("stores the failure of an explore_parallel brief under its key and still answers the short line", async () => {
     // Arrange
     const llm = new FakeLlm();

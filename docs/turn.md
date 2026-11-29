@@ -426,7 +426,9 @@ of them at once, below.
   tool issued alone (a key from the runtime's `nextKey`): a `spawn_agent` naming it, with any input, a fan-out input
   written by hand included, is refused, so no spawn escapes a rule on the explorer through a slot's name. A key runs
   one body: the body that takes it retires it, so a `spawn_agent` that copies a used key, with its own text, is
-  refused too. The `explorer` and the `verifier` a `spawn_agent` reaches by name never take a key: whatever input
+  refused too. A key carries a part no model can guess from the ones it saw, the fan-out retires it when its spawn is
+  refused and once the fan-out settles (done, at its ceiling, cancelled), and a body whose key was retired leaves
+  nothing in the crew's memory: a child stopped late writes no stale outcome. The `explorer` and the `verifier` a `spawn_agent` reaches by name never take a key: whatever input
   they get is their brief, so a pending key copied into a spawn cannot take a slot's brief. A fan-out runs no more children at once than the permits the waiting bodies leave it
   (`orchestratorRoom`, [ADR 0048](adr/0048-nested-fan-out.md)): the turn waits on its explorers holding its permit,
   so 5 permits leave the 4 slots (the room is computed from those constants: it does not see background children

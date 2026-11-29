@@ -2,8 +2,10 @@
 // hand back, each use fail-open and off unless its setting says on. With `compaction.prune` on, joined reports past
 // one file_read's cut lose their least relevant sections (domain/report-pruning.ts); with `verify.rank` on, the
 // confirmed claim the answer rests on most is named first, as the one the turn reads itself (domain/verify-claims.ts).
-// A setting that cannot be read, no decision model, a call that throws or an answer that does not read leave the
-// result as it was; a run cancelled asks the decision model nothing.
+// A setting that cannot be read, no decision model, a look at whether there is one or a call that throws, or an answer
+// that does not read leave the result as it was; a run cancelled asks the decision model nothing. The wait on an answer
+// is the host's to bound: its decision model gives up on an attempt past its TimeoutSeconds (30 s by default) and
+// the call then reads as no answer. A race against a pause here would leave the turn's receive pending past the tool.
 
 import type { DecisionAnswers, DecisionQuestions } from "../../../shared/domain/decision/questions.ts";
 import type { DecisionModel, Logger } from "../../../shared/application/ports.ts";
@@ -44,6 +46,15 @@ async function settingOn(config: FanOutJudge["config"], key: string, on: (value:
   }
 }
 
+/** Whether the host has a decision model; a host that throws on the question has none to ask. */
+function decisionAvailable(decision: DecisionModel): boolean {
+  try {
+    return decision.available();
+  } catch {
+    return false;
+  }
+}
+
 async function asked(decision: DecisionModel, state: string, questions: DecisionQuestions): Promise<DecisionAnswers | null> {
   try {
     return await decision.ask(state, questions);
@@ -60,7 +71,7 @@ export async function prunedEntries(
 ): Promise<readonly ReportEntry[]> {
   if (judge === undefined || cancelled()) return entries;
   const excess = joinReports(entries).length - JOINED_REPORTS_PRUNE_CHARS;
-  if (excess <= 0 || !judge.decision.available()) return entries;
+  if (excess <= 0 || !decisionAvailable(judge.decision)) return entries;
   if (!await settingOn(judge.config, PRUNE_CONFIG_KEY, pruneOn)) return entries;
   const sections = entries.map((e) => e.settled.status === "ok" ? reportSections(e.settled.reply) : []);
   const scores = await Promise.all(entries.map(async (e, i) => {
@@ -89,7 +100,7 @@ export async function spotCheck(
   const confirmed = confirmedClaims(claims, verdicts);
   if (confirmed.length < 2) return undefined;
   if (!await settingOn(judge.config, VERIFY_RANK_CONFIG_KEY, verifyRankOn)) return undefined;
-  if (!judge.decision.available()) {
+  if (!decisionAvailable(judge.decision)) {
     log.warn(VERIFY_RANK_WITHOUT_DECISION_MODEL);
     return undefined;
   }

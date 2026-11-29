@@ -65,17 +65,19 @@ export async function runExplorer(input: unknown, deps: ExplorerDeps): Promise<s
  * a model wrote included (its key was never issued), is refused, so a session rule on a spawn of the explorer is never
  * escaped through a slot's name. The explorer itself (`spawn_agent`) treats every input as a lone brief and never
  * takes a key, so a pending key copied into a spawn cannot take a slot's brief. `issued` takes the key: one the crew
- * issued runs one body, a second spawn with it is refused.
+ * issued runs one body, a second spawn with it is refused. `live` says whether the key still is once the brief ran:
+ * a fan-out that settled without it (its ceiling, a cancel) retired it, and the outcome is not written.
  */
 export async function runExplorerChild(
-  input: unknown, deps: ExplorerDeps & { memory: CrewMemory; slot?: boolean; issued: (key: string) => boolean },
+  input: unknown, deps: ExplorerDeps & { memory: CrewMemory; slot?: boolean; issued: (key: string) => boolean;
+    live?: (key: string) => boolean },
 ): Promise<string> {
   if (deps.slot !== true) return await runExplorer(input, deps);
   const parsed = parseFanOutInput(input);
   const call = parsed !== null && parsed.key.startsWith(EXPLORE_KEY_PREFIX) && deps.issued(parsed.key) ? parsed : null;
   if (call === null) throw new Error(EXPLORER_SLOT_REFUSAL);
   try {
-    await leaveChildOutcome(deps.memory, call.key, undefined, () => runExplorer(call.brief, deps));
+    await leaveChildOutcome(deps.memory, call.key, undefined, () => runExplorer(call.brief, deps), () => deps.live?.(call.key) ?? true);
   } catch {
     // The failure is in the crew's memory, where the wait reads it; one the memory refused, the ended row tells.
   }

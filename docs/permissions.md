@@ -184,8 +184,9 @@ What the table does not say, tool by tool:
   ([turn](turn.md#the-writer)): once for the spawn, then once per write, so a document written in one `file_write`
   asks twice and one written in three parts (`append: true`) four times, which is why the writer writes it in one
   call when it fits. A deny rule `deny spawn_agent agent=writer` takes it out of every mode. Its guard compares paths
-  as text, after resolving `.` and `..`: a target that leaves `/workspace` is refused, and a write whose `path` is
-  spelled otherwise (`Path`, `PATH`, or beside one) is refused, since the runtime would read that one; a symbolic link
+  as text, after resolving `.` and `..`: a target that leaves `/workspace` or runs through a `.git` folder is refused,
+  a write whose `path` is spelled otherwise (`Path`, `PATH`, or beside one) is refused, since the runtime would read
+  that one, and so is a write that asks for `create_backup`, a second file beside the target; a symbolic link
   under the project is not followed (no tool tells one apart without a read), so a link named as the target writes
   where it points. Name a regular file as the target. Orkeon Code's other children name no mode, so they take the
   spawner's.
@@ -326,6 +327,11 @@ The gate reads the rules before the mode, at every call:
 - a **deny** rule refuses a matching call in every mode, `bypassPermissions` included;
 - an **allow** rule runs a matching call without asking, in every mode but `plan`, whose gate reads none;
 - a call no rule matches is decided by the mode.
+
+The gate reads a rule's argument under the key as the model spelled it, while the tool reads its arguments in any
+case: `{"Agent": "explorer"}` would pass `deny spawn_agent agent=explorer`. The main loop's callback therefore refuses,
+before the gate, a call that spells an argument a rule reads, or a `spawn_agent`'s `agent` or `input`, in another way
+than the tool names it, and the crew holds the explorer and the verifier only where no rule denies a spawn of them.
 
 Adding a rule replaces the rule of the opposite effect on the same calls; rules on other calls of the same tool stay.
 

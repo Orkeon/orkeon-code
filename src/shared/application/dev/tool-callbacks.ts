@@ -15,6 +15,9 @@ import { memoryWriteRefusal } from "../../domain/shared-memory/layout.ts";
 import { mapStrings, textFromRoot } from "../../domain/dev/path-rebase.ts";
 import { callToVirtual, textToVirtual } from "../../domain/host-paths.ts";
 import { pathListRefusal } from "../../domain/agent-policy/path-rules.ts";
+import { ruledInputKey } from "../../domain/agent-policy/tool-input.ts";
+import { ambiguousArgument } from "../../domain/agent-policy/prompts.ts";
+import type { PermissionRule } from "../../domain/agent-policy/permission.ts";
 import { isIdentityContext } from "../host-context.ts";
 import type { HostContext } from "../host-context.ts";
 import type { CallGuard, CallGuardSpec, ToolHook } from "../../domain/dev/call-guard.ts";
@@ -58,13 +61,19 @@ export function onceMemoryDir(read: () => Promise<string>): () => Promise<string
   return () => (dir ??= read());
 }
 
-/** The callbacks of an act that runs no dev step (the main loop): the shared memory's guard alone, no hook. */
-export function memoryGuardCallbacks(memoryDir: () => Promise<string>): Pick<ToolCallbacks, "forAct"> {
+/** The callbacks of an act that runs no dev step (the main loop): the shared memory's guard, no hook. A call whose
+ *  input spells an argument the session's `rules` read (a spawn's agent and input, always) in a way the host's gate
+ *  would miss is refused first (ruledInputKey): the gate reads the key as spelled, the tool without regard to case. */
+export function memoryGuardCallbacks(
+  memoryDir: () => Promise<string>, rules: readonly PermissionRule[] = [],
+): Pick<ToolCallbacks, "forAct"> {
   const dir = onceMemoryDir(memoryDir);
   return {
     forAct() {
       return {
         async onToolCall(call) {
+          const twofold = ruledInputKey(rules, call.name, call.input);
+          if (twofold !== null) return { deny: ambiguousArgument(call.name, twofold) };
           try {
             const why = memoryWriteRefusal(await dir(), call.name, call.input);
             return why === null ? "allow" : { deny: memoryDenyText(why) };

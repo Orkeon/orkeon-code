@@ -1,3 +1,5 @@
+import type { PermissionRule } from "../../../../src/shared/domain/agent-policy/permission.ts";
+
 // The inputs ambiguousInputKey reads against the arguments a guard checks: a key the runtime would read as one of
 // them though spelled otherwise, two keys it would read as one, and inputs it reads one way.
 
@@ -18,4 +20,29 @@ export const AMBIGUOUS_KEY_CASES: readonly AmbiguousKeyCase[] = [
   { name: "leaves a path spelled as named", input: { path: "docs/r.md", content: "x", append: true }, names: ["path"], key: null },
   { name: "leaves a file_path, another argument", input: { path: "docs/r.md", file_path: "src/app.ts" }, names: ["path"], key: null },
   { name: "leaves an input without the argument", input: { content: "x" }, names: ["path"], key: null },
+];
+
+export interface RuledKeyCase {
+  name: string;
+  rules: readonly PermissionRule[];
+  tool: string;
+  input: unknown;
+  key: string | null;
+}
+
+const DENY_EXPLORER: PermissionRule = { effect: "deny", tool: "spawn_agent", argument: "agent", pattern: "explorer" };
+const DENY_TARGET: PermissionRule = { effect: "deny", tool: "spawn_agent", argument: "input", pattern: "Target: docs/*" };
+const DENY_WRITE: PermissionRule = { effect: "deny", tool: "file_write", argument: "path", pattern: "src/*" };
+
+/** Crafted keys of a call against the rules the gate reads them by: what the gate would miss, and what it reads. */
+export const RULED_KEY_CASES: readonly RuledKeyCase[] = [
+  { name: "finds an Agent under a rule on the spawn's agent", rules: [DENY_EXPLORER], tool: "spawn_agent", input: { Agent: "explorer", input: "a" }, key: "Agent" },
+  { name: "finds an AGENT of a spawn without any rule", rules: [], tool: "spawn_agent", input: { AGENT: "verifier", input: "a" }, key: "AGENT" },
+  { name: "finds an Input under a rule on the spawn's input", rules: [DENY_TARGET], tool: "spawn_agent", input: { agent: "writer", Input: "Target: docs/a.md" }, key: "Input" },
+  { name: "finds two agents of one spawn", rules: [], tool: "spawn_agent", input: { agent: "explorer", Agent: "writer" }, key: "Agent" },
+  { name: "finds a Spawn_Agent tool name read as spawn_agent", rules: [], tool: "Spawn_Agent", input: { Agent: "writer" }, key: "Agent" },
+  { name: "finds a Path under a rule on file_write's path", rules: [DENY_WRITE], tool: "file_write", input: { Path: "src/a.ts", content: "x" }, key: "Path" },
+  { name: "leaves a spawn spelled as named", rules: [DENY_EXPLORER], tool: "spawn_agent", input: { agent: "explorer", input: "a" }, key: null },
+  { name: "leaves a Path of file_write no rule reads", rules: [DENY_EXPLORER], tool: "file_write", input: { Path: "src/a.ts" }, key: null },
+  { name: "leaves an input that is not an object", rules: [DENY_WRITE], tool: "file_write", input: "src/a.ts", key: null },
 ];

@@ -40,3 +40,42 @@ export function end(runtime: FakeChildRuntime, n: number, state: string): void {
   const row = runtime.rowOf(keyOf(n));
   if (row !== undefined) row.state = state;
 }
+
+/** How a fan-out of `calls` children ends, and the keys it retires, in order: a refused spawn's at once, then every
+ *  key once the wait is over. */
+export const RETIRE_CASES: ReadonlyArray<{
+  name: string; calls: number; ceilingMs: number; cancelled: boolean; arrange: (runtime: FakeChildRuntime) => void; retired: string[];
+}> = [
+  {
+    name: "retires the key of a refused spawn at once, and every key once the children are done",
+    calls: 3, ceilingMs: CEILING_MS, cancelled: false,
+    arrange: (runtime) => {
+      runtime.refuseSpawns = [2];
+      runtime.script = (n, rt) => {
+        if (n === 1) {
+          settle(rt, 1, { ok: true, reply: "first" });
+          settle(rt, 3, { ok: true, reply: "third" });
+        }
+      };
+    },
+    retired: [keyOf(2), keyOf(1), keyOf(2), keyOf(3)],
+  },
+  {
+    name: "retires every key once the ceiling settled the children still out",
+    calls: 2, ceilingMs: 3000, cancelled: false,
+    arrange: (runtime) => { runtime.stopLeavesFailure = false; },
+    retired: [keyOf(1), keyOf(2)],
+  },
+  {
+    name: "retires every key once a cancelled wait settled the children",
+    calls: 2, ceilingMs: CEILING_MS, cancelled: false,
+    arrange: (runtime) => { runtime.failPauseAt = 1; },
+    retired: [keyOf(1), keyOf(2)],
+  },
+  {
+    name: "retires every key before it throws the failure of a cancelled run",
+    calls: 2, ceilingMs: CEILING_MS, cancelled: true,
+    arrange: (runtime) => { runtime.failPauseAt = 1; },
+    retired: [keyOf(1), keyOf(2)],
+  },
+];

@@ -16,6 +16,9 @@ export interface TargetCase {
 
 export const TARGET_CASES: readonly TargetCase[] = [
   { name: "reads a relative target under /workspace", brief: "Target: docs/report.md\nOutline: one", target: "/workspace/docs/report.md" },
+  { name: "names no target under .git", brief: "Target: .git/hooks/pre-commit", target: null },
+  { name: "names no target under a nested .GIT", brief: "Target: vendor/lib/.GIT/config", target: null },
+  { name: "reads a target whose name only starts with .git", brief: "Target: .github/notes.md", target: "/workspace/.github/notes.md" },
   { name: "reads an absolute target as given", brief: "Target: /workspace/out/a.md", target: "/workspace/out/a.md" },
   { name: "reads a target in backticks", brief: "Write it.\nTarget: `docs/r.md`\n", target: "/workspace/docs/r.md" },
   { name: "resolves the dots of a target", brief: "Target: docs/../notes/./r.md", target: "/workspace/notes/r.md" },
@@ -57,5 +60,9 @@ export const CALL_CASES: readonly CallCase[] = [
   { name: "refuses a path written after a Path", tool: "file_write", input: { Path: "src/app.ts", path: "docs/report.md" }, refused: true },
   { name: "refuses a Path alone, even on the target", tool: "edit_file", input: { Path: "docs/report.md" }, refused: true },
   { name: "refuses a PATH", tool: "file_write", input: { PATH: "src/app.ts", content: "x" }, refused: true },
+  { name: "refuses a file_write of the target with a backup", tool: "file_write", input: { path: "docs/report.md", content: "x", create_backup: true }, refused: true },
+  { name: "refuses an edit_file of the target with a backup", tool: "edit_file", input: { path: "docs/report.md", create_backup: "yes" }, refused: true },
+  { name: "refuses a createBackup spelled otherwise", tool: "edit_file", input: { path: "docs/report.md", createBackup: true }, refused: true },
+  { name: "lets a write of the target with no backup through", tool: "file_write", input: { path: "docs/report.md", create_backup: false }, refused: false },
   { name: "refuses two keys of another argument that read as one", tool: "file_write", input: { path: "docs/report.md", content: "a", Content: "b" }, refused: true },
 ];

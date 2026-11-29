@@ -200,9 +200,10 @@ Ce que le tableau ne dit pas, outil par outil :
   le lancement, puis une fois par écriture, si bien qu'un document écrit en un seul `file_write` demande deux fois et
   un document écrit en trois parties (`append: true`) quatre fois ; c'est pourquoi le rédacteur l'écrit en un seul
   appel quand il tient. Une règle `deny spawn_agent agent=writer` le retire de tous les modes. Sa garde compare les
-  chemins comme du texte, après avoir résolu `.` et `..` : une cible qui sort de `/workspace` est refusée, et une
-  écriture dont le `path` est écrit autrement (`Path`, `PATH`, ou à côté d'un autre) est refusée, puisque le runtime
-  lirait celui-là ; un lien symbolique du projet n'est pas suivi (aucun outil ne le distingue sans lecture), si bien
+  chemins comme du texte, après avoir résolu `.` et `..` : une cible qui sort de `/workspace` ou passe par un dossier
+  `.git` est refusée, une écriture dont le `path` est écrit autrement (`Path`, `PATH`, ou à côté d'un autre) est
+  refusée, puisque le runtime lirait celui-là, et de même une écriture qui demande `create_backup`, un second fichier à
+  côté de la cible ; un lien symbolique du projet n'est pas suivi (aucun outil ne le distingue sans lecture), si bien
   qu'un lien nommé comme cible écrit là où il pointe. Nommez un fichier ordinaire comme cible. Les autres enfants
   d'Orkeon Code ne nomment aucun mode : ils prennent celui du parent.
 - **`verify_claims`.** L'outil propre à la boucle principale : des vérificateurs en lecture seule, quelques
@@ -350,6 +351,12 @@ La garde lit les règles avant le mode, à chaque appel :
 - une règle **allow** exécute sans demander l'appel qu'elle couvre, dans tous les modes sauf `plan`, dont la garde
   n'en lit aucune ;
 - un appel qu'aucune règle ne couvre est décidé par le mode.
+
+La garde lit l'argument d'une règle sous la clé telle que le modèle l'a écrite, alors que l'outil lit ses arguments
+sans tenir compte de la casse : `{"Agent": "explorer"}` passerait `deny spawn_agent agent=explorer`. Le callback de la
+boucle principale refuse donc, avant la garde, un appel qui écrit autrement que l'outil un argument qu'une règle lit,
+ou l'`agent` ou l'`input` d'un `spawn_agent`, et l'équipage ne contient l'explorateur et le vérificateur que là où
+aucune règle n'en refuse le lancement.
 
 Ajouter une règle remplace la règle d'effet contraire sur les mêmes appels ; les règles portant sur d'autres appels
 du même outil restent.
