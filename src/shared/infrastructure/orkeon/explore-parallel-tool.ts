@@ -65,10 +65,12 @@ export function exploreParallelTools(
 /** What the tool needs for the run of the coder's body `ctx`: its children over the published `crew`, the session's
  *  `rules`, and the newest instance as the body starts, from which the spawns of the turn are counted. */
 export function exploreParallelDeps(
-  ctx: Pick<AgentContext, "spawnBackground" | "memory" | "receive" | "log">,
+  ctx: Pick<AgentContext, "spawnBackground" | "memory" | "receive" | "log" | "signal">,
   crew: Pick<Crew, "instances" | "stop">,
   rules: readonly PermissionRule[],
 ): ExploreParallelDeps {
   const runtime = createChildRuntime(ctx, crew);
-  return { runtime, clock: orkeonClock(), log: ctx.log, rules, baseline: newestInstance(runtime.instances()) };
+  return { runtime, clock: orkeonClock(), log: ctx.log, rules, baseline: newestInstance(runtime.instances()),
+    cancelled: () => ctx.signal?.IsCancellationRequested === true,
+  };
 }

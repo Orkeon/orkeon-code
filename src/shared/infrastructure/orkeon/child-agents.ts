@@ -21,6 +21,13 @@ type ChildCrew = Pick<Crew, "instances" | "stop">;
  *  key is handed twice to one memory, whatever the runs of its bodies. */
 let keys = 0;
 
+/** The keys nextKey handed out: what a body that takes a key from its input (an explorer slot) checks it against, so a
+ *  key a model wrote into a spawn_agent input is never one the crew issued. */
+const issuedKeys = new Set<string>();
+
+/** Whether `key` is one nextKey handed out in this crew. */
+export const isIssuedKey = (key: string): boolean => issuedKeys.has(key);
+
 /** A rejection of `receive` that is its timeout, the expected end of a pause. */
 function isTimeout(error: unknown): boolean {
   const e = error as { name?: unknown; message?: unknown; code?: unknown } | null;
@@ -39,7 +46,11 @@ export function createChildRuntime(ctx: ChildContext, crew: ChildCrew): ChildRun
     async delete(key) {
       await ctx.memory.crew.delete(key);
     },
-    nextKey: (prefix) => `${prefix}:${++keys}`,
+    nextKey: (prefix) => {
+      const key = `${prefix}:${++keys}`;
+      issuedKeys.add(key);
+      return key;
+    },
     async pause(ms) {
       try {
         // Nothing sends the parent an event; one that arrives anyway is left unread.

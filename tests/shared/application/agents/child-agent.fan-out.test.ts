@@ -2,7 +2,7 @@
 // ChildRuntime whose pause moves a fake clock. Run:
 //   node --test tests/shared/application/agents/child-agent.fan-out.test.ts
 import { describe, it } from "node:test";
-import { deepStrictEqual } from "node:assert";
+import { deepStrictEqual, rejects } from "node:assert";
 
 import { runChildFanOut } from "../../../../src/shared/application/agents/child-agent.ts";
 import { MAX_EARLY_WAKES } from "../../../../src/shared/application/agents/child-agent.ts";
@@ -58,6 +58,19 @@ describe("runChildFanOut", () => {
       { status: "cancelled", error: "The operation was canceled." },
       { status: "cancelled", error: "The operation was canceled." },
     ], ["a2", "a3"]]);
+  });
+
+  it("stops the children, forgets the keys and throws the failure again when the run itself was cancelled", async () => {
+    // Arrange
+    const { runtime, deps } = fanOutSetup();
+    runtime.failPauseAt = 1;
+
+    // Act
+    const run = runChildFanOut({ ...deps, cancelled: () => true }, fanOutCalls(2), CEILING_MS, SLOTS);
+
+    // Assert
+    await rejects(run, { message: runtime.pauseFailure });
+    deepStrictEqual([runtime.stops, runtime.deleted], [["a1", "a2"], [keyOf(1), keyOf(2)]]);
   });
 
   it("reports a refused spawn and runs the rest", async () => {

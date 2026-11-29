@@ -7,7 +7,7 @@
 
 import type { CrewMemory, Llm, Logger } from "../../../shared/application/ports.ts";
 import { leaveChildOutcome } from "../../../shared/application/agents/child-agent.ts";
-import { parseFanOutInput } from "../domain/explore-parallel.ts";
+import { EXPLORE_KEY_PREFIX, parseFanOutInput } from "../domain/explore-parallel.ts";
 import { EXPLORE_PARALLEL_ACK } from "../domain/prompts.ts";
 import { actRouted } from "../../../shared/application/agents/route-agent.ts";
 import type { ActRoute } from "../../../shared/application/agents/route-agent.ts";
@@ -58,16 +58,18 @@ export async function runExplorer(input: unknown, deps: ExplorerDeps): Promise<s
 
 /**
  * The explorer's body: a `spawn_agent` brief gets its report as the call's result (runExplorer); a brief of
- * explore_parallel gets its outcome, the report or the failure, stored in the crew's memory under the key its input
+ * explore_parallel (a key the turn issued: `issued`, under EXPLORE_KEY_PREFIX) gets its outcome, the report or the failure, stored in the crew's memory under the key its input
  * names (child-agent.ts leaveChildOutcome), and the child always answers a short line: the runtime hands that line
  * to the turn as the child's completion, so neither the report nor a failure reaches the turn twice. A slot of
- * explore_parallel (`slot`) takes that tool's briefs alone: a spawn_agent naming it is refused, so a session rule on a
- * spawn of the explorer is never escaped through a slot's name.
+ * explore_parallel (`slot`) takes the briefs the tool issued alone: an input that is not one, a fan-out input
+ * a model wrote included (its key was never issued), is refused, so a session rule on a spawn of the explorer is never
+ * escaped through a slot's name. The explorer itself treats such an input as a lone brief.
  */
 export async function runExplorerChild(
-  input: unknown, deps: ExplorerDeps & { memory: CrewMemory; slot?: boolean },
+  input: unknown, deps: ExplorerDeps & { memory: CrewMemory; slot?: boolean; issued: (key: string) => boolean },
 ): Promise<string> {
-  const call = parseFanOutInput(input);
+  const parsed = parseFanOutInput(input);
+  const call = parsed !== null && parsed.key.startsWith(EXPLORE_KEY_PREFIX) && deps.issued(parsed.key) ? parsed : null;
   if (call === null && deps.slot === true) throw new Error(EXPLORER_SLOT_REFUSAL);
   if (call === null) return await runExplorer(input, deps);
   try {

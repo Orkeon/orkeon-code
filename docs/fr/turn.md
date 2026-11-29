@@ -444,11 +444,14 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
   lecture seule. Un brief démarre sur un emplacement libre, un au plus par emplacement à la fois ; les autres attendent
   qu'un emplacement se libère (`assignSlots` de `shared/domain/agents/fan-out.ts`). La concurrence du crew est un
   permis par emplacement et un pour le tour (`MAIN_LOOP_CONCURRENCY`, 5). Un emplacement ne prend que les briefs
-  d'`explore_parallel` : un `spawn_agent` qui le nomme est refusé, si bien qu'aucun lancement n'échappe à une règle sur
+  émis par l'outil (une clé de `nextKey` du runtime) : un `spawn_agent` qui le nomme, quelle que soit l'entrée, y
+  compris une entrée de répartition écrite à la main, est refusé, si bien qu'aucun lancement n'échappe à une règle sur
   l'explorateur par le nom d'un emplacement. Une répartition ne lance pas plus d'enfants à la fois que les permis que
   lui laissent les corps qui attendent (`orchestratorRoom`, [ADR 0048](../adr/0048-nested-fan-out.md)) : le tour attend
-  ses explorateurs en gardant son permis, si bien que 5 permis laissent les 4 emplacements ; sans emplacement, chaque
-  brief revient `refused` aussitôt. L'appel les attend tous et rend leurs rapports en un seul résultat, un en-tête par
+  ses explorateurs en gardant son permis, si bien que 5 permis laissent les 4 emplacements (la place est calculée à partir de ces constantes : elle ne
+  voit pas les enfants en arrière-plan qui tiennent un permis, et `runChildFanOut` ne refuse tous les briefs aussitôt
+  que pour un appelant qui a dimensionné zéro emplacement, ce que la boucle principale ne fait jamais). Une exécution
+  annulée relance l'erreur hors de l'attente, une fois les enfants arrêtés. L'appel les attend tous et rend leurs rapports en un seul résultat, un en-tête par
   brief, dans l'ordre de l'appel : `## Brief <n> (<label>): ok`, ou `failed`, `cancelled`, `refused` avec la raison
   dessous ; un brief en échec ne cache jamais les rapports à côté de lui. Un rapport qui ne cite aucun `path:line`
   (`reportCitations` de `crews/main-loop/domain/report.ts`, la forme que nomme le prompt de l'explorateur, du même
@@ -463,7 +466,8 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
     question est tout ce que voit l'explorateur, les chemins sont son point de départ, `excluded` est ce que le tour
     sait déjà ou a écarté pour que l'explorateur ne l'établisse pas à nouveau, `expect` est la forme du rapport
     voulue, le label nomme l'en-tête.
-  - **Ce qu'il compte** : chaque brief compte parmi les 8. Les lancements que le tour a déjà faits sont comptés
+  - **Ce qu'il compte** : chaque brief compte parmi les 8 d'`explore_parallel`
+    seul (`treeSpawnsLeft` ne borne que cet outil ; `spawn_agent` reste plafonné par lanceur par le runtime). Les lancements que le tour a déjà faits sont comptés
     d'abord, depuis les lignes d'instance du runtime, numérotées sur tout l'arbre dans l'ordre où il les enregistre
     (`newestInstance`, `treeSpawnsLeft` ; le budget du runtime compte par lanceur) :
     ses appels `spawn_agent` et les explorateurs de ses appels `explore_parallel` précédents, jamais un lancement

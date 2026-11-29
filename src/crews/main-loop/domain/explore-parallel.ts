@@ -18,15 +18,16 @@ import {
 /** The most explorers one explore_parallel call runs at once, one per slot: the others wait for a slot to free. */
 export const EXPLORER_CONCURRENCY = 4;
 
-/** The slots the explorers of explore_parallel run on (`explorer-1` …): the runtime runs the instances of one agent one
- *  at a time, so each slot is an agent of its own, built as the explorer `spawn_agent` reaches. */
 /** The crew's concurrency (`crew.concurrency`): a permit per slot, and one for the turn, whose act waits on the
- *  fan-out (a spawn_agent explorer beside a full fan-out runs at once too). */
+ *  fan-out. A `spawn_agent` explorer beside a full fan-out takes no permit of its own: the 5 are the turn and the 4
+ *  slots, so it waits for one. */
 export const MAIN_LOOP_CONCURRENCY = EXPLORER_CONCURRENCY + 1;
 
 /** The bodies of the crew that wait on a fan-out while holding a permit: the turn alone (ADR 0048). */
 export const TURN_ORCHESTRATORS = 1;
 
+/** The slots the explorers of explore_parallel run on (`explorer-1` …): the runtime runs the instances of one agent one at
+ *  a time, so each slot is an agent of its own, built as the explorer `spawn_agent` reaches. */
 export const EXPLORER_SLOTS: readonly string[] = slotNames(
   EXPLORER_CHARTER.name, orchestratorRoom(TURN_ORCHESTRATORS, MAIN_LOOP_CONCURRENCY, EXPLORER_CONCURRENCY),
 );

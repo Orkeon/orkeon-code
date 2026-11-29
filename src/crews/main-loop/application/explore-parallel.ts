@@ -27,6 +27,8 @@ export interface ExploreParallelDeps {
   rules: readonly PermissionRule[];
   /** The newest instance number when the turn began (newestInstance): the spawns started since count. */
   baseline: number;
+  /** Whether the run was cancelled: a wait that fails then is thrown again, so the turn stops (runChildFanOut). */
+  cancelled?: () => boolean;
 }
 
 export type ExploreParallelResult = { ok: true; report: string } | { ok: false; refused: string };

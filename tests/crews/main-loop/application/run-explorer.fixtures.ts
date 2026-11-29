@@ -3,6 +3,7 @@
 import { EXPLORER_SYSTEM } from "../../../../src/crews/main-loop/application/prompts.ts";
 import type { ActRoute, Routed } from "../../../../src/shared/application/agents/route-agent.ts";
 import type { ActRequest } from "../../../../src/shared/application/ports.ts";
+import { EXPLORE_KEY_PREFIX } from "../../../../src/crews/main-loop/domain/explore-parallel.ts";
 import { MAX_BRIEF_CHARS } from "../../../../src/shared/domain/agents/charter.ts";
 import type { CODE_INTEL_ROUTING_TEXT } from "../../../../src/shared/domain/prompts.ts";
 
@@ -97,3 +98,9 @@ export const ROUTED_ACTS: readonly { readonly name: string; readonly route: ActR
   { name: "runs its act on its own profile and level when its route moves nothing", route: async () => NOT_ROUTED, moved: {} },
   { name: "runs its act on its own profile and level when its route throws", route: async () => { throw new Error("no decision model"); }, moved: {} },
 ];
+
+/** The key check of a crew that issued exactly `keys`. */
+export const issuing = (...keys: string[]) => (key: string): boolean => keys.includes(key);
+
+/** The key the turn issued to the explorer of the cases. */
+export const KEY = `${EXPLORE_KEY_PREFIX}:1`;

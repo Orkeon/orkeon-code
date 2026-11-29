@@ -7,11 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added — a fan-out never waits for a permit it cannot get
+### Added — a fan-out is sized by the permits the waiting bodies leave it
 
-- A fan-out runs no more explorers at once than the permits the waiting bodies leave it, and with none left its briefs
-  come back refused at once instead of waiting for ever; the turn's spawns are counted across every agent it started,
-  the runtime's own budget counting per spawner. A sub-orchestrator that fans out in turn was measured and not built:
+- A fan-out runs no more explorers at once than the permits the waiting bodies leave it, computed from the crew's
+  constants (it does not see background children holding a permit); the spawns of `explore_parallel` are counted across
+  every agent the turn started, the runtime's own budget counting per spawner, and `spawn_agent` stays capped per
+  spawner by the runtime. A cancelled run now stops the wait instead of returning cancelled briefs. A sub-orchestrator that fans out in turn was measured and not built:
   it would run fewer explorers at once than the turn's own fan-out, after two more model calls
   ([ADR 0048](docs/adr/0048-nested-fan-out.md)).
 
@@ -20,8 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The runtime runs the instances of one agent one at a time, so the explorers of an `explore_parallel` call ran one
   after the other, four briefs taking four times one. They now run on four slots, `explorer-1` to `explorer-4`, built
   as the explorer (its charter, its profile, read-only): a brief starts on a free slot, the others wait for one. The
-  crew's concurrency is a permit per slot and one for the turn (5). A `spawn_agent` that names a slot is refused, so
-  the session's rules on the explorer still hold.
+  crew's concurrency is a permit per slot and one for the turn (5). A slot runs only the keys the turn issued: a `spawn_agent`
+  that names one, whatever its input, is refused, so the session's rules on the explorer still hold.
 
 ### Changed — the main loop hands the reading to explorers by default
 

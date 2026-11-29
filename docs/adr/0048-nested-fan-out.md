@@ -26,17 +26,18 @@ A probe with no model call, run on the pinned runtime, measured what the runtime
 - **No sub-orchestrator.** With the crew at 5 permits (4 slots and the turn) and the slots shared by the whole crew,
   a tree of k waiting sub-orchestrators leaves `min(4, 5 − 1 − k)` explorers at once: 3, 2, 1 then 0 for k = 1 to 4,
   where the flat fan-out of the turn runs 4. Each sub-orchestrator also adds two acts (its plan, its synthesis) in
-  series with its fan-out, and a spawn of its own against the turn's 8. More permits would not help: the slots bound
+  series with its fan-out, and a spawn of its own, which the runtime caps per spawner. More permits would not help: the slots bound
   the explorers, and more slots raise the flat fan-out as much. What a synthesis would save the turn, the brief's
   `expect` already asks of each report (ADR 0050). Nested fan-out runs fewer explorers, later and dearer, so it is not
   built, and `explore_parallel` stays the one tool: no `fan_out` beside it, no word added to the header.
 - **The deadlock guard.** `orchestratorRoom(active, concurrency, slots)` (`shared/domain/agents/fan-out.ts`) is the
   children a fan-out may run at once: what the `active` waiting bodies, its own included, leave of the concurrency,
   never more than the slots. The main loop sizes its slots with it (`EXPLORER_SLOTS`, the turn the one waiting body),
-  and `runChildFanOut` refuses every call at once when no slot is left, rather than wait for ever.
+  and `runChildFanOut` refuses every call at once when it is handed no slot, rather than wait for ever. The room is
+  computed from constants: it does not see background children that hold a permit, and the main loop's own is never 0.
 - **The spawns are counted for the tree.** `treeSpawnsLeft` counts the turn's spawns from the crew's instance rows,
-  numbered across the whole tree, so a child that spawns counts against the turn's 8, which the runtime's per-spawner
-  budget would not.
+  numbered across the whole tree, so the explorers of earlier calls and the turn's `spawn_agent` calls count against the
+  8 that gates `explore_parallel`. It gates that tool only: `spawn_agent` stays capped per spawner by the runtime.
 
 ## Consequences
 

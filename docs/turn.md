@@ -396,11 +396,13 @@ of them at once, below.
   `explorer-1` to `explorer-4` (`EXPLORER_SLOTS`, `EXPLORER_CONCURRENCY`), agents the turn adds to the crew from the
   explorer's own builder: the same charter, the same profile, read-only. A brief starts on a free slot, at most one
   per slot at once; the rest wait for a slot to free (`assignSlots` of `shared/domain/agents/fan-out.ts`). The crew's
-  concurrency is a permit per slot and one for the turn (`MAIN_LOOP_CONCURRENCY`, 5). A slot takes the briefs of
-  `explore_parallel` alone: a `spawn_agent` naming it is refused, so no spawn escapes a rule on the explorer through
-  a slot's name. A fan-out runs no more children at once than the permits the waiting bodies leave it
+  concurrency is a permit per slot and one for the turn (`MAIN_LOOP_CONCURRENCY`, 5). A slot takes the briefs the
+  tool issued alone (a key from the runtime's `nextKey`): a `spawn_agent` naming it, with any input, a fan-out input
+  written by hand included, is refused, so no spawn escapes a rule on the explorer through a slot's name. A fan-out runs no more children at once than the permits the waiting bodies leave it
   (`orchestratorRoom`, [ADR 0048](adr/0048-nested-fan-out.md)): the turn waits on its explorers holding its permit,
-  so 5 permits leave the 4 slots; with no slot left, every brief comes back `refused` at once. The call waits for every one and returns their reports in one result, one header per brief, in the call's
+  so 5 permits leave the 4 slots (the room is computed from those constants: it does not see background children
+  holding a permit, and `runChildFanOut` refuses every brief at once only for a caller that sized zero slots, which the
+  main loop never does). A cancelled run throws again out of the wait, once the children are stopped. The call waits for every one and returns their reports in one result, one header per brief, in the call's
   order: `## Brief <n> (<label>): ok`, or `failed`, `cancelled`, `refused` with the reason under it; a brief that
   failed never hides the reports beside it. A report that cites no `path:line` (`reportCitations` of
   `crews/main-loop/domain/report.ts`, the shape the explorer's prompt names, from the same `markers.ts`) keeps its
@@ -413,7 +415,8 @@ of them at once, below.
     on a report, goes to `spawn_agent`. Its fields say: the question is all the explorer sees, the paths are where
     it starts, `excluded` is what the turn already knows or ruled out so the explorer does not establish it again,
     `expect` is the shape of the report wanted, the label names the header.
-  - **What it counts**: each brief counts toward the 8. The spawns the turn started already are counted first, from
+  - **What it counts**: each brief counts toward the 8 of `explore_parallel`
+    alone (`treeSpawnsLeft` gates that tool; `spawn_agent` stays capped per spawner by the runtime). The spawns the turn started already are counted first, from
     the runtime's instance rows, numbered across the whole tree in the order it registers them (`newestInstance`,
     `treeSpawnsLeft`; the runtime's own budget counts per spawner): its `spawn_agent` calls
     and the explorers of its earlier `explore_parallel` calls, a refused spawn never among them. The briefs past the

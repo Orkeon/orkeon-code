@@ -303,12 +303,13 @@ function spawnedRow(rows: ReadonlyArray<{ id: string }>, before: ReadonlySet<str
  * settles alone. Past `ceilingMs` of waiting, or after MAX_EARLY_WAKES pauses in a row that return at once, every
  * child still out is stopped and every call still out, started or waiting, settled as failed. A wait that throws (the
  * run was cancelled) stops every child still running and settles every call still out as cancelled: what had settled
- * is kept. Each key is forgotten once the wait is over. The board of /tasks is not kept: the children are the turn's,
- * which waits for them in one tool call. With no slot, no permit left for a child (orchestratorRoom), every call is
- * refused at once rather than left waiting. Resolves in the order of `calls`.
+ * is kept, unless the run itself was cancelled (`cancelled()`): the children are stopped and the keys forgotten as
+ * well, then the error is thrown again so the body that waited stops too. Each key is forgotten once the wait is over. The board of /tasks is not kept: the children are the turn's,
+ * which waits for them in one tool call. With no slot (a caller that sized them with orchestratorRoom
+ * and found no permit left; the main loop's own never do) every call is refused at once rather than left waiting. Resolves in the order of `calls`.
  */
 export async function runChildFanOut(
-  deps: { runtime: ChildRuntime; clock: () => Date; log: Logger },
+  deps: { runtime: ChildRuntime; clock: () => Date; log: Logger; cancelled?: () => boolean },
   calls: readonly FanOutCall[],
   ceilingMs: number,
   slots: readonly string[],
@@ -348,6 +349,7 @@ export async function runChildFanOut(
   };
   const startedAt = clock().getTime();
   let early = 0;
+  let failure: unknown;
   try {
     startFree();
     for (;;) {
@@ -385,8 +387,10 @@ export async function runChildFanOut(
     stopPending();
     const why = firstLine(error);
     for (const i of pending()) settled[i] = { status: "cancelled", error: why };
+    failure = error;
   }
   for (const call of calls) await runtime.delete(call.key).catch(() => undefined);
+  if (failure !== undefined && deps.cancelled?.() === true) throw failure;
   const done = settled.map((s) => s ?? { status: "failed" as const, error: CHILD_ENDED_WITHOUT_REPLY });
   log.info(fanOutSettled(done.map((s) => s.status)));
   return done;

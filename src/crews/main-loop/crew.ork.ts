@@ -63,6 +63,7 @@ import { loadCatalogue, runMainLoop } from "./application/run-main-loop.ts";
 import { contextPruning } from "../../shared/application/compaction/prune-context.ts";
 import { suggestSkills } from "../../shared/application/skills/suggest-skills.ts";
 import { CODER_GOAL, CODER_ROLE } from "./application/prompts.ts";
+import { isIssuedKey } from "../../shared/infrastructure/orkeon/child-agents.ts";
 import { runExplorerChild } from "./application/run-explorer.ts";
 import { EXPLORER_SLOTS, MAIN_LOOP_CONCURRENCY } from "./domain/explore-parallel.ts";
 import { routeRun } from "../../shared/application/agents/route-agent.ts";
@@ -98,7 +99,7 @@ const explorer = (routes: RouteRun, name: string) => orkeonSpawnedAgent("explore
   // A brief of explore_parallel leaves its report in the crew's memory and answers a short line (runExplorerChild).
   .body(async (input: unknown, ctx: any) => await runExplorerChild(input, {
     llm: agentLlm(ctx), log: ctx.log, route: orkeonSpawnedActRoute(ctx, routes, "explorer"), memory: createCrewMemory(ctx),
-    slot: name !== EXPLORER_CHARTER.name,
+    slot: name !== EXPLORER_CHARTER.name, issued: isIssuedKey,
   }));
 
 /** What explore_parallel calls, bound by the coder's body for its run: the runtime hands a script tool no context. */
