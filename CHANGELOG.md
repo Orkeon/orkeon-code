@@ -56,6 +56,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `spawn_agent agent=writer` takes it out. It runs on `agents.writer.profile`, else `agents.profile`, else
   `llm.profile` ([ADR 0049](docs/adr/0049-writer-and-verifier-kinds.md)).
 
+### Fixed — a citation under the mount counts as one
+
+- An explorer's report, a verdict's evidence or a claim's ref that cites `/workspace/src/a.ts:40` is read as
+  `src/a.ts:40`: such a report is no longer marked unsourced, nor such a confirmation unverifiable, and
+  `verify_claims` no longer refuses such a ref. Any other absolute path is still no citation. The explorer and the
+  verifier are told to cite paths relative to `/workspace`.
+- One `explore_parallel` call takes eight briefs at most, the two waves its wait is sized for; a brief object
+  without a `question` text, the older `{ brief }` shape included, is refused.
+
 ### Fixed — the shared memory's guard reads an argument as the runtime does
 
 - The runtime snake-cases the keys of a tool's input and matches them in any case, keeping the last: a call that

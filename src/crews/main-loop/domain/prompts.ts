@@ -154,6 +154,8 @@ export interface ToolRealityFlags {
   explorer: boolean;
   /** `spawn_agent` can reach the writer: the mode edits and no deny rule refuses a spawn of it (writerReachable). */
   writer: boolean;
+  /** `spawn_agent` can reach the verifier (verifierReachable): the explorer's line names it among the agents it takes. */
+  verifier: boolean;
   /** The word of the turn's spawn budget (numberWord of MAIN_LOOP_BUDGET.spawnedAgents). */
   spawns: string;
   /** A chat tool is offered (an account is declared): its reads' rules. */
@@ -167,42 +169,49 @@ export const NUMBER_WORDS: readonly string[] = [
   "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
 ];
 
-/** The explorer's line: the agents it takes (the explorer alone, or the writer too where `writer`), what the turn
- *  gains, its budget (`spawns`, a word), its brief and what its report is worth. When to spawn it is the first step of
- *  the search playbook (explorerFirstStep). */
-function explorerLine(spawns: string, writer: boolean): string {
+/** The explorer's line: the agents it takes (the explorer alone, or with the writer where `writer` and the verifier
+ *  where `verifier`), what the turn gains, its budget (`spawns`, a word), its brief and what its report is worth: a
+ *  lead a change re-reads, whose citations the answer's findings carry without a read of their own. When to spawn it
+ *  is the first step of the search playbook (explorerFirstStep). */
+function explorerLine(spawns: string, writer: boolean, verifier: boolean): string {
+  const others = [writer ? "writer" : "", verifier ? "verifier" : ""].filter((a) => a !== "");
   return "`spawn_agent` is offered without being listed; " +
-    (writer ? "it takes the explorer and the writer; only a " : "the explorer is the only agent it takes, and only its ") +
+    (others.length === 0
+      ? "the explorer is the only agent it takes, and only its "
+      : `it takes the explorer${others.length === 2 ? ", " : " and the "}${others.join(" and ")}; only a `) +
     "report returns, so your context stays small. " +
-    `At most ${spawns} spawns a turn, one per brief; past them one is refused. ` +
+    `At most ${spawns} spawns a turn, one per brief; more are refused. ` +
     "Its brief is all it sees: one question a few dozen reads answer, the paths, what " +
-    "to report. Its report is a lead: re-read the `path:line` a change rests on; a finding cites the report's.";
+    "to report. Its report is a lead: re-read the `path:line` a change rests on; the answer cites the report's, " +
+    "not re-read.";
 }
 
 /** The first step of the search playbook where a spawn can reach the explorer: the question is sized first, the turn
- *  keeps only what one call or a handful of reads settle and orchestrates the rest (ADR 0046), a change edits only the
- *  ranges the reports cite, one call at most orients, every
- *  independent brief goes out in one explore_parallel call, never two (one per boundary between repositories that
- *  call each other), spawn_agent for a lone brief or a follow-up, the claims an answer rests on handed to the verifier
- *  where it can be reached (`verifier`), a few cited lines checked otherwise, and the stop rule. */
-function explorerFirstStep(verifier: boolean): string {
+ *  keeps only what one call or a handful of reads settle and orchestrates the rest (ADR 0046), a change reads only the
+ *  ranges the reports cite, and edits only them where the mode edits (`edits`), one call at most orients, every
+ *  independent brief goes out in one explore_parallel call, never two, at most `briefs` (a word), folders grouped past
+ *  them (one per boundary between repositories that call each other), spawn_agent for a lone brief or a follow-up,
+ *  the claims an answer rests on handed to the verifier where it can be reached (`verifier`), a few cited lines checked
+ *  otherwise, and the stop rule. */
+function explorerFirstStep(verifier: boolean, edits: boolean, briefs: string): string {
   return "Size the question first: do yourself only what one call or a handful of reads settle (a named file, a symbol, " +
   "files already read); all else, one repository or several, goes to explorers: you split and answer. " +
-  "A change: brief the search, then read and edit only the cited ranges. " +
+  `A change: brief the search, then read ${edits ? "and edit " : ""}only the cited ranges. ` +
   "One orienting call at most (`codebase_map` or `directory_read` of the root), then one `explore_parallel` call, " +
-  "never two, holding every independent brief, one per repository or folder, grouped past the spawns; " +
+  `never two, holding every independent brief, one per repository or folder (${briefs} at most, folders grouped); ` +
   "`spawn_agent` " +
   `with \`agent: "${EXPLORER_CHARTER.name}"\` for a lone brief or a follow-up. ` +
   "Repositories that call each other get one brief per boundary, consumer and service named: the calls, the fields " +
   "sent against those read, the SDK version against the service's, any " +
-  "mismatch. Every brief counts toward the spawns. " +
+  "mismatch. Each brief is a spawn. " +
   (verifier ? CLAIMS_TO_VERIFIER : "Check a few `path:line` a conclusion rests on.") +
   " Past a handful of reads or index calls, brief the rest.";
 }
 
 /** Where the verifier can be reached (verifierReachable): the claims an answer rests on are checked by verify_claims,
- *  the turn then reading one confirmed line itself, a spot-check of the verifier. */
-const CLAIMS_TO_VERIFIER = `Claims an answer rests on go to \`${VERIFY_CLAIMS_TOOL}\`, then read one confirmed ` +
+ *  the turn then reading one confirmed line itself, a spot-check of the verifier. The search step says it, or, where
+ *  the explorer is out of reach, the playbook's first line alone. */
+export const CLAIMS_TO_VERIFIER = `Claims an answer rests on go to \`${VERIFY_CLAIMS_TOOL}\`, then read one confirmed ` +
   `\`${CITATION_FORM}\` yourself.`;
 
 /** The writer's line, where a spawn reaches it: the long document it drafts in the turn's place, the brief that names
@@ -240,7 +249,7 @@ export function toolRealities(f: ToolRealityFlags): string {
         "earlier result waits for it.",
     );
   }
-  if (f.explorer) lines.push(explorerLine(f.spawns, f.writer));
+  if (f.explorer) lines.push(explorerLine(f.spawns, f.writer, f.verifier));
   if (f.writer) lines.push(writerLine(f.explorer));
   if (f.editFile) {
     lines.push(
@@ -305,6 +314,10 @@ export function toolsBlock(tools: readonly string[], realities: string): string 
 export function searchPlaybook(p: {
   searchRouting: string; codeIntelRouting: string; shell: boolean; shellReadsOnly: boolean; ragIngest: boolean;
   explorer: boolean; verifier: boolean;
+  /** The mode edits (`edit_file` or `file_write` is offered): a change edits only the cited ranges. */
+  edits: boolean;
+  /** The word of the most briefs one explore_parallel call takes (numberWord of MAX_BRIEFS). */
+  briefs: string;
 }): string {
   const lastResort = p.shell && p.shellReadsOnly
     ? "- The shell adds little in this mode: never use it for reading, listing or searching files (`cat`, `ls`, " +
@@ -314,11 +327,11 @@ export function searchPlaybook(p: {
       "searching files (`cat`, `ls`, `find`, `sed`), which the tools do.\n"
     : "- For content no index covers, find the file with `glob` and read it.\n";
   const ingestRefresh = p.ragIngest
-    ? " Ingested text goes stale: re-run `rag_ingest` after editing one you search again."
+    ? " Re-run `rag_ingest` on a document you edited before searching it again."
     : "";
   return (
     "## How to search\n" +
-    (p.explorer ? explorerFirstStep(p.verifier) + "\n" : "") +
+    (p.explorer ? explorerFirstStep(p.verifier, p.edits, p.briefs) + "\n" : p.verifier ? CLAIMS_TO_VERIFIER + "\n" : "") +
     "Route by FILE TYPE: the indexes cover disjoint ground, and the wrong one returns an empty " +
     "answer that reads as \"not found\":\n" +
     p.searchRouting + "\n" +
@@ -462,6 +475,11 @@ export const EXPLORE_PARALLEL_NO_BRIEFS =
   "explore_parallel: `briefs` is a list of one brief or more, each the question one explorer answers";
 
 /** The refusal of a brief that is neither a text nor an object holding one (`n` counts from one). */
+/** The refusal of a call over the briefs one call takes: the waves its wait is sized for. */
+export function exploreParallelTooMany(count: number, max: number): string {
+  return `explore_parallel: ${count} briefs, over ${max}; group them, or send the rest once these are back`;
+}
+
 export function exploreParallelNotABrief(n: number): string {
   return `explore_parallel: brief ${n} is neither a text nor an object with a \`question\` text`;
 }

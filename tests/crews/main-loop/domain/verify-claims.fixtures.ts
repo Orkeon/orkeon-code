@@ -42,6 +42,11 @@ export const READ_CASES: readonly ReadCase[] = [
     input: [{ claim: "a", refs: ["Makefile:3"] }],
     claims: [{ id: "c1", claim: "a", refs: ["Makefile:3"] }],
   },
+  {
+    name: "reads a ref under the mount relative to it",
+    input: { claims: [{ claim: "a", refs: ["/workspace/src/a.ts:40", "`/workspace/src/b.ts#L2`"] }] },
+    claims: [{ id: "c1", claim: "a", refs: ["src/a.ts:40", "src/b.ts#L2"] }],
+  },
 ];
 
 export interface RefusedCase {
@@ -80,6 +85,11 @@ export const REFUSED_CASES: readonly RefusedCase[] = [
   {
     name: "refuses a ref that holds more than its citation",
     input: { claims: [{ claim: "a", refs: ["see src/a.ts:1"] }] },
+    refused: verifyClaimBadRefs(1, MAX_CLAIM_REFS),
+  },
+  {
+    name: "refuses an absolute ref outside the mount",
+    input: { claims: [{ claim: "a", refs: ["/etc/a.conf:3"] }] },
     refused: verifyClaimBadRefs(1, MAX_CLAIM_REFS),
   },
   { name: "refuses a URL as a ref", input: { claims: [{ claim: "a", refs: ["https://example.com:443"] }] }, refused: verifyClaimBadRefs(1, MAX_CLAIM_REFS) },

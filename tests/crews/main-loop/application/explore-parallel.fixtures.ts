@@ -37,7 +37,7 @@ export const DENIED_B_REPORT =
   "## Brief 3: ok\nreport 2 at src/2.ts:1";
 
 /** A brief with its label and paths, and the input its explorer is handed. */
-export const BRIEF_WITH_PATHS = { brief: "where is the gate?", label: "gate", paths: ["src/a.ts", "src/b"] };
+export const BRIEF_WITH_PATHS = { question: "where is the gate?", label: "gate", paths: ["src/a.ts", "src/b"] };
 export const INPUT_WITH_PATHS = JSON.stringify({
   fanOutKey: "main-loop:explore:1", brief: "where is the gate?\n\nStart from: src/a.ts, src/b",
 });

@@ -115,11 +115,11 @@ export const EXPLORER_RULE: readonly string[] = [
   "the explorer is the only agent it takes",
   "only its report returns, so your context stays small",
   "spawns a turn, one per brief",
-  "past them one is refused",
+  "one per brief; more are refused",
   "Its brief is all it sees",
   "one question a few dozen reads answer, the paths, what to report",
   "Its report is a lead: re-read the `path:line` a change rests on",
-  "a finding cites the report's",
+  "the answer cites the report's, not re-read",
 ];
 
 /** The first step of How to search where a spawn can reach the explorer (docs/turn.md, "Searching the code"): the
@@ -133,7 +133,7 @@ export const EXPLORER_FIRST_STEP_RULE: readonly string[] = [
   "you split and answer",
   "One orienting call at most (`codebase_map` or `directory_read` of the root)",
   "then one `explore_parallel` call, never two, holding every independent brief",
-  "one per repository or folder, grouped past the spawns",
+  "one per repository or folder (eight at most, folders grouped)",
   '`spawn_agent` with `agent: "explorer"` for a lone brief or a follow-up',
   "Check a few `path:line` a conclusion rests on",
   "Past a handful of reads or index calls, brief the rest",
@@ -149,6 +149,12 @@ export const VERIFIER_SPOT_CHECK_RULE = "then read one confirmed `path:line` you
 /** What a change past a handful of reads reads and edits itself (docs/turn.md, "Searching the code", ADR 0046). */
 export const EXPLORER_CHANGE_RULE = "A change: brief the search, then read and edit only the cited ranges";
 
+/** The same rule in a mode that cannot edit: the change it plans reads only the cited ranges. */
+export const READ_ONLY_CHANGE_RULE = "A change: brief the search, then read only the cited ranges";
+
+/** The agents the explorer's line names where a spawn reaches the writer and the verifier too. */
+export const EXPLORER_LINE_ALL_AGENTS = "it takes the explorer, writer and verifier; only a report returns";
+
 /** The thresholds the turn kept a question under before it delegated, retired when delegating became the default
  *  (ADR 0046). */
 export const RETIRED_EXPLORER_THRESHOLDS: readonly string[] = ["about ten files", "about ten reads"];
@@ -161,7 +167,7 @@ export const EXPLORER_BOUNDARY_RULE: readonly string[] = [
   "the fields sent against those read",
   "the SDK version against the service's",
   "any mismatch",
-  "Every brief counts toward the spawns",
+  "Each brief is a spawn",
 ];
 
 /** Where the first step sits: the playbook's heading, the step, then the routing by file type it comes before. */

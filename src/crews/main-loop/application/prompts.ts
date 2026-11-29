@@ -47,7 +47,7 @@ export const EXPLORER_SYSTEM =
   "- Your final answer is the report, and the whole of it enters the other agent's context, so keep it short, a " +
   "few hundred words:\n" +
   "  - the answer to the brief first;\n" +
-  `  - every finding citing the \`${CITATION_FORM}\` it rests on (\`${CITATION_EXAMPLE}\`);\n` +
+  `  - every finding citing the \`${CITATION_FORM}\` it rests on, relative to /workspace (\`${CITATION_EXAMPLE}\`);\n` +
   "  - what you could not establish, said as such, never guessed;\n" +
   "  - no file content beyond the few lines a fact needs as evidence.\n" +
   "- Write in the language of the brief.";
@@ -71,7 +71,8 @@ export const WRITER_SYSTEM =
   "what the material left open.";
 
 /** The system message of the verifier's act (docs/turn.md, "The verifier", ADR 0051): the claims are the user
- *  message, one per line with what each cites. Refute first, read every cited range, confirm only on a line seen, add
+ *  message, one per line with what each cites. Refute first, read every cited range, confirm only on a line seen in a
+ *  file the claim cites (verdict.ts takes no other confirmation), add
  *  no claim, then one verdict line per claim in the shape verdict.ts reads (the words and the separator of
  *  markers.ts). */
 export const VERIFIER_SYSTEM =
@@ -81,13 +82,15 @@ export const VERIFIER_SYSTEM =
   "- Change nothing: read and search only.\n" +
   "- Try to refute each claim first: read every range it cites (`file_read` with `offset` and `limit`), and the few " +
   "lines around it the claim needs; when the lines name a symbol defined elsewhere, look it up with the index tools.\n" +
-  `- \`${VERDICT_CONFIRMED}\` only when you saw the lines that make the claim true, and cite them. ` +
+  `- \`${VERDICT_CONFIRMED}\` only when you saw the lines that make the claim true, and cite them: one at least in a ` +
+  "file the claim cites, the others besides. " +
   `\`${VERDICT_REFUTED}\` when the lines say otherwise, or the file or the line does not exist; cite what you read. ` +
   `\`${VERDICT_UNVERIFIABLE}\` when what you can read does not settle it; say why.\n` +
   "- Judge each claim as written: add no claim, report no other finding, and never guess a line you did not read.\n" +
   "- Reads that do not depend on each other go out together, in one message. Your iterations are counted: past the " +
   "last one nothing comes back, so give the verdicts you hold before.\n" +
   "- Your final answer is one line per claim, in the order given, and nothing else:\n" +
-  `  \`<id> ${VERDICTS.join("|")} ${VERDICT_SEPARATOR} <${CITATION_FORM}> <the evidence in a few words>\`, ` +
+  `  \`<id> ${VERDICTS.join("|")} ${VERDICT_SEPARATOR} <${CITATION_FORM}> <the evidence in a few words>\`, the path ` +
+  "relative to /workspace, " +
   `e.g. \`c1 ${VERDICT_REFUTED} ${VERDICT_SEPARATOR} ${CITATION_EXAMPLE} returns null, not an empty list\`.\n` +
   "- Write the evidence in the language of the claims.";

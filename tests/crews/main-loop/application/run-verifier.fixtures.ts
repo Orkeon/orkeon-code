@@ -19,6 +19,8 @@ export const VERIFIER_RULE_MARKERS: Record<string, string> = {
   "reads every cited range": "read every range it cites",
   "follows a symbol with the index": "look it up with the index tools",
   "confirmed only on a line seen": "`confirmed` only when you saw the lines that make the claim true, and cite them",
+  "a confirmation cites a file of the claim, other files besides": "one at least in a file the claim cites, the others besides",
+  "cites paths relative to the mount": "the path relative to /workspace",
   "refuted on lines that say otherwise or are gone": "`refuted` when the lines say otherwise, or the file or the line does not exist",
   "unverifiable when the reads do not settle it": "`unverifiable` when what you can read does not settle it",
   "adds no claim": "add no claim, report no other finding",

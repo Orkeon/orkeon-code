@@ -36,7 +36,7 @@ import {
   EMPTY_SKILLS_CASES, GAUGE_TIER_CASES, HOOK_STEPS, INSTRUCTIONS_FILE_CASES, KEPT_BUFFER_CASES, LEGACY_PARTS,
   MARKED_PARTS, MARKED_PARTS_IN_ORDER, OUTPUT_STYLE_CASES, REFUSAL_NOTE, REFUSAL_SCOPE, REPEATED_REQUEST_HISTORY, RULE_MARKERS,
   LESSONS_TOOL_RULE, COMPACTED_IN_HISTORY_RULE, EXPLORER_RULE, LONGEST_HEADER_RULES, WEB_EXTRA_TOOLS,
-  EXPLORER_FIRST_STEP_RULE, EXPLORER_CHANGE_RULE, VERIFIER_STEP_RULE, VERIFIER_SPOT_CHECK_RULE, OWN_CHECK_RULE, EXPLORER_BOUNDARY_RULE, EXPLORER_FIRST_STEP_ORDER, EXPLORER_TRIGGER, EXPLORER_SURVEY_RULE, RETIRED_EXPLORER_THRESHOLDS, READ_ONLY_SEARCH_TOOLS, WRITABLE_SEARCH_TOOLS,
+  EXPLORER_FIRST_STEP_RULE, EXPLORER_CHANGE_RULE, READ_ONLY_CHANGE_RULE, EXPLORER_LINE_ALL_AGENTS, VERIFIER_STEP_RULE, VERIFIER_SPOT_CHECK_RULE, OWN_CHECK_RULE, EXPLORER_BOUNDARY_RULE, EXPLORER_FIRST_STEP_ORDER, EXPLORER_TRIGGER, EXPLORER_SURVEY_RULE, RETIRED_EXPLORER_THRESHOLDS, READ_ONLY_SEARCH_TOOLS, WRITABLE_SEARCH_TOOLS,
   CHAT_FAMILY, CHAT_PARAGRAPH_MARKERS, CHAT_READ_RULES, CHAT_READS_ONLY, CHAT_REFUSAL_CODES, CHAT_WRITE_RULES,
   WRITER_LINE_ALONE, WRITER_LINE_MARKER, WRITER_LINE_RULES,
   MARKED_WINDOW_CASES, UNCONFIGURED_PREFERENCES_CASES, LESSONS_TOOLS, builtParts, toolTurns, userMessages,
@@ -408,6 +408,39 @@ describe("buildStaticHeader", () => {
     assertMentions(header, [EXPLORER_CHANGE_RULE], "the playbook of a session that may change the project");
   });
 
+  it("reads only the cited ranges of a change, when the mode cannot edit", () => {
+    // Arrange
+    const opts = { toolNames: READ_ONLY_SEARCH_TOOLS, explorer: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertSaysInsteadOf(header, READ_ONLY_CHANGE_RULE, EXPLORER_CHANGE_RULE);
+  });
+
+  it("names verify_claims when the verifier can be reached and the explorer cannot", () => {
+    // Arrange
+    const opts = { toolNames: READ_ONLY_SEARCH_TOOLS, explorer: false, verifier: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertMentions(header, [VERIFIER_STEP_RULE, VERIFIER_SPOT_CHECK_RULE], "the playbook of a session that reaches the verifier alone");
+  });
+
+  it("names the verifier among the agents spawn_agent takes, when a spawn reaches it", () => {
+    // Arrange
+    const opts = { toolNames: toolsetFor("default"), explorer: true, writer: true, verifier: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertMentions(header, [EXPLORER_LINE_ALL_AGENTS], "the header of a turn that reaches the writer and the verifier");
+  });
+
   it("drops the threshold of about ten files and reads when a spawn can reach the explorer", () => {
     // Arrange
     const opts = { toolNames: READ_ONLY_SEARCH_TOOLS, explorer: true };
@@ -559,7 +592,7 @@ describe("buildStaticHeader", () => {
     const header = buildStaticHeader(opts);
 
     // Assert
-    assertMentions(header, ["re-run `rag_ingest` after editing one you search again"]);
+    assertMentions(header, ["Re-run `rag_ingest` on a document you edited before searching it again"]);
   });
 
   it("names code files without listing their extensions nor the match origin of a hit", () => {
