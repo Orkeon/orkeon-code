@@ -134,6 +134,12 @@ export const SPOT_CHECK_CASES: readonly { readonly name: string; readonly answer
     name: "names the chosen claim at its first ref when its verdict cites no line",
     answers: chose("c1"), verdicts: [{ id: "c1", verdict: "confirmed", evidence: "holds" }, MIXED_VERDICTS[2]], spot: { id: "c1", ref: "src/1.ts:1" },
   },
+  {
+    name: "names the first line its verdict cites in a file of its refs, past a line of another file",
+    answers: chose("c3"),
+    verdicts: [MIXED_VERDICTS[0], { id: "c3", verdict: "confirmed", evidence: "src/other.ts:5 calls src/3.ts:31" }],
+    spot: { id: "c3", ref: "src/3.ts:31" },
+  },
   { name: "names none when the model chose no confirmed claim", answers: chose("c2"), verdicts: MIXED_VERDICTS, spot: undefined },
   { name: "names none when the model did not answer", answers: null, verdicts: MIXED_VERDICTS, spot: undefined },
 ];

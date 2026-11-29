@@ -72,6 +72,16 @@ function citesARef(evidence: string, refs: readonly string[]): boolean {
   return citedPaths(evidence).some((path) => own.some((ref) => samePath(path, ref)));
 }
 
+/** The first `path:line` of `evidence` in a file one of `refs` cites, as citesARef reads it; none when it cites none. */
+export function refCitation(evidence: string, refs: readonly string[]): string | undefined {
+  const own = refs.flatMap(citedPaths);
+  const pattern = new RegExp(CITATION_PATTERN.source, "g");
+  for (let m = pattern.exec(evidence); m !== null; m = pattern.exec(evidence)) {
+    if (own.some((ref) => samePath(m[2], ref))) return `${m[2]}${m[3]}`;
+  }
+  return undefined;
+}
+
 /** The verdicts of `reply` for `claims`, in their order: one each, read as the header says. */
 export function parseVerdicts(reply: string, claims: readonly VerdictClaim[]): Verdict[] {
   const found = new Map<string, Verdict>();

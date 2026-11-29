@@ -8,7 +8,10 @@ import {
   JOINED_REPORTS_PRUNE_CHARS, MAX_SECTIONS_JUDGED, prunedReport, relevanceQuestions, relevanceScores, relevanceState,
   reportSections, sectionsToCut,
 } from "../../../../src/crews/main-loop/domain/report-pruning.ts";
-import { CUT_CASES, MIDDLE_CUT, PARTIAL_ANSWERS, SECTION_CASES, THREE_SECTIONS } from "./report-pruning.fixtures.ts";
+import {
+  CITED_EXCESS, CITED_REPORTS, CUT_CASES, MANY_CITED_CUT, MIDDLE_CUT, PARTIAL_ANSWERS, SECTION_CASES, THREE_SECTIONS, manyCitedSections,
+} from "./report-pruning.fixtures.ts";
+import { assertCutsFreeTheExcess } from "./report-pruning.assertions.ts";
 
 describe("JOINED_REPORTS_PRUNE_CHARS", () => {
   it("is one file_read's cut, 32 000 characters", () => {
@@ -105,6 +108,19 @@ describe("sectionsToCut", () => {
   }
 });
 
+describe("sectionsToCut, the result's length", () => {
+  it("frees the excess on the reports as they are rebuilt, the cut marks and their citations included", () => {
+    // Arrange
+    const reports = CITED_REPORTS;
+
+    // Act
+    const cuts = sectionsToCut(reports, CITED_EXCESS);
+
+    // Assert
+    assertCutsFreeTheExcess(reports, cuts, CITED_EXCESS);
+  });
+});
+
 describe("prunedReport", () => {
   it("keeps the other sections whole and marks the cut with the citations only it held", () => {
     // Arrange
@@ -115,5 +131,16 @@ describe("prunedReport", () => {
 
     // Assert
     strictEqual(report, MIDDLE_CUT);
+  });
+
+  it("names twelve citations of the cut sections at most and counts the others", () => {
+    // Arrange
+    const sections = manyCitedSections(14);
+
+    // Act
+    const report = prunedReport(sections, [1]);
+
+    // Assert
+    strictEqual(report, MANY_CITED_CUT);
   });
 });

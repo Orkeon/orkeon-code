@@ -18,23 +18,27 @@ export const MAX_SECTIONS_JUDGED = 24;
 export const SECTION_STATE_CHARS = 1_200;
 /** The brief's question as the decision model reads it. */
 export const QUESTION_STATE_CHARS = 2_000;
-/** The citations of the cut sections the mark names at most. */
+/** The citations of the cut sections the mark names at most; it counts the others as `+N more`. */
 export const MAX_CUT_CITATIONS = 12;
 
 const HEADING = /^#{1,6}\s/;
 const FENCE = /^\s*```/gm;
 
+const SECTION_SEPARATOR = "\n\n";
+
 const cut = (text: string, max: number): string => text.length <= max ? text : text.slice(0, max);
+/** A block with its blank lines at both ends taken out: the indentation of its first line stays. */
+const withoutBlankEnds = (block: string): string => block.replace(/^(?:[ \t]*\n)+/, "").trimEnd();
 const openFence = (text: string): boolean => (text.match(FENCE)?.length ?? 0) % 2 === 1;
 
-/** The sections of a report, in its order: its blocks between blank lines, a heading alone joined to the block after
- *  it, a fenced block kept whole across the blank lines it holds. */
+/** The sections of a report, in its order: its blocks between blank lines (CRLF read as LF), a heading alone joined
+ *  to the block after it, a fenced block kept whole across the blank lines it holds. */
 export function reportSections(text: string): string[] {
-  const blocks = text.split(/\n[ \t]*\n/).map((b) => b.trim()).filter((b) => b !== "");
+  const blocks = text.replace(/\r\n/g, "\n").split(/\n[ \t]*\n/).map(withoutBlankEnds).filter((b) => b.trim() !== "");
   const sections: string[] = [];
   let pending = "";
   for (const block of blocks) {
-    pending = pending === "" ? block : `${pending}\n\n${block}`;
+    pending = pending === "" ? block : `${pending}${SECTION_SEPARATOR}${block}`;
     const headingAlone = HEADING.test(pending) && !pending.includes("\n");
     if (headingAlone || openFence(pending)) continue;
     sections.push(pending);
@@ -75,21 +79,23 @@ export interface JudgedReport {
 }
 
 /** The sections to cut, by report, so that `excess` characters go: the lowest scores first, the later section first
- *  between equal ones, never a section with no score nor the last one a report keeps. Fewer when the cuts allowed
- *  free less. */
+ *  between equal ones, never a section with no score nor the last one a report keeps. What a cut frees is counted on
+ *  the report as prunedReport rebuilds it, its separators and its cut mark included, so the result fits. Fewer when
+ *  the cuts allowed free less. */
 export function sectionsToCut(reports: readonly JudgedReport[], excess: number): number[][] {
   const kept = reports.map((r) => r.sections.length);
   const cuts: number[][] = reports.map(() => []);
-  const candidates = reports.flatMap((r, report) => r.sections.map((text, section) => ({ report, section, chars: text.length, score: r.scores[section] ?? null })))
-    .filter((c): c is { report: number; section: number; chars: number; score: number } => c.score !== null)
+  const whole = reports.map((r) => r.sections.join(SECTION_SEPARATOR).length);
+  const freedBy = reports.map(() => 0);
+  const candidates = reports.flatMap((r, report) => r.sections.map((_, section) => ({ report, section, score: r.scores[section] ?? null })))
+    .filter((c): c is { report: number; section: number; score: number } => c.score !== null)
     .sort((a, b) => a.score - b.score || b.report - a.report || b.section - a.section);
-  let freed = 0;
   for (const c of candidates) {
-    if (freed >= excess) break;
+    if (freedBy.reduce((sum, n) => sum + n, 0) >= excess) break;
     if (kept[c.report] <= 1) continue;
     kept[c.report] -= 1;
     cuts[c.report].push(c.section);
-    freed += c.chars;
+    freedBy[c.report] = whole[c.report] - prunedReport(reports[c.report].sections, cuts[c.report]).length;
   }
   return cuts.map((list) => list.sort((a, b) => a - b));
 }
@@ -99,8 +105,9 @@ export function sectionsToCut(reports: readonly JudgedReport[], excess: number):
 export function prunedReport(sections: readonly string[], cutIndexes: readonly number[]): string {
   const gone = new Set(cutIndexes);
   const kept = sections.filter((_, i) => !gone.has(i));
-  if (gone.size === 0) return sections.join("\n\n");
-  const keptCited = new Set(reportCitations(kept.join("\n\n")));
-  const cited = reportCitations(sections.filter((_, i) => gone.has(i)).join("\n\n")).filter((c) => !keptCited.has(c));
-  return [...kept, reportSectionsCut(gone.size, cited.slice(0, MAX_CUT_CITATIONS))].join("\n\n");
+  if (gone.size === 0) return sections.join(SECTION_SEPARATOR);
+  const keptCited = new Set(reportCitations(kept.join(SECTION_SEPARATOR)));
+  const cited = reportCitations(sections.filter((_, i) => gone.has(i)).join(SECTION_SEPARATOR)).filter((c) => !keptCited.has(c));
+  const mark = reportSectionsCut(gone.size, cited.slice(0, MAX_CUT_CITATIONS), Math.max(0, cited.length - MAX_CUT_CITATIONS));
+  return [...kept, mark].join(SECTION_SEPARATOR);
 }

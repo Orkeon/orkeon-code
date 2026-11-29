@@ -406,7 +406,10 @@ of them at once, below.
   `verify_claims` call up to 400 seconds, some 26.7 of the turn's 30 minutes, so the writer after both gets what is
   left.
   Were they ever run together, a child would wait for a permit inside its call's ceiling, and an agent whose
-  instance already runs (the writer, the `explorer` itself) waits for it to finish.
+  instance already runs (the writer, the `explorer` itself) waits for it to finish. One overlap remains: a fan-out
+  that reaches its ceiling asks its pending explorers to stop and returns at once, so an explorer still winding down
+  may hold its permit when the next `verify_claims` starts; its verifiers then wait for those permits inside their
+  own ceiling. That costs time, never a deadlock: a stopped explorer ends and frees its permit.
 - **Several at once**: `explore_parallel` takes `briefs`, each a text or `{ question, paths?, excluded?, expect?,
   label? }` ([ADR 0050](adr/0050-brief-and-report-contract.md); the older `{ brief, label?, paths? }` is still read,
   `brief` as the question). The question alone is the brief; with the other fields the explorer is handed the
@@ -423,7 +426,8 @@ of them at once, below.
   tool issued alone (a key from the runtime's `nextKey`): a `spawn_agent` naming it, with any input, a fan-out input
   written by hand included, is refused, so no spawn escapes a rule on the explorer through a slot's name. A key runs
   one body: the body that takes it retires it, so a `spawn_agent` that copies a used key, with its own text, is
-  refused too. A fan-out runs no more children at once than the permits the waiting bodies leave it
+  refused too. The `explorer` and the `verifier` a `spawn_agent` reaches by name never take a key: whatever input
+  they get is their brief, so a pending key copied into a spawn cannot take a slot's brief. A fan-out runs no more children at once than the permits the waiting bodies leave it
   (`orchestratorRoom`, [ADR 0048](adr/0048-nested-fan-out.md)): the turn waits on its explorers holding its permit,
   so 5 permits leave the 4 slots (the room is computed from those constants: it does not see background children
   holding a permit, and `runChildFanOut` refuses every brief at once only for a caller that sized zero slots, which the
@@ -466,10 +470,12 @@ of them at once, below.
     `compaction.prune` on and a decision model on the host, joined reports over 32 000 characters (one `file_read`'s
     cut) are pruned on arrival. Each report of two sections or more (its blocks between blank lines, a heading joined
     to its block, a fenced block whole) is judged against its own brief's question, one yes or no per section, 24 at
-    most, on the head of each; the lowest go first, the later between equal ones, until the excess is freed. A
+    most, on the head of each; the lowest go first, the later between equal ones, until the excess is freed, counted
+    on the reports as rebuilt (their separators and cut marks included), so the result fits. A
     section with no answer is never cut, a report keeps one section at least, a kept section stays whole with its
     citations, and a report that lost some ends with `[N sections of this report cut as the least relevant to its
-    question; they cited …]`, the citations only they held. The log says how much was cut. The setting off or
+    question; they cited …]`, the citations only they held: twelve at most (`MAX_CUT_CITATIONS`), the others
+    counted as `+N more`. The log says how much was cut. The setting off or
     unreadable, no decision model, a call that throws or an answer that does not read leave the reports whole.
   - **Where it is offered**: where a spawn reaches the explorer; a deny rule on every call of `explore_parallel`
     leaves the explorer out of the header too, since its lines name the tool (`spawn_agent` itself is not refused).

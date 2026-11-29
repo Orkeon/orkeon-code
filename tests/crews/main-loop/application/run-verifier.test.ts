@@ -12,6 +12,8 @@ import { budgetExhaustedAnswer, iterationsExhausted } from "../../../../src/shar
 import { FakeCrewMemory } from "../../../support/doubles/fake-crew-memory.ts";
 import { FakeLlm } from "../../../support/doubles/fake-llm.ts";
 import { FakeLogger } from "../../../support/doubles/fake-logger.ts";
+import { FakeActRoute } from "../../../support/doubles/fake-act-route.ts";
+import { FakeIssuedKeys } from "../../../support/doubles/fake-issued-keys.ts";
 import { assertMentions } from "../../../support/assertions/text.ts";
 import {
   EXPLORER_KEY, KEY, OUT_OF_ITERATIONS, UNISSUED_KEY, REFUSED_INPUTS, VERIFIER_REQUEST, VERIFIER_RULE_MARKERS, issuing,
@@ -37,15 +39,13 @@ describe("runVerifier", () => {
     // Arrange
     const llm = new FakeLlm();
     llm.answers = ["c1 refuted — src/a.ts:1 says no"];
-    const asked: unknown[] = [];
+    const route = new FakeActRoute();
 
     // Act
-    await runVerifier("c1: a [cites src/a.ts:1]", {
-      llm, log: new FakeLogger(), route: async (task) => { asked.push(task); return { profile: null, effort: null }; },
-    });
+    await runVerifier("c1: a [cites src/a.ts:1]", { llm, log: new FakeLogger(), route: route.route });
 
     // Assert
-    deepStrictEqual(asked, [{ crew: "verifier", brief: "c1: a [cites src/a.ts:1]" }]);
+    deepStrictEqual(route.asked, [{ crew: "verifier", brief: "c1: a [cites src/a.ts:1]" }]);
   });
 
   for (const c of REFUSED_INPUTS) {
@@ -155,6 +155,23 @@ describe("runVerifierChild", () => {
 
     // Assert
     await rejects(run, (error: Error) => error.message === VERIFIER_SLOT_REFUSAL);
+  });
+
+  it("treats, as the plain verifier, a fan-out input with an issued key as its claims, the key left to its slot", async () => {
+    // Arrange
+    const llm = new FakeLlm();
+    llm.answers = ["c1 refuted — src/a.ts:1 says no"];
+    const memory = new FakeCrewMemory();
+    const keys = new FakeIssuedKeys();
+    keys.keys = [KEY];
+
+    // Act
+    const answer = await runVerifierChild(fanOutInput(KEY, "c1: a [cites src/a.ts:1]"), {
+      llm, log: new FakeLogger(), memory, issued: keys.issued,
+    });
+
+    // Assert
+    deepStrictEqual([answer, memory.stored.size, keys.taken], ["c1 refuted — src/a.ts:1 says no", 0, []]);
   });
 
   it("answers a spawn_agent input with its verdicts, storing nothing", async () => {

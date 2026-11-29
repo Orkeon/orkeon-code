@@ -3,7 +3,7 @@
 // one file_read's cut lose their least relevant sections (domain/report-pruning.ts); with `verify.rank` on, the
 // confirmed claim the answer rests on most is named first, as the one the turn reads itself (domain/verify-claims.ts).
 // A setting that cannot be read, no decision model, a call that throws or an answer that does not read leave the
-// result as it was.
+// result as it was; a run cancelled asks the decision model nothing.
 
 import type { DecisionAnswers, DecisionQuestions } from "../../../shared/domain/decision/questions.ts";
 import type { DecisionModel, Logger } from "../../../shared/application/ports.ts";
@@ -54,11 +54,11 @@ async function asked(decision: DecisionModel, state: string, questions: Decision
 
 /** The entries with the least relevant sections of their reports cut, when their joined reports pass
  *  JOINED_REPORTS_PRUNE_CHARS and `compaction.prune` is on; as they came otherwise. A report of one section is not
- *  asked about: it keeps it. */
+ *  asked about: it keeps it. A run cancelled leaves them as they came, and asks nothing. */
 export async function prunedEntries(
-  entries: readonly ReportEntry[], judge: FanOutJudge | undefined, log: Pick<Logger, "info">,
+  entries: readonly ReportEntry[], judge: FanOutJudge | undefined, log: Pick<Logger, "info">, cancelled: () => boolean = () => false,
 ): Promise<readonly ReportEntry[]> {
-  if (judge === undefined) return entries;
+  if (judge === undefined || cancelled()) return entries;
   const excess = joinReports(entries).length - JOINED_REPORTS_PRUNE_CHARS;
   if (excess <= 0 || !judge.decision.available()) return entries;
   if (!await settingOn(judge.config, PRUNE_CONFIG_KEY, pruneOn)) return entries;
@@ -80,11 +80,12 @@ export async function prunedEntries(
 }
 
 /** The confirmed claim the turn reads itself first, when `verify.rank` is on and two claims or more are confirmed;
- *  none otherwise. */
+ *  none otherwise, and none when the run was cancelled, with nothing asked. */
 export async function spotCheck(
   claims: readonly Claim[], verdicts: readonly Verdict[], judge: FanOutJudge | undefined, log: Pick<Logger, "warn">,
+  cancelled: () => boolean = () => false,
 ): Promise<SpotCheck | undefined> {
-  if (judge === undefined) return undefined;
+  if (judge === undefined || cancelled()) return undefined;
   const confirmed = confirmedClaims(claims, verdicts);
   if (confirmed.length < 2) return undefined;
   if (!await settingOn(judge.config, VERIFY_RANK_CONFIG_KEY, verifyRankOn)) return undefined;

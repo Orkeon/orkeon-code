@@ -528,10 +528,11 @@ export function sectionHelps(name: string): string {
 }
 
 /** The mark at the end of a report whose least relevant sections were cut: how many, and the citations they held,
- *  so the turn can read them again. */
-export function reportSectionsCut(count: number, cited: readonly string[]): string {
+ *  so the turn can read them again; `more` counts those past the ones named. */
+export function reportSectionsCut(count: number, cited: readonly string[], more = 0): string {
   const sections = count === 1 ? "1 section" : `${count} sections`;
-  const refs = cited.length === 0 ? "" : `; ${count === 1 ? "it" : "they"} cited ${cited.join(", ")}`;
+  const others = more > 0 ? ` +${more} more` : "";
+  const refs = cited.length === 0 ? "" : `; ${count === 1 ? "it" : "they"} cited ${cited.join(", ")}${others}`;
   return `[${sections} of this report cut as the least relevant to its question${refs}]`;
 }
 

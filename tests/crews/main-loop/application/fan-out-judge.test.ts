@@ -107,6 +107,34 @@ describe("prunedEntries", () => {
   });
 });
 
+describe("prunedEntries, a run cancelled", () => {
+  it("leaves the reports as they came when the run was cancelled, and asks nothing", async () => {
+    // Arrange
+    const { decision, log, judge } = judgeSetup({ "compaction.prune": "on" });
+    decision.answers = MIDDLE_LEAST;
+
+    // Act
+    const entries = await prunedEntries(LONG_ENTRIES, judge, log, () => true);
+
+    // Assert
+    deepStrictEqual([entries, decision.asked.length], [LONG_ENTRIES, 0]);
+  });
+});
+
+describe("spotCheck, a run cancelled", () => {
+  it("names none when the run was cancelled, and asks nothing", async () => {
+    // Arrange
+    const { decision, log, judge } = judgeSetup({ "verify.rank": "on" });
+    decision.answers = CHOSE_C3;
+
+    // Act
+    const spot = await spotCheck(CLAIMS, TWO_CONFIRMED, judge, log, () => true);
+
+    // Assert
+    deepStrictEqual([spot, decision.asked.length], [undefined, 0]);
+  });
+});
+
 describe("spotCheck", () => {
   it("names the confirmed claim the model chose, at the line its verdict cites, with verify.rank on", async () => {
     // Arrange

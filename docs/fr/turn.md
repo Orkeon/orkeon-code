@@ -456,7 +456,11 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
   20 minutes et un appel `verify_claims` jusqu'à 400 secondes, quelque 26,7 des 30 minutes du tour, si bien que le
   rédacteur venu après les deux reçoit ce qui reste.
   S'ils tournaient un jour ensemble, un enfant attendrait un permis dans le plafond de son appel, et un agent dont
-  l'instance tourne déjà (le rédacteur, l'`explorer` lui-même) attend qu'elle finisse.
+  l'instance tourne déjà (le rédacteur, l'`explorer` lui-même) attend qu'elle finisse. Un chevauchement demeure : une
+  répartition qui atteint son plafond demande à ses explorateurs en attente de s'arrêter et rend la main aussitôt, si
+  bien qu'un explorateur encore en train de s'arrêter peut tenir son permis quand le `verify_claims` suivant démarre ;
+  ses vérificateurs attendent alors ces permis dans leur propre plafond. Cela coûte du temps, jamais un interblocage :
+  un explorateur arrêté se termine et libère son permis.
 - **Plusieurs à la fois** : `explore_parallel` prend `briefs`, chacun un texte ou `{ question, paths?, excluded?,
   expect?, label? }` ([ADR 0050](../adr/0050-brief-and-report-contract.md) ; l'ancien `{ brief, label?, paths? }` est
   encore lu, `brief` comme question). La question seule fait le brief ; avec les autres champs, l'explorateur reçoit la
@@ -474,7 +478,9 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
   émis par l'outil (une clé de `nextKey` du runtime) : un `spawn_agent` qui le nomme, quelle que soit l'entrée, y
   compris une entrée de répartition écrite à la main, est refusé, si bien qu'aucun lancement n'échappe à une règle sur
   l'explorateur par le nom d'un emplacement. Une clé ne fait tourner qu'un corps : celui qui la prend la retire, si
-  bien qu'un `spawn_agent` qui recopie une clé déjà prise, avec son propre texte, est refusé aussi. Une répartition ne lance pas plus d'enfants à la fois que les permis que
+  bien qu'un `spawn_agent` qui recopie une clé déjà prise, avec son propre texte, est refusé aussi. L'`explorer` et le
+  `verifier` qu'un `spawn_agent` atteint par leur nom ne prennent jamais de clé : toute entrée qu'ils reçoivent est leur
+  brief, si bien qu'une clé en attente recopiée dans un lancement ne peut pas prendre le brief d'un emplacement. Une répartition ne lance pas plus d'enfants à la fois que les permis que
   lui laissent les corps qui attendent (`orchestratorRoom`, [ADR 0048](../adr/0048-nested-fan-out.md)) : le tour attend
   ses explorateurs en gardant son permis, si bien que 5 permis laissent les 4 emplacements (la place est calculée à partir de ces constantes : elle ne
   voit pas les enfants en arrière-plan qui tiennent un permis, et `runChildFanOut` ne refuse tous les briefs aussitôt
@@ -524,10 +530,11 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
     (la coupe d'un `file_read`) sont élagués à l'arrivée. Chaque rapport de deux sections ou plus (ses blocs entre
     lignes vides, un titre joint à son bloc, un bloc délimité entier) est jugé au regard de la question de sa propre
     consigne, un oui ou non par section, 24 au plus, sur le début de chacune ; les plus basses partent d'abord, la
-    plus tardive entre deux égales, jusqu'à libérer l'excès. Une section sans réponse n'est jamais coupée, un rapport
+    plus tardive entre deux égales, jusqu'à libérer l'excès, compté sur les rapports reconstruits (leurs séparateurs
+    et leurs marques de coupe compris), si bien que le résultat tient. Une section sans réponse n'est jamais coupée, un rapport
     garde une section au moins, une section gardée reste entière avec ses citations, et un rapport qui en a perdu
     finit par `[N sections of this report cut as the least relevant to its question; they cited …]`, les citations
-    qu'elles seules portaient. Le journal dit combien a été coupé. Le réglage éteint ou illisible, pas de modèle de
+    qu'elles seules portaient : douze au plus (`MAX_CUT_CITATIONS`), les autres comptées en `+N more`. Le journal dit combien a été coupé. Le réglage éteint ou illisible, pas de modèle de
     décision, un appel qui lève ou une réponse illisible laissent les rapports entiers.
   - **Où il est offert** : là où un lancement atteint l'explorateur ; une règle `deny` sur tous les appels
     d'`explore_parallel` retire aussi l'explorateur de l'en-tête, puisque ses lignes nomment l'outil (`spawn_agent`

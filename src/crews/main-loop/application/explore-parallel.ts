@@ -54,5 +54,5 @@ export async function exploreParallel(input: unknown, deps: ExploreParallelDeps)
     const outcome: ChildSettled = p.refusal === undefined ? settled[next++] : { status: "refused", error: p.refusal };
     return { brief: p.brief, settled: outcome };
   });
-  return { ok: true, report: joinReports(await prunedEntries(entries, deps.judge, deps.log)) };
+  return { ok: true, report: joinReports(await prunedEntries(entries, deps.judge, deps.log, deps.cancelled)) };
 }

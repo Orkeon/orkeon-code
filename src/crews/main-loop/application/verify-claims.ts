@@ -41,5 +41,5 @@ export async function verifyClaims(input: unknown, deps: VerifyClaimsDeps): Prom
     return { claims: p.claims, settled: outcome };
   });
   const verdicts = claimVerdicts(entries);
-  return { ok: true, report: verdictsResult(verdicts, await spotCheck(parsed.claims, verdicts, deps.judge, deps.log)) };
+  return { ok: true, report: verdictsResult(verdicts, await spotCheck(parsed.claims, verdicts, deps.judge, deps.log, deps.cancelled)) };
 }

@@ -11,7 +11,7 @@ import { EXPLORER_ITERATION_MS, MAIN_LOOP_CONCURRENCY, TURN_ORCHESTRATORS } from
 import { VERIFIER_CHARTER } from "./verifier-charter.ts";
 import { reportCitations } from "./report.ts";
 import { VERDICT_CONFIRMED, VERDICT_REFUTED, VERDICT_UNVERIFIABLE } from "./markers.ts";
-import { parseVerdicts } from "./verdict.ts";
+import { parseVerdicts, refCitation } from "./verdict.ts";
 import type { Verdict } from "./verdict.ts";
 import type { DecisionAnswers, DecisionQuestions } from "../../../shared/domain/decision/questions.ts";
 import {
@@ -193,7 +193,8 @@ export function weightQuestion(claims: readonly Claim[]): DecisionQuestions {
   return { [WEIGHT_QUESTION]: { type: "choice", criteria, instructions: CLAIM_WEIGHT_INSTRUCTIONS } };
 }
 
-/** The claim the model chose and the line to read: the first `path:line` of its verdict, else its first ref; none
+/** The claim the model chose and the line to read: the first `path:line` of its verdict in a file of its refs, else
+ *  its first ref; none
  *  when the model did not answer or chose no confirmed claim. */
 export function spotCheckOf(answers: DecisionAnswers | null, confirmed: readonly Claim[], verdicts: readonly Verdict[]): SpotCheck | undefined {
   const answer = answers?.[WEIGHT_QUESTION];
@@ -201,5 +202,5 @@ export function spotCheckOf(answers: DecisionAnswers | null, confirmed: readonly
   const claim = confirmed.find((c) => c.id === answer.choice);
   if (claim === undefined) return undefined;
   const evidence = verdicts.find((v) => v.id === claim.id)?.evidence ?? "";
-  return { id: claim.id, ref: reportCitations(evidence)[0] ?? claim.refs[0] };
+  return { id: claim.id, ref: refCitation(evidence, claim.refs) ?? claim.refs[0] };
 }
