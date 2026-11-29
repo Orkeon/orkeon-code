@@ -16,7 +16,8 @@ import { EXPLORE_PARALLEL_TOOL } from "../../domain/agent-policy/permission.ts";
 import type { PermissionRule } from "../../domain/agent-policy/permission.ts";
 import { newestInstance } from "../../domain/agents/instances.ts";
 import {
-  EXPLORE_BRIEF, EXPLORE_BRIEFS, EXPLORE_LABEL, EXPLORE_PARALLEL_DESCRIPTION, EXPLORE_PATHS, notSetUpForThisRun,
+  EXPLORE_BRIEFS, EXPLORE_EXCLUDED, EXPLORE_EXPECT, EXPLORE_LABEL, EXPLORE_PARALLEL_DESCRIPTION, EXPLORE_PATHS,
+  EXPLORE_QUESTION, notSetUpForThisRun,
 } from "./prompts.ts";
 
 const SPEC = {
@@ -31,11 +32,13 @@ const SPEC = {
         items: {
           type: "object",
           properties: {
-            brief: { type: "string", description: EXPLORE_BRIEF },
-            label: { type: "string", description: EXPLORE_LABEL },
+            question: { type: "string", description: EXPLORE_QUESTION },
             paths: { type: "array", items: { type: "string" }, description: EXPLORE_PATHS },
+            excluded: { type: "array", items: { type: "string" }, description: EXPLORE_EXCLUDED },
+            expect: { type: "string", description: EXPLORE_EXPECT },
+            label: { type: "string", description: EXPLORE_LABEL },
           },
-          required: ["brief"],
+          required: ["question"],
         },
       },
     },

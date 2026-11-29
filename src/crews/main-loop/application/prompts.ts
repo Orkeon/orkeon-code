@@ -2,6 +2,7 @@
 
 import { describeCodeIntelRouting } from "../../../shared/domain/code-intel-routing.ts";
 import { EXPLORER_CHARTER } from "../domain/explorer-charter.ts";
+import { CITATION_EXAMPLE, CITATION_FORM } from "../domain/markers.ts";
 
 // Freshness note: the loop deliberately has NO post-edit reindex step.
 /** The role and goal of the main-loop agent. */
@@ -35,12 +36,15 @@ export const EXPLORER_SYSTEM =
   "- Reads and searches that do not depend on each other go out together, in one message.\n" +
   "- A listing or a search that came back cut is not the whole: a name missing from it is not absent, so narrow the " +
   "call before you say something does not exist.\n" +
+  "- What the brief gives as already known or ruled out, do not establish again; when it says how to report, report " +
+  "in that shape.\n" +
   "- Stop reading once the brief is answered: your iterations are counted, and past the last one nothing you found " +
   "comes back, so report what you hold before.\n" +
   "- Your final answer is the report, and the whole of it enters the other agent's context, so keep it short, a " +
   "few hundred words:\n" +
   "  - the answer to the brief first;\n" +
-  "  - each fact with the `path:line` it rests on;\n" +
+  `  - every finding citing the \`${CITATION_FORM}\` it rests on (\`${CITATION_EXAMPLE}\`): a report with none ` +
+  "comes back marked unsourced;\n" +
   "  - what you could not establish, said as such, never guessed;\n" +
   "  - no file content beyond the few lines a fact needs as evidence.\n" +
   "- Write in the language of the brief.";

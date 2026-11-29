@@ -28,6 +28,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A sub-agent's charter no longer carries a `model` field: nothing set it, and a profile per kind replaces it.
 
+### Added — explorer briefs that carry what is known, reports that cite their sources
+
+- A brief of `explore_parallel` can now say, beside its question and paths, what the turn already knows or ruled out
+  (`excluded`) and the shape of the report it wants (`expect`); the explorer is handed them as labelled lines and does
+  not establish again what was excluded. The older `{ brief, label?, paths? }` is still read.
+- The explorer cites a `path:line` for every finding, and a report that cites none comes back with its header marked
+  `unsourced`, kept beside the others, so the turn reads it as a lead to check ([ADR
+  0050](docs/adr/0050-brief-and-report-contract.md)).
+
 ### Added — the explorers of a wide survey run at once
 
 - A new main-loop tool, `explore_parallel`, takes several independent briefs and runs one explorer per brief at the

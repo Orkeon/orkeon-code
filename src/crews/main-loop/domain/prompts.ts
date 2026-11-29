@@ -3,6 +3,7 @@
 // "Prompt assembly" (ADR 0003).
 
 import { EXPLORER_CHARTER } from "./explorer-charter.ts";
+import { CITATION_FORM } from "./markers.ts";
 
 // ── Static header ────────────────────────────────────────────────────────
 
@@ -427,12 +428,12 @@ export const EXPLORE_PARALLEL_NO_BRIEFS =
 
 /** The refusal of a brief that is neither a text nor an object holding one (`n` counts from one). */
 export function exploreParallelNotABrief(n: number): string {
-  return `explore_parallel: brief ${n} is neither a text nor an object with a \`brief\` text`;
+  return `explore_parallel: brief ${n} is neither a text nor an object with a \`question\` text`;
 }
 
 /** The refusal of an empty brief. */
 export function exploreParallelEmptyBrief(n: number): string {
-  return `explore_parallel: brief ${n} is empty; each brief is the question one explorer answers`;
+  return `explore_parallel: brief ${n} has no question; each brief is the question one explorer answers`;
 }
 
 /** The refusal of a brief over the size the explorer takes. */
@@ -440,9 +441,29 @@ export function exploreParallelBriefTooLong(n: number, length: number, max: numb
   return `explore_parallel: brief ${n} is ${length} characters, over ${max}; send a shorter one`;
 }
 
-/** The brief an explorer is handed when the call names the paths it starts from. */
-export function briefWithPaths(brief: string, paths: readonly string[]): string {
-  return `${brief}\n\nStart from: ${paths.join(", ")}`;
+/** The line of a structured brief naming the paths the explorer starts from. */
+export function briefStartFrom(paths: readonly string[]): string {
+  return `Start from: ${paths.join(", ")}`;
+}
+
+/** The line of a structured brief naming what the turn already knows or ruled out. */
+export function briefExcluded(items: readonly string[]): string {
+  return `Already known or ruled out, not to establish again: ${items.join("; ")}`;
+}
+
+/** The line of a structured brief naming the shape of the report wanted. */
+export function briefExpect(expect: string): string {
+  return `Report as: ${expect}`;
+}
+
+/** A structured brief: the question, a blank line, then its field lines. */
+export function structuredBrief(question: string, lines: readonly string[]): string {
+  return `${question}\n\n${lines.join("\n")}`;
+}
+
+/** How a report that cites no `path:line` ended, as its header says it: kept, marked as a lead. */
+export function unsourcedStatus(status: string): string {
+  return `${status}, unsourced: no ${CITATION_FORM} cited`;
 }
 
 /** The header above one brief's part of the joined result: its number, its label, how it ended. */

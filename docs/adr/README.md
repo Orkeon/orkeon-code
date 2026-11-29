@@ -65,3 +65,4 @@ changes for Orkeon Code: what is adopted, what is set aside, what is removed.
 | [0045](0045-orkeon-after-503.md) | Orkeon main after #503: a read-only agent a `plan` turn can spawn, the dependencies a manifest declares, a queue for a busy command |
 | [0046](0046-main-loop-delegates-by-default.md) | The main loop delegates by default: it keeps what a handful of reads settle, the explorers read the rest |
 | [0047](0047-profile-per-agent-kind.md) | `agents.<kind>.profile`: a profile per kind of spawned agent, its ceiling under `route.agents` |
+| [0050](0050-brief-and-report-contract.md) | A brief that says what is known and what to report, a report that cites its `path:line` or is marked unsourced |

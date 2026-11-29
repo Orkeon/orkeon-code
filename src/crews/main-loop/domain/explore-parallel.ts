@@ -7,9 +7,11 @@ import { formatRule, matchesRule } from "../../../shared/domain/agent-policy/per
 import type { PermissionRule } from "../../../shared/domain/agent-policy/permission.ts";
 import { EXPLORER_CHARTER } from "./explorer-charter.ts";
 import { MAIN_LOOP_BUDGET } from "./turn-budget.ts";
+import { isUnsourced } from "./report.ts";
 import {
-  EXPLORE_PARALLEL_NO_BRIEFS, NO_SPAWN_LEFT, briefWithPaths, exploreBriefDenied, exploreParallelBriefTooLong,
-  exploreParallelEmptyBrief, exploreParallelNotABrief, exploreReportHeader,
+  EXPLORE_PARALLEL_NO_BRIEFS, NO_SPAWN_LEFT, briefExcluded, briefExpect, briefStartFrom, exploreBriefDenied,
+  exploreParallelBriefTooLong, exploreParallelEmptyBrief, exploreParallelNotABrief, exploreReportHeader, structuredBrief,
+  unsourcedStatus,
 } from "./prompts.ts";
 
 /** The most explorers the crew runs at once (`crew.concurrency`): the runtime queues the others. */
@@ -27,39 +29,59 @@ export const EXPLORE_PARALLEL_CEILING_MS =
 /** The prefix of the crew-memory keys the explorers of explore_parallel leave their outcome under. */
 export const EXPLORE_KEY_PREFIX = "main-loop:explore";
 
-/** One brief of a call: the question, a short label for its header, the paths it starts from. */
+/** One brief of a call (ADR 0050): the question, the paths it starts from, what the turn already knows or ruled out,
+ *  the shape of the report wanted, a short label for its header. */
 export interface Brief {
-  brief: string;
-  label?: string;
+  question: string;
   paths?: string[];
+  excluded?: string[];
+  expect?: string;
+  label?: string;
 }
 
 export type ParsedBriefs = { ok: true; briefs: Brief[] } | { ok: false; refused: string };
 
 const texts = (value: unknown): string[] | undefined => {
-  if (!Array.isArray(value)) return undefined;
-  const kept = value.filter((p): p is string => typeof p === "string" && p.trim() !== "").map((p) => p.trim());
+  const list = typeof value === "string" ? [value] : value;
+  if (!Array.isArray(list)) return undefined;
+  const kept = list.filter((p): p is string => typeof p === "string" && p.trim() !== "").map((p) => p.trim());
   return kept.length > 0 ? kept : undefined;
 };
 
-/** The briefs of the tool's input (`{ briefs: [...] }`, each a text or `{ brief, label?, paths? }`), or the refusal
- *  of the first that is not one, empty, or longer than `maxChars` once its paths are added. */
+const text = (value: unknown): string | undefined =>
+  typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
+
+/** The fields of one item of the call: a text is the question; `question`, else the older `brief`, is it in an object.
+ *  Null for an item that holds no question text. */
+function briefFields(item: unknown): (Record<string, unknown> & { question: string }) | null {
+  if (typeof item === "string") return { question: item };
+  if (item === null || typeof item !== "object" || Array.isArray(item)) return null;
+  const o = item as Record<string, unknown>;
+  const question = typeof o.question === "string" ? o.question : o.brief;
+  return typeof question === "string" ? { ...o, question } : null;
+}
+
+/** The briefs of the tool's input (`{ briefs: [...] }`, each a text, `{ question, paths?, excluded?, expect?, label? }`
+ *  or the older `{ brief, label?, paths? }`), or the refusal of the first that is not one, has no question, or is
+ *  longer than `maxChars` once rendered. */
 export function parseBriefs(input: unknown, maxChars: number): ParsedBriefs {
   const raw = input !== null && typeof input === "object" && !Array.isArray(input) ? (input as { briefs?: unknown }).briefs : input;
   if (!Array.isArray(raw) || raw.length === 0) return { ok: false, refused: EXPLORE_PARALLEL_NO_BRIEFS };
   const briefs: Brief[] = [];
   for (const [i, item] of raw.entries()) {
     const n = i + 1;
-    const fields = typeof item === "string" ? { brief: item } : item;
-    if (fields === null || typeof fields !== "object" || typeof (fields as { brief?: unknown }).brief !== "string") {
-      return { ok: false, refused: exploreParallelNotABrief(n) };
-    }
-    const f = fields as { brief: string; label?: unknown; paths?: unknown };
-    const brief: Brief = { brief: f.brief.trim() };
-    if (brief.brief === "") return { ok: false, refused: exploreParallelEmptyBrief(n) };
-    if (typeof f.label === "string" && f.label.trim() !== "") brief.label = f.label.trim();
+    const f = briefFields(item);
+    if (f === null) return { ok: false, refused: exploreParallelNotABrief(n) };
+    const brief: Brief = { question: f.question.trim() };
+    if (brief.question === "") return { ok: false, refused: exploreParallelEmptyBrief(n) };
     const paths = texts(f.paths);
     if (paths !== undefined) brief.paths = paths;
+    const excluded = texts(f.excluded);
+    if (excluded !== undefined) brief.excluded = excluded;
+    const expect = text(f.expect);
+    if (expect !== undefined) brief.expect = expect;
+    const label = text(f.label);
+    if (label !== undefined) brief.label = label;
     const length = briefText(brief).length;
     if (length > maxChars) return { ok: false, refused: exploreParallelBriefTooLong(n, length, maxChars) };
     briefs.push(brief);
@@ -67,9 +89,14 @@ export function parseBriefs(input: unknown, maxChars: number): ParsedBriefs {
   return { ok: true, briefs };
 }
 
-/** What the explorer of `brief` is asked: its question, then the paths it starts from. */
+/** What the explorer of `brief` is asked: the question alone, or the question then one line per field it has. */
 export function briefText(brief: Brief): string {
-  return brief.paths === undefined ? brief.brief : briefWithPaths(brief.brief, brief.paths);
+  const lines = [
+    ...(brief.paths === undefined ? [] : [briefStartFrom(brief.paths)]),
+    ...(brief.excluded === undefined ? [] : [briefExcluded(brief.excluded)]),
+    ...(brief.expect === undefined ? [] : [briefExpect(brief.expect)]),
+  ];
+  return lines.length === 0 ? brief.question : structuredBrief(brief.question, lines);
 }
 
 /** A brief of the call as planned: run, or refused with why. */
@@ -116,11 +143,16 @@ export function parseFanOutInput(input: unknown): { key: string; brief: string }
   return { key: o.fanOutKey, brief: o.brief };
 }
 
+/** How one settled brief's header says it ended: an ok report that cites no `path:line` is marked unsourced. */
+function headerStatus(settled: ChildSettled): string {
+  return settled.status === "ok" && isUnsourced(settled.reply) ? unsourcedStatus(settled.status) : settled.status;
+}
+
 /** The tool's result: one part per brief, in the call's order, each under its header; a failed or refused brief says
- *  why and never hides the reports beside it. */
+ *  why and never hides the reports beside it, and a report with no citation is kept, its header marked. */
 export function joinReports(entries: ReadonlyArray<{ brief: Brief; settled: ChildSettled }>): string {
   return entries
-    .map(({ brief, settled }, i) => `${exploreReportHeader(i + 1, brief.label, settled.status)}\n` +
+    .map(({ brief, settled }, i) => `${exploreReportHeader(i + 1, brief.label, headerStatus(settled))}\n` +
       (settled.status === "ok" ? settled.reply : settled.error))
     .join("\n\n");
 }

@@ -5,10 +5,11 @@ import { describe, it } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert";
 
 import {
-  denyingRule, fanOutInput, joinReports, parseBriefs, parseFanOutInput, planFanOut,
+  briefText, denyingRule, fanOutInput, joinReports, parseBriefs, parseFanOutInput, planFanOut,
 } from "../../../../src/crews/main-loop/domain/explore-parallel.ts";
 import {
-  BRIEF_WITH_PATHS, CAP, DENY_SECRET, JOINED_PAIR, PARSE_CASES, PLAN_CASES, SETTLED_PAIR, THREE,
+  BRIEF_WITH_PATHS, CAP, DENY_SECRET, JOINED_PAIR, JOINED_UNSOURCED, PARSE_CASES, PLAN_CASES, RENDER_CASES, SETTLED_PAIR,
+  SETTLED_UNSOURCED, THREE,
 } from "./explore-parallel.fixtures.ts";
 
 describe("parseBriefs", () => {
@@ -22,6 +23,21 @@ describe("parseBriefs", () => {
 
       // Assert
       deepStrictEqual(parsed, c.expected);
+    });
+  }
+});
+
+describe("briefText", () => {
+  for (const c of RENDER_CASES) {
+    it(c.name, () => {
+      // Arrange
+      const { brief } = c;
+
+      // Act
+      const text = briefText(brief);
+
+      // Assert
+      strictEqual(text, c.expected);
     });
   }
 });
@@ -88,5 +104,16 @@ describe("joinReports", () => {
 
     // Assert
     strictEqual(joined, JOINED_PAIR);
+  });
+
+  it("marks the header of a report that cites no path:line as unsourced and keeps the report", () => {
+    // Arrange
+    const entries = SETTLED_UNSOURCED;
+
+    // Act
+    const joined = joinReports(entries);
+
+    // Assert
+    strictEqual(joined, JOINED_UNSOURCED);
   });
 });

@@ -5,11 +5,11 @@ import type { ChildSettled } from "../../../../src/shared/domain/agents/instance
 import type { PermissionRule } from "../../../../src/shared/domain/agent-policy/permission.ts";
 import {
   EXPLORE_PARALLEL_NO_BRIEFS, NO_SPAWN_LEFT, exploreBriefDenied, exploreParallelBriefTooLong, exploreParallelEmptyBrief,
-  exploreParallelNotABrief,
+  exploreParallelNotABrief, unsourcedStatus,
 } from "../../../../src/crews/main-loop/domain/prompts.ts";
 
 /** The cap parseBriefs is given in these cases. */
-export const CAP = 40;
+export const CAP = 120;
 
 export interface ParseCase {
   name: string;
@@ -19,9 +19,24 @@ export interface ParseCase {
 
 export const PARSE_CASES: readonly ParseCase[] = [
   {
-    name: "reads a text brief and an object brief with its label and paths, trimmed",
+    name: "reads a text brief and an older brief object with its label and paths, trimmed, the brief as the question",
     input: { briefs: ["  where is the shell built?  ", { brief: "the gate", label: " gate ", paths: ["src/a", " ", 3] }] },
-    expected: { ok: true, briefs: [{ brief: "where is the shell built?" }, { brief: "the gate", label: "gate", paths: ["src/a"] }] },
+    expected: { ok: true, briefs: [{ question: "where is the shell built?" }, { question: "the gate", label: "gate", paths: ["src/a"] }] },
+  },
+  {
+    name: "reads a structured brief with its question, paths, exclusions, expected shape and label, trimmed",
+    input: { briefs: [{ question: " who? ", paths: ["a"], excluded: [" b ", ""], expect: " c ", label: " d " }] },
+    expected: { ok: true, briefs: [{ question: "who?", paths: ["a"], excluded: ["b"], expect: "c", label: "d" }] },
+  },
+  {
+    name: "reads exclusions given as one text as a list of one",
+    input: { briefs: [{ question: "q", excluded: "the cache" }] },
+    expected: { ok: true, briefs: [{ question: "q", excluded: ["the cache"] }] },
+  },
+  {
+    name: "refuses a structured brief whose question is empty",
+    input: { briefs: [{ question: "  ", paths: ["src/a"] }] },
+    expected: { ok: false, refused: exploreParallelEmptyBrief(1) },
   },
   { name: "refuses a call with no briefs", input: { briefs: [] }, expected: { ok: false, refused: EXPLORE_PARALLEL_NO_BRIEFS } },
   { name: "refuses a call whose briefs are not a list", input: { briefs: "one" }, expected: { ok: false, refused: EXPLORE_PARALLEL_NO_BRIEFS } },
@@ -29,13 +44,13 @@ export const PARSE_CASES: readonly ParseCase[] = [
   { name: "refuses a brief that is not text", input: { briefs: [{ label: "x" }] }, expected: { ok: false, refused: exploreParallelNotABrief(1) } },
   {
     name: "refuses a brief over the cap once its paths are added",
-    input: { briefs: [{ brief: "x".repeat(30), paths: ["src/long/path"] }] },
-    expected: { ok: false, refused: exploreParallelBriefTooLong(1, 57, CAP) },
+    input: { briefs: [{ brief: "x".repeat(110), paths: ["src/long/path"] }] },
+    expected: { ok: false, refused: exploreParallelBriefTooLong(1, 137, CAP) },
   },
 ];
 
 /** Three briefs, a, b and c. */
-export const THREE: readonly Brief[] = [{ brief: "a" }, { brief: "b" }, { brief: "c" }];
+export const THREE: readonly Brief[] = [{ question: "a" }, { question: "b" }, { question: "c" }];
 
 export interface PlanCase {
   name: string;
@@ -69,14 +84,43 @@ export const PLAN_CASES: readonly PlanCase[] = [
 ];
 
 /** A brief whose paths a deny rule on the brief's text sees, as a spawn_agent input would carry them. */
-export const BRIEF_WITH_PATHS: Brief = { brief: "a", paths: ["secret/"] };
+export const BRIEF_WITH_PATHS: Brief = { question: "a", paths: ["secret/"] };
 export const DENY_SECRET: PermissionRule = { effect: "deny", tool: "spawn_agent", argument: "input", pattern: "*secret/*" };
 
-/** Two briefs settled: the first reported, the second failed. */
+/** Two briefs settled: the first reported with a citation, the second failed. */
 export const SETTLED_PAIR: ReadonlyArray<{ brief: Brief; settled: ChildSettled }> = [
-  { brief: { brief: "a", label: "shell" }, settled: { status: "ok", reply: "the shell report" } },
-  { brief: { brief: "b" }, settled: { status: "failed", error: "explorer: out of iterations" } },
+  { brief: { question: "a", label: "shell" }, settled: { status: "ok", reply: "built at src/shell.ts:12" } },
+  { brief: { question: "b" }, settled: { status: "failed", error: "explorer: out of iterations" } },
 ];
 
 /** What joinReports makes of SETTLED_PAIR. */
-export const JOINED_PAIR = "## Brief 1 (shell): ok\nthe shell report\n\n## Brief 2: failed\nexplorer: out of iterations";
+export const JOINED_PAIR = "## Brief 1 (shell): ok\nbuilt at src/shell.ts:12\n\n## Brief 2: failed\nexplorer: out of iterations";
+
+/** One brief reported with no citation. */
+export const SETTLED_UNSOURCED: ReadonlyArray<{ brief: Brief; settled: ChildSettled }> = [
+  { brief: { question: "a" }, settled: { status: "ok", reply: "the shell is built early" } },
+];
+
+/** What joinReports makes of SETTLED_UNSOURCED: the report kept, its header marked. */
+export const JOINED_UNSOURCED = `## Brief 1: ${unsourcedStatus("ok")}\nthe shell is built early`;
+
+export interface RenderCase {
+  name: string;
+  brief: Brief;
+  expected: string;
+}
+
+/** The briefs briefText renders, and the text the explorer is handed. */
+export const RENDER_CASES: readonly RenderCase[] = [
+  { name: "hands the question alone when the brief has no other field", brief: { question: "q", label: "x" }, expected: "q" },
+  {
+    name: "hands the question then one line per field, in the order paths, exclusions, expected shape",
+    brief: { question: "who calls run?", paths: ["src/a", "src/b"], excluded: ["not b", "not c"], expect: "a table" },
+    expected: "who calls run?\n\nStart from: src/a, src/b\n" +
+      "Already known or ruled out, not to establish again: not b; not c\nReport as: a table",
+  },
+  {
+    name: "hands the question and the expected shape alone when only it is given",
+    brief: { question: "q", expect: "yes or no" }, expected: "q\n\nReport as: yes or no",
+  },
+];

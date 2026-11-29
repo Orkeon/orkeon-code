@@ -384,16 +384,24 @@ of them at once, below.
   and that past the budget a spawn is refused. Several `spawn_agent` calls run one after another; the explorers of one
   `explore_parallel` call run together. Either way inside the turn's wall time: each explorer starts
   with what the turn has left as its ceiling, and the turn's wall clock runs while it works.
-- **Several at once**: `explore_parallel` takes `briefs`, each a text or `{ brief, label?, paths? }` (the paths are
-  added to the brief as where to start), and starts one explorer per brief as a background child of the turn
+- **Several at once**: `explore_parallel` takes `briefs`, each a text or `{ question, paths?, excluded?, expect?,
+  label? }` ([ADR 0050](adr/0050-brief-and-report-contract.md); the older `{ brief, label?, paths? }` is still read,
+  `brief` as the question). The question alone is the brief; with the other fields the explorer is handed the
+  question, a blank line, then one line per field: `Start from:` the paths, `Already known or ruled out, not to
+  establish again:` what the turn excluded, `Report as:` the shape it expects. A brief with no question, or one over
+  24 000 characters once rendered, refuses the call. It starts one explorer per brief as a background child of the turn
   (`ctx.spawnBackground`). The crew runs four at once (`crew.concurrency`, `EXPLORER_CONCURRENCY`); the runtime queues
   the rest. The call waits for every one and returns their reports in one result, one header per brief, in the call's
   order: `## Brief <n> (<label>): ok`, or `failed`, `cancelled`, `refused` with the reason under it; a brief that
-  failed never hides the reports beside it.
+  failed never hides the reports beside it. A report that cites no `path:line` (`reportCitations` of
+  `crews/main-loop/domain/report.ts`, the shape the explorer's prompt names, from the same `markers.ts`) keeps its
+  place, its header marked `ok, unsourced: no path:line cited`: the turn reads it as a lead to check, not a refusal.
   - **Its description** (`EXPLORE_PARALLEL_DESCRIPTION`) says: the briefs run at once, one read-only explorer each,
     and every report comes back in one result, one header per brief; all the independent briefs go in one call; each
     brief counts toward the turn's spawns, those past them coming back not run; a lone question, or one that depends
-    on a report, goes to `spawn_agent`.
+    on a report, goes to `spawn_agent`. Its fields say: the question is all the explorer sees, the paths are where
+    it starts, `excluded` is what the turn already knows or ruled out so the explorer does not establish it again,
+    `expect` is the shape of the report wanted, the label names the header.
   - **What it counts**: each brief counts toward the 8. The spawns the turn started already are counted first, from
     the runtime's instance rows, numbered in the order it registers them (`newestInstance`): its `spawn_agent` calls
     and the explorers of its earlier `explore_parallel` calls, a refused spawn never among them. The briefs past the
@@ -454,11 +462,14 @@ of them at once, below.
   - A listing or a search that came back cut is not the whole: a name missing from it is not absent, so it narrows
     the call before it says that something does not exist. How to narrow is the routing's own `truncated` rule
     above, said once.
+  - What the brief says is already known or ruled out, it does not establish again; when the brief says how to
+    report, the report takes that shape.
   - It stops reading once the brief is answered, since its iterations are counted: past the last one nothing it
     found comes back, so it reports what it holds before.
   - Its final answer is the report, and the whole of it enters the turn's context, so it is short, a few hundred
-    words: the answer to the brief first, each fact with the `path:line` it rests on, what it could not establish
-    said as such and never guessed, no file content beyond the few lines a fact needs as evidence.
+    words: the answer to the brief first, every finding citing the `path:line` it rests on (`src/app.ts:42`; a
+    report with none comes back marked unsourced), what it could not establish said as such and never guessed, no
+    file content beyond the few lines a fact needs as evidence.
   - It writes in the language of the brief.
 - **Permissions**: a spawn of the explorer is a read, since the crew declares it read-only, so it runs without a
   question in every mode, `plan` and `dontAsk` included, with no allow rule; a deny rule that matches it refuses it
