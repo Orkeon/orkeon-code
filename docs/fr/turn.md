@@ -622,8 +622,9 @@ dans le contexte du rédacteur et que seul son résumé revienne.
   structurelle, ni construction d'index, ni ingestion. Une vingtaine d'itérations. Il n'est pas déclaré en lecture
   seule : il écrit.
 - **Son brief** : une ligne `Target: <path>` (un chemin relatif au projet, ou sous `/workspace`, ou dans l'écriture
-  du projet sur l'hôte, lue comme son chemin virtuel), puis le plan et la matière. Un brief sans cible, avec deux, ou
-  avec une cible qui sort de `/workspace` une fois ses `.` et `..` résolus, est refusé avant tout act, comme un brief
+  du projet sur l'hôte, lue comme son chemin virtuel) en première ligne, puis le plan et la matière (une ligne
+  `Target:` plus loin est de la matière). Un brief dont la première ligne n'est pas sa cible, ou dont la cible sort de
+  `/workspace` une fois ses `.` et `..` résolus, est refusé avant tout act, comme un brief
   vide ou un brief au-delà du plafond des briefs.
 - **La cible seule** : le callback de l'act (`writer-guard.ts`) refuse toute écriture dont le `path` n'est pas la
   cible, et tout outil hors de la charte, avec une raison que le rédacteur lit ; la garde de la mémoire partagée tient

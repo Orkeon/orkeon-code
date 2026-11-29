@@ -556,8 +556,9 @@ context and only its summary comes back.
   `glob`, `grep`) and the two writes on one file (`file_write`, `edit_file`); no shell, no structural edit, no index
   build, no ingest. About twenty iterations. It is not declared read-only: it writes.
 - **Its brief**: one line `Target: <path>` (a path relative to the project, or under `/workspace`, or in the host's
-  spelling of the project, read as its virtual path), then the outline and the material. A brief with no target, with
-  two, or with one that leaves `/workspace` once its `.` and `..` are resolved, is refused before any act, as is an
+  spelling of the project, read as its virtual path) as its first line, then the outline and the material (a later
+  `Target:` line is material). A brief whose first line is not its target, or whose target leaves
+  `/workspace` once its `.` and `..` are resolved, is refused before any act, as is an
   empty one or one past the brief's ceiling.
 - **The target alone**: the act's callback (`writer-guard.ts`) refuses every write whose `path` is not the target,
   and every tool outside the charter, with a reason the writer reads; the shared memory's guard holds as it does for
