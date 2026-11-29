@@ -14,7 +14,7 @@ import type { ScriptToolSlot } from "./script-tools.ts";
 import { createChildRuntime } from "./child-agents.ts";
 import { orkeonClock } from "./wiring.ts";
 import { exploreParallel } from "../../../crews/main-loop/application/explore-parallel.ts";
-import type { ExploreParallelDeps } from "../../../crews/main-loop/application/explore-parallel.ts";
+import type { ExploreParallelDeps, ExploreParallelResult } from "../../../crews/main-loop/application/explore-parallel.ts";
 import type { FanOutJudge } from "../../../crews/main-loop/application/fan-out-judge.ts";
 import { verifyClaims } from "../../../crews/main-loop/application/verify-claims.ts";
 import { EXPLORE_PARALLEL_TOOL, VERIFY_CLAIMS_TOOL } from "../../domain/agent-policy/permission.ts";
@@ -79,17 +79,26 @@ const VERIFY_SPEC = {
 /** The slot the coder's body binds for its run: explore_parallel and verify_claims read the same. */
 export const exploreParallelSlot = (): ScriptToolSlot<ExploreParallelDeps> => scriptToolSlot<ExploreParallelDeps>();
 
+/** The fan-out tool of `spec` when `names` (the script tools the turn offers) holds it, running `run` over the deps the
+ *  coder's body bound in `slot`; none otherwise. */
+function fanOutTools(
+  builder: ToolBuilderFactory, slot: ScriptToolSlot<ExploreParallelDeps>, names: readonly string[],
+  spec: typeof SPEC, run: (input: unknown, deps: ExploreParallelDeps) => Promise<ExploreParallelResult>,
+): Array<Tool<unknown, unknown>> {
+  if (!names.includes(spec.name)) return [];
+  return [scriptTool(builder, spec, async (input) => {
+    const deps = slot.get();
+    if (deps === undefined) return { ok: false, refused: notSetUpForThisRun(spec.name) };
+    const result = await run(input, deps);
+    return result.ok ? result.report : { ok: false, refused: result.refused };
+  })];
+}
+
 /** explore_parallel when `names` (the script tools the turn offers) holds it; none otherwise. */
 export function exploreParallelTools(
   builder: ToolBuilderFactory, slot: ScriptToolSlot<ExploreParallelDeps>, names: readonly string[],
 ): Array<Tool<unknown, unknown>> {
-  if (!names.includes(EXPLORE_PARALLEL_TOOL)) return [];
-  return [scriptTool(builder, SPEC, async (input) => {
-    const deps = slot.get();
-    if (deps === undefined) return { ok: false, refused: notSetUpForThisRun(EXPLORE_PARALLEL_TOOL) };
-    const result = await exploreParallel(input, deps);
-    return result.ok ? result.report : { ok: false, refused: result.refused };
-  })];
+  return fanOutTools(builder, slot, names, SPEC, exploreParallel);
 }
 
 /** verify_claims when `names` (the script tools the turn offers) holds it; none otherwise. Its verifiers run over the
@@ -97,13 +106,7 @@ export function exploreParallelTools(
 export function verifyClaimsTools(
   builder: ToolBuilderFactory, slot: ScriptToolSlot<ExploreParallelDeps>, names: readonly string[],
 ): Array<Tool<unknown, unknown>> {
-  if (!names.includes(VERIFY_CLAIMS_TOOL)) return [];
-  return [scriptTool(builder, VERIFY_SPEC, async (input) => {
-    const deps = slot.get();
-    if (deps === undefined) return { ok: false, refused: notSetUpForThisRun(VERIFY_CLAIMS_TOOL) };
-    const result = await verifyClaims(input, deps);
-    return result.ok ? result.report : { ok: false, refused: result.refused };
-  })];
+  return fanOutTools(builder, slot, names, VERIFY_SPEC, verifyClaims);
 }
 
 /** What the tool needs for the run of the coder's body `ctx`: its children over the published `crew`, the session's

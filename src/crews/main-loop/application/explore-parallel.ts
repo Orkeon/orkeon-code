@@ -38,21 +38,44 @@ export interface ExploreParallelDeps {
 
 export type ExploreParallelResult = { ok: true; report: string } | { ok: false; refused: string };
 
+/** The spawns the turn's budget still leaves: those started since its `baseline` counted (treeSpawnsLeft). */
+export function turnSpawnsLeft(deps: Pick<ExploreParallelDeps, "runtime" | "baseline">): number {
+  return treeSpawnsLeft(MAIN_LOOP_BUDGET.spawnedAgents, newestInstance(deps.runtime.instances()), deps.baseline);
+}
+
+/** How one fan-out tool runs its planned entries: the agent they stand for, the prefix of their keys, the input of an
+ *  entry, the wait's ceiling and the slots. */
+export interface FanOutSpec<T> {
+  agent: string;
+  prefix: string;
+  inputOf: (entry: T) => string;
+  ceilingMs: number;
+  slots: readonly string[];
+}
+
+/** The outcome of each entry of `plan`, in its order: a refused one as refused with why; the others run as background
+ *  children of the crew, one per slot at once (runChildFanOut), each on a key the runtime issues under the prefix. */
+export async function settlePlanned<T extends { refusal?: string }>(
+  deps: ExploreParallelDeps, plan: readonly T[], spec: FanOutSpec<T>,
+): Promise<ChildSettled[]> {
+  const calls = plan.filter((p) => p.refusal === undefined).map((p) => {
+    const key = deps.runtime.nextKey(spec.prefix);
+    return { agent: spec.agent, key, input: fanOutInput(key, spec.inputOf(p)) };
+  });
+  const settled = calls.length === 0 ? [] : await runChildFanOut(deps, calls, spec.ceilingMs, spec.slots);
+  let next = 0;
+  return plan.map((p) => (p.refusal === undefined ? settled[next++] : { status: "refused", error: p.refusal }));
+}
+
 /** The joined reports of the briefs `input` names, or the refusal of a call whose briefs cannot be read. */
 export async function exploreParallel(input: unknown, deps: ExploreParallelDeps): Promise<ExploreParallelResult> {
   const parsed = parseBriefs(input, MAX_BRIEF_CHARS);
   if (!parsed.ok) return parsed;
-  const left = treeSpawnsLeft(MAIN_LOOP_BUDGET.spawnedAgents, newestInstance(deps.runtime.instances()), deps.baseline);
-  const plan = planFanOut(parsed.briefs, left, deps.rules);
-  const calls = plan.filter((p) => p.refusal === undefined).map((p) => {
-    const key = deps.runtime.nextKey(EXPLORE_KEY_PREFIX);
-    return { agent: EXPLORER_CHARTER.name, key, input: fanOutInput(key, briefText(p.brief)) };
+  const plan = planFanOut(parsed.briefs, turnSpawnsLeft(deps), deps.rules);
+  const settled = await settlePlanned(deps, plan, {
+    agent: EXPLORER_CHARTER.name, prefix: EXPLORE_KEY_PREFIX, inputOf: (p) => briefText(p.brief),
+    ceilingMs: EXPLORE_PARALLEL_CEILING_MS, slots: EXPLORER_SLOTS,
   });
-  const settled = calls.length === 0 ? [] : await runChildFanOut(deps, calls, EXPLORE_PARALLEL_CEILING_MS, EXPLORER_SLOTS);
-  let next = 0;
-  const entries = plan.map((p) => {
-    const outcome: ChildSettled = p.refusal === undefined ? settled[next++] : { status: "refused", error: p.refusal };
-    return { brief: p.brief, settled: outcome };
-  });
+  const entries = plan.map((p, i) => ({ brief: p.brief, settled: settled[i] }));
   return { ok: true, report: joinReports(await prunedEntries(entries, deps.judge, deps.log, deps.cancelled)) };
 }

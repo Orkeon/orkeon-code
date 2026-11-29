@@ -77,6 +77,8 @@ import { MAIN_LOOP_BUDGET } from "./domain/turn-budget.ts";
 import { EXPLORER_CHARTER } from "./domain/explorer-charter.ts";
 import { WRITER_CHARTER } from "./domain/writer-charter.ts";
 import { charterCatalogue } from "../../shared/domain/agents/charter.ts";
+import type { Charter } from "../../shared/domain/agents/charter.ts";
+import type { ChildBodyDeps } from "./application/child-act.ts";
 import { BREAKER_RUN_FIELD, turnCompaction } from "./application/auto-compact.ts";
 
 // The tool catalogue is decided at load time (module scope is synchronous), from
@@ -94,23 +96,32 @@ const ports = {
  *  every key spelling, the writer's target when it is the writer's act. */
 const childGuard = (writerTarget?: string) => childCallbacks(memoryDirOf(ports.config), loaded.rules, writerTarget);
 
-/** The read-only explorer (`.readOnly()`) `spawn_agent` reaches by name (docs/turn.md, "The explorer"), and each slot of
- *  explore_parallel under its `name`, added to the crew by the coder's turn: the runtime runs an agent the crew holds, never the coder inside itself. Each spawn runs its body on
- *  its own `ctx`, and every route it builds shares `routes`, the crew run's: a misread ladder or a refused level is
- *  said once for all the explorers of the run. */
-const explorer = (routes: RouteRun, name: string) => orkeonSpawnedAgent("explorer")
+/** A read-only child (`.readOnly()`, Orkeon #500: its acts held to plan, its calls to reads, and a spawn of it a read,
+ *  so plan reaches it) of `kind` under `name`: the agent itself, or a slot of its fan-out tool, added to the crew by
+ *  the coder's turn: the runtime runs an agent the crew holds, never the coder inside itself. Each spawn runs its body
+ *  on its own `ctx`, and every route it builds shares `routes`, the crew run's: a misread ladder or a refused level is
+ *  said once for all the children of the run. An input of the fan-out leaves its outcome in the crew's memory and
+ *  answers a short line (child-act.ts runChildBody). */
+const readOnlyChild = (
+  routes: RouteRun, name: string, kind: "explorer" | "verifier", charter: Charter,
+  body: (input: unknown, deps: ChildBodyDeps) => Promise<string>,
+) => orkeonSpawnedAgent(kind)
   .name(name)
-  .role(EXPLORER_CHARTER.role)
-  .goal(EXPLORER_CHARTER.goal)
-  .tools(charterCatalogue(EXPLORER_CHARTER))
-  .maxIterations(EXPLORER_CHARTER.maxIterations)
-  // Read-only (Orkeon #500): its acts held to plan, its calls to reads, and a spawn of it a read, so plan reaches it.
+  .role(charter.role)
+  .goal(charter.goal)
+  .tools(charterCatalogue(charter))
+  .maxIterations(charter.maxIterations)
   .readOnly()
-  // A brief of explore_parallel leaves its report in the crew's memory and answers a short line (runExplorerChild).
-  .body(async (input: unknown, ctx: any) => await runExplorerChild(input, {
-    llm: agentLlm(ctx, childGuard()), log: ctx.log, route: orkeonSpawnedActRoute(ctx, routes, "explorer"), memory: createCrewMemory(ctx),
-    slot: name !== EXPLORER_CHARTER.name, issued: takeIssuedKey, live: liveIssuedKey,
+  .body(async (input: unknown, ctx: any) => await body(input, {
+    llm: agentLlm(ctx, childGuard()), log: ctx.log, route: orkeonSpawnedActRoute(ctx, routes, kind), memory: createCrewMemory(ctx),
+    slot: name !== charter.name, issued: takeIssuedKey, live: liveIssuedKey,
   }));
+
+/** The explorer `spawn_agent` reaches by name (docs/turn.md, "The explorer"), and each slot of explore_parallel. */
+const explorer = (routes: RouteRun, name: string) => readOnlyChild(routes, name, "explorer", EXPLORER_CHARTER, runExplorerChild);
+
+/** The verifier `spawn_agent` reaches by name (docs/turn.md, "The verifier"), and each slot of verify_claims. */
+const verifier = (routes: RouteRun, name: string) => readOnlyChild(routes, name, "verifier", VERIFIER_CHARTER, runVerifierChild);
 
 /** The writer `spawn_agent` reaches by name where the mode edits (docs/turn.md, "The writer"), added by the coder's
  *  turn when writerReachable says a spawn gets through. Not read-only: it writes its brief's target, and its act's
@@ -124,22 +135,6 @@ const writer = (routes: RouteRun) => orkeonSpawnedAgent("writer")
   .body(async (input: unknown, ctx: any) => await runWriter(input, {
     llmFor: (target: string) => agentLlm(ctx, childGuard(target)),
     log: ctx.log, host: orkeonHostContext, route: orkeonSpawnedActRoute(ctx, routes, "writer"),
-  }));
-
-/** The read-only verifier (`.readOnly()`) `spawn_agent` reaches by name (docs/turn.md, "The verifier"), and each slot
- *  of verify_claims under its `name`, built as the explorer is: its own charter, its kind's profile, its route. */
-const verifier = (routes: RouteRun, name: string) => orkeonSpawnedAgent("verifier")
-  .name(name)
-  .role(VERIFIER_CHARTER.role)
-  .goal(VERIFIER_CHARTER.goal)
-  .tools(charterCatalogue(VERIFIER_CHARTER))
-  .maxIterations(VERIFIER_CHARTER.maxIterations)
-  // Read-only (Orkeon #500), as the explorer: a spawn of it is a read, so plan reaches it.
-  .readOnly()
-  // The claims of verify_claims leave their verdicts in the crew's memory and answer a short line (runVerifierChild).
-  .body(async (input: unknown, ctx: any) => await runVerifierChild(input, {
-    llm: agentLlm(ctx, childGuard()), log: ctx.log, route: orkeonSpawnedActRoute(ctx, routes, "verifier"), memory: createCrewMemory(ctx),
-    slot: name !== VERIFIER_CHARTER.name, issued: takeIssuedKey, live: liveIssuedKey,
   }));
 
 /** What explore_parallel and verify_claims call, bound by the coder's body for its run: the runtime hands a script tool no context. */

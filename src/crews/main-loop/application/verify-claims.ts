@@ -7,17 +7,12 @@
 // it already started, explorers included, are counted first (treeSpawnsLeft). With `verify.rank` on, the confirmed
 // claim the answer rests on most is named under the summary, as the one the turn reads itself (fan-out-judge.ts).
 
-import { runChildFanOut } from "../../../shared/application/agents/child-agent.ts";
-import type { ChildSettled } from "../../../shared/domain/agents/instances.ts";
-import { newestInstance } from "../../../shared/domain/agents/instances.ts";
-import { treeSpawnsLeft } from "../../../shared/domain/agents/fan-out.ts";
 import { VERIFIER_CHARTER } from "../domain/verifier-charter.ts";
-import { MAIN_LOOP_BUDGET } from "../domain/turn-budget.ts";
-import { fanOutInput } from "../domain/explore-parallel.ts";
 import {
   CLAIMS_PER_VERIFIER, VERIFIER_SLOTS, VERIFY_CLAIMS_CEILING_MS, VERIFY_KEY_PREFIX, claimVerdicts, claimsText, parseClaims,
   planVerification, splitClaims, verdictsResult,
 } from "../domain/verify-claims.ts";
+import { settlePlanned, turnSpawnsLeft } from "./explore-parallel.ts";
 import type { ExploreParallelDeps, ExploreParallelResult } from "./explore-parallel.ts";
 import { spotCheck } from "./fan-out-judge.ts";
 
@@ -28,18 +23,11 @@ export type VerifyClaimsDeps = ExploreParallelDeps;
 export async function verifyClaims(input: unknown, deps: VerifyClaimsDeps): Promise<ExploreParallelResult> {
   const parsed = parseClaims(input);
   if (!parsed.ok) return parsed;
-  const left = treeSpawnsLeft(MAIN_LOOP_BUDGET.spawnedAgents, newestInstance(deps.runtime.instances()), deps.baseline);
-  const plan = planVerification(splitClaims(parsed.claims, CLAIMS_PER_VERIFIER), left, deps.rules);
-  const calls = plan.filter((p) => p.refusal === undefined).map((p) => {
-    const key = deps.runtime.nextKey(VERIFY_KEY_PREFIX);
-    return { agent: VERIFIER_CHARTER.name, key, input: fanOutInput(key, claimsText(p.claims)) };
+  const plan = planVerification(splitClaims(parsed.claims, CLAIMS_PER_VERIFIER), turnSpawnsLeft(deps), deps.rules);
+  const settled = await settlePlanned(deps, plan, {
+    agent: VERIFIER_CHARTER.name, prefix: VERIFY_KEY_PREFIX, inputOf: (p) => claimsText(p.claims),
+    ceilingMs: VERIFY_CLAIMS_CEILING_MS, slots: VERIFIER_SLOTS,
   });
-  const settled = calls.length === 0 ? [] : await runChildFanOut(deps, calls, VERIFY_CLAIMS_CEILING_MS, VERIFIER_SLOTS);
-  let next = 0;
-  const entries = plan.map((p) => {
-    const outcome: ChildSettled = p.refusal === undefined ? settled[next++] : { status: "refused", error: p.refusal };
-    return { claims: p.claims, settled: outcome };
-  });
-  const verdicts = claimVerdicts(entries);
+  const verdicts = claimVerdicts(plan.map((p, i) => ({ claims: p.claims, settled: settled[i] })));
   return { ok: true, report: verdictsResult(verdicts, await spotCheck(parsed.claims, verdicts, deps.judge, deps.log, deps.cancelled)) };
 }

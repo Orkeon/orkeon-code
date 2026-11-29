@@ -4,17 +4,16 @@ import { describe, it } from "node:test";
 import { deepStrictEqual, ok, rejects, strictEqual } from "node:assert";
 
 import { runExplorer, runExplorerChild } from "../../../../src/crews/main-loop/application/run-explorer.ts";
-import { EXPLORE_KEY_PREFIX, fanOutInput } from "../../../../src/crews/main-loop/domain/explore-parallel.ts";
+import { fanOutInput } from "../../../../src/crews/main-loop/domain/explore-parallel.ts";
 import { EXPLORE_PARALLEL_ACK } from "../../../../src/crews/main-loop/domain/prompts.ts";
 import { FakeCrewMemory } from "../../../support/doubles/fake-crew-memory.ts";
 import { assertFailureLeftInMemory } from "./run-explorer.assertions.ts";
 import { EXPLORER_SYSTEM } from "../../../../src/crews/main-loop/application/prompts.ts";
-import { EXPLORER_CUT_SHORT, EXPLORER_SLOT_REFUSAL } from "../../../../src/crews/main-loop/application/messages.ts";
+import { EXPLORER_CUT_SHORT } from "../../../../src/crews/main-loop/application/messages.ts";
 import { budgetExhaustedAnswer, iterationsExhausted } from "../../../../src/shared/domain/llm-failure.ts";
 import { FakeLlm } from "../../../support/doubles/fake-llm.ts";
 import { FakeLogger } from "../../../support/doubles/fake-logger.ts";
 import { FakeActRoute } from "../../../support/doubles/fake-act-route.ts";
-import { FakeIssuedKeys } from "../../../support/doubles/fake-issued-keys.ts";
 import { assertBefore, assertMentions, assertOmits } from "../../../support/assertions/text.ts";
 import { CODE_INTEL_ROUTING_TEXT } from "../../../../src/shared/domain/prompts.ts";
 import {
@@ -229,19 +228,6 @@ describe("runExplorerChild", () => {
     assertFailureLeftInMemory(answer, memory, KEY, "provider unreachable");
   });
 
-  it("refuses a spawn_agent brief on a slot of explore_parallel, acting on nothing", async () => {
-    // Arrange
-    const llm = new FakeLlm();
-    llm.answers = ["the report"];
-    const memory = new FakeCrewMemory();
-
-    // Act
-    const run = runExplorerChild("survey the crews", { llm, log: new FakeLogger(), memory, slot: true, issued: issuing(KEY) });
-
-    // Assert
-    await rejects(run, { message: EXPLORER_SLOT_REFUSAL });
-  });
-
   it("answers a spawn_agent brief with its report, storing nothing", async () => {
     // Arrange
     const llm = new FakeLlm();
@@ -253,37 +239,6 @@ describe("runExplorerChild", () => {
 
     // Assert
     deepStrictEqual([answer, memory.stored.size], ["the report", 0]);
-  });
-
-  it("treats, as the plain explorer, a fan-out input with an issued key as a lone brief, the key left to its slot", async () => {
-    // Arrange
-    const llm = new FakeLlm();
-    llm.answers = ["the report"];
-    const memory = new FakeCrewMemory();
-    const keys = new FakeIssuedKeys();
-    keys.keys = [KEY];
-
-    // Act
-    const answer = await runExplorerChild(fanOutInput(KEY, "survey the crews"), {
-      llm, log: new FakeLogger(), memory, issued: keys.issued,
-    });
-
-    // Assert
-    deepStrictEqual([answer, memory.stored.size, keys.taken], ["the report", 0, []]);
-  });
-
-  it("refuses, on a slot, a fan-out input whose key the turn never issued, acting on nothing", async () => {
-    // Arrange
-    const llm = new FakeLlm();
-    llm.answers = ["the report"];
-    const memory = new FakeCrewMemory();
-    const crafted = fanOutInput(`${EXPLORE_KEY_PREFIX}:99`, "survey the crews");
-
-    // Act
-    const run = runExplorerChild(crafted, { llm, log: new FakeLogger(), memory, slot: true, issued: issuing(KEY) });
-
-    // Assert
-    await rejects(run, { message: EXPLORER_SLOT_REFUSAL });
   });
 
   it("runs, on a slot, a fan-out input whose key the turn issued", async () => {

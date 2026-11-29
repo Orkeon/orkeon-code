@@ -5,7 +5,7 @@ import { deepStrictEqual, rejects, strictEqual } from "node:assert";
 
 import { runVerifier, runVerifierChild } from "../../../../src/crews/main-loop/application/run-verifier.ts";
 import { VERIFIER_SYSTEM } from "../../../../src/crews/main-loop/application/prompts.ts";
-import { VERIFIER_CUT_SHORT, VERIFIER_SLOT_REFUSAL } from "../../../../src/crews/main-loop/application/messages.ts";
+import { VERIFIER_CUT_SHORT } from "../../../../src/crews/main-loop/application/messages.ts";
 import { fanOutInput } from "../../../../src/crews/main-loop/domain/explore-parallel.ts";
 import { VERIFY_CLAIMS_ACK } from "../../../../src/crews/main-loop/domain/prompts.ts";
 import { budgetExhaustedAnswer, iterationsExhausted } from "../../../../src/shared/domain/llm-failure.ts";
@@ -13,10 +13,9 @@ import { FakeCrewMemory } from "../../../support/doubles/fake-crew-memory.ts";
 import { FakeLlm } from "../../../support/doubles/fake-llm.ts";
 import { FakeLogger } from "../../../support/doubles/fake-logger.ts";
 import { FakeActRoute } from "../../../support/doubles/fake-act-route.ts";
-import { FakeIssuedKeys } from "../../../support/doubles/fake-issued-keys.ts";
 import { assertMentions } from "../../../support/assertions/text.ts";
 import {
-  EXPLORER_KEY, KEY, OUT_OF_ITERATIONS, UNISSUED_KEY, REFUSED_INPUTS, VERIFIER_REQUEST, VERIFIER_RULE_MARKERS, issuing,
+  KEY, OUT_OF_ITERATIONS, REFUSED_INPUTS, VERIFIER_REQUEST, VERIFIER_RULE_MARKERS, issuing,
 } from "./run-verifier.fixtures.ts";
 
 describe("runVerifier", () => {
@@ -115,63 +114,6 @@ describe("runVerifierChild", () => {
 
     // Assert
     deepStrictEqual([answer, [...memory.stored]], [VERIFY_CLAIMS_ACK, [[KEY, { ok: true, reply: "c1 confirmed — src/a.ts:1 holds" }]]]);
-  });
-
-  it("refuses a spawn_agent input on a slot of verify_claims, acting on nothing", async () => {
-    // Arrange
-    const llm = new FakeLlm();
-    const memory = new FakeCrewMemory();
-
-    // Act
-    const run = runVerifierChild("c1: a [cites src/a.ts:1]", { llm, log: new FakeLogger(), memory, slot: true, issued: issuing(KEY) });
-
-    // Assert
-    await rejects(run, (error: Error) => error.message === VERIFIER_SLOT_REFUSAL);
-  });
-
-  it("refuses, on a slot, a fan-out input issued to an explorer, acting on nothing", async () => {
-    // Arrange
-    const llm = new FakeLlm();
-    const memory = new FakeCrewMemory();
-
-    // Act
-    const run = runVerifierChild(fanOutInput(EXPLORER_KEY, "c1: a"), {
-      llm, log: new FakeLogger(), memory, slot: true, issued: issuing(EXPLORER_KEY),
-    });
-
-    // Assert
-    await rejects(run, /verifier slot/);
-  });
-
-  it("refuses, on a slot, a verify_claims input whose key the turn never issued, acting on nothing", async () => {
-    // Arrange
-    const llm = new FakeLlm();
-    const memory = new FakeCrewMemory();
-
-    // Act
-    const run = runVerifierChild(fanOutInput(UNISSUED_KEY, "c1: a [cites src/a.ts:1]"), {
-      llm, log: new FakeLogger(), memory, slot: true, issued: issuing(KEY),
-    });
-
-    // Assert
-    await rejects(run, (error: Error) => error.message === VERIFIER_SLOT_REFUSAL);
-  });
-
-  it("treats, as the plain verifier, a fan-out input with an issued key as its claims, the key left to its slot", async () => {
-    // Arrange
-    const llm = new FakeLlm();
-    llm.answers = ["c1 refuted — src/a.ts:1 says no"];
-    const memory = new FakeCrewMemory();
-    const keys = new FakeIssuedKeys();
-    keys.keys = [KEY];
-
-    // Act
-    const answer = await runVerifierChild(fanOutInput(KEY, "c1: a [cites src/a.ts:1]"), {
-      llm, log: new FakeLogger(), memory, issued: keys.issued,
-    });
-
-    // Assert
-    deepStrictEqual([answer, memory.stored.size, keys.taken], ["c1 refuted — src/a.ts:1 says no", 0, []]);
   });
 
   it("answers a spawn_agent input with its verdicts, storing nothing", async () => {

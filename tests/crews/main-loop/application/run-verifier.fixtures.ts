@@ -2,7 +2,6 @@
 // (docs/turn.md, "The verifier"), and the keys of the slot cases.
 import { VERIFIER_SYSTEM } from "../../../../src/crews/main-loop/application/prompts.ts";
 import { VERIFY_KEY_PREFIX } from "../../../../src/crews/main-loop/domain/verify-claims.ts";
-import { EXPLORE_KEY_PREFIX } from "../../../../src/crews/main-loop/domain/explore-parallel.ts";
 import { MAX_BRIEF_CHARS } from "../../../../src/shared/domain/agents/charter.ts";
 
 export const REFUSED_INPUTS: readonly { name: string; input: unknown; error: RegExp }[] = [
@@ -38,11 +37,8 @@ export const VERIFIER_REQUEST = { system: VERIFIER_SYSTEM, permissionMode: "plan
 /** The key check of a crew that issued exactly `keys`. */
 export const issuing = (...keys: string[]) => (key: string): boolean => keys.includes(key);
 
-/** The key the turn issued to the verifier of the cases, and one an explorer's fan-out holds. */
+/** The key the turn issued to the verifier of the cases. */
 export const KEY = `${VERIFY_KEY_PREFIX}:1`;
-export const EXPLORER_KEY = `${EXPLORE_KEY_PREFIX}:1`;
-/** A key under the verifier's prefix that the turn never issued. */
-export const UNISSUED_KEY = `${VERIFY_KEY_PREFIX}:99`;
 
 /** The refusal of a verifier stopped at its 20 iterations. */
 export const OUT_OF_ITERATIONS = /used its 20 tool-call turns without its verdicts/;
