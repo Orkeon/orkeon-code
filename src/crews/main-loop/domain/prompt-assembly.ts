@@ -37,6 +37,8 @@ import {
   SCOPE_BLOCK, searchPlaybook, sessionBlock, skillsBlock, suggestedSkillsBlock, TONE_BLOCK, toolRealities, toolsBlock, trustBlock,
   VERIFICATION_BLOCK,
 } from "./prompts.ts";
+import { numberWord } from "./number-words.ts";
+import { MAIN_LOOP_BUDGET } from "./turn-budget.ts";
 
 /** Ceiling on the authored part of the static header (the instructions file not
  *  counted): every rule costs tokens on every request, so a new rule has to fit or
@@ -48,8 +50,11 @@ import {
  *  reads of a turn in one message, `grep` for an exact text outside the code, then from 10 800 for the explorer's
  *  line: without it the model reaches for `spawn_agent` with an agent name it made up, and every call is refused, then
  *  from 11 200 for the chat family, offered only where an account is declared: its ten names and its rules (data
- *  written by others, writes on request, no resend, refusals told and not worked around) take some 900 characters. */
-export const MAX_STATIC_HEADER_CHARS = 12_200;
+ *  written by others, writes on request, no resend, refusals told and not worked around) take some 900 characters, then
+ *  from 12 200 for the explorer's trigger: a plan-mode turn asked to compare two repositories never spawned it and made
+ *  every read itself, so the line now says when to spawn, when not to (a few files, files already read, one index
+ *  call), the budget as a word and a brief one question wide, some 110 characters more than the line it replaced. */
+export const MAX_STATIC_HEADER_CHARS = 12_310;
 
 /** What the session lets the turn deliver — chosen from the catalogue, so stable per mode. */
 function describeSession(tools: readonly string[]): string {
@@ -81,6 +86,7 @@ function describeToolRealities(tools: readonly string[], explorer: boolean, shel
     web: WEB_TOOLS.some((tool) => tools.includes(tool)),
     // spawn_agent is never in the catalogue: whether a spawn can reach the explorer is the caller's (explorerReachable).
     explorer,
+    spawns: numberWord(MAIN_LOOP_BUDGET.spawnedAgents),
     // The chat family is in the catalogue only when an account is declared (permission.ts ToolFamilies).
     chat: CHAT_TOOLS.some((tool) => tools.includes(tool)),
     chatWrites: CHAT_WRITE_TOOLS.some((tool) => tools.includes(tool)),

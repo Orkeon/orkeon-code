@@ -144,13 +144,31 @@ export interface ToolRealityFlags {
   web: boolean;
   /** `spawn_agent` can reach the explorer: no deny rule of the session refuses a spawn of it. */
   explorer: boolean;
+  /** The word of the turn's spawn budget (numberWord of MAIN_LOOP_BUDGET.spawnedAgents). */
+  spawns: string;
   /** A chat tool is offered (an account is declared): its reads' rules. */
   chat: boolean;
   /** A chat write is offered: the rules of a post, an edit, a deletion, a reaction. */
   chatWrites: boolean;
 }
 
-/** What the offered tools can and cannot do, one line each: a read-only mode is not told how to write, and the line
+/** The words of the counts the header states, which holds no digit: index n is the word of n. */
+export const NUMBER_WORDS: readonly string[] = [
+  "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+];
+
+/** The explorer's line: when to spawn it, what the turn gains, when not to, its budget (`spawns`, a word), its brief
+ *  and what its report is worth. */
+export function explorerLine(spawns: string): string {
+  return "A question across several repositories, or more than about ten files to read, starts with `spawn_agent` " +
+    `with \`agent: "${EXPLORER_CHARTER.name}"\`, the only agent it takes: one brief per repository or folder, ` +
+    "instead of your own reads. Only its report returns: your context stays small. Not for a few files, files " +
+    `already in this conversation, or what one index call answers. At most ${spawns} spawns a turn, in sequence; ` +
+    "past them one is refused. Its `input` is all it sees: one question a few dozen reads answer, the paths, what " +
+    "to report. Its report is a lead: re-read the `path:line` a change rests on; a finding cites the report's.";
+}
+
+/** What the offered tools can and cannot do, one line each:a read-only mode is not told how to write, and the line
  *  about the shell appears only where the shell is offered. */
 export function toolRealities(f: ToolRealityFlags): string {
   const lines = [
@@ -165,15 +183,7 @@ export function toolRealities(f: ToolRealityFlags): string {
         "an earlier result waits for it.",
     );
   }
-  if (f.explorer) {
-    lines.push(
-      "A question across several repositories or areas, or over a handful of files, starts with `spawn_agent` " +
-        `with \`agent: "${EXPLORER_CHARTER.name}"\`: one brief per repository or area, before reading them ` +
-        "yourself. Only its report returns: your context stays small. Not for a lookup of a few files. Eight spawns " +
-        "a turn, run one after another; a ninth is refused. Its `input` is all the agent sees: the goal, the paths " +
-        "or area, what to report. Its report is a lead: check what a change or a conclusion rests on.",
-    );
-  }
+  if (f.explorer) lines.push(explorerLine(f.spawns));
   if (f.editFile) {
     lines.push(
       "`edit_file` changes an existing file: the smallest `old_string` that is unique, after reading the range " +

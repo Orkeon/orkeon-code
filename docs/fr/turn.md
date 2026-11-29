@@ -205,19 +205,24 @@ un changement comme un diff.
     l'emporte sur une valeur trouvée sur le web, et une valeur lue nulle part n'est pas donnée comme un fait.
   - Là où un lancement peut atteindre l'explorateur (ses permissions sont dans [L'explorateur](#lexplorateur)), sa
     ligne suit les lignes sur la lecture, puisqu'elle répond au même coût. Elle s'ouvre sur quand y recourir, jamais
-    sur quand s'en passer : une question qui couvre plusieurs dépôts ou plusieurs zones, ou plus d'une poignée de
-    fichiers, commence par `spawn_agent` avec `agent: "explorer"` (le seul agent qu'il accepte, nommé pour qu'aucun autre ne
-    soit inventé), un brief par dépôt ou par
-    zone, envoyé avant que le modèle ne lise lui-même ces zones. La règle est la même dans tous les modes qui
-    l'offrent ; en `plan`, c'est ainsi que se fait le survol qui précède un plan. Le tour n'apprend pas combien de
-    dépôts le dossier contient (l'environnement ne donne que le dossier et son état git) : le déclencheur lit la
-    demande. Puis ce que le modèle y gagne : l'explorateur fait ces lectures dans son propre contexte et
-    seul son rapport revient, si bien que le contexte du tour reste petit (la ligne de `file_read`, au-dessus, dit que
-    chaque appel renvoie tout le contexte). Il ne sert jamais à la consultation de quelques fichiers. Le budget
-    est donné en nombre, en toutes lettres (l'en-tête ne contient aucun chiffre) : huit lancements par tour,
-    exécutés l'un après l'autre (le runtime ne les exécute pas ensemble), et un neuvième est refusé. L'`input` de l'appel est
-    le brief et tout ce que voit l'explorateur : le but, les chemins ou la zone, ce qu'il faut rapporter. Son rapport
-    est une piste : ce sur quoi repose un changement ou une conclusion est d'abord vérifié.
+    sur quand s'en passer : une question qui couvre plusieurs dépôts, ou qui demande de lire plus d'une dizaine de
+    fichiers, commence par `spawn_agent` avec `agent: "explorer"`, le seul agent qu'il accepte (nommé pour que le
+    modèle n'en invente aucun autre : il appelait `spawn_agent` avec des noms inventés), un brief par dépôt ou par
+    dossier au lieu de ses propres lectures. La règle est la même dans tous les modes qui l'offrent ; en `plan`,
+    c'est ainsi que se fait le survol qui précède un plan. Le tour n'apprend pas combien de dépôts le dossier
+    contient (l'environnement ne donne que le dossier et son état git) : le déclencheur lit la demande. Puis ce que
+    le modèle y gagne : l'explorateur fait ces lectures dans son propre contexte et seul son rapport revient, si
+    bien que le contexte du tour reste petit (la ligne de `file_read`, au-dessus, dit que chaque appel renvoie tout
+    le contexte). Puis quand ne pas lancer, puisque chaque lancement coûte un choix de routage, un act de 30
+    itérations au plus et du temps du tour : quelques fichiers, des fichiers déjà dans la conversation, ou ce qu'un
+    seul appel d'index répond (la section de recherche, plus bas, nomme ces appels). Le budget est donné en toutes
+    lettres, depuis `MAIN_LOOP_BUDGET.spawnedAgents` (l'en-tête ne contient aucun chiffre, et un test lie le mot au
+    compte) : huit lancements par tour au plus, l'un après l'autre (le runtime ne les exécute pas ensemble), et
+    au-delà un lancement est refusé. L'`input` de l'appel est le brief et tout ce que voit l'explorateur : une
+    question à laquelle quelques dizaines de lectures répondent (un lancement qui atteint son plafond d'itérations
+    ne rend rien), les chemins, ce qu'il faut rapporter. Son rapport est une piste : le `path:line` sur lequel
+    repose un changement est relu avant le changement ; un constat de la réponse cite le `path:line` du rapport,
+    sans tout relire.
   - Les lignes sur l'écriture, l'édition, le shell et le web n'apparaissent que dans les modes qui offrent ces
     outils, celle sur l'explorateur que là où un lancement peut l'atteindre.
 - **Refus** : un outil non offert (les outils de script sont offerts sans être listés) ou un appel refusé est une

@@ -36,8 +36,10 @@ import {
   LESSONS_TOOL_RULE, COMPACTED_IN_HISTORY_RULE, EXPLORER_RULE, LONGEST_HEADER_RULES, WEB_EXTRA_TOOLS,
   CHAT_FAMILY, CHAT_PARAGRAPH_MARKERS, CHAT_READ_RULES, CHAT_READS_ONLY, CHAT_REFUSAL_CODES, CHAT_WRITE_RULES,
   MARKED_WINDOW_CASES, UNCONFIGURED_PREFERENCES_CASES, LESSONS_TOOLS, builtParts, toolTurns, userMessages,
-  NOT_SHELL_READS_MODES, SHELL_READS_RULES, WITHOUT_FILE_WRITE, WRITING_SHELL_MARKERS,
+  NOT_SHELL_READS_MODES, SHELL_READS_RULES, WITHOUT_FILE_WRITE, WRITING_SHELL_MARKERS, spawnBudgetMarker,
 } from "./prompt-assembly.fixtures.ts";
+import { NUMBER_WORDS } from "../../../../src/crews/main-loop/domain/prompts.ts";
+import { MAIN_LOOP_BUDGET } from "../../../../src/crews/main-loop/domain/turn-budget.ts";
 import {
   assertInOrder, assertLacks, assertMentions, assertSaysInsteadOf, assertSectionLacks, assertSystemReminder,
 } from "./prompt-assembly.assertions.ts";
@@ -322,6 +324,18 @@ describe("buildStaticHeader", () => {
 
     // Assert
     assertMentions(header, EXPLORER_RULE, "the header of a session that can spawn the explorer");
+  });
+
+  it("states the spawn budget of the turn budget, in words, when a spawn can reach the explorer", () => {
+    // Arrange
+    const opts = { toolNames: ["file_read"], explorer: true };
+    const expected = spawnBudgetMarker(NUMBER_WORDS[MAIN_LOOP_BUDGET.spawnedAgents]);
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertMentions(header, [expected], "the header of a session that can spawn the explorer");
   });
 
   it("says nothing of the explorer when no spawn can reach it, even where the catalogue writes", () => {

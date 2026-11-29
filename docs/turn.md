@@ -182,17 +182,22 @@ prompt as the model reads it, to review a change as a diff.
     found on the web, and a value read nowhere is not given as a fact.
   - Where a spawn can reach the explorer (its permissions are in [The explorer](#the-explorer)), its line follows
     the lines on reading, since it answers the same cost. It opens with when to reach for it, never with when not
-    to: a question that spans several repositories or areas, or more than a handful of files, starts with
-    `spawn_agent` and `agent: "explorer"` (the only agent it takes, named so that no other is made up), one brief
-    per repository or area, sent before the model reads those areas itself. The rule is the same in every mode that offers it; in `plan` it is how the survey before a
-    plan is made. The turn is not told how many repositories the folder holds (the environment gives the folder and
-    its git status alone): the trigger reads the request. Then what the model gains: the explorer makes those reads
-    in its own context and only its report comes back, so the turn's context stays small (the `file_read` line above it
-    says that every call sends the whole context again). It is never for a lookup of a few files. The budget is
-    given as a number, in words (the header holds no digit): eight spawns a turn, run one after another (the runtime
-    does not run them together), and a ninth is refused. The call's `input` is the brief and all the explorer sees: the goal,
-    the paths or the area, what to report. Its report is a lead: what a change or a conclusion rests on is checked
-    first.
+    to: a question that spans several repositories, or that needs more than about ten files read, starts with
+    `spawn_agent` and `agent: "explorer"`, the only agent it takes (named so that the model makes no other up: it
+    called `spawn_agent` with invented names before), one brief per repository or folder instead of the model's
+    own reads. The rule is the same in every mode that offers it; in `plan` it is how the survey before a plan is
+    made. The turn is not told how many repositories the folder holds (the environment gives the folder and its git
+    status alone): the trigger reads the request. Then what the model gains: the explorer makes those reads in its
+    own context and only its report comes back, so the turn's context stays small (the `file_read` line above says
+    that every call sends the whole context again). Then when not to spawn, since each spawn costs a routing pick,
+    an act of up to 30 iterations and wall time: a few files, files already in the conversation, or what one index
+    call answers (the search section below names those calls). The budget is given in words, from
+    `MAIN_LOOP_BUDGET.spawnedAgents` (the header holds no digit, and a test ties the word to the count): at most
+    eight spawns a turn, in sequence (the runtime does not run them together), and past them one is refused. The
+    call's `input` is the brief and all the explorer sees: one question a few dozen reads can answer (a spawn that
+    reaches its iteration cap returns nothing), the paths, what to report. Its report is a lead: the `path:line` a
+    change rests on is read again before the change; a finding of the answer cites the report's own `path:line`,
+    without reading it all again.
   - The lines about writing, editing, the shell and the web appear only in the modes that offer those tools, the
     line about the explorer only where a spawn can reach it.
 - **Refusals**: a tool not offered (the script tools are offered without being listed) or a refused call is a

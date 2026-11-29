@@ -14,10 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rule, can now hand a survey to the explorer, and the header names it there; in `default` the spawn no longer asks.
   A deny rule that matches a spawn of it still refuses it in every mode. The explorer's routed profile is logged but
   no longer listed by `/route why`, since a read-only agent cannot write the session's state.
-- The header's line about the explorer now says when to reach for it (a question across several repositories or
-  areas, or one that needs more than a handful of files read, starts with one brief per repository or area) and what
-  the turn gains (its context stays small), gives the budget as a number (eight spawns a turn, run one after another)
-  and sits beside the lines on reading: a trial turn in `plan` that compared two repositories made every read itself.
+- A turn asked a question across several repositories, or one that needs more than about ten files read, now hands
+  the survey to the explorer, one brief per repository or folder, instead of making every read itself: its context
+  stays small. It still reads a few files, files already in the conversation and what one index call answers itself.
+  The header gives the spawn budget of a turn (eight, run one after another) and asks each brief for one question a
+  few dozen reads can answer.
 
 ### Added — `/analyze` lists the packages several repositories declare, with their versions
 

@@ -111,18 +111,24 @@ export const COMPACTED_IN_HISTORY_RULE: readonly string[] = [
 /** The explorer's line (docs/turn.md, "Its tools"): when to reach for it, the agent it names, what it gains, its
  *  budget, what is sent to it, what its report is. */
 export const EXPLORER_RULE: readonly string[] = [
-  "A question across several repositories or areas, or over a handful of files, starts with",
+  "A question across several repositories, or more than about ten files to read, starts with",
   '`spawn_agent` with `agent: "explorer"`',
-  "one brief per repository or area, before reading them yourself",
+  "the only agent it takes",
+  "one brief per repository or folder, instead of your own reads",
   "Only its report returns: your context stays small",
-  "Not for a lookup of a few files",
-  "Eight spawns a turn",
-  "run one after another",
-  "a ninth is refused",
-  "Its `input` is all the agent sees",
-  "the goal, the paths or area, what to report",
-  "Its report is a lead: check what a change or a conclusion rests on",
+  "Not for a few files, files already in this conversation, or what one index call answers",
+  "spawns a turn, in sequence",
+  "past them one is refused",
+  "Its `input` is all it sees",
+  "one question a few dozen reads answer, the paths, what to report",
+  "Its report is a lead: re-read the `path:line` a change rests on",
+  "a finding cites the report's",
 ];
+
+/** How the header states the turn's spawn budget, given the budget's word. */
+export function spawnBudgetMarker(word: string): string {
+  return `At most ${word} spawns a turn`;
+}
 
 /** The web tool a session adds as an extra tool (the others are built in): the longest header carries its line. */
 export const WEB_EXTRA_TOOLS: readonly ExtraTool[] = [{ name: "web_search", access: "read" }];
