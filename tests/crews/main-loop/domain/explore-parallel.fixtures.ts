@@ -1,11 +1,12 @@
 // The inputs parseBriefs reads or refuses, the plans of a fan-out against the spawns left, and the settled children
 // joinReports joins.
+import { MAX_BRIEFS } from "../../../../src/crews/main-loop/domain/explore-parallel.ts";
 import type { Brief, ParsedBriefs } from "../../../../src/crews/main-loop/domain/explore-parallel.ts";
 import type { ChildSettled } from "../../../../src/shared/domain/agents/instances.ts";
 import type { PermissionRule } from "../../../../src/shared/domain/agent-policy/permission.ts";
 import {
   EXPLORE_PARALLEL_NO_BRIEFS, NO_SPAWN_LEFT, exploreBriefDenied, exploreParallelBadExpect, exploreParallelBriefTooLong, exploreParallelEmptyBrief,
-  exploreParallelNotABrief, unsourcedStatus,
+  exploreParallelNotABrief, exploreParallelTooMany, unsourcedStatus,
 } from "../../../../src/crews/main-loop/domain/prompts.ts";
 
 /** The cap parseBriefs is given in these cases. */
@@ -19,8 +20,8 @@ export interface ParseCase {
 
 export const PARSE_CASES: readonly ParseCase[] = [
   {
-    name: "reads a text brief and an older brief object with its label and paths, trimmed, the brief as the question",
-    input: { briefs: ["  where is the shell built?  ", { brief: "the gate", label: " gate ", paths: ["src/a", " ", 3] }] },
+    name: "reads a text brief and a brief object with its label and paths, trimmed",
+    input: { briefs: ["  where is the shell built?  ", { question: "the gate", label: " gate ", paths: ["src/a", " ", 3] }] },
     expected: { ok: true, briefs: [{ question: "where is the shell built?" }, { question: "the gate", label: "gate", paths: ["src/a"] }] },
   },
   {
@@ -52,13 +53,23 @@ export const PARSE_CASES: readonly ParseCase[] = [
   },
   { name: "refuses an expect that is not a text", input: { briefs: [{ question: "q", expect: ["a"] }] }, expected: { ok: false, refused: exploreParallelBadExpect(1) } },
   {
-    name: "falls back to the brief when the question is an empty text",
-    input: { briefs: [{ question: "", brief: "the gate" }] },
-    expected: { ok: true, briefs: [{ question: "the gate" }] },
+    name: "refuses an object with a brief field in place of its question",
+    input: { briefs: [{ brief: "the gate" }] },
+    expected: { ok: false, refused: exploreParallelNotABrief(1) },
+  },
+  {
+    name: "takes as many briefs as two waves of every slot",
+    input: { briefs: Array.from({ length: MAX_BRIEFS }, (_, i) => `q${i}`) },
+    expected: { ok: true, briefs: Array.from({ length: MAX_BRIEFS }, (_, i) => ({ question: `q${i}` })) },
+  },
+  {
+    name: "refuses a call over two waves of every slot",
+    input: { briefs: Array.from({ length: MAX_BRIEFS + 1 }, (_, i) => `q${i}`) },
+    expected: { ok: false, refused: exploreParallelTooMany(MAX_BRIEFS + 1, MAX_BRIEFS) },
   },
   {
     name: "refuses a brief over the cap once its paths are added",
-    input: { briefs: [{ brief: "x".repeat(110), paths: ["src/long/path"] }] },
+    input: { briefs: [{ question: "x".repeat(110), paths: ["src/long/path"] }] },
     expected: { ok: false, refused: exploreParallelBriefTooLong(1, 137, CAP) },
   },
 ];

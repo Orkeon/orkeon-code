@@ -11,6 +11,7 @@ import { EXPLORER_ITERATION_MS, MAIN_LOOP_CONCURRENCY, TURN_ORCHESTRATORS } from
 import { VERIFIER_CHARTER } from "./verifier-charter.ts";
 import { reportCitations } from "./report.ts";
 import { VERDICT_CONFIRMED, VERDICT_REFUTED, VERDICT_UNVERIFIABLE } from "./markers.ts";
+import { WORKSPACE } from "../../../shared/domain/vfs.ts";
 import { parseVerdicts, refCitation } from "./verdict.ts";
 import type { Verdict } from "./verdict.ts";
 import type { DecisionAnswers, DecisionQuestions } from "../../../shared/domain/decision/questions.ts";
@@ -59,20 +60,22 @@ const CLAIM_ID = /^[A-Za-z0-9][\w.-]{0,23}$/;
 
 const oneLine = (value: string): string => value.replace(/\s+/g, " ").trim();
 
-/** A ref as one citation: the text holds exactly one `path:line`, and nothing else once its backticks are dropped. */
-function isRef(value: unknown): value is string {
-  if (typeof value !== "string") return false;
+/** A ref as one citation: the text holds exactly one `path:line`, and nothing else once its backticks and the mount
+ *  (`/workspace/`) are dropped; the ref then reads relative, as a report's citations do. */
+function refOf(value: unknown): string | null {
+  if (typeof value !== "string") return null;
   const ref = value.replace(/`/g, "").trim();
   const cited = reportCitations(ref);
-  return cited.length === 1 && cited[0] === ref;
+  return cited.length === 1 && (cited[0] === ref || `${WORKSPACE}/${cited[0]}` === ref) ? cited[0] : null;
 }
 
-/** The refs of one claim (a text or a list), backticks dropped; null when one is no citation or there are none or too
- *  many. */
+/** The refs of one claim (a text or a list), read relative by refOf; null when one is no citation or there are none or
+ *  too many. */
 function refsOf(value: unknown): string[] | null {
   const list = typeof value === "string" ? [value] : value;
-  if (!Array.isArray(list) || list.length === 0 || list.length > MAX_CLAIM_REFS || !list.every(isRef)) return null;
-  return list.map((r) => r.replace(/`/g, "").trim());
+  if (!Array.isArray(list) || list.length === 0 || list.length > MAX_CLAIM_REFS) return null;
+  const refs = list.map(refOf);
+  return refs.every((r) => r !== null) ? (refs as string[]) : null;
 }
 
 /** The claims of the tool's input (`{ claims: [{ id?, claim, refs }] }`), or the refusal of the call: no claim, too

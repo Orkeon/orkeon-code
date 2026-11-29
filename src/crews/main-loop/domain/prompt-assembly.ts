@@ -39,6 +39,7 @@ import {
 } from "./prompts.ts";
 import { numberWord } from "./number-words.ts";
 import { MAIN_LOOP_BUDGET } from "./turn-budget.ts";
+import { MAX_BRIEFS } from "./explore-parallel.ts";
 
 /** Ceiling on the authored part of the static header (the instructions file not
  *  counted): every rule costs tokens on every request, so a new rule has to fit or
@@ -100,7 +101,9 @@ const WEB_TOOLS: readonly string[] = ["web_search", ...NETWORK_READ_TOOLS];
  * shell appears only where the shell is offered, naming its reads where the mode offers it for them alone
  * (`shellReadsOnly`, the caller's). Stable per mode, so the cache holds.
  */
-function describeToolRealities(tools: readonly string[], explorer: boolean, writer: boolean, shellReadsOnly: boolean): string {
+function describeToolRealities(
+  tools: readonly string[], explorer: boolean, writer: boolean, verifier: boolean, shellReadsOnly: boolean,
+): string {
   return toolRealities({
     fileRead: tools.includes("file_read"),
     editFile: tools.includes("edit_file"),
@@ -112,6 +115,8 @@ function describeToolRealities(tools: readonly string[], explorer: boolean, writ
     explorer,
     // The writer's, where a spawn reaches it (writerReachable): only in a mode that edits.
     writer,
+    // The verifier's, where a spawn reaches it (verifierReachable): the explorer's line names it.
+    verifier,
     spawns: numberWord(MAIN_LOOP_BUDGET.spawnedAgents),
     // The chat family is in the catalogue only when an account is declared (permission.ts ToolFamilies).
     chat: CHAT_TOOLS.some((tool) => tools.includes(tool)),
@@ -143,6 +148,9 @@ function describeSearchPlaybook(
     explorer,
     // Where the verifier can be reached, the claims an answer rests on go to it rather than to the turn's own reads.
     verifier,
+    // A change edits only the ranges the reports cite where the mode edits; a read-only mode reads only them.
+    edits: tools.includes("edit_file") || tools.includes("file_write"),
+    briefs: numberWord(MAX_BRIEFS),
   });
 }
 
@@ -185,7 +193,7 @@ export function buildStaticHeader(opts: {
     FINISHING_BLOCK, ASKING_BLOCK, VERIFICATION_BLOCK, CARE_BLOCK, describeTrust([...tools, ...(opts.scriptTools ?? [])]),
   ];
   if (tools.length > 0) {
-    parts.push(toolsBlock(tools, describeToolRealities(tools, explorer, writer, shellReadsOnly)));
+    parts.push(toolsBlock(tools, describeToolRealities(tools, explorer, writer, verifier, shellReadsOnly)));
   }
   // The playbook only makes sense when the search tools are actually granted
   // (plan/dontAsk keep them; a hypothetical catalogue without codebase_search

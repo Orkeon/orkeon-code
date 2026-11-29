@@ -10,7 +10,7 @@ import { EXPLORER_CHARTER } from "./explorer-charter.ts";
 import { isUnsourced } from "./report.ts";
 import {
   EXPLORE_PARALLEL_NO_BRIEFS, NO_SPAWN_LEFT, briefExcluded, briefExpect, briefStartFrom, exploreBriefDenied,
-  exploreParallelBadExpect, exploreParallelBriefTooLong, exploreParallelEmptyBrief, exploreParallelNotABrief, exploreReportHeader, structuredBrief,
+  exploreParallelBadExpect, exploreParallelBriefTooLong, exploreParallelEmptyBrief, exploreParallelNotABrief, exploreParallelTooMany, exploreReportHeader, structuredBrief,
   unsourcedStatus,
 } from "./prompts.ts";
 
@@ -73,23 +73,25 @@ const text = (value: unknown): string | undefined => {
   return line === "" ? undefined : line;
 };
 
-/** The fields of one item of the call: a text is the question; `question`, else the older `brief`, is it in an object.
- *  Null for an item that holds no question text. */
+/** The fields of one item of the call: a text is the question; `question` is it in an object. Null for an item that
+ *  holds no question text. */
 function briefFields(item: unknown): (Record<string, unknown> & { question: string }) | null {
   if (typeof item === "string") return { question: item };
   if (item === null || typeof item !== "object" || Array.isArray(item)) return null;
   const o = item as Record<string, unknown>;
-  const asked = typeof o.question === "string" ? o.question : undefined;
-  const question = asked !== undefined && asked.trim() !== "" ? asked : typeof o.brief === "string" ? o.brief : asked;
-  return typeof question === "string" ? { ...o, question } : null;
+  return typeof o.question === "string" ? { ...o, question: o.question } : null;
 }
 
-/** The briefs of the tool's input (`{ briefs: [...] }`, each a text, `{ question, paths?, excluded?, expect?, label? }`
- *  or the older `{ brief, label?, paths? }`), or the refusal of the first that is not one, has no question, or is
- *  longer than `maxChars` once rendered. */
+/** The most briefs one explore_parallel call takes: the waves its ceiling is sized for, on every slot (2 × 4, eight). */
+export const MAX_BRIEFS = EXPLORE_PARALLEL_WAVES * EXPLORER_SLOTS.length;
+
+/** The briefs of the tool's input (`{ briefs: [...] }`, each a text or `{ question, paths?, excluded?, expect?,
+ *  label? }`), or the refusal of the call: no brief, more than MAX_BRIEFS, or the first that is not one, has no
+ *  question, or is longer than `maxChars` once rendered. */
 export function parseBriefs(input: unknown, maxChars: number): ParsedBriefs {
   const raw = input !== null && typeof input === "object" && !Array.isArray(input) ? (input as { briefs?: unknown }).briefs : input;
   if (!Array.isArray(raw) || raw.length === 0) return { ok: false, refused: EXPLORE_PARALLEL_NO_BRIEFS };
+  if (raw.length > MAX_BRIEFS) return { ok: false, refused: exploreParallelTooMany(raw.length, MAX_BRIEFS) };
   const briefs: Brief[] = [];
   for (const [i, item] of raw.entries()) {
     const n = i + 1;

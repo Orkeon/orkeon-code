@@ -117,6 +117,18 @@ export const VERDICT_CASES: readonly VerdictCase[] = [
     verdicts: [{ id: "c1", verdict: "confirmed", evidence: "src/a.ts:12 holds it" }],
   },
   {
+    name: "takes a confirmation citing a file of the refs and another file",
+    reply: "c1 confirmed — src/b.ts:3 defines it, used at src/a.ts:12",
+    claims: [claim("c1", "src/a.ts:5")],
+    verdicts: [{ id: "c1", verdict: "confirmed", evidence: "src/b.ts:3 defines it, used at src/a.ts:12" }],
+  },
+  {
+    name: "takes a confirmation citing the mount's spelling of a ref's file",
+    reply: "c1 confirmed — /workspace/src/a.ts:44 holds it",
+    claims: [claim("c1", "src/a.ts:40")],
+    verdicts: [{ id: "c1", verdict: "confirmed", evidence: "/workspace/src/a.ts:44 holds it" }],
+  },
+  {
     name: "keeps a refutation that cites nothing, a missing file being one",
     reply: "c1 refuted — no such file",
     claims: [claim("c1", "src/a.ts:1")],

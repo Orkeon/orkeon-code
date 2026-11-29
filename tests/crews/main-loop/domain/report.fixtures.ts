@@ -19,6 +19,13 @@ export const CITATION_CASES: readonly CitationCase[] = [
   { name: "reads a GitHub style line anchor", report: "see src/a.ts#L42 and lib/b.ts#L3-L9", expected: ["src/a.ts#L42", "lib/b.ts#L3-L9"] },
   { name: "reads a backticked path followed by its line", report: "see `src/a.ts`:42", expected: ["src/a.ts:42"] },
   { name: "reads a citation after a dot-slash", report: "see ./src/a.ts:7", expected: ["./src/a.ts:7"] },
+  {
+    name: "reads a path under the mount relative to it",
+    report: "see /workspace/src/a/guard.ts:40 and `/workspace/Makefile:3`",
+    expected: ["src/a/guard.ts:40", "Makefile:3"],
+  },
+  { name: "reads no citation from an absolute path outside the mount", report: "see /etc/hosts.conf:3 and /workspaces/a.ts:1", expected: [] },
+  { name: "reads no citation from a URL whose path holds the mount", report: "see https://x.org/workspace/a.ts:12", expected: [] },
   { name: "reads no citation from a URL with a port", report: "served at http://x:80 and https://example.com:443", expected: [] },
   { name: "reads no citation from a URL whose path has a line shape", report: "see https://example.com/a.ts:12", expected: [] },
   { name: "reads no citation from a version or a time", report: "since v1.2:3 and at 12.30:45", expected: [] },
