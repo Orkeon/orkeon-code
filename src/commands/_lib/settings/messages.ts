@@ -322,13 +322,19 @@ export const NO_MODEL_REPORTED =
   "session-metadata fix. Turns will no-op: check that the settings file has an `Llm` section.";
 export const declaredCatalogue = (catalogue: string): string => `declared models (* = effective):\n${catalogue}`;
 export const modelShown = (
-  effective: string, boot: string, override: string, catalogue: string, noCatalogue: string,
+  effective: string, boot: string, override: string, catalogue: string, noCatalogue: string, agents = "",
 ): string =>
   `effective model for the next turn: ${effective}\n` +
   `  boot model      : ${boot || NO_MODEL_REPORTED}\n` +
   `  session override: ${override}\n` +
+  agents +
   (catalogue ? `declared models (* = effective):\n${catalogue}\n` : `declared models: ${noCatalogue}\n`) +
   "usage: /model <name> | /model list | /model reset | /model show";
+/** Under the override line of `show`: the profile the other crews' agents run on, when `agents.profile` names one. */
+export const agentsProfileShown = (profile: string): string => `  agents          : ${theProfile(profile)} (agents.profile)\n`;
+/** The same, for a kind of spawned agent whose `agents.<kind>.profile` names one. */
+export const agentKindProfileShown = (kind: string, profile: string): string =>
+  `  ${kind} agents: ${theProfile(profile)} (agents.${kind}.profile)\n`;
 export const overrideNotSent = (model: string): string => `${model} (not sent while llm.profile is set)`;
 export const overrideCleared = (boot: string): string => `model override cleared — turns go back to ${boot}.`;
 export const OVERRIDE_CLEARED_NO_BOOT = `model override cleared. Boot model: ${NO_MODEL_REPORTED}`;

@@ -20,14 +20,15 @@ export const USAGE = "usage: /model <name> | /model list | /model reset | /model
 export const DECLARED = ["kimi-k3", "deepseek-chat"];
 
 /** /model over a host booted on kimi-k3 that declares kimi-k3 and deepseek-chat; `profile`, when given, is the
- *  `llm.profile` of the user settings. */
-export function modelHarness(profile?: string) {
+ *  `llm.profile` of the user settings, and `settings` the other keys they hold. */
+export function modelHarness(profile?: string, settings: Record<string, string> = {}) {
   const session = new FakeSessionStore();
   const telemetry = new FakeTelemetry();
   telemetry.metadata = { model: "kimi-k3", availableModels: [...DECLARED] };
   const log = new FakeLogger();
   const files = new FakeFiles();
-  if (profile !== undefined) files.files.set(USER_CONFIG_FILE_PATH, JSON.stringify({ "llm.profile": profile }));
+  const user = { ...settings, ...(profile === undefined ? {} : { "llm.profile": profile }) };
+  if (Object.keys(user).length > 0) files.files.set(USER_CONFIG_FILE_PATH, JSON.stringify(user));
   const config = createConfigStore({ files, session });
   const reasoning = new FakeReasoningReader();
   const run = (...tokens: string[]): Promise<CommandView> => runModel(tokens, { session, telemetry, config, log, reasoning });
@@ -42,6 +43,31 @@ export function bootShowText(): string {
   return "effective model for the next turn: kimi-k3\n" +
     "  boot model      : kimi-k3\n" +
     "  session override: (none)\n" +
+    `declared models (* = effective):\n${renderModelList(DECLARED, "kimi-k3")}\n` +
+    USAGE;
+}
+
+/** The settings that move the agents onto profiles of their own, and what /model show says of them, in turn. */
+export const AGENT_PROFILE_CASES: ReadonlyArray<{ name: string; settings: Record<string, string>; lines: string }> = [
+  {
+    name: "names the profile agents.profile moves the agents onto",
+    settings: { "agents.profile": "cheap" },
+    lines: "  agents          : the profile 'cheap' (agents.profile)\n",
+  },
+  {
+    name: "names the profile of each kind that names one, in the kinds' order",
+    settings: { "agents.verifier.profile": "strict", "agents.explorer.profile": "fast" },
+    lines: "  explorer agents: the profile 'fast' (agents.explorer.profile)\n" +
+      "  verifier agents: the profile 'strict' (agents.verifier.profile)\n",
+  },
+];
+
+/** What /model show answers on that host, without an override, with `agents` under the override line. */
+export function agentsShowText(agents: string): string {
+  return "effective model for the next turn: kimi-k3\n" +
+    "  boot model      : kimi-k3\n" +
+    "  session override: (none)\n" +
+    agents +
     `declared models (* = effective):\n${renderModelList(DECLARED, "kimi-k3")}\n` +
     USAGE;
 }

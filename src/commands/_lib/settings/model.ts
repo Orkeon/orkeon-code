@@ -29,14 +29,16 @@ import type { Chooser, Logger, ReasoningReader, SessionMetadata, SessionStore, T
 import { DEFAULT_EFFORT, EFFORT_LEVELS, providerEffort } from "../../../shared/domain/agent-policy/behavior-flags.ts";
 import { EFFORT_STATE_KEY, MODEL_PREFERENCE_STATE_KEY } from "../../../shared/domain/session-keys.ts";
 import type { ConfigStore } from "../../../shared/application/config-store.ts";
-import { readLlmProfile } from "../../../shared/application/llm-profile.ts";
+import { readAgentKindProfiles, readAgentsProfile, readLlmProfile } from "../../../shared/application/llm-profile.ts";
+import { SPAWNED_AGENT_KINDS } from "../../../shared/domain/llm-profile.ts";
 import { judgeModelChoice, renderModelList } from "../../../shared/domain/model-catalog.ts";
 import { NO_CATALOGUE_NOTE } from "../../../shared/domain/messages.ts";
 import type { CommandView } from "../view.ts";
 import { optionsOf } from "./choices.ts";
 import { runEffort, storedEffortWarning } from "./effort.ts";
 import {
-  MODEL_CHOICE, MODEL_UNCHANGED, NO_EFFECTIVE_MODEL, OVERRIDE_CLEARED_NO_BOOT, declaredCatalogue, modelSet,
+  MODEL_CHOICE, MODEL_UNCHANGED, NO_EFFECTIVE_MODEL, OVERRIDE_CLEARED_NO_BOOT, agentKindProfileShown, agentsProfileShown,
+  declaredCatalogue, modelSet,
   modelSetUndeclared, modelSetWarned, modelShown, overrideCleared, overrideNotSent, profileNamesModel,
   profileRunsModel, profileWinsOverride,
 } from "./messages.ts";
@@ -107,7 +109,8 @@ export async function runModel(tokens: string[], deps: ModelDeps): Promise<Comma
     }
 
     const override = pref ? (profile === null ? pref : overrideNotSent(pref)) : "(none)";
-    return { text: modelShown(effectiveLine(effective, profile, profileModel), boot, override, catalogue, NO_CATALOGUE_NOTE) };
+    const agents = await agentProfileLines(config);
+    return { text: modelShown(effectiveLine(effective, profile, profileModel), boot, override, catalogue, NO_CATALOGUE_NOTE, agents) };
   }
 
   if (first === "reset" || first === "clear") {
@@ -175,6 +178,17 @@ async function pickModel(
     texts.push((await runEffort([answer.control], { session: deps.session, config: deps.config, reasoning: deps.reasoning })).text ?? "");
   }
   return { text: texts.length > 0 ? texts.join("\n") : MODEL_UNCHANGED };
+}
+
+/** The lines of `show` on what the agents run on: `agents.profile` when it names one, then each kind whose
+ *  `agents.<kind>.profile` does, as /effort show lists them; none when the agents follow the turns. */
+async function agentProfileLines(config: ModelDeps["config"]): Promise<string> {
+  const [{ profile }, { profiles }] = await Promise.all([readAgentsProfile(config), readAgentKindProfiles(config)]);
+  const kinds = SPAWNED_AGENT_KINDS.flatMap((kind) => {
+    const own = profiles[kind];
+    return own === undefined ? [] : [agentKindProfileShown(kind, own)];
+  });
+  return (profile === null ? "" : agentsProfileShown(profile)) + kinds.join("");
 }
 
 /** The first line of `show`: the profile when one is set, with its model when the host tells it, else the effective
