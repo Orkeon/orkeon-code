@@ -5,8 +5,18 @@
 /** The citation shape the explorer's prompt asks every finding to carry. */
 export const CITATION_FORM = "path:line";
 
-/** An example of the citation, as the prompt shows it; the parser reads it as one. */
+/** An example of the citation, as the prompt shows it; the parser reads it as one, a report that only echoes it is unsourced. */
 export const CITATION_EXAMPLE = "src/app.ts:42";
 
-/** A citation in a report: a path (a dot or a slash in it), a colon, a line, a range of lines allowed. */
-export const CITATION_PATTERN = /[\w@~+-]*(?:[./][\w@~+-]+)+:\d+(?:-\d+)?/g;
+/** The files with no extension a citation may name. */
+const CITED_PLAIN_FILES = "Makefile|Dockerfile|Rakefile|Gemfile|Procfile|Justfile|LICENSE|README";
+
+/** A citation in a report, without the global flag (a copy with it reads a text). Group 1 is what precedes (a start
+ *  of text or a character that cannot continue a path: a word, a colon, a slash or a dot before it is no citation, so
+ *  `https://example.com:443` is none), group 2 the path (a slash in it, or a dot then a letter, or a known file with
+ *  no extension; a backtick may close it), group 3 the place: `:42`, `:40-52`, `#L42` or `#L40-L52`. */
+export const CITATION_PATTERN = new RegExp(
+  "(^|[^\\w:/.@~+-])" +
+    "((?:[\\w@~+.-]+(?:/[\\w@~+.-]+)+|[\\w@~+-]+\\.[A-Za-z][\\w-]*|" + CITED_PLAIN_FILES + "))`?" +
+    "(:\\d+(?:-\\d+)?|#L\\d+(?:-L?\\d+)?)",
+);

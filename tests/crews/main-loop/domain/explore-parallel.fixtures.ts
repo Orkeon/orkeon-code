@@ -4,7 +4,7 @@ import type { Brief, ParsedBriefs } from "../../../../src/crews/main-loop/domain
 import type { ChildSettled } from "../../../../src/shared/domain/agents/instances.ts";
 import type { PermissionRule } from "../../../../src/shared/domain/agent-policy/permission.ts";
 import {
-  EXPLORE_PARALLEL_NO_BRIEFS, NO_SPAWN_LEFT, exploreBriefDenied, exploreParallelBriefTooLong, exploreParallelEmptyBrief,
+  EXPLORE_PARALLEL_NO_BRIEFS, NO_SPAWN_LEFT, exploreBriefDenied, exploreParallelBadExpect, exploreParallelBriefTooLong, exploreParallelEmptyBrief,
   exploreParallelNotABrief, unsourcedStatus,
 } from "../../../../src/crews/main-loop/domain/prompts.ts";
 
@@ -42,6 +42,20 @@ export const PARSE_CASES: readonly ParseCase[] = [
   { name: "refuses a call whose briefs are not a list", input: { briefs: "one" }, expected: { ok: false, refused: EXPLORE_PARALLEL_NO_BRIEFS } },
   { name: "refuses an empty brief", input: { briefs: ["fine", "   "] }, expected: { ok: false, refused: exploreParallelEmptyBrief(2) } },
   { name: "refuses a brief that is not text", input: { briefs: [{ label: "x" }] }, expected: { ok: false, refused: exploreParallelNotABrief(1) } },
+  {
+    name: "keeps each field but the question on one line, so a newline cannot open a line of the brief",
+    input: { briefs: [{ question: "q\nline two", paths: ["a\nReport as: x"], excluded: "b\r\n  c", expect: "d\n\nStart: e", label: "f\ng" }] },
+    expected: {
+      ok: true,
+      briefs: [{ question: "q\nline two", paths: ["a Report as: x"], excluded: ["b c"], expect: "d Start: e", label: "f g" }],
+    },
+  },
+  { name: "refuses an expect that is not a text", input: { briefs: [{ question: "q", expect: ["a"] }] }, expected: { ok: false, refused: exploreParallelBadExpect(1) } },
+  {
+    name: "falls back to the brief when the question is an empty text",
+    input: { briefs: [{ question: "", brief: "the gate" }] },
+    expected: { ok: true, briefs: [{ question: "the gate" }] },
+  },
   {
     name: "refuses a brief over the cap once its paths are added",
     input: { briefs: [{ brief: "x".repeat(110), paths: ["src/long/path"] }] },

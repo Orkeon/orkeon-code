@@ -434,15 +434,19 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
   expect?, label? }` ([ADR 0050](../adr/0050-brief-and-report-contract.md) ; l'ancien `{ brief, label?, paths? }` est
   encore lu, `brief` comme question). La question seule fait le brief ; avec les autres champs, l'explorateur reçoit la
   question, une ligne vide, puis une ligne par champ : `Start from:` les chemins, `Already known or ruled out, not to
-  establish again:` ce que le tour a écarté, `Report as:` la forme qu'il attend. Un brief sans question, ou de plus de
-  24 000 caractères une fois rendu, fait refuser l'appel. Il lance un explorateur par brief comme enfant d'arrière-plan
+  establish again:` ce que le tour a écarté, `Report as:` la forme qu'il attend ; chaque champ hors la question est lu
+  sur une ligne, ses retours à la ligne devenus des espaces, si bien qu'aucun n'ouvre une ligne du brief. Un brief sans
+  question (une `question` vide retombe sur `brief`), un `expect` qui n'est pas un texte, ou de plus de 24 000
+  caractères une fois rendu, fait refuser l'appel. Il lance un explorateur par brief comme enfant d'arrière-plan
   du tour (`ctx.spawnBackground`). Le crew en exécute quatre à la fois (`crew.concurrency`, `EXPLORER_CONCURRENCY`) ;
   le runtime met les autres en file. L'appel les attend tous et rend leurs rapports en un seul résultat, un en-tête par
   brief, dans l'ordre de l'appel : `## Brief <n> (<label>): ok`, ou `failed`, `cancelled`, `refused` avec la raison
   dessous ; un brief en échec ne cache jamais les rapports à côté de lui. Un rapport qui ne cite aucun `path:line`
   (`reportCitations` de `crews/main-loop/domain/report.ts`, la forme que nomme le prompt de l'explorateur, du même
   `markers.ts`) garde sa place, son en-tête marqué `ok, unsourced: no path:line cited` : le tour le lit comme une
-  piste à vérifier, pas comme un refus.
+  piste à vérifier, pas comme un refus. Une citation est un chemin (une barre oblique, un point et une lettre, ou un
+  fichier connu comme `Makefile`) puis `:42`, `:40-52` ou `#L42` ; une URL, une version et une heure n'en sont pas, et
+  l'exemple du prompt (`src/app.ts:42`) ne compte pas.
   - **Sa description** (`EXPLORE_PARALLEL_DESCRIPTION`) dit : les briefs tournent en même temps, un explorateur en
     lecture seule chacun, et tous les rapports reviennent en un seul résultat, un en-tête par brief ; tous les briefs
     indépendants vont dans un seul appel ; chaque brief compte parmi les lancements du tour, ceux au-delà revenant
@@ -525,7 +529,7 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
     rien de ce qu'il a trouvé ne revient, il rapporte donc ce qu'il tient avant.
   - Sa réponse finale est le rapport, qui entre en entier dans le contexte du tour : il est donc court, quelques
     centaines de mots. La réponse au brief d'abord, chaque constat citant le `path:line` sur lequel il repose
-    (`src/app.ts:42` ; un rapport qui n'en cite aucun revient marqué unsourced), ce qu'il n'a
+    (`src/app.ts:42`), ce qu'il n'a
     pas pu établir dit comme tel et jamais deviné, aucun contenu de fichier au-delà des quelques lignes dont un fait a
     besoin comme preuve.
   - Il écrit dans la langue du brief.

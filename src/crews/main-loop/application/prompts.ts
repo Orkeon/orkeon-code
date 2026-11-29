@@ -43,8 +43,7 @@ export const EXPLORER_SYSTEM =
   "- Your final answer is the report, and the whole of it enters the other agent's context, so keep it short, a " +
   "few hundred words:\n" +
   "  - the answer to the brief first;\n" +
-  `  - every finding citing the \`${CITATION_FORM}\` it rests on (\`${CITATION_EXAMPLE}\`): a report with none ` +
-  "comes back marked unsourced;\n" +
+  `  - every finding citing the \`${CITATION_FORM}\` it rests on (\`${CITATION_EXAMPLE}\`);\n` +
   "  - what you could not establish, said as such, never guessed;\n" +
   "  - no file content beyond the few lines a fact needs as evidence.\n" +
   "- Write in the language of the brief.";

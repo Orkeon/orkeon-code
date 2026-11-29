@@ -10,7 +10,7 @@ import { MAIN_LOOP_BUDGET } from "./turn-budget.ts";
 import { isUnsourced } from "./report.ts";
 import {
   EXPLORE_PARALLEL_NO_BRIEFS, NO_SPAWN_LEFT, briefExcluded, briefExpect, briefStartFrom, exploreBriefDenied,
-  exploreParallelBriefTooLong, exploreParallelEmptyBrief, exploreParallelNotABrief, exploreReportHeader, structuredBrief,
+  exploreParallelBadExpect, exploreParallelBriefTooLong, exploreParallelEmptyBrief, exploreParallelNotABrief, exploreReportHeader, structuredBrief,
   unsourcedStatus,
 } from "./prompts.ts";
 
@@ -41,15 +41,20 @@ export interface Brief {
 
 export type ParsedBriefs = { ok: true; briefs: Brief[] } | { ok: false; refused: string };
 
+/** A field on one line: its whitespace, a newline included, is one space, so it cannot open a line of the brief. */
+const oneLine = (value: string): string => value.replace(/\s+/g, " ").trim();
+
 const texts = (value: unknown): string[] | undefined => {
   const list = typeof value === "string" ? [value] : value;
   if (!Array.isArray(list)) return undefined;
-  const kept = list.filter((p): p is string => typeof p === "string" && p.trim() !== "").map((p) => p.trim());
+  const kept = list.filter((p): p is string => typeof p === "string").map(oneLine).filter((p) => p !== "");
   return kept.length > 0 ? kept : undefined;
 };
 
-const text = (value: unknown): string | undefined =>
-  typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
+const text = (value: unknown): string | undefined => {
+  const line = typeof value === "string" ? oneLine(value) : "";
+  return line === "" ? undefined : line;
+};
 
 /** The fields of one item of the call: a text is the question; `question`, else the older `brief`, is it in an object.
  *  Null for an item that holds no question text. */
@@ -57,7 +62,8 @@ function briefFields(item: unknown): (Record<string, unknown> & { question: stri
   if (typeof item === "string") return { question: item };
   if (item === null || typeof item !== "object" || Array.isArray(item)) return null;
   const o = item as Record<string, unknown>;
-  const question = typeof o.question === "string" ? o.question : o.brief;
+  const asked = typeof o.question === "string" ? o.question : undefined;
+  const question = asked !== undefined && asked.trim() !== "" ? asked : typeof o.brief === "string" ? o.brief : asked;
   return typeof question === "string" ? { ...o, question } : null;
 }
 
@@ -78,6 +84,9 @@ export function parseBriefs(input: unknown, maxChars: number): ParsedBriefs {
     if (paths !== undefined) brief.paths = paths;
     const excluded = texts(f.excluded);
     if (excluded !== undefined) brief.excluded = excluded;
+    if (f.expect !== undefined && f.expect !== null && typeof f.expect !== "string") {
+      return { ok: false, refused: exploreParallelBadExpect(n) };
+    }
     const expect = text(f.expect);
     if (expect !== undefined) brief.expect = expect;
     const label = text(f.label);

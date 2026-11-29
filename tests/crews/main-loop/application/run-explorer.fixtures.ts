@@ -48,7 +48,6 @@ export const EXPLORER_RULE_MARKERS: Record<string, string> = {
   "a short report": "a few hundred words",
   "the answer first": "the answer to the brief first",
   "every finding cites its path:line": "every finding citing the `path:line` it rests on (`src/app.ts:42`)",
-  "a report with no citation comes back unsourced": "a report with none comes back marked unsourced",
   "what the brief excludes is not established again": "already known or ruled out, do not establish again",
   "the report takes the shape the brief asks": "when it says how to report, report in that shape",
   "what is not established is said, never guessed": "said as such, never guessed",

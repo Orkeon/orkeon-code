@@ -388,14 +388,18 @@ of them at once, below.
   label? }` ([ADR 0050](adr/0050-brief-and-report-contract.md); the older `{ brief, label?, paths? }` is still read,
   `brief` as the question). The question alone is the brief; with the other fields the explorer is handed the
   question, a blank line, then one line per field: `Start from:` the paths, `Already known or ruled out, not to
-  establish again:` what the turn excluded, `Report as:` the shape it expects. A brief with no question, or one over
-  24 000 characters once rendered, refuses the call. It starts one explorer per brief as a background child of the turn
+  establish again:` what the turn excluded, `Report as:` the shape it expects; each field but the question is read on
+  one line, its newlines turned to spaces, so none can open a line of the brief. A brief with no question (an empty
+  `question` falls back to `brief`), an `expect` that is not a text, or one over 24 000 characters once rendered,
+  refuses the call. It starts one explorer per brief as a background child of the turn
   (`ctx.spawnBackground`). The crew runs four at once (`crew.concurrency`, `EXPLORER_CONCURRENCY`); the runtime queues
   the rest. The call waits for every one and returns their reports in one result, one header per brief, in the call's
   order: `## Brief <n> (<label>): ok`, or `failed`, `cancelled`, `refused` with the reason under it; a brief that
   failed never hides the reports beside it. A report that cites no `path:line` (`reportCitations` of
   `crews/main-loop/domain/report.ts`, the shape the explorer's prompt names, from the same `markers.ts`) keeps its
   place, its header marked `ok, unsourced: no path:line cited`: the turn reads it as a lead to check, not a refusal.
+  A citation is a path (a slash in it, a dot and a letter, or a known file such as `Makefile`) then `:42`, `:40-52`
+  or `#L42`; a URL, a version and a time are none, and the example the prompt shows (`src/app.ts:42`) does not count.
   - **Its description** (`EXPLORE_PARALLEL_DESCRIPTION`) says: the briefs run at once, one read-only explorer each,
     and every report comes back in one result, one header per brief; all the independent briefs go in one call; each
     brief counts toward the turn's spawns, those past them coming back not run; a lone question, or one that depends
@@ -467,8 +471,8 @@ of them at once, below.
   - It stops reading once the brief is answered, since its iterations are counted: past the last one nothing it
     found comes back, so it reports what it holds before.
   - Its final answer is the report, and the whole of it enters the turn's context, so it is short, a few hundred
-    words: the answer to the brief first, every finding citing the `path:line` it rests on (`src/app.ts:42`; a
-    report with none comes back marked unsourced), what it could not establish said as such and never guessed, no
+    words: the answer to the brief first, every finding citing the `path:line` it rests on (`src/app.ts:42`), what
+    it could not establish said as such and never guessed, no
     file content beyond the few lines a fact needs as evidence.
   - It writes in the language of the brief.
 - **Permissions**: a spawn of the explorer is a read, since the crew declares it read-only, so it runs without a

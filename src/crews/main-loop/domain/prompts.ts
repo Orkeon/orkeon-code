@@ -431,6 +431,11 @@ export function exploreParallelNotABrief(n: number): string {
   return `explore_parallel: brief ${n} is neither a text nor an object with a \`question\` text`;
 }
 
+/** The refusal of a brief whose `expect` is not a text (`n` counts from one). */
+export function exploreParallelBadExpect(n: number): string {
+  return `explore_parallel: brief ${n} has an \`expect\` that is not a text; it is the shape the report takes`;
+}
+
 /** The refusal of an empty brief. */
 export function exploreParallelEmptyBrief(n: number): string {
   return `explore_parallel: brief ${n} has no question; each brief is the question one explorer answers`;
