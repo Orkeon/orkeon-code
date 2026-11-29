@@ -237,7 +237,8 @@ un changement comme un diff.
     l'explorateur, la ligne du rédacteur nomme `spawn_agent` elle-même. La ligne a été payée par une formulation plus
     courte ailleurs (le résultat long, `file_write`, `edit_file`, les refus du shell, le bloc de session, l'aiguillage
     par type de fichier, `rag_ingest`, les lectures de discussion), si bien que l'en-tête le plus long reste sous son
-    plafond de 13 000 caractères (12 994, modes qui écrivent avec les outils de discussion).
+    plafond de 13 000 caractères (12 998, modes qui écrivent avec les outils de discussion, le vérificateur
+    atteignable).
   - Les lignes sur l'écriture, l'édition, le shell et le web n'apparaissent que dans les modes qui offrent ces
     outils, celle sur l'explorateur que là où un lancement peut l'atteindre, celle sur le rédacteur que là où un
     lancement peut l'atteindre.
@@ -300,7 +301,9 @@ est offerte :
   - Les rapports sont vérifiés, pas pris en bloc : là où une conclusion de la réponse repose sur eux, le tour relit
     lui-même quelques-uns des `path:line` qu'ils citent (la ligne de l'explorateur ajoute qu'un changement relit les
     lignes sur lesquelles il repose) ; là où le vérificateur peut être atteint, les affirmations sur lesquelles une
-    réponse repose vont plutôt à `verify_claims` ([Le vérificateur](#le-vérificateur)).
+    réponse repose vont plutôt à `verify_claims` ([Le vérificateur](#le-vérificateur)), puis le tour lit lui-même un
+    `path:line` confirmé, un contrôle par sondage du vérificateur. Cette clause a été payée par une formulation plus
+    courte de la ligne du résultat long, des lignes de discussion et de la fraîcheur de l'index.
   - Un changement qui dépasse une poignée de lectures suit le même chemin : le tour confie la recherche à des briefs,
     puis ne lit et ne modifie que les plages que les rapports citent, au lieu de relire les fichiers que les
     explorateurs ont lus.
@@ -449,6 +452,9 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
   d'`explore_parallel`, les emplacements de vérificateur de `verify_claims`, et l'explorateur, le vérificateur ou le
   rédacteur qu'atteint `spawn_agent`. Les appels d'outils d'un même message s'exécutent l'un après l'autre, si bien
   qu'une répartition, une vérification et un lancement ne se chevauchent jamais : chacun trouve les quatre libres.
+  Les douze lancements les tiennent tous, mais pas le temps : une répartition peut attendre jusqu'à son plafond de
+  20 minutes et un appel `verify_claims` jusqu'à 400 secondes, quelque 26,7 des 30 minutes du tour, si bien que le
+  rédacteur venu après les deux reçoit ce qui reste.
   S'ils tournaient un jour ensemble, un enfant attendrait un permis dans le plafond de son appel, et un agent dont
   l'instance tourne déjà (le rédacteur, l'`explorer` lui-même) attend qu'elle finisse.
 - **Plusieurs à la fois** : `explore_parallel` prend `briefs`, chacun un texte ou `{ question, paths?, excluded?,
@@ -467,7 +473,8 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
   permis par emplacement et un pour le tour (`MAIN_LOOP_CONCURRENCY`, 5). Un emplacement ne prend que les briefs
   émis par l'outil (une clé de `nextKey` du runtime) : un `spawn_agent` qui le nomme, quelle que soit l'entrée, y
   compris une entrée de répartition écrite à la main, est refusé, si bien qu'aucun lancement n'échappe à une règle sur
-  l'explorateur par le nom d'un emplacement. Une répartition ne lance pas plus d'enfants à la fois que les permis que
+  l'explorateur par le nom d'un emplacement. Une clé ne fait tourner qu'un corps : celui qui la prend la retire, si
+  bien qu'un `spawn_agent` qui recopie une clé déjà prise, avec son propre texte, est refusé aussi. Une répartition ne lance pas plus d'enfants à la fois que les permis que
   lui laissent les corps qui attendent (`orchestratorRoom`, [ADR 0048](../adr/0048-nested-fan-out.md)) : le tour attend
   ses explorateurs en gardant son permis, si bien que 5 permis laissent les 4 emplacements (la place est calculée à partir de ces constantes : elle ne
   voit pas les enfants en arrière-plan qui tiennent un permis, et `runChildFanOut` ne refuse tous les briefs aussitôt
@@ -631,15 +638,16 @@ seule comme l'explorateur, avec moins d'outils et d'itérations : `file_read`, `
   ces règles est refusé avant tout lancement, avec la première en faute.
 - **Ses vérificateurs** : les affirmations sont réparties dans leur ordre entre des vérificateurs de 6 affirmations
   au plus, en groupes de tailles égales, qui tournent ensemble sur des créneaux à eux (`verifier-1` à `verifier-4`),
-  avec des clés que le tour émet sous `main-loop:verify`, comme les explorateurs d'`explore_parallel`. Chaque
+  avec des clés que le tour émet sous `main-loop:verify`, comme les explorateurs d'`explore_parallel`, chaque clé servant une fois. Chaque
   vérificateur compte parmi les 12 lancements du tour, partagés avec les explorateurs et le rédacteur ; un groupe au-delà, ou qu'une
   règle deny sur `spawn_agent` avec `agent=verifier` couvre, n'est pas lancé. L'appel attend 400 secondes au plus
   (une vague de 20 itérations de 20 s).
 - **Son résultat** : une ligne `Verdicts: N confirmed, N refuted, N unverifiable`, puis une ligne par affirmation,
   dans l'ordre de l'appel : `<id> confirmed|refuted|unverifiable — <path:line> <preuve>`. La réponse du vérificateur
-  est lue avec tolérance (`domain/verdict.ts` : une puce, du gras ou des backticks, deux-points ou tiret, toute
-  casse) : une ligne pour un id qu'il n'a pas reçu est écartée, la première ligne d'un id l'emporte, une affirmation
-  sans ligne est `unverifiable`, de même qu'une confirmation qui ne cite aucun `path:line`. Un groupe dont le
+  est lue avec tolérance (`domain/verdict.ts` : une puce, du gras, des backticks ou des parenthèses, deux-points,
+  tiret, point ou virgule, une ligne de tableau markdown, toute casse) : une ligne pour un id qu'il n'a pas reçu est écartée, la première ligne d'un id l'emporte, une affirmation
+  sans ligne est `unverifiable`, de même qu'une confirmation qui ne cite aucun `path:line`, ou aucun dans un fichier
+  des `refs` de l'affirmation (une confirmation lue ailleurs n'est pas celle de l'affirmation). Un groupe dont le
   vérificateur a échoué, a été refusé ou a manqué de temps rend chacune de ses affirmations `unverifiable`, avec la
   raison.
 - **Son prompt** (`VERIFIER_SYSTEM`) : les affirmations sont tout ce qu'il sait ; il ne change rien ; il tente
@@ -652,7 +660,8 @@ seule comme l'explorateur, avec moins d'outils et d'itérations : `file_read`, `
 - **Où il est offert** : là où un lancement atteint le vérificateur et où aucune règle deny ne couvre tous les appels
   de `verify_claims` (`verifierReachable`). Il déclare une lecture, il tourne donc en `plan` et en `dontAsk`. L'étape
   de recherche de l'en-tête confie alors à `verify_claims` les affirmations sur lesquelles une réponse repose, à la
-  place de la vérification par le tour de quelques lignes citées ; ailleurs, le tour les vérifie lui-même.
+  place de la vérification par le tour de quelques lignes citées, le tour lisant ensuite lui-même un `path:line`
+  confirmé ; ailleurs, le tour les vérifie lui-même.
   `spawn_agent` avec `agent: "verifier"` l'atteint aussi, son input étant les affirmations en texte, une par ligne.
 - **Son profil** : `agents.verifier.profile` ([configuration](configuration.md)), comme `agents.explorer.profile`
   pour l'explorateur.

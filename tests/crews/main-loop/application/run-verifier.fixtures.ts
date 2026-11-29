@@ -39,6 +39,8 @@ export const issuing = (...keys: string[]) => (key: string): boolean => keys.inc
 /** The key the turn issued to the verifier of the cases, and one an explorer's fan-out holds. */
 export const KEY = `${VERIFY_KEY_PREFIX}:1`;
 export const EXPLORER_KEY = `${EXPLORE_KEY_PREFIX}:1`;
+/** A key under the verifier's prefix that the turn never issued. */
+export const UNISSUED_KEY = `${VERIFY_KEY_PREFIX}:99`;
 
 /** The refusal of a verifier stopped at its 20 iterations. */
 export const OUT_OF_ITERATIONS = /used its 20 tool-call turns without its verdicts/;

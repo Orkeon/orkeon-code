@@ -58,7 +58,7 @@ export async function runVerifier(input: unknown, deps: VerifierDeps): Promise<s
  * as the call's result; the claims of verify_claims (a key the turn issued, under VERIFY_KEY_PREFIX) get their outcome
  * stored in the crew's memory under that key, and the child answers a short line. A slot (`slot`) takes the claims the
  * tool issued alone: any other input, a fan-out input a model wrote included, is refused, so a session rule on a spawn
- * of the verifier is never escaped through a slot's name.
+ * of the verifier is never escaped through a slot's name. `issued` takes the key: one the crew issued runs one body.
  */
 export async function runVerifierChild(
   input: unknown, deps: VerifierDeps & { memory: CrewMemory; slot?: boolean; issued: (key: string) => boolean },

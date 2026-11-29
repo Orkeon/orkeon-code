@@ -10,10 +10,10 @@ describe("parseVerdicts", () => {
   for (const c of VERDICT_CASES) {
     it(c.name, () => {
       // Arrange
-      const { reply, ids } = c;
+      const { reply, claims } = c;
 
       // Act
-      const verdicts = parseVerdicts(reply, ids);
+      const verdicts = parseVerdicts(reply, claims);
 
       // Assert
       deepStrictEqual(verdicts, c.verdicts);

@@ -74,7 +74,8 @@ import { MAIN_LOOP_BUDGET } from "./turn-budget.ts";
  *  of about ten retired (ADR 0046, longest header still 12 989); a change then read and edited only the ranges the
  *  reports cite, paid for by trimming the step (12 987); the writer's line, offered only where a spawn reaches it, paid for
  *  by shorter wording in other lines (ADR 0049, 12 994); the claims an answer rests on then went to the verifier where it
- *  can be reached, in place of the turn's check of a few cited lines (ADR 0051), the spawn budget then twelve (12 996). */
+ *  can be reached, in place of the turn's check of a few cited lines (ADR 0051), the spawn budget then twelve (12 996);
+ *  the turn's spot-check of one confirmed line, paid for by the long result's, the chat's and the index freshness lines (12 998). */
 export const MAX_STATIC_HEADER_CHARS = 13_000;
 
 /** What the session lets the turn deliver — chosen from the catalogue, so stable per mode. A read-only session that

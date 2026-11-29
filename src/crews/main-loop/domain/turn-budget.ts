@@ -11,8 +11,9 @@
 // spawn_agent is refused with a tool error and the turn carries on (Orkeon #423; it used to end the whole turn,
 // #422). An audit split by area sends four to six explorers, the check of the claims its answer rests on up to four
 // verifiers (verify_claims: 24 claims, 6 a verifier) and a long answer one writer, all counted as the turn's spawns:
-// the main loop allows 12, so the widest fan-out, a full verification, the writer and one follow-up fit in one turn
-// (ADR 0051; 8 left a fan-out of six one verifier and no writer). Each is bounded by its own iterations
+// the main loop allows 12, so the widest fan-out, a full verification, the writer and one follow-up fit in one turn's
+// spawns (ADR 0051; 8 left a fan-out of six one verifier and no writer). Not in its wall time, always: a fan-out may
+// wait its 20-minute ceiling and a full verification 400 s, 26.7 of the 30 minutes, leaving the writer what is left. Each is bounded by its own iterations
 // (EXPLORER_CHARTER) and starts with what the turn has left as its ceiling; its calls are not counted against the
 // turn's, but the turn's wall clock runs while it works. Pure.
 

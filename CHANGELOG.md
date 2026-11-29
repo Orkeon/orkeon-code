@@ -11,8 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `verify_claims` hands the claims an answer or a change rests on, each with the `path:line` it cites, to read-only
   verifiers (a few claims each, on slots `verifier-1` to `verifier-4`, counted with the turn's spawns): each claim
-  comes back `confirmed`, `refuted` or `unverifiable`, with the `path:line` that decides it, so the turn no longer
-  re-reads the cited lines itself. It runs in `plan` and `dontAsk`; a deny rule on `spawn_agent agent=verifier` or on
+  comes back `confirmed`, `refuted` or `unverifiable`, with the `path:line` that decides it, so the turn re-reads
+  one confirmed line itself as a spot-check rather than every cited line. A confirmation that cites no file of the
+  claim's `refs` comes back `unverifiable`; the verdicts are read through a full stop or a comma after the verdict,
+  brackets around it and markdown table rows. A key of an explorer or a verifier slot runs one body: a
+  `spawn_agent` that copies a used key is refused. It runs in `plan` and `dontAsk`; a deny rule on `spawn_agent agent=verifier` or on
   `verify_claims` takes it away. The new session key `agents.verifier.profile` names the verifier's profile
   ([ADR 0051](docs/adr/0051-verifier-kind.md)).
 - A turn may spawn 12 agents instead of 8, explorers, verifiers and the writer together, so the widest fan-out, a

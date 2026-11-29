@@ -21,12 +21,13 @@ type ChildCrew = Pick<Crew, "instances" | "stop">;
  *  key is handed twice to one memory, whatever the runs of its bodies. */
 let keys = 0;
 
-/** The keys nextKey handed out: what a body that takes a key from its input (an explorer slot) checks it against, so a
- *  key a model wrote into a spawn_agent input is never one the crew issued. */
+/** The keys nextKey handed out and no body took yet: what a body that takes a key from its input (an explorer or a
+ *  verifier slot) checks it against, so a key a model wrote into a spawn_agent input is never one the crew issued. */
 const issuedKeys = new Set<string>();
 
-/** Whether `key` is one nextKey handed out in this crew. */
-export const isIssuedKey = (key: string): boolean => issuedKeys.has(key);
+/** Whether `key` is one nextKey handed out in this crew and no body took yet; taking it retires it, so a key runs one
+ *  body: once its slot started, a spawn_agent that copies the key (they are predictable, `<prefix>:<n>`) is refused. */
+export const takeIssuedKey = (key: string): boolean => issuedKeys.delete(key);
 
 /** A rejection of `receive` that is its timeout, the expected end of a pause. */
 function isTimeout(error: unknown): boolean {

@@ -14,7 +14,7 @@ import { FakeLlm } from "../../../support/doubles/fake-llm.ts";
 import { FakeLogger } from "../../../support/doubles/fake-logger.ts";
 import { assertMentions } from "../../../support/assertions/text.ts";
 import {
-  EXPLORER_KEY, KEY, OUT_OF_ITERATIONS, REFUSED_INPUTS, VERIFIER_REQUEST, VERIFIER_RULE_MARKERS, issuing,
+  EXPLORER_KEY, KEY, OUT_OF_ITERATIONS, UNISSUED_KEY, REFUSED_INPUTS, VERIFIER_REQUEST, VERIFIER_RULE_MARKERS, issuing,
 } from "./run-verifier.fixtures.ts";
 
 describe("runVerifier", () => {
@@ -141,6 +141,20 @@ describe("runVerifierChild", () => {
 
     // Assert
     await rejects(run, /verifier slot/);
+  });
+
+  it("refuses, on a slot, a verify_claims input whose key the turn never issued, acting on nothing", async () => {
+    // Arrange
+    const llm = new FakeLlm();
+    const memory = new FakeCrewMemory();
+
+    // Act
+    const run = runVerifierChild(fanOutInput(UNISSUED_KEY, "c1: a [cites src/a.ts:1]"), {
+      llm, log: new FakeLogger(), memory, slot: true, issued: issuing(KEY),
+    });
+
+    // Assert
+    await rejects(run, (error: Error) => error.message === VERIFIER_SLOT_REFUSAL);
   });
 
   it("answers a spawn_agent input with its verdicts, storing nothing", async () => {

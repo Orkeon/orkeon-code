@@ -23,10 +23,13 @@ small, and a turn that checks only a few still answers on the rest unchecked.
 - **The fan-out of `explore_parallel`, reused**: groups of at most 6 claims on slots `verifier-1` to `verifier-4`,
   keys the turn issues, the tree-wide spawn count, the deny rules on `spawn_agent agent=verifier` checked per group.
 - **A verdict per claim, parsed tolerantly**: `<id> confirmed|refuted|unverifiable — <path:line> <evidence>`. An id
-  not handed is dropped, a claim with no line and a confirmation that cites nothing come back `unverifiable`. The
+  not handed is dropped, a claim with no line, a confirmation that cites nothing and one that cites no file of the
+  claim's `refs` come back `unverifiable`. The
   verifier tries to refute first, reads every cited range, and adds no claim.
 - **The header pays for it**: where the verifier is reachable, the search step's "Check a few `path:line`…" gives way
-  to the line that hands the claims to `verify_claims` (+2 characters on the longest variant, 12 989 of 13 000).
+  to the line that hands the claims to `verify_claims`, then has the turn read one confirmed `path:line` itself, a
+  spot-check of the verifier, paid for by shorter wording of the long result's, the chat's and the index freshness lines (longest
+  variant 12 998 of 13 000).
 - **Its profile**: `agents.verifier.profile`, as for the explorer (ADR 0047).
 
 ## Consequences

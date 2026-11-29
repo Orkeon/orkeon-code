@@ -63,7 +63,7 @@ import { loadCatalogue, runMainLoop } from "./application/run-main-loop.ts";
 import { contextPruning } from "../../shared/application/compaction/prune-context.ts";
 import { suggestSkills } from "../../shared/application/skills/suggest-skills.ts";
 import { CODER_GOAL, CODER_ROLE } from "./application/prompts.ts";
-import { isIssuedKey } from "../../shared/infrastructure/orkeon/child-agents.ts";
+import { takeIssuedKey } from "../../shared/infrastructure/orkeon/child-agents.ts";
 import { runExplorerChild } from "./application/run-explorer.ts";
 import { runVerifierChild } from "./application/run-verifier.ts";
 import { EXPLORER_SLOTS, MAIN_LOOP_CONCURRENCY } from "./domain/explore-parallel.ts";
@@ -104,7 +104,7 @@ const explorer = (routes: RouteRun, name: string) => orkeonSpawnedAgent("explore
   // A brief of explore_parallel leaves its report in the crew's memory and answers a short line (runExplorerChild).
   .body(async (input: unknown, ctx: any) => await runExplorerChild(input, {
     llm: agentLlm(ctx), log: ctx.log, route: orkeonSpawnedActRoute(ctx, routes, "explorer"), memory: createCrewMemory(ctx),
-    slot: name !== EXPLORER_CHARTER.name, issued: isIssuedKey,
+    slot: name !== EXPLORER_CHARTER.name, issued: takeIssuedKey,
   }));
 
 /** The writer `spawn_agent` reaches by name where the mode edits (docs/turn.md, "The writer"), added by the coder's
@@ -134,7 +134,7 @@ const verifier = (routes: RouteRun, name: string) => orkeonSpawnedAgent("verifie
   // The claims of verify_claims leave their verdicts in the crew's memory and answer a short line (runVerifierChild).
   .body(async (input: unknown, ctx: any) => await runVerifierChild(input, {
     llm: agentLlm(ctx), log: ctx.log, route: orkeonSpawnedActRoute(ctx, routes, "verifier"), memory: createCrewMemory(ctx),
-    slot: name !== VERIFIER_CHARTER.name, issued: isIssuedKey,
+    slot: name !== VERIFIER_CHARTER.name, issued: takeIssuedKey,
   }));
 
 /** What explore_parallel and verify_claims call, bound by the coder's body for its run: the runtime hands a script tool no context. */

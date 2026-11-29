@@ -136,7 +136,7 @@ export function planVerification(
 
 /** The verdicts of one group: read from the verifier's reply when it gave one, else every claim unverifiable with why. */
 function groupVerdicts(claims: readonly Claim[], settled: ChildSettled): Verdict[] {
-  if (settled.status === "ok") return parseVerdicts(settled.reply, claims.map((c) => c.id));
+  if (settled.status === "ok") return parseVerdicts(settled.reply, claims);
   const why = oneLine(settled.error);
   return claims.map((c) => ({ id: c.id, verdict: VERDICT_UNVERIFIABLE, evidence: `${settled.status}: ${why}` }));
 }

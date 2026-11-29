@@ -64,6 +64,7 @@ export async function runExplorer(input: unknown, deps: ExplorerDeps): Promise<s
  * explore_parallel (`slot`) takes the briefs the tool issued alone: an input that is not one, a fan-out input
  * a model wrote included (its key was never issued), is refused, so a session rule on a spawn of the explorer is never
  * escaped through a slot's name. The explorer itself treats such an input as a lone brief.
+ * `issued` takes the key: one the crew issued runs one body, a second spawn with it is refused.
  */
 export async function runExplorerChild(
   input: unknown, deps: ExplorerDeps & { memory: CrewMemory; slot?: boolean; issued: (key: string) => boolean },

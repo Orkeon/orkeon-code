@@ -5,11 +5,49 @@
 import { describe, it } from "node:test";
 import { deepStrictEqual, rejects, strictEqual } from "node:assert";
 
-import { childAgentBody, createChildRuntime, withChildAct } from "../../../../src/shared/infrastructure/orkeon/child-agents.ts";
+import { childAgentBody, createChildRuntime, takeIssuedKey, withChildAct } from "../../../../src/shared/infrastructure/orkeon/child-agents.ts";
 import { parseSnapshot, snapshotKey } from "../../../../src/shared/domain/agents/instances.ts";
 import { FakeLlmFacade } from "../../../support/doubles/fake-llm-facade.ts";
 import { FakeLogger } from "../../../support/doubles/fake-logger.ts";
 import { REVIEW_STEPS, STOPS, base, board, fakeRun, openReview, spec, ticking } from "./child-agents.fixtures.ts";
+
+describe("takeIssuedKey", () => {
+  it("takes a key the runtime issued", () => {
+    // Arrange
+    const run = fakeRun();
+    const key = createChildRuntime(run.ctx, run.crew).nextKey("main-loop:verify");
+
+    // Act
+    const taken = takeIssuedKey(key);
+
+    // Assert
+    strictEqual(taken, true);
+  });
+
+  it("refuses a key the second time, once a body took it", () => {
+    // Arrange
+    const run = fakeRun();
+    const key = createChildRuntime(run.ctx, run.crew).nextKey("main-loop:explore");
+    takeIssuedKey(key);
+
+    // Act
+    const taken = takeIssuedKey(key);
+
+    // Assert
+    strictEqual(taken, false);
+  });
+
+  it("refuses a key the runtime never issued", () => {
+    // Arrange
+    const key = "main-loop:verify:0";
+
+    // Act
+    const taken = takeIssuedKey(key);
+
+    // Assert
+    strictEqual(taken, false);
+  });
+});
 
 describe("createChildRuntime", () => {
   it("maps the crew's instances", () => {

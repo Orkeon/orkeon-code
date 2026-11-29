@@ -208,7 +208,7 @@ prompt as the model reads it, to review a change as a diff.
     and the writer, and that only a report returns; without the explorer the writer's line names `spawn_agent` itself.
     The line was paid for by shorter wording elsewhere (the long result, `file_write`, `edit_file`, the shell's
     refusals, the session block, the routing by file type, `rag_ingest`, the chat's reads), so the longest header
-    stays under its ceiling of 13 000 characters (12 994, writing modes with the chat tools).
+    stays under its ceiling of 13 000 characters (12 998, writing modes with the chat tools, the verifier reachable).
   - The lines about writing, editing, the shell and the web appear only in the modes that offer those tools, the
     line about the explorer only where a spawn can reach it, the line about the writer only where a spawn can reach it.
 - **Refusals**: a tool not offered (the script tools are offered without being listed) or a refused call is a
@@ -266,7 +266,8 @@ crew. Where the family is offered, the tools section carries its rules, those of
   - The reports are checked, not taken whole: where a conclusion of the answer rests on them, the turn reads a few
     of the `path:line` they cite itself (the explorer's line adds that a change re-reads the lines it rests on);
     where the verifier can be reached, the claims an answer rests on go to `verify_claims` instead
-    ([The verifier](#the-verifier)).
+    ([The verifier](#the-verifier)), then the turn reads one confirmed `path:line` itself, a spot-check of the
+    verifier. That clause was paid for by shorter wording of the long result's line, the chat's lines and the index's freshness.
   - A change past a handful of reads goes the same way: the turn briefs the search, then reads and edits only the
     ranges the reports cite, rather than reading again the files the explorers read.
   - A stop rule the model can check during the turn: a question first sized small that grows past a handful of reads or
@@ -401,6 +402,9 @@ of them at once, below.
   child; the other four are shared by every child running: the explorer slots of `explore_parallel`, the verifier
   slots of `verify_claims`, and the explorer, the verifier or the writer `spawn_agent` reaches. The tool calls of one
   message run one after another, so a fan-out, a verification and a spawn never overlap: each finds the four free.
+  The twelve spawns hold them all, but the wall time does not: a fan-out may wait up to its 20-minute ceiling and a
+  `verify_claims` call up to 400 seconds, some 26.7 of the turn's 30 minutes, so the writer after both gets what is
+  left.
   Were they ever run together, a child would wait for a permit inside its call's ceiling, and an agent whose
   instance already runs (the writer, the `explorer` itself) waits for it to finish.
 - **Several at once**: `explore_parallel` takes `briefs`, each a text or `{ question, paths?, excluded?, expect?,
@@ -417,7 +421,9 @@ of them at once, below.
   per slot at once; the rest wait for a slot to free (`assignSlots` of `shared/domain/agents/fan-out.ts`). The crew's
   concurrency is a permit per slot and one for the turn (`MAIN_LOOP_CONCURRENCY`, 5). A slot takes the briefs the
   tool issued alone (a key from the runtime's `nextKey`): a `spawn_agent` naming it, with any input, a fan-out input
-  written by hand included, is refused, so no spawn escapes a rule on the explorer through a slot's name. A fan-out runs no more children at once than the permits the waiting bodies leave it
+  written by hand included, is refused, so no spawn escapes a rule on the explorer through a slot's name. A key runs
+  one body: the body that takes it retires it, so a `spawn_agent` that copies a used key, with its own text, is
+  refused too. A fan-out runs no more children at once than the permits the waiting bodies leave it
   (`orchestratorRoom`, [ADR 0048](adr/0048-nested-fan-out.md)): the turn waits on its explorers holding its permit,
   so 5 permits leave the 4 slots (the room is computed from those constants: it does not see background children
   holding a permit, and `runChildFanOut` refuses every brief at once only for a caller that sized zero slots, which the
@@ -565,14 +571,16 @@ tools and iterations: `file_read`, `node_outline`, `node_read`, `glob`, `grep` a
   refused before any spawn, with the first claim at fault.
 - **Its verifiers**: the claims are split in their order across verifiers of at most 6 claims each, of even sizes,
   run together on slots of their own (`verifier-1` to `verifier-4`), with keys the turn issues under
-  `main-loop:verify`, as the explorers of `explore_parallel` are. Each verifier counts toward the turn's 12 spawns,
+  `main-loop:verify`, as the explorers of `explore_parallel` are, each key run once. Each verifier counts toward the turn's 12 spawns,
   shared with the explorers and the writer; a group past them, or one a deny rule on `spawn_agent` with `agent=verifier` covers,
   is not run. The call waits at most 400 seconds (one wave of 20 iterations of 20 s).
 - **Its result**: a line `Verdicts: N confirmed, N refuted, N unverifiable`, then one line per claim, in the call's
   order: `<id> confirmed|refuted|unverifiable — <path:line> <evidence>`. The verifier's reply is read tolerantly
-  (`domain/verdict.ts`: a list marker, bold or backticks, a colon or a dash, any case): a line for an id it was not
+  (`domain/verdict.ts`: a list marker, bold, backticks or brackets, a colon, a dash, a full stop or a comma, a
+  markdown table row, any case): a line for an id it was not
   handed is dropped, the first line of an id wins, a claim with no line is unverifiable, and so is a confirmation
-  that cites no `path:line`. A group whose verifier failed, was refused or ran out of time gives each of its claims
+  that cites no `path:line`, or none in a file of the claim's `refs` (a confirmation read elsewhere is not one of
+  the claim). A group whose verifier failed, was refused or ran out of time gives each of its claims
   unverifiable, with why.
 - **Its prompt** (`VERIFIER_SYSTEM`): the claims are all it knows; it changes nothing; it tries to refute each claim
   first, reading every range the claim cites (`file_read` with `offset` and `limit`), a symbol through the index
@@ -583,7 +591,7 @@ tools and iterations: `file_read`, `node_outline`, `node_read`, `glob`, `grep` a
 - **Where it is offered**: where a spawn reaches the verifier and no deny rule covers every call of
   `verify_claims` (`verifierReachable`). It declares a read, so it runs in `plan` and `dontAsk`. There the header's
   search step hands the claims an answer rests on to `verify_claims`, in place of the turn's own check of a few
-  cited lines; elsewhere the turn checks them itself. `spawn_agent` with `agent: "verifier"` reaches it too, its
+  cited lines, the turn then reading one confirmed `path:line` itself; elsewhere the turn checks them itself. `spawn_agent` with `agent: "verifier"` reaches it too, its
   input the claims as text, one per line.
 - **Its profile**: `agents.verifier.profile` ([configuration](configuration.md)), as `agents.explorer.profile` for
   the explorer.
