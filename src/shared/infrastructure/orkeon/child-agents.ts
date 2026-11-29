@@ -25,9 +25,22 @@ let keys = 0;
  *  verifier slot) checks it against, so a key a model wrote into a spawn_agent input is never one the crew issued. */
 const issuedKeys = new Set<string>();
 
-/** Whether `key` is one nextKey handed out in this crew and no body took yet; taking it retires it, so a key runs one
- *  body: once its slot started, a spawn_agent that copies the key (they are predictable, `<prefix>:<n>`) is refused. */
-export const takeIssuedKey = (key: string): boolean => issuedKeys.delete(key);
+/** The keys a body took and the fan-out did not retire yet: the only keys a body may still leave its outcome under. */
+const liveKeys = new Set<string>();
+
+/** The part of a key no model can guess from the keys it saw: the counter alone would let it write the next one. */
+const unguessable = (): string => Math.random().toString(36).slice(2, 10);
+
+/** Whether `key` is one nextKey handed out in this crew and no body took nor the fan-out retired yet; taking it makes
+ *  it live, so a key runs one body: once its slot started, a spawn_agent that copies the key is refused. */
+export const takeIssuedKey = (key: string): boolean => {
+  if (!issuedKeys.delete(key)) return false;
+  liveKeys.add(key);
+  return true;
+};
+
+/** Whether a body that took `key` may still leave its outcome under it: not once its fan-out retired the key. */
+export const liveIssuedKey = (key: string): boolean => liveKeys.has(key);
 
 /** A rejection of `receive` that is its timeout, the expected end of a pause. */
 function isTimeout(error: unknown): boolean {
@@ -48,9 +61,13 @@ export function createChildRuntime(ctx: ChildContext, crew: ChildCrew): ChildRun
       await ctx.memory.crew.delete(key);
     },
     nextKey: (prefix) => {
-      const key = `${prefix}:${++keys}`;
+      const key = `${prefix}:${++keys}:${unguessable()}`;
       issuedKeys.add(key);
       return key;
+    },
+    retire: (key) => {
+      issuedKeys.delete(key);
+      liveKeys.delete(key);
     },
     async pause(ms) {
       try {

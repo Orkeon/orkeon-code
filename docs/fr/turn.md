@@ -481,7 +481,10 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
   émis par l'outil (une clé de `nextKey` du runtime) : un `spawn_agent` qui le nomme, quelle que soit l'entrée, y
   compris une entrée de répartition écrite à la main, est refusé, si bien qu'aucun lancement n'échappe à une règle sur
   l'explorateur par le nom d'un emplacement. Une clé ne fait tourner qu'un corps : celui qui la prend la retire, si
-  bien qu'un `spawn_agent` qui recopie une clé déjà prise, avec son propre texte, est refusé aussi. L'`explorer` et le
+  bien qu'un `spawn_agent` qui recopie une clé déjà prise, avec son propre texte, est refusé aussi. Une clé porte une
+  part qu'aucun modèle ne devine à partir de celles qu'il a vues, la répartition la retire quand son lancement est
+  refusé et une fois la répartition réglée (terminée, à son plafond, annulée), et un corps dont la clé a été retirée
+  ne laisse rien dans la mémoire du crew : un enfant arrêté tard n'écrit aucun résultat périmé. L'`explorer` et le
   `verifier` qu'un `spawn_agent` atteint par leur nom ne prennent jamais de clé : toute entrée qu'ils reçoivent est leur
   brief, si bien qu'une clé en attente recopiée dans un lancement ne peut pas prendre le brief d'un emplacement. Une répartition ne lance pas plus d'enfants à la fois que les permis que
   lui laissent les corps qui attendent (`orchestratorRoom`, [ADR 0048](../adr/0048-nested-fan-out.md)) : le tour attend

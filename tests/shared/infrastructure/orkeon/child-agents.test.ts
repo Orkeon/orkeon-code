@@ -3,9 +3,9 @@
 // and withChildAct, over a hand-made agent context and crew. Run:
 //   node --test tests/shared/infrastructure/orkeon/child-agents.test.ts
 import { describe, it } from "node:test";
-import { deepStrictEqual, rejects, strictEqual } from "node:assert";
+import { deepStrictEqual, match, rejects, strictEqual } from "node:assert";
 
-import { childAgentBody, createChildRuntime, takeIssuedKey, withChildAct } from "../../../../src/shared/infrastructure/orkeon/child-agents.ts";
+import { childAgentBody, createChildRuntime, liveIssuedKey, takeIssuedKey, withChildAct } from "../../../../src/shared/infrastructure/orkeon/child-agents.ts";
 import { parseSnapshot, snapshotKey } from "../../../../src/shared/domain/agents/instances.ts";
 import { FakeLlmFacade } from "../../../support/doubles/fake-llm-facade.ts";
 import { FakeLogger } from "../../../support/doubles/fake-logger.ts";
@@ -37,6 +37,32 @@ describe("takeIssuedKey", () => {
     strictEqual(taken, false);
   });
 
+  it("refuses a key retired before a body took it", () => {
+    // Arrange
+    const run = fakeRun();
+    const runtime = createChildRuntime(run.ctx, run.crew);
+    const key = runtime.nextKey("main-loop:explore");
+    runtime.retire(key);
+
+    // Act
+    const taken = takeIssuedKey(key);
+
+    // Assert
+    strictEqual(taken, false);
+  });
+
+  it("hands out keys a model cannot write from the counter alone", () => {
+    // Arrange
+    const run = fakeRun();
+    const runtime = createChildRuntime(run.ctx, run.crew);
+
+    // Act
+    const key = runtime.nextKey("main-loop:verify");
+
+    // Assert
+    match(key, /^main-loop:verify:\d+:[0-9a-z]+$/);
+  });
+
   it("refuses a key the runtime never issued", () => {
     // Arrange
     const key = "main-loop:verify:0";
@@ -46,6 +72,36 @@ describe("takeIssuedKey", () => {
 
     // Assert
     strictEqual(taken, false);
+  });
+});
+
+describe("liveIssuedKey", () => {
+  it("holds a key a body took", () => {
+    // Arrange
+    const run = fakeRun();
+    const key = createChildRuntime(run.ctx, run.crew).nextKey("main-loop:explore");
+    takeIssuedKey(key);
+
+    // Act
+    const live = liveIssuedKey(key);
+
+    // Assert
+    strictEqual(live, true);
+  });
+
+  it("drops a key a body took once its fan-out retired it", () => {
+    // Arrange
+    const run = fakeRun();
+    const runtime = createChildRuntime(run.ctx, run.crew);
+    const key = runtime.nextKey("main-loop:explore");
+    takeIssuedKey(key);
+    runtime.retire(key);
+
+    // Act
+    const live = liveIssuedKey(key);
+
+    // Assert
+    strictEqual(live, false);
   });
 });
 

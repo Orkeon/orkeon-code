@@ -25,6 +25,8 @@ import {
   PROFILE_SWITCH_WARNING,
   SWITCHED_TEXT,
   UNDECLARED_TEXT,
+  AGENT_PROFILE_CASES,
+  agentsShowText,
   bootShowText,
   modelHarness,
 } from "./model.fixtures.ts";
@@ -531,4 +533,19 @@ describe("/model and the effort /effort stored", () => {
     // Assert
     deepStrictEqual(view, { text: `${SWITCHED_TEXT}\n${MEDIUM_LOWERED_WARNING}` });
   });
+});
+
+describe("/model show, the agents' profiles", () => {
+  for (const c of AGENT_PROFILE_CASES) {
+    it(c.name, async () => {
+      // Arrange
+      const { run } = modelHarness(undefined, c.settings);
+
+      // Act
+      const view = await run("show");
+
+      // Assert
+      deepStrictEqual(view, { text: agentsShowText(c.lines) });
+    });
+  }
 });

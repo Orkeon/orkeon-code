@@ -163,3 +163,23 @@ export async function dormantRuleSession() {
   await h.run("add", "allow", "file_write");
   return h;
 }
+
+/** The main loop's tools that run read-only agents: offered in every mode where a spawn reaches their agent. */
+export const LOOP_READERS: readonly string[] = ["explore_parallel", "verify_claims"];
+
+/** A stored rule that takes one of the main loop's fan-out tools out, what the catalogue keeps of its own tools, and
+ *  what the removed line names. */
+export const LOOP_REMOVAL_CASES: ReadonlyArray<{ name: string; rule: string; catalogue: readonly string[]; removed: string }> = [
+  {
+    name: "lists explore_parallel as removed by a deny rule on it",
+    rule: "deny:explore_parallel", catalogue: ["memory_recall", "memory_push", "verify_claims"], removed: "explore_parallel",
+  },
+  {
+    name: "lists explore_parallel as removed by a deny rule on a spawn of the explorer",
+    rule: "deny spawn_agent agent=explorer", catalogue: ["memory_recall", "memory_push", "verify_claims"], removed: "explore_parallel",
+  },
+  {
+    name: "lists verify_claims as removed by a deny rule on a spawn of the verifier",
+    rule: "deny spawn_agent agent=verifier", catalogue: ["memory_recall", "memory_push", "explore_parallel"], removed: "verify_claims",
+  },
+];

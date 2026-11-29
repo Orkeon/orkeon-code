@@ -65,6 +65,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - One `explore_parallel` call takes eight briefs at most, the two waves its wait is sized for; a brief object
   without a `question` text, the older `{ brief }` shape included, is refused.
 
+### Fixed — a spawn_agent spelled otherwise no longer escapes a session rule
+
+- The host's gate reads a rule's argument under the key as spelled, the runtime's spawn reads it in any case:
+  `{"Agent": "explorer"}` passed `deny spawn_agent agent=explorer`, and `{"Input": …}` a rule on the writer's input.
+  The main loop now refuses a call that spells a `spawn_agent`'s `agent` or `input`, or an argument a session rule
+  reads (a `file_write`'s `path`), otherwise than the tool names it, and holds the explorer and the verifier, with
+  their slots, only where no rule denies a spawn of them. The writer also refuses `create_backup` and a target under
+  `.git/`; the keys of a fan-out are retired once it settles and no longer guessable.
+
+### Fixed — /permissions and /model show the fan-out's tools and profiles
+
+- `/permissions` lists `explore_parallel` and `verify_claims` among the session's tools, and as removed by a deny rule
+  on them or on a spawn of the explorer or the verifier; `/model show` names `agents.profile` and each
+  `agents.<kind>.profile` that is set.
+
 ### Fixed — the shared memory's guard reads an argument as the runtime does
 
 - The runtime snake-cases the keys of a tool's input and matches them in any case, keeping the last: a call that

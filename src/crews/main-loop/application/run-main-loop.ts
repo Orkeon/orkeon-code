@@ -108,8 +108,12 @@ export interface LoadedCatalogue {
   scriptTools: string[];
   /** The session's rules, as read: the header names the explorer only when they let a spawn reach it. */
   rules: PermissionRule[];
+  /** A spawn reaches the explorer (explorerReachable of the rules): the crew holds it and its slots, the header names it. */
+  explorer: boolean;
   /** A spawn reaches the writer (writerReachable of the mode and the rules): the crew holds it and the header names it. */
   writer: boolean;
+  /** A spawn reaches the verifier (verifierReachable of the rules): the crew holds it and its slots, the header names it. */
+  verifier: boolean;
 }
 
 /**
@@ -135,16 +139,18 @@ export function loadCatalogue(input: MainLoopInputs): LoadedCatalogue {
     .map((raw) => parseStoredRule(raw, extraNames))
     .filter((r): r is NonNullable<typeof r> => r !== null);
   const families: ToolFamilies = { chat: input.chatTools === true };
+  const explorer = explorerReachable(rules);
+  const verifier = verifierReachable(rules);
   return {
     mode, extras, families, catalogue: catalogueFor(mode, rules, extras, families),
     // explore_parallel runs explorers: offered where a spawn reaches the explorer, as the header names it there;
     // verify_claims runs verifiers, offered where a spawn reaches the verifier.
     scriptTools: scriptToolsFor(mode, [
       ...MEMORY_TOOLS,
-      ...(explorerReachable(rules) ? [EXPLORE_PARALLEL_TOOL] : []),
-      ...(verifierReachable(rules) ? [VERIFY_CLAIMS_TOOL] : []),
+      ...(explorer ? [EXPLORE_PARALLEL_TOOL] : []),
+      ...(verifier ? [VERIFY_CLAIMS_TOOL] : []),
     ], rules), rules,
-    writer: writerReachable(mode, rules),
+    explorer, writer: writerReachable(mode, rules), verifier,
   };
 }
 
@@ -381,7 +387,7 @@ export async function runMainLoop(input: MainLoopInputs, loaded: LoadedCatalogue
   // Head-of-turn auto-compaction (F3): act() starts from a healthy buffer.
   await autoCompactGuarded(deps);
   const assembled = await buildTurnPrompt(prompt, mode, flags, deps, loaded.extras, loaded.scriptTools, loaded.rules, loaded.families,
-    input.planApproval === true);
+    input.planApproval === true, { explorer: loaded.explorer, writer: loaded.writer, verifier: loaded.verifier });
   // A turn the provider failed throws (LlmFailure), as any failure of act does:
   // no answer is stored, the tail compaction does not run (the breaker counts
   // compactions, not turns), and the run fails with the provider's error, which

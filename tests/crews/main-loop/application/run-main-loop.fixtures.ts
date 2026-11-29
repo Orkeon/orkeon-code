@@ -161,7 +161,9 @@ export const RULED_CATALOGUE = {
   },
   scriptTools: ["memory_recall"],
   rules: [{ effect: "deny" as const, tool: "file_read" }, { effect: "allow" as const, tool: "file_write" }],
+  explorer: true,
   writer: false,
+  verifier: true,
 };
 
 /** Gates the host does not warn about: on, unknown, and off in bypassPermissions. */
@@ -278,5 +280,21 @@ export const WRITER_LOAD_CASES: ReadonlyArray<{ name: string; input: { prompt: s
     name: "leaves the writer out under a deny rule on its spawn",
     input: { prompt: "write it", permissionRules: ["deny spawn_agent agent=writer"] },
     writer: false,
+  },
+];
+
+/** The launches loadCatalogue holds the explorer and the verifier for (with their slots): no deny rule on a spawn of
+ *  the kind. */
+export const READER_LOAD_CASES: ReadonlyArray<{ name: string; input: { prompt: string; permissionRules?: string[] }; explorer: boolean; verifier: boolean }> = [
+  { name: "holds the explorer and the verifier without a rule", input: { prompt: "look" }, explorer: true, verifier: true },
+  {
+    name: "leaves the explorer out under a deny rule on its spawn",
+    input: { prompt: "look", permissionRules: ["deny spawn_agent agent=explorer"] },
+    explorer: false, verifier: true,
+  },
+  {
+    name: "leaves the verifier out under a deny rule on its spawn",
+    input: { prompt: "look", permissionRules: ["deny spawn_agent agent=verifier"] },
+    explorer: true, verifier: false,
   },
 ];
