@@ -82,6 +82,11 @@ export function autoCompactSuppressed(failures: number): string {
 
 // ── The explorer (a spawn_agent call reads its refusal as the call's result) ──
 
+/** The refusal of a spawn_agent that names a slot of explore_parallel: a slot runs that tool's briefs alone, so no
+ *  spawn escapes the session's rules on the explorer. */
+export const EXPLORER_SLOT_REFUSAL =
+  "explorer slot: it runs the briefs of explore_parallel only; spawn_agent the agent `explorer` for a lone brief";
+
 export const EXPLORER_EMPTY_BRIEF = "explorer: the brief is empty; spawn_agent's input is the brief the explorer acts on";
 
 /** The refusal of a brief over the size the explorer takes. */

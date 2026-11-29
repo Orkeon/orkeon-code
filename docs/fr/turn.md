@@ -438,8 +438,14 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
   sur une ligne, ses retours à la ligne devenus des espaces, si bien qu'aucun n'ouvre une ligne du brief. Un brief sans
   question (une `question` vide retombe sur `brief`), un `expect` qui n'est pas un texte, ou de plus de 24 000
   caractères une fois rendu, fait refuser l'appel. Il lance un explorateur par brief comme enfant d'arrière-plan
-  du tour (`ctx.spawnBackground`). Le crew en exécute quatre à la fois (`crew.concurrency`, `EXPLORER_CONCURRENCY`) ;
-  le runtime met les autres en file. L'appel les attend tous et rend leurs rapports en un seul résultat, un en-tête par
+  du tour (`ctx.spawnBackground`). Le runtime exécute les instances d'un même agent l'une après l'autre : les briefs
+  tournent donc sur quatre emplacements, `explorer-1` à `explorer-4` (`EXPLORER_SLOTS`, `EXPLORER_CONCURRENCY`), des
+  agents que le tour ajoute au crew depuis le constructeur de l'explorateur : la même charte, le même profil, en
+  lecture seule. Un brief démarre sur un emplacement libre, un au plus par emplacement à la fois ; les autres attendent
+  qu'un emplacement se libère (`assignSlots` de `shared/domain/agents/fan-out.ts`). La concurrence du crew est un
+  permis par emplacement et un pour le tour (`MAIN_LOOP_CONCURRENCY`, 5). Un emplacement ne prend que les briefs
+  d'`explore_parallel` : un `spawn_agent` qui le nomme est refusé, si bien qu'aucun lancement n'échappe à une règle sur
+  l'explorateur par le nom d'un emplacement. L'appel les attend tous et rend leurs rapports en un seul résultat, un en-tête par
   brief, dans l'ordre de l'appel : `## Brief <n> (<label>): ok`, ou `failed`, `cancelled`, `refused` avec la raison
   dessous ; un brief en échec ne cache jamais les rapports à côté de lui. Un rapport qui ne cite aucun `path:line`
   (`reportCitations` de `crews/main-loop/domain/report.ts`, la forme que nomme le prompt de l'explorateur, du même
@@ -468,7 +474,7 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
   - **L'attente** : chaque enfant est connu par la ligne d'instance que le runtime enregistre, en cours, au retour de
     son lancement ; une ligne qui se termine sans résultat sous la clé de l'enfant le règle `failed`, quoi qu'ait
     arrêté son corps avant qu'il en écrive un. L'attente dure 20 minutes au plus (`EXPLORE_PARALLEL_CEILING_MS` : les
-    deux vagues que quatre à la fois font des 8 lancements, chacune un explorateur à ses 30 itérations de 20 s) ;
+    deux vagues que les quatre emplacements font des 8 lancements, chacune un explorateur à ses 30 itérations de 20 s) ;
     au-delà, ou après trois pauses de suite qui reviennent aussitôt, tout explorateur encore dehors est arrêté et
     rapporté `failed`. Un tour annulé arrête tout explorateur encore en cours et le marque `cancelled`, ce qui était
     revenu gardé ; le runtime les arrête aussi quand l'act du tour se termine.

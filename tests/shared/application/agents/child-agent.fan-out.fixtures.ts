@@ -9,6 +9,12 @@ export const keyOf = (n: number): string => `main-loop:explore:${n}`;
 /** The ceiling of the wait in these cases, past every pause they script: 60 pauses of a second. */
 export const CEILING_MS = 60_000;
 
+/** The slots the cases run their children on, four as the main loop's. */
+export const SLOTS: readonly string[] = ["explorer-1", "explorer-2", "explorer-3", "explorer-4"];
+
+/** The slot each spawn of the fan-out went to, in the order of the spawns. */
+export const spawnedOn = (runtime: FakeChildRuntime): string[] => runtime.spawned.map((s) => s.agent);
+
 /** `count` explorer calls, each input naming its key. */
 export function fanOutCalls(count: number): FanOutCall[] {
   return Array.from({ length: count }, (_, i) => ({

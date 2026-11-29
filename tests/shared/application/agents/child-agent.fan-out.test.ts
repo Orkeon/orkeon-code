@@ -7,7 +7,7 @@ import { deepStrictEqual } from "node:assert";
 import { runChildFanOut } from "../../../../src/shared/application/agents/child-agent.ts";
 import { MAX_EARLY_WAKES } from "../../../../src/shared/application/agents/child-agent.ts";
 import { CHILD_ENDED_WITHOUT_REPLY, fanOutTimedOut, waitReturnedAtOnce } from "../../../../src/shared/application/agents/messages.ts";
-import { CEILING_MS, end, fanOutCalls, fanOutSetup, keyOf, settle } from "./child-agent.fan-out.fixtures.ts";
+import { CEILING_MS, SLOTS, end, fanOutCalls, fanOutSetup, keyOf, settle, spawnedOn } from "./child-agent.fan-out.fixtures.ts";
 
 describe("runChildFanOut", () => {
   it("returns every settled child in the order of the calls, whichever ends first", async () => {
@@ -19,7 +19,7 @@ describe("runChildFanOut", () => {
     };
 
     // Act
-    const settled = await runChildFanOut(deps, fanOutCalls(2), CEILING_MS);
+    const settled = await runChildFanOut(deps, fanOutCalls(2), CEILING_MS, SLOTS);
 
     // Assert
     deepStrictEqual(settled, [{ status: "ok", reply: "first" }, { status: "ok", reply: "second" }]);
@@ -34,7 +34,7 @@ describe("runChildFanOut", () => {
     };
 
     // Act
-    const settled = await runChildFanOut(deps, fanOutCalls(2), CEILING_MS);
+    const settled = await runChildFanOut(deps, fanOutCalls(2), CEILING_MS, SLOTS);
 
     // Assert
     deepStrictEqual(settled, [{ status: "failed", error: "explorer: out of iterations" }, { status: "ok", reply: "second" }]);
@@ -50,7 +50,7 @@ describe("runChildFanOut", () => {
     };
 
     // Act
-    const settled = await runChildFanOut(deps, fanOutCalls(3), CEILING_MS);
+    const settled = await runChildFanOut(deps, fanOutCalls(3), CEILING_MS, SLOTS);
 
     // Assert
     deepStrictEqual([settled, runtime.stops], [[
@@ -72,7 +72,7 @@ describe("runChildFanOut", () => {
     };
 
     // Act
-    const settled = await runChildFanOut(deps, fanOutCalls(3), CEILING_MS);
+    const settled = await runChildFanOut(deps, fanOutCalls(3), CEILING_MS, SLOTS);
 
     // Assert
     deepStrictEqual(settled, [
@@ -93,7 +93,7 @@ describe("runChildFanOut", () => {
     };
 
     // Act
-    const settled = await runChildFanOut(deps, fanOutCalls(2), CEILING_MS);
+    const settled = await runChildFanOut(deps, fanOutCalls(2), CEILING_MS, SLOTS);
 
     // Assert
     deepStrictEqual(settled, [{ status: "failed", error: CHILD_ENDED_WITHOUT_REPLY }, { status: "ok", reply: "second" }]);
@@ -108,7 +108,7 @@ describe("runChildFanOut", () => {
     };
 
     // Act
-    const settled = await runChildFanOut(deps, fanOutCalls(2), 3000);
+    const settled = await runChildFanOut(deps, fanOutCalls(2), 3000, SLOTS);
 
     // Assert
     deepStrictEqual([settled, runtime.stops, runtime.pauses], [
@@ -123,7 +123,7 @@ describe("runChildFanOut", () => {
     runtime.stopLeavesFailure = false;
 
     // Act
-    const settled = await runChildFanOut(deps, fanOutCalls(2), CEILING_MS);
+    const settled = await runChildFanOut(deps, fanOutCalls(2), CEILING_MS, SLOTS);
 
     // Assert
     const why = waitReturnedAtOnce("explorer", MAX_EARLY_WAKES);
@@ -138,7 +138,7 @@ describe("runChildFanOut", () => {
     runtime.failPauseAt = 1;
 
     // Act
-    await runChildFanOut(deps, fanOutCalls(2), CEILING_MS);
+    await runChildFanOut(deps, fanOutCalls(2), CEILING_MS, SLOTS);
 
     // Assert
     deepStrictEqual(runtime.stops, ["a1"]);
@@ -155,9 +155,62 @@ describe("runChildFanOut", () => {
     };
 
     // Act
-    await runChildFanOut(deps, fanOutCalls(2), CEILING_MS);
+    await runChildFanOut(deps, fanOutCalls(2), CEILING_MS, SLOTS);
 
     // Assert
     deepStrictEqual([runtime.deleted, runtime.memory.size], [[keyOf(1), keyOf(2)], 0]);
+  });
+
+  it("starts a waiting call on the slot a settled child frees, never two children on one slot", async () => {
+    // Arrange
+    const { runtime, deps } = fanOutSetup();
+    runtime.script = (n, rt) => {
+      if (n === 1) settle(rt, 2, { ok: true, reply: "second" });
+      if (n === 2) {
+        settle(rt, 1, { ok: true, reply: "first" });
+        settle(rt, 3, { ok: true, reply: "third" });
+      }
+    };
+
+    // Act
+    const settled = await runChildFanOut(deps, fanOutCalls(3), CEILING_MS, ["explorer-1", "explorer-2"]);
+
+    // Assert
+    deepStrictEqual([settled.map((s) => s.status), spawnedOn(runtime)], [
+      ["ok", "ok", "ok"], ["explorer-1", "explorer-2", "explorer-2"],
+    ]);
+  });
+
+  it("hands the slot of a refused spawn to the next waiting call at once", async () => {
+    // Arrange
+    const { runtime, deps } = fanOutSetup();
+    runtime.refuseSpawns = [1];
+    runtime.script = (n, rt) => {
+      if (n === 1) settle(rt, 2, { ok: true, reply: "second" });
+    };
+
+    // Act
+    const settled = await runChildFanOut(deps, fanOutCalls(2), CEILING_MS, ["explorer-1"]);
+
+    // Assert
+    deepStrictEqual([settled, spawnedOn(runtime)], [
+      [{ status: "refused", error: "spawned-agents budget exhausted" }, { status: "ok", reply: "second" }],
+      ["explorer-1"],
+    ]);
+  });
+
+  it("settles as failed at the ceiling a call still waiting for a slot, never starting it", async () => {
+    // Arrange
+    const { runtime, deps } = fanOutSetup();
+    runtime.stopLeavesFailure = false;
+
+    // Act
+    const settled = await runChildFanOut(deps, fanOutCalls(2), 2000, ["explorer-1"]);
+
+    // Assert
+    const why = fanOutTimedOut("explorer", 2);
+    deepStrictEqual([settled, spawnedOn(runtime), runtime.stops], [
+      [{ status: "failed", error: why }, { status: "failed", error: why }], ["explorer-1"], ["a1"],
+    ]);
   });
 });

@@ -9,6 +9,7 @@
 import type { ActRequest, ChildRuntime, CrewMemory, Logger, SessionStore } from "../ports.ts";
 import { INSTANCE_STATES, SNAPSHOT_HEARTBEAT_MS, parseRequest, requestKey, snapshotKey } from "../../domain/agents/instances.ts";
 import type { ChildSettled, InstanceRecord, InstanceState, RunSnapshot } from "../../domain/agents/instances.ts";
+import { assignSlots } from "../../domain/agents/fan-out.ts";
 import {
   CHILD_ENDED_WITHOUT_REPLY, CHILD_FAILED, STOPPED_BY_TASKS_STOP, instancesNotWritten, startedInBackground, tasksStopLine,
   fanOutSettled, fanOutTimedOut, waitReturnedAtOnce,
@@ -278,8 +279,8 @@ export async function runChildAct(deps: ChildDeps, call: ChildCall): Promise<str
   throw new Error(`${call.agent} ${record.id || "?"} ${record.state}: ${record.error ?? "no reply"}`);
 }
 
-/** One child of a fan-out: the crew agent it runs as, the key of the crew's memory its outcome goes under, and its
- *  input, which carries that key. */
+/** One child of a fan-out: the kind of agent it is (`explorer`, for its messages), the key of the crew's memory its
+ *  outcome goes under, and its input, which carries that key. */
 export interface FanOutCall {
   agent: string;
   key: string;
@@ -293,34 +294,48 @@ function spawnedRow(rows: ReadonlyArray<{ id: string }>, before: ReadonlySet<str
 }
 
 /**
- * Several children run at once (explore_parallel): each spawned in turn, then one wait for all. Each child is known by
- * the row the runtime registers, running, as the spawn returns (AgentInstanceRegistry.Register runs inside it): a row
- * that ended without an outcome under the child's key settles it as failed, whatever the child's body did before it
- * could write one. A spawn the host refuses settles that child as refused and the others run; a child that fails
+ * Several children run at once (explore_parallel), on `slots`: crew agents of distinct names built alike, since the
+ * runtime runs the instances of one agent one at a time. A call starts on a free slot (assignSlots), at most one child
+ * on a slot at once; a call past the free slots waits until a child settles and frees one. Each child is known by the
+ * row the runtime registers, running, as the spawn returns (AgentInstanceRegistry.Register runs inside it): a row that
+ * ended without an outcome under the child's key settles it as failed, whatever the child's body did before it could
+ * write one. A spawn the host refuses settles that call as refused, its slot free for the next; a child that fails
  * settles alone. Past `ceilingMs` of waiting, or after MAX_EARLY_WAKES pauses in a row that return at once, every
- * child still out is stopped and settled as failed. A wait that throws (the run was cancelled) stops every child still
- * running and settles it as cancelled: what had settled is kept. Each key is forgotten once the wait is over. The
- * board of /tasks is not kept: the children are the turn's, which waits for them in one tool call. Resolves in the
- * order of `calls`.
+ * child still out is stopped and every call still out, started or waiting, settled as failed. A wait that throws (the
+ * run was cancelled) stops every child still running and settles every call still out as cancelled: what had settled
+ * is kept. Each key is forgotten once the wait is over. The board of /tasks is not kept: the children are the turn's,
+ * which waits for them in one tool call. Resolves in the order of `calls`.
  */
 export async function runChildFanOut(
   deps: { runtime: ChildRuntime; clock: () => Date; log: Logger },
   calls: readonly FanOutCall[],
   ceilingMs: number,
+  slots: readonly string[],
 ): Promise<ChildSettled[]> {
   const { runtime, clock, log } = deps;
   const settled: Array<ChildSettled | undefined> = calls.map(() => undefined);
   const ids: string[] = calls.map(() => "");
-  for (const [i, call] of calls.entries()) {
-    const before = new Set(runtime.instances().map((r) => r.id));
-    try {
-      runtime.spawn(call.agent, call.input);
-      ids[i] = spawnedRow(runtime.instances(), before);
-    } catch (error) {
-      settled[i] = { status: "refused", error: firstLine(error) };
-    }
-  }
+  const slotOf: Array<string | undefined> = calls.map(() => undefined);
   const pending = () => calls.flatMap((_, i) => (settled[i] === undefined ? [i] : []));
+  const startFree = () => {
+    for (;;) {
+      const out = pending();
+      const waiting = out.filter((i) => slotOf[i] === undefined);
+      const busy = new Set(out.flatMap((i) => (slotOf[i] === undefined ? [] : [slotOf[i] as string])));
+      const started = assignSlots(waiting, slots, busy);
+      if (started.length === 0) return;
+      for (const { call: i, slot } of started) {
+        slotOf[i] = slot;
+        const before = new Set(runtime.instances().map((r) => r.id));
+        try {
+          runtime.spawn(slot, calls[i].input);
+          ids[i] = spawnedRow(runtime.instances(), before);
+        } catch (error) {
+          settled[i] = { status: "refused", error: firstLine(error) };
+        }
+      }
+    }
+  };
   const stopPending = () => {
     for (const i of pending()) if (ids[i] !== "") runtime.stop(ids[i]);
   };
@@ -332,8 +347,10 @@ export async function runChildFanOut(
   const startedAt = clock().getTime();
   let early = 0;
   try {
+    startFree();
     for (;;) {
       for (const i of pending()) {
+        if (slotOf[i] === undefined) continue;
         settled[i] = await outcomeOf(i);
         if (settled[i] !== undefined || ids[i] === "") continue;
         const row = runtime.instances().find((r) => r.id === ids[i]);
@@ -341,6 +358,7 @@ export async function runChildFanOut(
         // Ended, or gone from the kept rows: the outcome it may have left meanwhile, else none.
         settled[i] = (await outcomeOf(i)) ?? { status: "failed", error: CHILD_ENDED_WITHOUT_REPLY };
       }
+      startFree();
       if (pending().length === 0) break;
       if (clock().getTime() - startedAt >= ceilingMs) {
         stopPending();

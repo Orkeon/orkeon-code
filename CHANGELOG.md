@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — the explorers of one `explore_parallel` call run together again
+
+- The runtime runs the instances of one agent one at a time, so the explorers of an `explore_parallel` call ran one
+  after the other, four briefs taking four times one. They now run on four slots, `explorer-1` to `explorer-4`, built
+  as the explorer (its charter, its profile, read-only): a brief starts on a free slot, the others wait for one. The
+  crew's concurrency is a permit per slot and one for the turn (5). A `spawn_agent` that names a slot is refused, so
+  the session's rules on the explorer still hold.
+
 ### Changed — the main loop hands the reading to explorers by default
 
 - The main loop no longer reads up to about ten files itself before it delegates. It keeps only what one call or a

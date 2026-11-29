@@ -9,7 +9,7 @@ import { EXPLORE_PARALLEL_ACK } from "../../../../src/crews/main-loop/domain/pro
 import { FakeCrewMemory } from "../../../support/doubles/fake-crew-memory.ts";
 import { assertFailureLeftInMemory } from "./run-explorer.assertions.ts";
 import { EXPLORER_SYSTEM } from "../../../../src/crews/main-loop/application/prompts.ts";
-import { EXPLORER_CUT_SHORT } from "../../../../src/crews/main-loop/application/messages.ts";
+import { EXPLORER_CUT_SHORT, EXPLORER_SLOT_REFUSAL } from "../../../../src/crews/main-loop/application/messages.ts";
 import { budgetExhaustedAnswer, iterationsExhausted } from "../../../../src/shared/domain/llm-failure.ts";
 import { FakeLlm } from "../../../support/doubles/fake-llm.ts";
 import { FakeLogger } from "../../../support/doubles/fake-logger.ts";
@@ -210,6 +210,19 @@ describe("runExplorerChild", () => {
 
     // Assert
     assertFailureLeftInMemory(answer, memory, "k1", "provider unreachable");
+  });
+
+  it("refuses a spawn_agent brief on a slot of explore_parallel, acting on nothing", async () => {
+    // Arrange
+    const llm = new FakeLlm();
+    llm.answers = ["the report"];
+    const memory = new FakeCrewMemory();
+
+    // Act
+    const run = runExplorerChild("survey the crews", { llm, log: new FakeLogger(), memory, slot: true });
+
+    // Assert
+    await rejects(run, { message: EXPLORER_SLOT_REFUSAL });
   });
 
   it("answers a spawn_agent brief with its report, storing nothing", async () => {

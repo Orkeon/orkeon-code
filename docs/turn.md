@@ -392,8 +392,13 @@ of them at once, below.
   one line, its newlines turned to spaces, so none can open a line of the brief. A brief with no question (an empty
   `question` falls back to `brief`), an `expect` that is not a text, or one over 24 000 characters once rendered,
   refuses the call. It starts one explorer per brief as a background child of the turn
-  (`ctx.spawnBackground`). The crew runs four at once (`crew.concurrency`, `EXPLORER_CONCURRENCY`); the runtime queues
-  the rest. The call waits for every one and returns their reports in one result, one header per brief, in the call's
+  (`ctx.spawnBackground`). The runtime runs the instances of one agent one at a time, so the briefs run on four slots,
+  `explorer-1` to `explorer-4` (`EXPLORER_SLOTS`, `EXPLORER_CONCURRENCY`), agents the turn adds to the crew from the
+  explorer's own builder: the same charter, the same profile, read-only. A brief starts on a free slot, at most one
+  per slot at once; the rest wait for a slot to free (`assignSlots` of `shared/domain/agents/fan-out.ts`). The crew's
+  concurrency is a permit per slot and one for the turn (`MAIN_LOOP_CONCURRENCY`, 5). A slot takes the briefs of
+  `explore_parallel` alone: a `spawn_agent` naming it is refused, so no spawn escapes a rule on the explorer through
+  a slot's name. The call waits for every one and returns their reports in one result, one header per brief, in the call's
   order: `## Brief <n> (<label>): ok`, or `failed`, `cancelled`, `refused` with the reason under it; a brief that
   failed never hides the reports beside it. A report that cites no `path:line` (`reportCitations` of
   `crews/main-loop/domain/report.ts`, the shape the explorer's prompt names, from the same `markers.ts`) keeps its
@@ -417,7 +422,7 @@ of them at once, below.
     spawn is a read), so no brief waits on a question.
   - **The wait**: each child is known by the instance row the runtime registers, running, as its spawn returns; a row
     that ends without an outcome under the child's key settles it `failed`, whatever stopped its body before it
-    could write one. The wait lasts 20 minutes at most (`EXPLORE_PARALLEL_CEILING_MS`: the two waves four at once
+    could write one. The wait lasts 20 minutes at most (`EXPLORE_PARALLEL_CEILING_MS`: the two waves the four slots
     make of the 8 spawns, each an explorer at its 30 iterations of 20 s); past it, or after three pauses in a row that
     return at once, every explorer still out is stopped and reported `failed`. A cancelled turn stops every explorer
     still running and marks it `cancelled`, what had come back kept; the runtime also stops them when the turn's act

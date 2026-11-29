@@ -1,7 +1,8 @@
 // explore_parallel (docs/turn.md, "The explorer"): the briefs of one call, each run by its own explorer, all at once.
 // The briefs are read; a brief a session deny rule on spawn_agent covers is refused, as that spawn would be (the
 // briefs go out through the runtime's background spawn, which no session rule sees); those the turn's spawns leave
-// room for run as background children of the crew (child-agent.ts runChildFanOut), the rest are reported as not run,
+// room for run as background children of the crew, one per slot of the explorer at once (child-agent.ts
+// runChildFanOut), the rest are reported as not run,
 // and the reports come back joined, one header per brief, in the call's order. The spawns the turn already started
 // are counted first, from the runtime's rows: its spawn_agent calls and the explorers of its earlier calls.
 
@@ -14,7 +15,7 @@ import { MAX_BRIEF_CHARS } from "../../../shared/domain/agents/charter.ts";
 import { EXPLORER_CHARTER } from "../domain/explorer-charter.ts";
 import { MAIN_LOOP_BUDGET } from "../domain/turn-budget.ts";
 import {
-  EXPLORE_KEY_PREFIX, EXPLORE_PARALLEL_CEILING_MS, briefText, fanOutInput, joinReports, parseBriefs, planFanOut,
+  EXPLORE_KEY_PREFIX, EXPLORE_PARALLEL_CEILING_MS, EXPLORER_SLOTS, briefText, fanOutInput, joinReports, parseBriefs, planFanOut,
 } from "../domain/explore-parallel.ts";
 
 export interface ExploreParallelDeps {
@@ -39,7 +40,7 @@ export async function exploreParallel(input: unknown, deps: ExploreParallelDeps)
     const key = deps.runtime.nextKey(EXPLORE_KEY_PREFIX);
     return { agent: EXPLORER_CHARTER.name, key, input: fanOutInput(key, briefText(p.brief)) };
   });
-  const settled = calls.length === 0 ? [] : await runChildFanOut(deps, calls, EXPLORE_PARALLEL_CEILING_MS);
+  const settled = calls.length === 0 ? [] : await runChildFanOut(deps, calls, EXPLORE_PARALLEL_CEILING_MS, EXPLORER_SLOTS);
   let next = 0;
   const entries = plan.map((p) => {
     const outcome: ChildSettled = p.refusal === undefined ? settled[next++] : { status: "refused", error: p.refusal };

@@ -1,10 +1,11 @@
-// explore_parallel (docs/turn.md, "The explorer"): several independent briefs, one explorer each, run together. Pure:
-// the briefs read from the tool's input, the share the turn's spawns leave room for, the input one explorer is handed
+// explore_parallel (docs/turn.md, "The explorer"): several independent briefs, one explorer each, run together on
+// the explorer's slots. Pure: the slots, the briefs read from the tool's input, the share the turn's spawns leave room for, the input one explorer is handed
 // and the joined result, one header per brief whatever became of the others.
 
 import type { ChildSettled } from "../../../shared/domain/agents/instances.ts";
 import { formatRule, matchesRule } from "../../../shared/domain/agent-policy/permission.ts";
 import type { PermissionRule } from "../../../shared/domain/agent-policy/permission.ts";
+import { slotNames } from "../../../shared/domain/agents/fan-out.ts";
 import { EXPLORER_CHARTER } from "./explorer-charter.ts";
 import { MAIN_LOOP_BUDGET } from "./turn-budget.ts";
 import { isUnsourced } from "./report.ts";
@@ -14,8 +15,16 @@ import {
   unsourcedStatus,
 } from "./prompts.ts";
 
-/** The most explorers the crew runs at once (`crew.concurrency`): the runtime queues the others. */
+/** The most explorers one explore_parallel call runs at once, one per slot: the others wait for a slot to free. */
 export const EXPLORER_CONCURRENCY = 4;
+
+/** The slots the explorers of explore_parallel run on (`explorer-1` …): the runtime runs the instances of one agent one
+ *  at a time, so each slot is an agent of its own, built as the explorer `spawn_agent` reaches. */
+export const EXPLORER_SLOTS: readonly string[] = slotNames(EXPLORER_CHARTER.name, EXPLORER_CONCURRENCY);
+
+/** The crew's concurrency (`crew.concurrency`): a permit per slot, and one for the turn, whose act waits on the
+ *  fan-out (a spawn_agent explorer beside a full fan-out runs at once too). */
+export const MAIN_LOOP_CONCURRENCY = EXPLORER_CONCURRENCY + 1;
 
 /** What one iteration of an explorer is given, a model call and its reads, to size the wait's ceiling. */
 export const EXPLORER_ITERATION_MS = 20_000;

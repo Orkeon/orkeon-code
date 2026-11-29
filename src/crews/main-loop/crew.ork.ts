@@ -64,7 +64,7 @@ import { contextPruning } from "../../shared/application/compaction/prune-contex
 import { suggestSkills } from "../../shared/application/skills/suggest-skills.ts";
 import { CODER_GOAL, CODER_ROLE } from "./application/prompts.ts";
 import { runExplorerChild } from "./application/run-explorer.ts";
-import { EXPLORER_CONCURRENCY } from "./domain/explore-parallel.ts";
+import { EXPLORER_SLOTS, MAIN_LOOP_CONCURRENCY } from "./domain/explore-parallel.ts";
 import { routeRun } from "../../shared/application/agents/route-agent.ts";
 import type { RouteRun } from "../../shared/application/agents/route-agent.ts";
 import { MAIN_LOOP_BUDGET } from "./domain/turn-budget.ts";
@@ -83,12 +83,12 @@ const ports = {
   memory: orkeonMemoryStore(), tools: orkeonToolCalls(), config: orkeonConfigStore(),
 };
 
-/** The read-only explorer (`.readOnly()`) `spawn_agent` reaches by name (docs/turn.md, "The explorer"), added to the crew by the
- *  coder's turn: the runtime runs an agent the crew holds, never the coder inside itself. Each spawn runs its body on
+/** The read-only explorer (`.readOnly()`) `spawn_agent` reaches by name (docs/turn.md, "The explorer"), and each slot of
+ *  explore_parallel under its `name`, added to the crew by the coder's turn: the runtime runs an agent the crew holds, never the coder inside itself. Each spawn runs its body on
  *  its own `ctx`, and every route it builds shares `routes`, the crew run's: a misread ladder or a refused level is
  *  said once for all the explorers of the run. */
-const explorer = (routes: RouteRun) => orkeonSpawnedAgent("explorer")
-  .name(EXPLORER_CHARTER.name)
+const explorer = (routes: RouteRun, name: string) => orkeonSpawnedAgent("explorer")
+  .name(name)
   .role(EXPLORER_CHARTER.role)
   .goal(EXPLORER_CHARTER.goal)
   .tools(charterCatalogue(EXPLORER_CHARTER))
@@ -98,6 +98,7 @@ const explorer = (routes: RouteRun) => orkeonSpawnedAgent("explorer")
   // A brief of explore_parallel leaves its report in the crew's memory and answers a short line (runExplorerChild).
   .body(async (input: unknown, ctx: any) => await runExplorerChild(input, {
     llm: agentLlm(ctx), log: ctx.log, route: orkeonSpawnedActRoute(ctx, routes, "explorer"), memory: createCrewMemory(ctx),
+    slot: name !== EXPLORER_CHARTER.name,
   }));
 
 /** What explore_parallel calls, bound by the coder's body for its run: the runtime hands a script tool no context. */
@@ -109,7 +110,7 @@ const coder = orkeonAgent()
   .goal(CODER_GOAL)
   .tools(loaded.catalogue.tools)
   // The shared memory's tools the mode offers (memory_recall always, memory_push where it edits), attached, not named.
-  // explore_parallel where the turn offers it (a spawn reaches the explorer): its explorers run at once.
+  // explore_parallel where the turn offers it (a spawn reaches the explorer): its explorers run at once, one per slot.
   .withAutonomousTools([
     ...memoryTools(ToolBuilder, orkeonMemoryToolPorts, loaded.mode, loaded.scriptTools),
     ...exploreParallelTools(ToolBuilder, exploreSlot, loaded.scriptTools),
@@ -120,7 +121,10 @@ const coder = orkeonAgent()
     // The shared memory's guard on every call: what the host's gate cannot read (an edit_batch's operations, a
     // path in another case, a shell cd into the folder) is refused here (shared-memory/layout memoryWriteRefusal).
     // Each result is recorded on the way (tool-trace-recorder): the turn stores its calls as a [tools] message.
-    if (!ctx.crew.has(EXPLORER_CHARTER.name)) ctx.spawn(explorer(routeRun()));
+    // The explorer spawn_agent reaches, and its slots explore_parallel runs one brief each on: the runtime runs the
+    // instances of one agent one at a time, so a slot is an agent of its own, built alike.
+    const routes = routeRun();
+    for (const name of [EXPLORER_CHARTER.name, ...EXPLORER_SLOTS]) if (!ctx.crew.has(name)) ctx.spawn(explorer(routes, name));
     const trace = createToolTrace();
     const llm = agentLlm(ctx, tracedCallbacks(memoryGuardCallbacks(memoryDirOf(ports.config)), trace));
     const log = ctx.log;
@@ -152,8 +156,8 @@ const crew = CrewBuilder()
   .name("main-loop")
   .process("autonomous")
   .budget(MAIN_LOOP_BUDGET)
-  // The explorers of one explore_parallel call run together; past this, the runtime queues them.
-  .concurrency(EXPLORER_CONCURRENCY)
+  // A permit per slot of the explorer, and one for the turn waiting on its fan-out.
+  .concurrency(MAIN_LOOP_CONCURRENCY)
   .withAgent(coder)
   .build();
 
