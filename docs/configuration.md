@@ -141,7 +141,8 @@ on the Ollama service, or the model silently loses its instructions and its tool
 - Without the key nothing changes: the agents run on the host's default model, as before.
 - The session key `agents.profile` names the profile of every agent but the main turn's, `/config set agents.profile
   subscription`: the crews the commands launch (the dev steps and their child agents, `/review`, `/commit`,
-  `/advisor`, `/compact` and the others) and the explorer the main turn spawns. The turns of `/assistant` stay on
+  `/advisor`, `/compact` and the others) and the agents the main turn spawns (the explorer, the writer and the
+  verifier, each kind unless its `agents.<kind>.profile` pins it). The turns of `/assistant` stay on
   `llm.profile`, else on the host's default model: the conversation runs on one model, the agents on another.
   Without the key the agents follow `llm.profile`. The launch log of a turn shows it as `agentsLlmProfile`.
 - The session key `agents.<kind>.profile` names the profile of one kind of agent the main turn spawns, over
@@ -199,7 +200,7 @@ the file sets. A key linked to an identity refuses every call that does not name
   its agents on it.
 - To keep the conversation on the key and send the agents alone to the subscription, set `/config set agents.profile
   subscription` instead and leave `llm.profile` unset: the turns of `/assistant` run on the default profile, the
-  explorer they spawn and every crew a command launches on the CLI.
+  agents they spawn (the explorer, the writer, the verifier) and every crew a command launches on the CLI.
 - To route on the subscription, the example declares `subscription-haiku` and `subscription-sonnet`, the same
   profile on the two cheaper models: `/config set route.ladder subscription-haiku,subscription-sonnet,subscription`,
   then `/route on`. The session's profile is the ceiling: under `agents.profile subscription` the agents are picked
@@ -218,8 +219,8 @@ the file sets. A key linked to an identity refuses every call that does not name
   - `Engine`: `claude`, the only one;
   - `Command`: the executable, `claude` on the `PATH` or a full path;
   - `MaxProcesses`: CLI processes alive at once, 4 by default; past it an idle one is closed, never a wait. The
-    explorers of one `explore_parallel` run four at once, and so do the verifiers of one `verify_claims`, under
-    `agents.verifier.profile`: with either profile on the CLI, keep `MaxProcesses` at 4 or above, so that each holds a
+    explorers of one `explore_parallel` run four at once under `agents.explorer.profile`, and so do the verifiers of
+    one `verify_claims` under `agents.verifier.profile`: with either profile on the CLI, keep `MaxProcesses` at 4 or above, so that each holds a
     process of its own and none closes another's between its acts;
   - `MaxToolResultCharacters`: the longest tool result handed to the CLI, 100000 by default;
   - `AutocompactTokens`: where the CLI would compact on its own, kept above every window since Orkeon compacts first;
@@ -386,7 +387,7 @@ Inside the REPL, `/config` lists, reads and writes the session keys, stored in t
 | `answer.language` | | the language the assistant answers in, unless a request is written in another one |
 | `compaction.trigger` | the window minus the room one turn needs | the token count at which the automatic compaction runs |
 | `compaction.prune` | `off` | the host's decision model prunes the stale tool results of a turn in progress and of the acts of the dev crews, and the least relevant sections of the joined reports of `explore_parallel` past 32 000 characters |
-| `route.agents` | `off` | at each launch of a crew, the host's decision model picks the cheapest profile of `route.ladder` that fits the command; inside a crew, the same for the act of a reviewer or of the auditor, and for the explorer a turn spawns |
+| `route.agents` | `off` | at each launch of a crew, the host's decision model picks the cheapest profile of `route.ladder` that fits the command; inside a crew, the same for the act of a reviewer or of the auditor, and for the agents a turn spawns (the explorer, the writer, the verifier), each under its kind's `agents.<kind>.profile` |
 | `route.effort` | `off` | the pick of `route.agents` chooses the thinking level too, in the same call: one of the host's levels, never above the one `/effort` stored, any of them when `/effort` stored none; nothing is asked for a launch or an act left with a single rung |
 | `route.ladder` | `small,large` | the host's LLM profiles the routing picks among, cheapest first |
 | `verify.rank` | `off` | the host's decision model names first, among the claims `verify_claims` confirms, the one the answer rests on most, as the line the turn reads itself |
@@ -399,7 +400,7 @@ Inside the REPL, `/config` lists, reads and writes the session keys, stored in t
 | `paths.deny`, `paths.allow` | | the paths no tool of the model reads or writes, and the only paths it may reach ([permissions](permissions.md#the-path-lists)) |
 | `review.lenses` | all three | the lenses of `/review`, comma-separated among `correctness`, `security` and `style` |
 | `llm.profile` | the host's default model | the host profile the main turn runs on, and every crew's agents unless `agents.profile` is set ([the LLM](#the-llm)) |
-| `agents.profile` | `llm.profile` | the host profile of every agent but the main turn's: the crews the commands launch and the explorer a turn spawns ([the LLM](#the-llm)) |
+| `agents.profile` | `llm.profile` | the host profile of every agent but the main turn's: the crews the commands launch and the agents a turn spawns (the explorer, the writer, the verifier), unless `agents.<kind>.profile` pins a kind ([the LLM](#the-llm)) |
 | `agents.explorer.profile` | `agents.profile` | the host profile of the explorer a turn spawns, its ceiling under `route.agents` ([the LLM](#the-llm)) |
 | `agents.writer.profile` | `agents.profile` | the host profile of the writer a turn spawns, its ceiling under `route.agents` ([the LLM](#the-llm)) |
 | `agents.verifier.profile` | `agents.profile` | the host profile of the verifier a turn spawns, its ceiling under `route.agents` ([the LLM](#the-llm)) |
@@ -441,8 +442,8 @@ What the table leaves out:
     profile is asked again without one, and the level /effort stored stays in place (<message>)`, then the profile
     is asked again alone.
   - The acts of one crew run warn once, at the first act, and the acts after it ask the profile alone. A crew run
-    is one crew body, one `/dev-batches` run (its reviewer and every batch audit) or one main turn (the explorers it
-    spawns). Acts started together ask the level once: the first act that asks one is the only one to ask it until
+    is one crew body, one `/dev-batches` run (its reviewer and every batch audit) or one main turn (the agents it
+    spawns: explorers, verifiers, the writer). Acts started together ask the level once: the first act that asks one is the only one to ask it until
     its answer is in, and the others wait for it, then ask the profile alone if it was refused; each act still makes
     its own pick. The launch of a crew by a command has its own: a routed crew warns at its launch, then once more in
     its run if its acts are routed.

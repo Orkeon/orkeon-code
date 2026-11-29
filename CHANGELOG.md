@@ -79,6 +79,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `/permissions` lists `explore_parallel` and `verify_claims` among the session's tools, and as removed by a deny rule
   on them or on a spawn of the explorer or the verifier; `/model show` names `agents.profile` and each
   `agents.<kind>.profile` that is set.
+- A bare `/route` with the routing on reads `agents.<kind>.profile` as a launch does, and shows the warning a launch
+  gives for one that holds no profile name or cannot be read.
 
 ### Fixed — the shared memory's guard reads an argument as the runtime does
 
@@ -113,7 +115,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A brief of `explore_parallel` can now say, beside its question and paths, what the turn already knows or ruled out
   (`excluded`) and the shape of the report it wants (`expect`); the explorer is handed them as labelled lines and does
-  not establish again what was excluded. The older `{ brief, label?, paths? }` is still read.
+  not establish again what was excluded.
 - The explorer cites a `path:line` for every finding, and a report that cites none comes back with its header marked
   `unsourced`, kept beside the others, so the turn reads it as a lead to check ([ADR
   0050](docs/adr/0050-brief-and-report-contract.md)).
@@ -307,8 +309,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A bare `/route` warns when the routing is on and the crews are launched on a profile outside the ladder
   (`agents.profile`, else `llm.profile`): nothing is routed then, and until now only the log said so.
 - The explorer a turn spawns is routed like a reviewer's act: with `route.agents` on, its profile, and with
-  `route.effort` its level, are picked from its brief, under `agents.profile` (else the turn's profile) as the
-  ceiling.
+  `route.effort` its level, are picked from its brief, under its kind's `agents.<kind>.profile`, else
+  `agents.profile`, else the turn's profile, as the ceiling; so are the writer and the verifier.
 - `config/appsettings.anthropic.example.json` declares four profiles, `haiku`, `sonnet`, `opus` and `fable`:
   `/config set route.ladder haiku,sonnet,opus` gives the routing three Claude models to pick among. Ladders of two,
   three and four rungs are measured in [the decision models](docs/decision-models.md): a fourth rung decides fewer
@@ -331,7 +333,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The session key `agents.profile` names the host profile of every agent but the main turn's: the crews the commands
   launch (the dev steps and their child agents, `/review`, `/commit`, `/advisor`, `/compact` and the others) and the
-  explorer the main turn spawns. The turns of `/assistant` stay on `llm.profile`, else on the host's default model
+  agents the main turn spawns (the explorer, the writer, the verifier, unless `agents.<kind>.profile` pins a kind). The turns of `/assistant` stay on `llm.profile`, else on the host's default model
   ([ADR 0038](docs/adr/0038-agents-profile.md)). With the `agent-cli` example, `/config set agents.profile
   subscription` keeps the conversation on the API key and sends the agents to the Claude subscription. Without the
   key nothing changes: the agents follow `llm.profile`.

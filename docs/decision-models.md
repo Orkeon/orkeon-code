@@ -115,8 +115,8 @@ alone ([ADR 0042](adr/0042-route-review.md)). `/route why` shows the last five c
 Inside a crew, the act of a reviewer (`/dev-spec`, `/dev-change`, `/dev-plan`, the next batch of `/dev-batches`)
 and of the auditor of `/dev-verify` is routed the same way, for that one call. When the pick is unsure or missing
 the act stays where its crew runs; on the host's default model it takes a rule's floor instead: see
-[Routing a crew to a profile](turn.md#routing-a-crew-to-a-profile). The explorer a turn spawns is routed like these
-acts, on its brief.
+[Routing a crew to a profile](turn.md#routing-a-crew-to-a-profile). The agents a turn spawns (the explorer, the writer, the
+verifier) are routed like these acts, each on its brief, under its kind's `agents.<kind>.profile` as the ceiling.
 
 With `route.effort` on, the same call picks the thinking level too: one of the host's levels, never above the one
 `/effort` stored, for the launches that forward `/effort` and for every routed act
