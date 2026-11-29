@@ -384,10 +384,11 @@ Inside the REPL, `/config` lists, reads and writes the session keys, stored in t
 | `voice.reply` | | reads each answer aloud ([speech output](speech.md#speech-output)) |
 | `answer.language` | | the language the assistant answers in, unless a request is written in another one |
 | `compaction.trigger` | the window minus the room one turn needs | the token count at which the automatic compaction runs |
-| `compaction.prune` | `off` | the host's decision model prunes the stale tool results of a turn in progress and of the acts of the dev crews |
+| `compaction.prune` | `off` | the host's decision model prunes the stale tool results of a turn in progress and of the acts of the dev crews, and the least relevant sections of the joined reports of `explore_parallel` past 32 000 characters |
 | `route.agents` | `off` | at each launch of a crew, the host's decision model picks the cheapest profile of `route.ladder` that fits the command; inside a crew, the same for the act of a reviewer or of the auditor, and for the explorer a turn spawns |
 | `route.effort` | `off` | the pick of `route.agents` chooses the thinking level too, in the same call: one of the host's levels, never above the one `/effort` stored, any of them when `/effort` stored none; nothing is asked for a launch or an act left with a single rung |
 | `route.ladder` | `small,large` | the host's LLM profiles the routing picks among, cheapest first |
+| `verify.rank` | `off` | the host's decision model names first, among the claims `verify_claims` confirms, the one the answer rests on most, as the line the turn reads itself |
 | `skills.suggest` | `off` | the host's decision model adds to a turn the project's skills that fit its request |
 | `dev.workDir` | the repository pack's `layout.work`, else `workbench` | the work folder the dev steps read and write, relative to the checkout |
 | `dev.prAuto` | `false` | `/commit` and the close of a dev step prepare the pull request as `--pr` does, without being asked |
@@ -414,6 +415,7 @@ How some of them are set:
 /route on
 /config set route.ladder small,large
 /config set route.effort on
+/config set verify.rank on
 /skills suggest on
 /config set dev.workDir backstage/tasks
 /config set memory.dir docs/memory
@@ -482,6 +484,10 @@ What the table leaves out:
   the tool and docker modes run, has the pruning and the pick, its thinking level included. What needs the pin is
   a pruned turn that does not fail on Anthropic (Orkeon #498), and
   the level reaching the `agent-cli` provider ([above](#claude-on-a-subscription-the-agent-cli-provider)).
+- **`verify.rank`** asks nothing for fewer than two confirmed claims, and needs a
+  [decision provider](decision-models-local.md) on the host; without one each call logs a warning and the verdicts
+  come back as they are. See [The verifier](turn.md#the-verifier) and
+  [ADR 0052](adr/0052-decision-model-in-fan-out.md).
 - **`skills.suggest`** is also set by `/skills suggest on`; see
   [Suggesting skills for a turn](turn.md#suggesting-skills-for-a-turn).
 - **`dev.workDir`** serves `/dev-status` and `/dev-learn` too. `/commit` reads it as well, and leaves the work folder

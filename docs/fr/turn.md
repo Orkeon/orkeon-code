@@ -518,6 +518,17 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
     clé à lui, et répond toujours une ligne courte : le runtime remet cette ligne à l'appel suivant du modèle comme fin
     de l'enfant, si bien que ni le rapport ni un échec n'est envoyé deux fois. Chaque clé est effacée une fois
     l'attente finie.
+  - **Des rapports joints au-delà d'une lecture** ([ADR 0052](../adr/0052-decision-model-in-fan-out.md),
+    `crews/main-loop/domain/report-pruning.ts`, `crews/main-loop/application/fan-out-judge.ts`) : avec
+    `compaction.prune` à `on` et un modèle de décision sur le runtime, des rapports joints de plus de 32 000 caractères
+    (la coupe d'un `file_read`) sont élagués à l'arrivée. Chaque rapport de deux sections ou plus (ses blocs entre
+    lignes vides, un titre joint à son bloc, un bloc délimité entier) est jugé au regard de la question de sa propre
+    consigne, un oui ou non par section, 24 au plus, sur le début de chacune ; les plus basses partent d'abord, la
+    plus tardive entre deux égales, jusqu'à libérer l'excès. Une section sans réponse n'est jamais coupée, un rapport
+    garde une section au moins, une section gardée reste entière avec ses citations, et un rapport qui en a perdu
+    finit par `[N sections of this report cut as the least relevant to its question; they cited …]`, les citations
+    qu'elles seules portaient. Le journal dit combien a été coupé. Le réglage éteint ou illisible, pas de modèle de
+    décision, un appel qui lève ou une réponse illisible laissent les rapports entiers.
   - **Où il est offert** : là où un lancement atteint l'explorateur ; une règle `deny` sur tous les appels
     d'`explore_parallel` retire aussi l'explorateur de l'en-tête, puisque ses lignes nomment l'outil (`spawn_agent`
     n'est pas refusé pour autant). Il déclare une lecture, il tourne donc en `plan` et en `dontAsk` ; son résultat est
@@ -643,7 +654,13 @@ seule comme l'explorateur, avec moins d'outils et d'itérations : `file_read`, `
   règle deny sur `spawn_agent` avec `agent=verifier` couvre, n'est pas lancé. L'appel attend 400 secondes au plus
   (une vague de 20 itérations de 20 s).
 - **Son résultat** : une ligne `Verdicts: N confirmed, N refuted, N unverifiable`, puis une ligne par affirmation,
-  dans l'ordre de l'appel : `<id> confirmed|refuted|unverifiable — <path:line> <preuve>`. La réponse du vérificateur
+  dans l'ordre de l'appel : `<id> confirmed|refuted|unverifiable — <path:line> <preuve>`. Avec `verify.rank` à `on`,
+  un modèle de décision sur le runtime et deux affirmations confirmées ou plus, le modèle de décision choisit parmi
+  les affirmations confirmées, la demande du tour pour état, celle sur laquelle la réponse repose le plus, et une
+  ligne sous le résumé la nomme d'abord :
+  ``Read first yourself: <id> at `<path:line>`, the confirmed claim the answer rests on most``, la ligne que cite son
+  verdict, sinon sa première référence ([ADR 0052](../adr/0052-decision-model-in-fan-out.md)) ; le réglage éteint,
+  pas de modèle de décision (un avertissement) ou pas de réponse laissent le résultat sans elle. La réponse du vérificateur
   est lue avec tolérance (`domain/verdict.ts` : une puce, du gras, des backticks ou des parenthèses, deux-points,
   tiret, point ou virgule, une ligne de tableau markdown, toute casse) : une ligne pour un id qu'il n'a pas reçu est écartée, la première ligne d'un id l'emporte, une affirmation
   sans ligne est `unverifiable`, de même qu'une confirmation qui ne cite aucun `path:line`, ou aucun dans un fichier
@@ -901,6 +918,9 @@ Code : `shared/domain/context-prune.ts`, `shared/application/compaction/prune-co
   un tour sur Anthropic peut s'y terminer sur l'erreur de réflexion dès qu'un résultat est élagué.
 - Une ligne du journal dit ce qu'un act a jugé, retiré et coupé, lu dans son résultat ; un act qui n'a rien jugé
   n'en écrit pas.
+- Le même réglage élague à l'arrivée les rapports joints d'`explore_parallel`, au-delà de 32 000 caractères, par
+  section ([L'explorateur](#lexplorateur)) : l'élagage du runtime ne juge que les résultats anciens, jamais le
+  résultat frais d'un outil de script.
 
 ### Résumé
 

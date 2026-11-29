@@ -5,6 +5,9 @@ import { parseFanOutInput } from "../../../../src/crews/main-loop/domain/explore
 import type { PermissionRule } from "../../../../src/shared/domain/agent-policy/permission.ts";
 import { FakeChildRuntime } from "../../../support/doubles/fake-child-runtime.ts";
 import { FakeLogger } from "../../../support/doubles/fake-logger.ts";
+import { FakeConfigStore } from "../../../support/doubles/fake-config-store.ts";
+import { FakeDecisionModel } from "../../../support/doubles/fake-decision-model.ts";
+import type { FanOutJudge } from "../../../../src/crews/main-loop/application/fan-out-judge.ts";
 
 /** The deps, the turn having started `spent` spawns before the call; each verifier confirms each claim of its input
  *  (`<id>: …`) on the line it cites, after the first pause. */
@@ -42,3 +45,20 @@ export const SEVEN_CONFIRMED = [
 
 /** A deny rule on every spawn of the verifier. */
 export const DENY_VERIFIER: PermissionRule = { effect: "deny", tool: "spawn_agent", argument: "agent", pattern: "verifier" };
+
+/** The judging with verify.rank on and a decision model that chooses `choice` among the confirmed claims. */
+export function rankingJudge(choice: string): FanOutJudge {
+  const config = new FakeConfigStore();
+  config.values = { "verify.rank": "on" };
+  const decision = new FakeDecisionModel();
+  decision.answers = { carries: { type: "choice", choice, confidence: 0.8, probabilities: { [choice]: 0.8 } } };
+  return { config, decision, request: "where is the gate?" };
+}
+
+/** The verdicts on two claims, c2 named first as the one to read. */
+export const TWO_RANKED = [
+  "Verdicts: 2 confirmed, 0 refuted, 0 unverifiable",
+  "Read first yourself: c2 at `src/2.ts:2`, the confirmed claim the answer rests on most",
+  "c1 confirmed — src/1.ts:1 holds",
+  "c2 confirmed — src/2.ts:2 holds",
+].join("\n");

@@ -5,12 +5,13 @@ import { describe, it } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert";
 
 import {
-  CLAIMS_PER_VERIFIER, VERIFIER_SLOTS, claimsText, joinVerdicts, parseClaims, planVerification, splitClaims,
+  CLAIMS_PER_VERIFIER, VERIFIER_SLOTS, claimsText, confirmedClaims, joinVerdicts, parseClaims, planVerification, splitClaims,
+  spotCheckOf, verdictsResult, weightQuestion, weightState,
 } from "../../../../src/crews/main-loop/domain/verify-claims.ts";
 import { EXPLORER_SLOTS } from "../../../../src/crews/main-loop/domain/explore-parallel.ts";
 import { NO_SPAWN_LEFT, verifyClaimsDenied } from "../../../../src/crews/main-loop/domain/prompts.ts";
 import {
-  CLAIMS_TEXT, DENY_CLAIM_2, READ_CASES, REFUSED_CASES, SPLIT_CASES, claim, claims,
+  CLAIMS_TEXT, DENY_CLAIM_2, MIXED_VERDICTS, RANKED_RESULT, READ_CASES, REFUSED_CASES, SPLIT_CASES, SPOT_CHECK_CASES, claim, claims,
 } from "./verify-claims.fixtures.ts";
 
 describe("VERIFIER_SLOTS", () => {
@@ -129,4 +130,85 @@ describe("joinVerdicts", () => {
       "c3 unverifiable — failed: the wait ran out",
     ].join("\n"));
   });
+});
+
+describe("verdictsResult", () => {
+  it("names the claim to spot-check first under the summary, above the verdict lines", () => {
+    // Arrange
+    const first = { id: "c3", ref: "src/3.ts:30" };
+
+    // Act
+    const result = verdictsResult(MIXED_VERDICTS, first);
+
+    // Assert
+    strictEqual(result, RANKED_RESULT);
+  });
+});
+
+describe("confirmedClaims", () => {
+  it("keeps the claims the verdicts confirm, in the call's order", () => {
+    // Arrange
+    const all = claims(3);
+
+    // Act
+    const confirmed = confirmedClaims(all, MIXED_VERDICTS);
+
+    // Assert
+    deepStrictEqual(confirmed.map((c) => c.id), ["c1", "c3"]);
+  });
+});
+
+describe("weightQuestion", () => {
+  it("asks one choice among the confirmed claims, each by its id", () => {
+    // Arrange
+    const confirmed = [claim(1), claim(3)];
+
+    // Act
+    const questions = weightQuestion(confirmed);
+
+    // Assert
+    deepStrictEqual(questions.carries, {
+      type: "choice", criteria: { c1: "claim 1", c3: "claim 3" },
+      instructions: "Which of these confirmed claims does the answer to the request rest on most?",
+    });
+  });
+});
+
+describe("weightState", () => {
+  it("is the turn's request when it is known", () => {
+    // Arrange
+    const request = "  where is the gate?  ";
+
+    // Act
+    const state = weightState(request);
+
+    // Assert
+    strictEqual(state, "where is the gate?");
+  });
+
+  it("stands for the request with a line of its own when the request is not known", () => {
+    // Arrange
+    const request = "";
+
+    // Act
+    const state = weightState(request);
+
+    // Assert
+    strictEqual(state, "An answer that rests on the confirmed claims below.");
+  });
+});
+
+describe("spotCheckOf", () => {
+  for (const c of SPOT_CHECK_CASES) {
+    it(c.name, () => {
+      // Arrange
+      const confirmed = confirmedClaims(claims(3), c.verdicts);
+
+      // Act
+      const spot = spotCheckOf(c.answers, confirmed, c.verdicts);
+
+      // Assert
+      deepStrictEqual(spot, c.spot);
+    });
+  }
 });

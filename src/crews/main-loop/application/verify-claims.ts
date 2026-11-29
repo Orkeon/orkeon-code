@@ -4,7 +4,8 @@
 // verifier would be; the groups the turn's spawns leave room for run as background children of the crew, one per slot
 // of the verifier at once (child-agent.ts runChildFanOut, as explore_parallel's explorers do), the rest come back
 // unverifiable; and the verdicts come back one line per claim, in the call's order. The spawns are the turn's: those
-// it already started, explorers included, are counted first (treeSpawnsLeft).
+// it already started, explorers included, are counted first (treeSpawnsLeft). With `verify.rank` on, the confirmed
+// claim the answer rests on most is named under the summary, as the one the turn reads itself (fan-out-judge.ts).
 
 import { runChildFanOut } from "../../../shared/application/agents/child-agent.ts";
 import type { ChildSettled } from "../../../shared/domain/agents/instances.ts";
@@ -14,10 +15,11 @@ import { VERIFIER_CHARTER } from "../domain/verifier-charter.ts";
 import { MAIN_LOOP_BUDGET } from "../domain/turn-budget.ts";
 import { fanOutInput } from "../domain/explore-parallel.ts";
 import {
-  CLAIMS_PER_VERIFIER, VERIFIER_SLOTS, VERIFY_CLAIMS_CEILING_MS, VERIFY_KEY_PREFIX, claimsText, joinVerdicts, parseClaims,
-  planVerification, splitClaims,
+  CLAIMS_PER_VERIFIER, VERIFIER_SLOTS, VERIFY_CLAIMS_CEILING_MS, VERIFY_KEY_PREFIX, claimVerdicts, claimsText, parseClaims,
+  planVerification, splitClaims, verdictsResult,
 } from "../domain/verify-claims.ts";
 import type { ExploreParallelDeps, ExploreParallelResult } from "./explore-parallel.ts";
+import { spotCheck } from "./fan-out-judge.ts";
 
 /** What verify_claims runs over: the same as explore_parallel, bound by the turn for its run. */
 export type VerifyClaimsDeps = ExploreParallelDeps;
@@ -38,5 +40,6 @@ export async function verifyClaims(input: unknown, deps: VerifyClaimsDeps): Prom
     const outcome: ChildSettled = p.refusal === undefined ? settled[next++] : { status: "refused", error: p.refusal };
     return { claims: p.claims, settled: outcome };
   });
-  return { ok: true, report: joinVerdicts(entries) };
+  const verdicts = claimVerdicts(entries);
+  return { ok: true, report: verdictsResult(verdicts, await spotCheck(parsed.claims, verdicts, deps.judge, deps.log)) };
 }

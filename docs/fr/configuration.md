@@ -412,10 +412,11 @@ Dans le REPL, `/config` liste, lit et écrit les clés de session, rangées dans
 | `voice.reply` | | lit chaque réponse à voix haute ([synthèse vocale](speech.md#synthèse-vocale)) |
 | `answer.language` | | la langue dans laquelle l'assistant répond, sauf si une requête est écrite dans une autre |
 | `compaction.trigger` | la fenêtre moins la place dont un tour a besoin | le nombre de tokens auquel la compaction automatique se déclenche |
-| `compaction.prune` | `off` | le modèle de décision du runtime élague les résultats d'outils périmés d'un tour en cours et des acts des crews dev |
+| `compaction.prune` | `off` | le modèle de décision du runtime élague les résultats d'outils périmés d'un tour en cours et des acts des crews dev, et les sections les moins pertinentes des rapports joints d'`explore_parallel` au-delà de 32 000 caractères |
 | `route.agents` | `off` | à chaque lancement d'un crew, le modèle de décision du runtime choisit le profil le moins cher de `route.ladder` qui convient à la commande ; dans un crew, de même pour l'act d'un relecteur ou de l'auditeur, et pour l'explorateur qu'un tour lance |
 | `route.effort` | `off` | le choix de `route.agents` fixe aussi le niveau de réflexion, dans le même appel : un des niveaux du runtime, jamais au-dessus de celui que `/effort` a enregistré, n'importe lequel quand `/effort` n'en a enregistré aucun ; rien n'est demandé pour un lancement ou un act à qui il ne reste qu'un barreau |
 | `route.ladder` | `small,large` | les profils LLM du runtime parmi lesquels le routage choisit, le moins cher d'abord |
+| `verify.rank` | `off` | le modèle de décision du runtime nomme d'abord, parmi les affirmations que `verify_claims` confirme, celle sur laquelle la réponse repose le plus, comme la ligne que le tour lit lui-même |
 | `skills.suggest` | `off` | le modèle de décision du runtime ajoute à un tour les skills du projet qui conviennent à sa requête |
 | `dev.workDir` | le `layout.work` du pack du dépôt, sinon `workbench` | le dossier de travail que les étapes dev lisent et écrivent, relatif au checkout |
 | `dev.prAuto` | `false` | `/commit` et la clôture d'une étape dev préparent la pull request comme le fait `--pr`, sans qu'on le demande |
@@ -442,6 +443,7 @@ Comment certaines se règlent :
 /route on
 /config set route.ladder small,large
 /config set route.effort on
+/config set verify.rank on
 /skills suggest on
 /config set dev.workDir backstage/tasks
 /config set memory.dir docs/memory
@@ -517,6 +519,10 @@ Ce que le tableau laisse de côté :
   demande l'épingle, c'est un tour élagué qui n'échoue pas sur Anthropic (Orkeon #498), et
   le niveau qui atteint le fournisseur `agent-cli`
   ([plus haut](#claude-sur-un-abonnement--le-fournisseur-agent-cli)).
+- **`verify.rank`** ne demande rien pour moins de deux affirmations confirmées, et demande un
+  [fournisseur de décision](decision-models-local.md) sur le runtime ; sans lui chaque appel journalise un
+  avertissement et les verdicts reviennent tels quels. Voir [Le vérificateur](turn.md#le-vérificateur) et
+  l'[ADR 0052](../adr/0052-decision-model-in-fan-out.md).
 - **`skills.suggest`** se règle aussi par `/skills suggest on` ; voir
   [Suggérer des skills pour un tour](turn.md#suggérer-des-skills-pour-un-tour).
 - **`dev.workDir`** sert aussi à `/dev-status` et à `/dev-learn`. `/commit` le lit également, et laisse le dossier de

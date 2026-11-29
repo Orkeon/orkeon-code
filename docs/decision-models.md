@@ -16,8 +16,9 @@ setting off.
 
 | What | Turn it on | The decision model decides | Details |
 |---|---|---|---|
-| Pruning a long turn | `/config set compaction.prune on` | which older tool results a turn in progress, or an act of a dev crew, no longer needs | [the turn](turn.md#compaction-and-memory) |
+| Pruning a long turn | `/config set compaction.prune on` | which older tool results a turn in progress, or an act of a dev crew, no longer needs; which sections of the joined reports of `explore_parallel` past 32 000 characters help their brief's question least | [the turn](turn.md#compaction-and-memory), [the explorer](turn.md#the-explorer) |
 | Routing a crew | `/route on` | the cheapest LLM profile that fits the command | [the turn](turn.md#routing-a-crew-to-a-profile) |
+| Ranking verified claims | `/config set verify.rank on` | which confirmed claim of `verify_claims` the answer rests on most, named first for the turn's spot-check | [the verifier](turn.md#the-verifier) |
 | Suggesting skills | `/skills suggest on` | the project's skills that fit the request of a turn | [the turn](turn.md#suggesting-skills-for-a-turn) |
 
 The pruning and the routing run in every mode: Orkeon `1.4.0`, the release the tool and docker modes run, has the

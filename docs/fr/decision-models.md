@@ -17,8 +17,9 @@ Orkeon Code fait ce qu'il fait réglage éteint.
 
 | Quoi | L'allumer | Le modèle de décision décide | Détails |
 |---|---|---|---|
-| Élaguer un long tour | `/config set compaction.prune on` | quels anciens résultats d'outils un tour en cours, ou un act d'un crew dev, n'a plus besoin de garder | [le tour](turn.md#compaction-et-mémoire) |
+| Élaguer un long tour | `/config set compaction.prune on` | quels anciens résultats d'outils un tour en cours, ou un act d'un crew dev, n'a plus besoin de garder ; quelles sections des rapports joints d'`explore_parallel` au-delà de 32 000 caractères servent le moins la question de leur consigne | [le tour](turn.md#compaction-et-mémoire), [l'explorateur](turn.md#lexplorateur) |
 | Router un crew | `/route on` | le profil LLM le moins cher qui convient à la commande | [le tour](turn.md#router-un-crew-vers-un-profil) |
+| Classer les affirmations vérifiées | `/config set verify.rank on` | sur quelle affirmation confirmée de `verify_claims` la réponse repose le plus, nommée d'abord pour la vérification du tour | [le vérificateur](turn.md#le-vérificateur) |
 | Suggérer des skills | `/skills suggest on` | les skills du projet qui conviennent à la demande d'un tour | [le tour](turn.md#suggérer-des-skills-pour-un-tour) |
 
 L'élagage et le routage tournent dans tous les modes : Orkeon `1.4.0`, la release qu'exécutent les modes tool et

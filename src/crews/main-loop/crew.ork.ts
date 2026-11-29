@@ -170,7 +170,9 @@ const coder = orkeonAgent()
     const log = ctx.log;
     // The spawns the turn starts from here on, spawn_agent's, explore_parallel's and verify_claims', count toward
     // the room of both tools.
-    const release = exploreSlot.bind(exploreParallelDeps(ctx, crew, loaded.rules));
+    // What comes back from them is judged by the decision model where the session says so (ADR 0052).
+    const judge = { config: ports.config, decision: orkeonDecisionModel(), request: String(inputs().prompt ?? "") };
+    const release = exploreSlot.bind(exploreParallelDeps(ctx, crew, loaded.rules, judge));
     try {
       return await runMainLoop(inputs(), loaded, {
         ...ports,

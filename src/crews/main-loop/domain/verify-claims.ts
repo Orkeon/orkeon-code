@@ -13,8 +13,9 @@ import { reportCitations } from "./report.ts";
 import { VERDICT_CONFIRMED, VERDICT_REFUTED, VERDICT_UNVERIFIABLE } from "./markers.ts";
 import { parseVerdicts } from "./verdict.ts";
 import type { Verdict } from "./verdict.ts";
+import type { DecisionAnswers, DecisionQuestions } from "../../../shared/domain/decision/questions.ts";
 import {
-  NO_SPAWN_LEFT, VERIFY_CLAIMS_NO_CLAIMS, claimLine, claimsBrief, verdictLine, verifyClaimBadId, verifyClaimBadRefs,
+  CLAIM_WEIGHT_INSTRUCTIONS, NO_REQUEST_STATE, NO_SPAWN_LEFT, VERIFY_CLAIMS_NO_CLAIMS, claimLine, spotCheckLine, claimsBrief, verdictLine, verifyClaimBadId, verifyClaimBadRefs,
   verifyClaimBadText, verifyClaimNotAClaim, verifyClaimsDenied, verifyClaimsTooMany, verifySummary,
 } from "./prompts.ts";
 
@@ -141,12 +142,64 @@ function groupVerdicts(claims: readonly Claim[], settled: ChildSettled): Verdict
   return claims.map((c) => ({ id: c.id, verdict: VERDICT_UNVERIFIABLE, evidence: `${settled.status}: ${why}` }));
 }
 
-/** The tool's result: how many claims came back each way, then one verdict line per claim, in the call's order. */
-export function joinVerdicts(entries: ReadonlyArray<{ claims: Claim[]; settled: ChildSettled }>): string {
-  const verdicts = entries.flatMap(({ claims, settled }) => groupVerdicts(claims, settled));
+/** The verdicts of every claim, in the call's order: a group's from its verifier's reply, or unverifiable with why. */
+export function claimVerdicts(entries: ReadonlyArray<{ claims: Claim[]; settled: ChildSettled }>): Verdict[] {
+  return entries.flatMap(({ claims, settled }) => groupVerdicts(claims, settled));
+}
+
+/** The confirmed claim the turn spot-checks first, and the `path:line` it reads (ADR 0052). */
+export interface SpotCheck {
+  id: string;
+  ref: string;
+}
+
+/** The tool's result from the verdicts: how many claims came back each way, then the claim to spot-check first when
+ *  one is named, then one verdict line per claim, in the call's order. */
+export function verdictsResult(verdicts: readonly Verdict[], first?: SpotCheck): string {
   const count = (word: string) => verdicts.filter((v) => v.verdict === word).length;
   return [
     verifySummary(count(VERDICT_CONFIRMED), count(VERDICT_REFUTED), count(VERDICT_UNVERIFIABLE)),
+    ...(first === undefined ? [] : [spotCheckLine(first.id, first.ref)]),
     ...verdicts.map((v) => verdictLine(v.id, v.verdict, v.evidence)),
   ].join("\n");
+}
+
+/** The tool's result: how many claims came back each way, then one verdict line per claim, in the call's order. */
+export function joinVerdicts(entries: ReadonlyArray<{ claims: Claim[]; settled: ChildSettled }>): string {
+  return verdictsResult(claimVerdicts(entries));
+}
+
+/** The claims the verdicts confirm, in the call's order. */
+export function confirmedClaims(claims: readonly Claim[], verdicts: readonly Verdict[]): Claim[] {
+  const confirmed = new Set(verdicts.filter((v) => v.verdict === VERDICT_CONFIRMED).map((v) => v.id));
+  return claims.filter((c) => confirmed.has(c.id));
+}
+
+/** The request as the decision model reads it. */
+export const WEIGHT_REQUEST_CHARS = 2_000;
+/** The name of the question that weighs the confirmed claims. */
+export const WEIGHT_QUESTION = "carries";
+
+/** What the decision model reads to weigh the confirmed claims: the turn's request, or a line that stands for it. */
+export function weightState(request: string): string {
+  const text = request.trim();
+  return text === "" ? NO_REQUEST_STATE : text.slice(0, WEIGHT_REQUEST_CHARS);
+}
+
+/** One choice among the confirmed claims, each by its id. */
+export function weightQuestion(claims: readonly Claim[]): DecisionQuestions {
+  const criteria: Record<string, string> = {};
+  for (const c of claims) criteria[c.id] = c.claim;
+  return { [WEIGHT_QUESTION]: { type: "choice", criteria, instructions: CLAIM_WEIGHT_INSTRUCTIONS } };
+}
+
+/** The claim the model chose and the line to read: the first `path:line` of its verdict, else its first ref; none
+ *  when the model did not answer or chose no confirmed claim. */
+export function spotCheckOf(answers: DecisionAnswers | null, confirmed: readonly Claim[], verdicts: readonly Verdict[]): SpotCheck | undefined {
+  const answer = answers?.[WEIGHT_QUESTION];
+  if (answer?.type !== "choice") return undefined;
+  const claim = confirmed.find((c) => c.id === answer.choice);
+  if (claim === undefined) return undefined;
+  const evidence = verdicts.find((v) => v.id === claim.id)?.evidence ?? "";
+  return { id: claim.id, ref: reportCitations(evidence)[0] ?? claim.refs[0] };
 }

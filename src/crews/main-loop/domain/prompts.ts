@@ -511,6 +511,30 @@ export function exploreReportHeader(n: number, label: string | undefined, status
   return `## Brief ${n}${label === undefined ? "" : ` (${label})`}: ${status}`;
 }
 
+/** What the decision model reads to judge the sections of one report (ADR 0052): the brief's question, then each
+ *  section under its name. */
+export function sectionsState(question: string, blocks: readonly string[]): string {
+  return `Question: ${question}\n\n${blocks.join("\n\n")}`;
+}
+
+/** One section of a report as the decision model reads it: its name in brackets, then its text. */
+export function sectionBlock(name: string, text: string): string {
+  return `[${name}]\n${text}`;
+}
+
+/** What a yes means for the section `name`. */
+export function sectionHelps(name: string): string {
+  return `Section [${name}] helps answer the question`;
+}
+
+/** The mark at the end of a report whose least relevant sections were cut: how many, and the citations they held,
+ *  so the turn can read them again. */
+export function reportSectionsCut(count: number, cited: readonly string[]): string {
+  const sections = count === 1 ? "1 section" : `${count} sections`;
+  const refs = cited.length === 0 ? "" : `; ${count === 1 ? "it" : "they"} cited ${cited.join(", ")}`;
+  return `[${sections} of this report cut as the least relevant to its question${refs}]`;
+}
+
 /** Why a brief past the spawns the turn has left was not run. */
 export const NO_SPAWN_LEFT =
   "not run: the turn has no spawn left for it; ask it with your own reads, or in the next turn";
@@ -587,6 +611,18 @@ export function verdictLine(id: string, verdict: string, evidence: string): stri
 export function verifySummary(confirmed: number, refuted: number, unverifiable: number): string {
   return `Verdicts: ${confirmed} ${VERDICT_CONFIRMED}, ${refuted} ${VERDICT_REFUTED}, ${unverifiable} ${VERDICT_UNVERIFIABLE}`;
 }
+
+/** The line under the summary that names the confirmed claim to spot-check first (ADR 0052): its id and the
+ *  `path:line` to read. */
+export function spotCheckLine(id: string, ref: string): string {
+  return `Read first yourself: ${id} at \`${ref}\`, the confirmed claim the answer rests on most`;
+}
+
+/** What the decision model is asked about the confirmed claims, the turn's request as its state. */
+export const CLAIM_WEIGHT_INSTRUCTIONS = "Which of these confirmed claims does the answer to the request rest on most?";
+
+/** The state of that question when the turn's request is not known. */
+export const NO_REQUEST_STATE = "An answer that rests on the confirmed claims below.";
 
 /** Why the claims of a verifier a session rule denies as a spawn_agent of the verifier were not checked. */
 export function verifyClaimsDenied(rule: string): string {

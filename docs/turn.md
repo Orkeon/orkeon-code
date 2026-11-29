@@ -461,6 +461,16 @@ of them at once, below.
   - **The reports**: each explorer leaves its outcome, the report or the failure, in the crew's memory under a key of
     its own, and always answers a short line: the runtime hands that line to the turn's next model call as the
     child's completion, so neither the report nor a failure is sent twice. Each key is deleted once the wait is over.
+  - **Joined reports past one read** ([ADR 0052](adr/0052-decision-model-in-fan-out.md),
+    `crews/main-loop/domain/report-pruning.ts`, `crews/main-loop/application/fan-out-judge.ts`): with
+    `compaction.prune` on and a decision model on the host, joined reports over 32 000 characters (one `file_read`'s
+    cut) are pruned on arrival. Each report of two sections or more (its blocks between blank lines, a heading joined
+    to its block, a fenced block whole) is judged against its own brief's question, one yes or no per section, 24 at
+    most, on the head of each; the lowest go first, the later between equal ones, until the excess is freed. A
+    section with no answer is never cut, a report keeps one section at least, a kept section stays whole with its
+    citations, and a report that lost some ends with `[N sections of this report cut as the least relevant to its
+    question; they cited …]`, the citations only they held. The log says how much was cut. The setting off or
+    unreadable, no decision model, a call that throws or an answer that does not read leave the reports whole.
   - **Where it is offered**: where a spawn reaches the explorer; a deny rule on every call of `explore_parallel`
     leaves the explorer out of the header too, since its lines name the tool (`spawn_agent` itself is not refused).
     It declares a read, so it runs in `plan` and `dontAsk`; its result is one the [pruning](#pruning-the-tool-loop)
@@ -575,7 +585,12 @@ tools and iterations: `file_read`, `node_outline`, `node_read`, `glob`, `grep` a
   shared with the explorers and the writer; a group past them, or one a deny rule on `spawn_agent` with `agent=verifier` covers,
   is not run. The call waits at most 400 seconds (one wave of 20 iterations of 20 s).
 - **Its result**: a line `Verdicts: N confirmed, N refuted, N unverifiable`, then one line per claim, in the call's
-  order: `<id> confirmed|refuted|unverifiable — <path:line> <evidence>`. The verifier's reply is read tolerantly
+  order: `<id> confirmed|refuted|unverifiable — <path:line> <evidence>`. With `verify.rank` on, a decision model on the
+  host and two confirmed claims or more, the decision model chooses among the confirmed claims, the turn's request as
+  its state, the one the answer rests on most, and a line under the summary names it first:
+  ``Read first yourself: <id> at `<path:line>`, the confirmed claim the answer rests on most``, the line its verdict
+  cites, else its first ref ([ADR 0052](adr/0052-decision-model-in-fan-out.md)); the setting off, no decision model
+  (a warning) or no answer leave the result without it. The verifier's reply is read tolerantly
   (`domain/verdict.ts`: a list marker, bold, backticks or brackets, a colon, a dash, a full stop or a comma, a
   markdown table row, any case): a line for an id it was not
   handed is dropped, the first line of an id wins, a claim with no line is unverifiable, and so is a confirmation
@@ -810,6 +825,9 @@ Code: `shared/domain/context-prune.ts`, `shared/application/compaction/prune-con
   a turn on Anthropic can end on the thinking error once a result is pruned.
 - A log line says what an act judged, removed and cut, read from its result; an act that judged nothing writes
   none.
+- The same setting prunes the joined reports of `explore_parallel` on arrival, past 32 000 characters, by section
+  ([The explorer](#the-explorer)): the runtime's pruning judges the older results only, never the fresh result of
+  a script tool.
 
 ### Summary
 

@@ -147,3 +147,20 @@ export const WRITER_PROFILE_CHAIN: readonly { readonly name: string; readonly in
   { name: "runs the writer on the turn's profile when neither its kind nor the agents name one", input: { llmProfile: "large" }, profile: "large" },
   { name: "runs the writer on the host's default model when nothing names a profile", input: { prompt: "hi" }, profile: null },
 ];
+
+/** The profiles the act of each kind of spawned agent is routed between: its own kind's is the ceiling, never another
+ *  kind's. */
+export const KIND_CEILINGS: readonly { readonly name: string; readonly kind: "explorer" | "writer" | "verifier"; readonly input: Record<string, unknown>; readonly profiles: { session: string | null; crew: string | null } }[] = [
+  {
+    name: "routes a spawned writer's act under the writer's profile, never the explorer's",
+    kind: "writer", input: { llmProfile: "large", agentKindProfiles: { explorer: "small", writer: "medium" } }, profiles: { session: "medium", crew: "medium" },
+  },
+  {
+    name: "routes a spawned verifier's act under the verifier's profile, never the explorer's",
+    kind: "verifier", input: { llmProfile: "large", agentKindProfiles: { explorer: "medium", verifier: "small" } }, profiles: { session: "small", crew: "small" },
+  },
+  {
+    name: "routes a spawned verifier's act under the agents' profile when only the explorer's kind names one",
+    kind: "verifier", input: { llmProfile: "large", agentsLlmProfile: "medium", agentKindProfiles: { explorer: "small" } }, profiles: { session: "medium", crew: "medium" },
+  },
+];

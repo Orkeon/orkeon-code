@@ -8,9 +8,21 @@ import { verifyClaims } from "../../../../src/crews/main-loop/application/verify
 import { VERIFY_KEY_PREFIX } from "../../../../src/crews/main-loop/domain/verify-claims.ts";
 import { MAIN_LOOP_BUDGET } from "../../../../src/crews/main-loop/domain/turn-budget.ts";
 import { NO_SPAWN_LEFT, VERIFY_CLAIMS_NO_CLAIMS, verifyClaimsDenied } from "../../../../src/crews/main-loop/domain/prompts.ts";
-import { DENY_VERIFIER, SEVEN_CONFIRMED, claimsInput, verifySetup } from "./verify-claims.fixtures.ts";
+import { DENY_VERIFIER, SEVEN_CONFIRMED, TWO_RANKED, claimsInput, rankingJudge, verifySetup } from "./verify-claims.fixtures.ts";
 
 describe("verifyClaims", () => {
+  it("names first the confirmed claim the decision model chose, with verify.rank on", async () => {
+    // Arrange
+    const { deps } = verifySetup(0);
+    deps.judge = rankingJudge("c2");
+
+    // Act
+    const result = await verifyClaims(claimsInput(2), deps);
+
+    // Assert
+    deepStrictEqual(result, { ok: true, report: TWO_RANKED });
+  });
+
   it("splits seven claims across two verifiers on the verifier's own slots, and joins their verdicts", async () => {
     // Arrange
     const { runtime, deps } = verifySetup(0);

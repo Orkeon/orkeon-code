@@ -3,7 +3,7 @@
 import { describe, it } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert";
 import { LLM_PROFILE_CONFIG_KEY, LLM_PROFILE_INPUT_KEY, actProfilesOf, agentKindProfileConfigKey, agentKindProfileOf, agentProfileOf, agentsProfileOf, llmProfileOf, llmProfileProblem, llmSessionProfileOf, spawnedActProfilesOf, spawnedAgentInput, takesPromptCache } from "../../../src/shared/domain/llm-profile.ts";
-import { ACT_PROFILE_INPUTS, AGENT_KIND_PROFILES, AGENT_PROFILE_CHAIN, AGENTS_PROFILES, KIND_ACT_PROFILE_INPUTS, KIND_SPAWNED_INPUTS, CACHE_PROVIDERS, INPUT_PROFILES, SPAWNED_ACT_PROFILE_INPUTS, SPAWNED_INPUTS, PROFILE_NAMES, SESSION_PROFILES, WRITER_PROFILE_CHAIN } from "./llm-profile.fixtures.ts";
+import { ACT_PROFILE_INPUTS, AGENT_KIND_PROFILES, AGENT_PROFILE_CHAIN, AGENTS_PROFILES, KIND_ACT_PROFILE_INPUTS, KIND_SPAWNED_INPUTS, CACHE_PROVIDERS, INPUT_PROFILES, KIND_CEILINGS, SPAWNED_ACT_PROFILE_INPUTS, SPAWNED_INPUTS, PROFILE_NAMES, SESSION_PROFILES, WRITER_PROFILE_CHAIN } from "./llm-profile.fixtures.ts";
 
 describe("llmProfileProblem", () => {
   for (const c of PROFILE_NAMES) {
@@ -129,6 +129,21 @@ describe("spawnedActProfilesOf", () => {
 
       // Act
       const profiles = spawnedActProfilesOf(input, "explorer");
+
+      // Assert
+      deepStrictEqual(profiles, c.profiles);
+    });
+  }
+});
+
+describe("spawnedActProfilesOf, by kind", () => {
+  for (const c of KIND_CEILINGS) {
+    it(c.name, () => {
+      // Arrange
+      const input = c.input;
+
+      // Act
+      const profiles = spawnedActProfilesOf(input, c.kind);
 
       // Assert
       deepStrictEqual(profiles, c.profiles);

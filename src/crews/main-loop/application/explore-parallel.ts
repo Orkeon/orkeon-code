@@ -4,7 +4,8 @@
 // room for run as background children of the crew, one per slot of the explorer at once (child-agent.ts
 // runChildFanOut), the rest are reported as not run,
 // and the reports come back joined, one header per brief, in the call's order. The spawns the turn already started
-// are counted first, from the runtime's rows: its spawn_agent calls and the explorers of its earlier calls.
+// are counted first, from the runtime's rows: its spawn_agent calls and the explorers of its earlier calls. Joined
+// reports past one file_read's cut lose their least relevant sections when `compaction.prune` is on (fan-out-judge.ts).
 
 import type { ChildRuntime, Logger } from "../../../shared/application/ports.ts";
 import { runChildFanOut } from "../../../shared/application/agents/child-agent.ts";
@@ -15,6 +16,8 @@ import type { PermissionRule } from "../../../shared/domain/agent-policy/permiss
 import { MAX_BRIEF_CHARS } from "../../../shared/domain/agents/charter.ts";
 import { EXPLORER_CHARTER } from "../domain/explorer-charter.ts";
 import { MAIN_LOOP_BUDGET } from "../domain/turn-budget.ts";
+import { prunedEntries } from "./fan-out-judge.ts";
+import type { FanOutJudge } from "./fan-out-judge.ts";
 import {
   EXPLORE_KEY_PREFIX, EXPLORE_PARALLEL_CEILING_MS, EXPLORER_SLOTS, briefText, fanOutInput, joinReports, parseBriefs, planFanOut,
 } from "../domain/explore-parallel.ts";
@@ -29,6 +32,8 @@ export interface ExploreParallelDeps {
   baseline: number;
   /** Whether the run was cancelled: a wait that fails then is thrown again, so the turn stops (runChildFanOut). */
   cancelled?: () => boolean;
+  /** The decision model's judging of what comes back (ADR 0052); absent, the results are as the children gave them. */
+  judge?: FanOutJudge;
 }
 
 export type ExploreParallelResult = { ok: true; report: string } | { ok: false; refused: string };
@@ -49,5 +54,5 @@ export async function exploreParallel(input: unknown, deps: ExploreParallelDeps)
     const outcome: ChildSettled = p.refusal === undefined ? settled[next++] : { status: "refused", error: p.refusal };
     return { brief: p.brief, settled: outcome };
   });
-  return { ok: true, report: joinReports(entries) };
+  return { ok: true, report: joinReports(await prunedEntries(entries, deps.judge, deps.log)) };
 }

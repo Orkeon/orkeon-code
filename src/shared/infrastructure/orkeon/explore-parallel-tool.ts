@@ -13,6 +13,7 @@ import { createChildRuntime } from "./child-agents.ts";
 import { orkeonClock } from "./wiring.ts";
 import { exploreParallel } from "../../../crews/main-loop/application/explore-parallel.ts";
 import type { ExploreParallelDeps } from "../../../crews/main-loop/application/explore-parallel.ts";
+import type { FanOutJudge } from "../../../crews/main-loop/application/fan-out-judge.ts";
 import { verifyClaims } from "../../../crews/main-loop/application/verify-claims.ts";
 import { EXPLORE_PARALLEL_TOOL, VERIFY_CLAIMS_TOOL } from "../../domain/agent-policy/permission.ts";
 import type { PermissionRule } from "../../domain/agent-policy/permission.ts";
@@ -104,14 +105,16 @@ export function verifyClaimsTools(
 }
 
 /** What the tool needs for the run of the coder's body `ctx`: its children over the published `crew`, the session's
- *  `rules`, and the newest instance as the body starts, from which the spawns of the turn are counted. */
+ *  `rules`, the newest instance as the body starts, from which the spawns of the turn are counted, and the decision
+ *  model's judging of what comes back (`judge`, ADR 0052). */
 export function exploreParallelDeps(
   ctx: Pick<AgentContext, "spawnBackground" | "memory" | "receive" | "log" | "signal">,
   crew: Pick<Crew, "instances" | "stop">,
   rules: readonly PermissionRule[],
+  judge?: FanOutJudge,
 ): ExploreParallelDeps {
   const runtime = createChildRuntime(ctx, crew);
   return { runtime, clock: orkeonClock(), log: ctx.log, rules, baseline: newestInstance(runtime.instances()),
-    cancelled: () => ctx.signal?.IsCancellationRequested === true,
+    cancelled: () => ctx.signal?.IsCancellationRequested === true, judge,
   };
 }

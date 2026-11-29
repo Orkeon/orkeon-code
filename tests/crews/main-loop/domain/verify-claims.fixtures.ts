@@ -3,6 +3,8 @@
 import type { Claim } from "../../../../src/crews/main-loop/domain/verify-claims.ts";
 import { MAX_CLAIMS, MAX_CLAIM_CHARS, MAX_CLAIM_REFS } from "../../../../src/crews/main-loop/domain/verify-claims.ts";
 import type { PermissionRule } from "../../../../src/shared/domain/agent-policy/permission.ts";
+import type { Verdict } from "../../../../src/crews/main-loop/domain/verdict.ts";
+import type { DecisionAnswers } from "../../../../src/shared/domain/decision/questions.ts";
 import {
   VERIFY_CLAIMS_NO_CLAIMS, verifyClaimBadId, verifyClaimBadRefs, verifyClaimBadText, verifyClaimNotAClaim, verifyClaimsTooMany,
 } from "../../../../src/crews/main-loop/domain/prompts.ts";
@@ -106,3 +108,32 @@ export const DENY_CLAIM_2: PermissionRule = { effect: "deny", tool: "spawn_agent
 
 /** What the verifier of claims 1 and 2 is handed. */
 export const CLAIMS_TEXT = "c1: claim 1 [cites src/1.ts:1]\nc2: claim 2 [cites src/2.ts:2]";
+
+/** The verdicts on claims 1 to 3: c1 and c3 confirmed (c3 on a line of its own), c2 refuted. */
+export const MIXED_VERDICTS: Verdict[] = [
+  { id: "c1", verdict: "confirmed", evidence: "src/1.ts:1 holds" },
+  { id: "c2", verdict: "refuted", evidence: "src/2.ts:2 says no" },
+  { id: "c3", verdict: "confirmed", evidence: "src/3.ts:30 holds" },
+];
+
+/** The result of those verdicts with c3 named first. */
+export const RANKED_RESULT = [
+  "Verdicts: 2 confirmed, 1 refuted, 0 unverifiable",
+  "Read first yourself: c3 at `src/3.ts:30`, the confirmed claim the answer rests on most",
+  "c1 confirmed — src/1.ts:1 holds",
+  "c2 refuted — src/2.ts:2 says no",
+  "c3 confirmed — src/3.ts:30 holds",
+].join("\n");
+
+const chose = (choice: string): DecisionAnswers => ({ carries: { type: "choice", choice, confidence: 0.7, probabilities: { [choice]: 0.7 } } });
+
+/** What the decision model answers about the confirmed claims c1 and c3, and the spot-check read from it. */
+export const SPOT_CHECK_CASES: readonly { readonly name: string; readonly answers: DecisionAnswers | null; readonly verdicts: Verdict[]; readonly spot: { id: string; ref: string } | undefined }[] = [
+  { name: "names the chosen claim at the first line its verdict cites", answers: chose("c3"), verdicts: MIXED_VERDICTS, spot: { id: "c3", ref: "src/3.ts:30" } },
+  {
+    name: "names the chosen claim at its first ref when its verdict cites no line",
+    answers: chose("c1"), verdicts: [{ id: "c1", verdict: "confirmed", evidence: "holds" }, MIXED_VERDICTS[2]], spot: { id: "c1", ref: "src/1.ts:1" },
+  },
+  { name: "names none when the model chose no confirmed claim", answers: chose("c2"), verdicts: MIXED_VERDICTS, spot: undefined },
+  { name: "names none when the model did not answer", answers: null, verdicts: MIXED_VERDICTS, spot: undefined },
+];

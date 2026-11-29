@@ -132,11 +132,21 @@ export const PRUNE_DOC: ConfigKeyDoc = {
     "result of a read tool that is no longer needed is removed or cut to its first characters, with a note that says how " +
     "to get it back. Both numbers are the host's (Orkeon:Compaction:Prune FillShare and HeadChars): 0.4 of the window and " +
     "300 characters unless the host sets others. Needs a decision provider on the host; without one nothing is pruned. The runtime does the pruning: " +
-    "one older than Orkeon 1.4.0 ignores the setting and prunes nothing, without a word. " +
+    "one older than Orkeon 1.4.0 ignores the setting and prunes nothing, without a word. The joined reports of " +
+    "explore_parallel past 32 000 characters lose their sections least relevant to their brief's question, each report " +
+    "keeping one at least and naming what was cut. " +
     "Omitted = 'off'.",
   consumedBy:
-    "/assistant, /summary, /transcribe --then, /voice send and /voice --go (the tool results of a turn in progress); " +
+    "/assistant, /summary, /transcribe --then, /voice send and /voice --go (the tool results of a turn in progress, the joined reports of explore_parallel); " +
     "/dev-spec, /dev-change, /dev-plan, /dev-implement, /dev-verify and /dev-batches (the acts of their reviewer, roles and auditor)",
+};
+
+export const VERIFY_RANK_DOC: ConfigKeyDoc = {
+  description:
+    "'on' lets the host's decision model choose, among the claims verify_claims confirms (two or more), the one the " +
+    "answer rests on most: the result names it under its summary, with the path:line to read, as the turn's spot-check. " +
+    "Needs a decision provider on the host; without one the verdicts come back as they are. Omitted = 'off'.",
+  consumedBy: "/assistant, /summary, /transcribe --then, /voice send and /voice --go (the result of verify_claims)",
 };
 
 export const SKILLS_SUGGEST_DOC: ConfigKeyDoc = {

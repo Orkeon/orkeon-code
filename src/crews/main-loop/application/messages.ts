@@ -1,5 +1,7 @@
 // The text the operator reads from a main-loop turn: the answer's notes, the log lines, the crew's own failures.
 
+import { NO_DECISION_MODEL_CAUSES } from "../../../shared/application/messages.ts";
+
 // ── The turn's answer ────────────────────────────────────────────────────
 
 export const NO_PROMPT = "No prompt provided.";
@@ -167,3 +169,14 @@ export function verifierOutOfIterations(iterations: number): string {
 export function verifierRunning(length: number, mode: string): string {
   return `verifier: claims of ${length} characters, in ${mode}`;
 }
+
+// ── The decision model in the fan-out (ADR 0052) ─────────────────────────
+
+/** The line the operator reads once explore_parallel's joined reports were pruned. */
+export const reportsPrunedLine = (sections: number, reports: number, chars: number): string =>
+  `explore_parallel: ${sections} section(s) of ${reports} report(s) cut as the least relevant, about ${chars} characters freed`;
+
+/** The warning when verify.rank is on and the host has no decision model: the verdicts come back in the call's order. */
+export const VERIFY_RANK_WITHOUT_DECISION_MODEL =
+  "verify.rank is on and the host has no decision model to ask: the confirmed claims are not ranked " +
+  NO_DECISION_MODEL_CAUSES;

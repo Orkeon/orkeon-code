@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — the decision model judges what the fan-out brings back
+
+- With `compaction.prune` on, the joined reports of `explore_parallel` past 32 000 characters (one `file_read`'s cut)
+  lose their sections least relevant to their brief's question, judged by the host's decision model: each report
+  keeps one section at least, a kept section stays whole with its citations, and a mark names how many sections
+  were cut and what they cited.
+- The new session key `verify.rank` (off by default): with it on and two confirmed claims or more, the decision
+  model chooses the confirmed claim the answer rests on most, and the result of `verify_claims` names it first, with
+  the `path:line` to read, as the turn's spot-check. Both fail open; the spawned writer and verifier were already
+  routed within their own kind's ceiling under `route.agents`, now tested
+  ([ADR 0052](docs/adr/0052-decision-model-in-fan-out.md)).
+
 ### Added — a read-only verifier checks the claims an answer rests on
 
 - `verify_claims` hands the claims an answer or a change rests on, each with the `path:line` it cites, to read-only
