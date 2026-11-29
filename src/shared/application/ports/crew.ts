@@ -37,6 +37,10 @@ export interface ChildRuntime {
   stop(id: string): boolean;
   /** What a child left under `key` in the crew's memory; undefined until it does. */
   read(key: string): Promise<unknown>;
+  /** Forgets what `key` holds in the crew's memory, once its outcome was read. Throws when the host cannot. */
+  delete(key: string): Promise<void>;
+  /** A key of the crew's memory starting with `prefix` that no other child of this crew was handed. */
+  nextKey(prefix: string): string;
   /** Waits about `ms` milliseconds. */
   pause(ms: number): Promise<void>;
 }

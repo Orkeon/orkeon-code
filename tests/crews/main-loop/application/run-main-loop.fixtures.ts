@@ -77,17 +77,27 @@ export const CHAT_TOOLS_INPUT_CASES: readonly { name: string; chatTools: unknown
 
 /** The shared memory's tools each launch input offers the script. */
 export const SCRIPT_TOOLS_CASES = [
-  { name: "offers plan the recall alone", input: { permissionMode: "plan" }, expected: ["memory_recall"] },
-  { name: "offers dontAsk the recall alone", input: { permissionMode: "dontAsk" }, expected: ["memory_recall"] },
-  { name: "offers the default mode the recall and the push", input: {}, expected: ["memory_recall", "memory_push"] },
+  { name: "offers plan the recall alone of the shared memory, and explore_parallel", input: { permissionMode: "plan" }, expected: ["memory_recall", "explore_parallel"] },
+  { name: "offers dontAsk the recall alone of the shared memory, and explore_parallel", input: { permissionMode: "dontAsk" }, expected: ["memory_recall", "explore_parallel"] },
+  { name: "offers the default mode the recall and the push of the shared memory, and explore_parallel", input: {}, expected: ["memory_recall", "memory_push", "explore_parallel"] },
   {
     name: "withholds the push a whole deny names",
     input: { permissionMode: "acceptEdits", permissionRules: ["deny memory_push"] },
-    expected: ["memory_recall"],
+    expected: ["memory_recall", "explore_parallel"],
   },
   {
     name: "keeps the push a deny on one argument names",
     input: { permissionRules: ["deny memory_push topic=secret*"] },
+    expected: ["memory_recall", "memory_push", "explore_parallel"],
+  },
+  {
+    name: "withholds explore_parallel where a deny rule refuses a spawn of the explorer",
+    input: { permissionRules: ["deny spawn_agent agent=explorer"] },
+    expected: ["memory_recall", "memory_push"],
+  },
+  {
+    name: "withholds explore_parallel under a deny rule on every call of it",
+    input: { permissionRules: ["deny explore_parallel"] },
     expected: ["memory_recall", "memory_push"],
   },
 ];

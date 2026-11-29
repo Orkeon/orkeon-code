@@ -66,9 +66,12 @@ import { MAIN_LOOP_BUDGET } from "./turn-budget.ts";
  *  fields the other's service had renamed, and the comparison missed its most serious finding; the step now asks,
  *  where repositories call each other, for one brief per boundary with the consumer and the service named and what
  *  it compares, and says every brief counts toward the spawns, some 235 characters once the rest of the step was
- *  tightened; the stop rule then said it holds for a question first sized narrow that grows (longest header
- *  12 929). */
-export const MAX_STATIC_HEADER_CHARS = 12_950;
+ *  tightened; the stop rule then said it holds for a question first sized narrow that grows (12 929); the briefs
+ *  then went out in one explore_parallel call, run together, spawn_agent kept for a lone brief or a follow-up, within
+ *  the same ceiling once the explorer's line dropped what the tool now says (12 949); from 12 950 to 13 000 for the
+ *  search step saying that call holds every independent brief, never two, since two calls in one message ran one
+ *  after the other (longest header 12 989). */
+export const MAX_STATIC_HEADER_CHARS = 13_000;
 
 /** What the session lets the turn deliver — chosen from the catalogue, so stable per mode. A read-only session that
  *  can spawn the explorer and is offered the search section is pointed to the first step of the playbook, where a

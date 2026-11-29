@@ -8,7 +8,7 @@
 // and no board, so /tasks does not list it (dev-batches/crew.ork.ts, L8P-D2).
 
 import type { ActRequest, ChildRuntime, Llm, Logger } from "../../application/ports.ts";
-import { createChildBoard, instanceKey, parseChildInput, runChildAct } from "../../application/agents/child-agent.ts";
+import { createChildBoard, leaveChildOutcome, parseChildInput, runChildAct } from "../../application/agents/child-agent.ts";
 import type { BoardDeps, ChildBoard } from "../../application/agents/child-agent.ts";
 import { agentLlm } from "./llm.ts";
 import type { ToolCallbacks } from "../../application/dev/tool-callbacks.ts";
@@ -17,7 +17,9 @@ import { CHILD_INPUT_NOT_A_CALL } from "./messages.ts";
 type ChildContext = Pick<AgentContext, "spawnBackground" | "memory" | "receive">;
 type ChildCrew = Pick<Crew, "instances" | "stop">;
 
-const firstLine = (error: unknown): string => String((error as Error)?.message ?? error).split("\n")[0];
+/** The keys handed out so far: module scope lives as long as the crew this script builds, and so as its memory, so no
+ *  key is handed twice to one memory, whatever the runs of its bodies. */
+let keys = 0;
 
 /** A rejection of `receive` that is its timeout, the expected end of a pause. */
 function isTimeout(error: unknown): boolean {
@@ -34,6 +36,10 @@ export function createChildRuntime(ctx: ChildContext, crew: ChildCrew): ChildRun
     instances: () => [...crew.instances()].map((i) => ({ id: String(i.id), agent: String(i.agent), state: String(i.state) })),
     stop: (id) => id !== "" && crew.stop(id) === true,
     read: (key) => ctx.memory.crew.get(key),
+    async delete(key) {
+      await ctx.memory.crew.delete(key);
+    },
+    nextKey: (prefix) => `${prefix}:${++keys}`,
     async pause(ms) {
       try {
         // Nothing sends the parent an event; one that arrives anyway is left unread.
@@ -57,16 +63,10 @@ export function childAgentBody(
   return async (input, ctx) => {
     const call = parseChildInput(input);
     if (call === null) throw new Error(CHILD_INPUT_NOT_A_CALL);
-    // The parent cannot match the runtime's rows by agent name (they hold the agent's id): say which instance this is.
-    if (typeof ctx.instanceId === "string") await ctx.memory.crew.store(instanceKey(call.key), ctx.instanceId).catch(() => undefined);
-    try {
-      const reply = await wrap(agentLlm(ctx, callbacksFor(ctx)), ctx).act(call.prompt, call.request);
-      await ctx.memory.crew.store(call.key, { ok: true, reply });
-      return reply;
-    } catch (error) {
-      await ctx.memory.crew.store(call.key, { ok: false, error: firstLine(error) }).catch(() => undefined);
-      throw error;
-    }
+    // The parent cannot match the runtime's rows by agent name (they hold the agent's id): it says which instance it is.
+    const instanceId = typeof ctx.instanceId === "string" ? ctx.instanceId : undefined;
+    return await leaveChildOutcome(ctx.memory.crew, call.key, instanceId,
+      () => wrap(agentLlm(ctx, callbacksFor(ctx)), ctx).act(call.prompt, call.request));
   };
 }
 

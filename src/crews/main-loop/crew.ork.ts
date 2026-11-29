@@ -51,6 +51,8 @@ import {
   orkeonToolCalls,
 } from "../../shared/infrastructure/orkeon/wiring.ts";
 import { memoryTools } from "../../shared/infrastructure/orkeon/memory-tools.ts";
+import { exploreParallelDeps, exploreParallelSlot, exploreParallelTools } from "../../shared/infrastructure/orkeon/explore-parallel-tool.ts";
+import { createCrewMemory } from "../../shared/infrastructure/orkeon/crew-memory.ts";
 import { agentLlm } from "../../shared/infrastructure/orkeon/llm.ts";
 import { memoryGuardCallbacks } from "../../shared/application/dev/tool-callbacks.ts";
 import { createToolTrace, tracedCallbacks } from "../../shared/application/dev/tool-trace-recorder.ts";
@@ -61,7 +63,8 @@ import { loadCatalogue, runMainLoop } from "./application/run-main-loop.ts";
 import { contextPruning } from "../../shared/application/compaction/prune-context.ts";
 import { suggestSkills } from "../../shared/application/skills/suggest-skills.ts";
 import { CODER_GOAL, CODER_ROLE } from "./application/prompts.ts";
-import { runExplorer } from "./application/run-explorer.ts";
+import { runExplorerChild } from "./application/run-explorer.ts";
+import { EXPLORER_CONCURRENCY } from "./domain/explore-parallel.ts";
 import { routeRun } from "../../shared/application/agents/route-agent.ts";
 import type { RouteRun } from "../../shared/application/agents/route-agent.ts";
 import { MAIN_LOOP_BUDGET } from "./domain/turn-budget.ts";
@@ -92,7 +95,13 @@ const explorer = (routes: RouteRun) => orkeonSpawnedAgent()
   .maxIterations(EXPLORER_CHARTER.maxIterations)
   // Read-only (Orkeon #500): its acts held to plan, its calls to reads, and a spawn of it a read, so plan reaches it.
   .readOnly()
-  .body(async (input: unknown, ctx: any) => await runExplorer(input, { llm: agentLlm(ctx), log: ctx.log, route: orkeonSpawnedActRoute(ctx, routes) }));
+  // A brief of explore_parallel leaves its report in the crew's memory and answers a short line (runExplorerChild).
+  .body(async (input: unknown, ctx: any) => await runExplorerChild(input, {
+    llm: agentLlm(ctx), log: ctx.log, route: orkeonSpawnedActRoute(ctx, routes), memory: createCrewMemory(ctx),
+  }));
+
+/** What explore_parallel calls, bound by the coder's body for its run: the runtime hands a script tool no context. */
+const exploreSlot = exploreParallelSlot();
 
 const coder = orkeonAgent()
   .name("coder")
@@ -100,7 +109,11 @@ const coder = orkeonAgent()
   .goal(CODER_GOAL)
   .tools(loaded.catalogue.tools)
   // The shared memory's tools the mode offers (memory_recall always, memory_push where it edits), attached, not named.
-  .withAutonomousTools(memoryTools(ToolBuilder, orkeonMemoryToolPorts, loaded.mode, loaded.scriptTools))
+  // explore_parallel where the turn offers it (a spawn reaches the explorer): its explorers run at once.
+  .withAutonomousTools([
+    ...memoryTools(ToolBuilder, orkeonMemoryToolPorts, loaded.mode, loaded.scriptTools),
+    ...exploreParallelTools(ToolBuilder, exploreSlot, loaded.scriptTools),
+  ])
   .maxIterations(40)
   .withState(() => ({ permissionMode: loaded.mode, [BREAKER_RUN_FIELD]: 0 }))
   .body(async (_input: any, ctx: any) => {
@@ -111,29 +124,37 @@ const coder = orkeonAgent()
     const trace = createToolTrace();
     const llm = agentLlm(ctx, tracedCallbacks(memoryGuardCallbacks(memoryDirOf(ports.config)), trace));
     const log = ctx.log;
-    return await runMainLoop(inputs(), loaded, {
-      ...ports,
-      llm,
-      log,
-      trace,
-      run: createRunState(ctx),
-      clock,
-      host: orkeonHostContext,
-      suggest: (request, attached) => suggestSkills({ config: ports.config, decision: orkeonDecisionModel(), files: ports.files, session: ports.session, log }, request, attached),
-      prune: () => contextPruning({ config: ports.config, decision: orkeonDecisionModel(), log }),
-      compact: turnCompaction(ports.config, (trigger) => compactSession(
-        { force: false, trigger },
-        orkeonCompactionDeps({ llm, log }, { ...ports, progress }, clock),
-      )),
-    });
+    // The spawns the turn starts from here on, spawn_agent's and explore_parallel's, count toward the tool's room.
+    const release = exploreSlot.bind(exploreParallelDeps(ctx, crew, loaded.rules));
+    try {
+      return await runMainLoop(inputs(), loaded, {
+        ...ports,
+        llm,
+        log,
+        trace,
+        run: createRunState(ctx),
+        clock,
+        host: orkeonHostContext,
+        suggest: (request, attached) => suggestSkills({ config: ports.config, decision: orkeonDecisionModel(), files: ports.files, session: ports.session, log }, request, attached),
+        prune: () => contextPruning({ config: ports.config, decision: orkeonDecisionModel(), log }),
+        compact: turnCompaction(ports.config, (trigger) => compactSession(
+          { force: false, trigger },
+          orkeonCompactionDeps({ llm, log }, { ...ports, progress }, clock),
+        )),
+      });
+    } finally {
+      release();
+    }
   })
   .build();
 
-publishCrew(
-  CrewBuilder()
-    .name("main-loop")
-    .process("autonomous")
-    .budget(MAIN_LOOP_BUDGET)
-    .withAgent(coder)
-    .build(),
-);
+const crew = CrewBuilder()
+  .name("main-loop")
+  .process("autonomous")
+  .budget(MAIN_LOOP_BUDGET)
+  // The explorers of one explore_parallel call run together; past this, the runtime queues them.
+  .concurrency(EXPLORER_CONCURRENCY)
+  .withAgent(coder)
+  .build();
+
+publishCrew(crew);

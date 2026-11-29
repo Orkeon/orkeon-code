@@ -154,6 +154,7 @@ write. Where the access depends on the arguments, the gate reads it per call.
 | `chat_accounts`, `chat_list`, `chat_read`, `chat_search`, `chat_members`, `chat_meetings` | every call | | |
 | `chat_send`, `chat_edit`, `chat_delete`, `chat_react` | | | every call |
 | `spawn_agent` | a spawn of an agent declared read-only (the explorer) | every other call | |
+| `explore_parallel` | every call | | |
 | `memory_recall` | every call | | |
 | `memory_push` | | every call | |
 | an MCP tool | what its annotations say, once its server is trusted ([Extra tools](#extra-tools)) | | |
@@ -176,6 +177,18 @@ What the table does not say, tool by tool:
   only kind of agent a turn can spawn (up to 8 per turn), is declared read-only: a turn reaches it in every mode, and
   the runtime holds its acts to `plan`, so it never changes anything ([turn](turn.md#the-explorer)). Orkeon Code's
   other children name no mode, so they take the spawner's.
+- **`explore_parallel`.** The main loop's own tool: one read-only explorer per brief, run together
+  ([turn](turn.md#the-explorer)). It is a read, offered wherever a spawn reaches the explorer, `plan` and `dontAsk`
+  included. Its briefs start through the runtime's background spawn, which the gate does not see, so the tool checks
+  each brief itself against the `spawn_agent` rules, as the spawn of the explorer it stands for
+  (`agent=explorer`, `input=` the brief with its paths): a brief a deny rule covers comes back `refused`, the rule
+  named, and takes no spawn; the other briefs run. A rule never asks about a spawn of the explorer (a rule denies or
+  allows, and the spawn is a read). A rule may also name the tool itself, `deny explore_parallel briefs=*secret*` on
+  some calls; a deny rule on every call takes the tool out of the catalogue and the explorer out of the header, whose
+  lines on it name the tool, so the turn then spawns no explorer of its own accord (`spawn_agent` itself is not
+  refused). Being a read, its result is one the runtime's [pruning](turn.md#pruning-the-tool-loop) may cut when it judges the older
+  read results, where a `spawn_agent` report never is: a tool Orkeon Code defines declares one access for every call,
+  and declaring an edit would refuse it in `plan` and `dontAsk`.
 
 ### Network tools
 

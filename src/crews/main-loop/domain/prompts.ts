@@ -167,18 +167,20 @@ export const NUMBER_WORDS: readonly string[] = [
 export function explorerLine(spawns: string): string {
   return "`spawn_agent` is offered without being listed; the explorer is the only agent it takes, and only its " +
     "report returns, so your context stays small. " +
-    `At most ${spawns} spawns a turn; several briefs go out in one message and run one after another; ` +
-    "past them one is refused. Its `input` is all it sees: one question a few dozen reads answer, the paths, what " +
+    `At most ${spawns} spawns a turn, one per brief; past them one is refused. ` +
+    "Its brief is all it sees: one question a few dozen reads answer, the paths, what " +
     "to report. Its report is a lead: re-read the `path:line` a change rests on; a finding cites the report's.";
 }
 
 /** The first step of the search playbook where a spawn can reach the explorer: the question is sized first, one call
- *  at most orients, the briefs go out (one per boundary between repositories that call each other), the stop rule,
- *  and what stays the turn's own reads. */
+ *  at most orients, every independent brief goes out in one explore_parallel call, never two (one per boundary between repositories
+ *  that call each other), spawn_agent for a lone brief or a follow-up, the stop rule, and what stays the turn's own
+ *  reads. */
 export const EXPLORER_FIRST_STEP =
   "Size the question first. Several repositories, or more than about ten files to read: one orienting call at most " +
-  "(`codebase_map` or `directory_read` of the root), then `spawn_agent` " +
-  `with \`agent: "${EXPLORER_CHARTER.name}"\`, one brief per repository or folder, grouped when they outnumber the spawns. ` +
+  "(`codebase_map` or `directory_read` of the root), then one `explore_parallel` call, never two, holding every " +
+  "independent brief, one per repository or folder, grouped when they outnumber the spawns; `spawn_agent` " +
+  `with \`agent: "${EXPLORER_CHARTER.name}"\` for a lone brief or a follow-up on a report. ` +
   "Repositories that call each other get one brief per boundary, consumer and service named: the calls, the fields " +
   "the service sends against those the client reads, the client or SDK version against the service's, any " +
   "mismatch. Every brief counts toward the spawns; read only what the reports point to. A question sized narrow " +
@@ -413,3 +415,47 @@ export function stopRetryPrompt(prompt: string, previous: string, reason: string
   return `${prompt}\n\n[stop-check] Your previous answer to this request was sent back: ${reason}.\n` +
     `Previous answer:\n${previous}\n[/stop-check]\nAnswer again; the tool calls you made already took effect.`;
 }
+
+// ── explore_parallel ─────────────────────────────────────────────────────
+
+/** The refusal of a call that names no brief. */
+export const EXPLORE_PARALLEL_NO_BRIEFS =
+  "explore_parallel: `briefs` is a list of one brief or more, each the question one explorer answers";
+
+/** The refusal of a brief that is neither a text nor an object holding one (`n` counts from one). */
+export function exploreParallelNotABrief(n: number): string {
+  return `explore_parallel: brief ${n} is neither a text nor an object with a \`brief\` text`;
+}
+
+/** The refusal of an empty brief. */
+export function exploreParallelEmptyBrief(n: number): string {
+  return `explore_parallel: brief ${n} is empty; each brief is the question one explorer answers`;
+}
+
+/** The refusal of a brief over the size the explorer takes. */
+export function exploreParallelBriefTooLong(n: number, length: number, max: number): string {
+  return `explore_parallel: brief ${n} is ${length} characters, over ${max}; send a shorter one`;
+}
+
+/** The brief an explorer is handed when the call names the paths it starts from. */
+export function briefWithPaths(brief: string, paths: readonly string[]): string {
+  return `${brief}\n\nStart from: ${paths.join(", ")}`;
+}
+
+/** The header above one brief's part of the joined result: its number, its label, how it ended. */
+export function exploreReportHeader(n: number, label: string | undefined, status: string): string {
+  return `## Brief ${n}${label === undefined ? "" : ` (${label})`}: ${status}`;
+}
+
+/** Why a brief past the spawns the turn has left was not run. */
+export const NO_SPAWN_LEFT =
+  "not run: the turn has no spawn left for it; ask it with your own reads, or in the next turn";
+
+/** Why a brief a session rule denies as a spawn_agent of the explorer was not run. */
+export function exploreBriefDenied(rule: string): string {
+  return `not run: the session rule \`${rule}\` denies it as a spawn_agent of the explorer`;
+}
+
+/** What an explorer of explore_parallel answers once its outcome is stored, a report or a failure: the runtime hands
+ *  this line to the turn as the child's completion, and the outcome itself comes back in the tool's result. */
+export const EXPLORE_PARALLEL_ACK = "outcome delivered in the explore_parallel result";

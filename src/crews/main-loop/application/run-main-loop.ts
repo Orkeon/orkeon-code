@@ -6,8 +6,9 @@
 
 import type { ContextPruning } from "../../../shared/application/compaction/prune-context.ts";
 import {
-  MEMORY_TOOLS, catalogueFor, parseStoredRule, resolvePermissionMode, scriptToolsFor,
+  EXPLORE_PARALLEL_TOOL, MEMORY_TOOLS, catalogueFor, parseStoredRule, resolvePermissionMode, scriptToolsFor,
 } from "../../../shared/domain/agent-policy/permission.ts";
+import { explorerReachable } from "../domain/explorer-charter.ts";
 import type { CatalogueDecision, ExtraTool, PermissionRule, ToolFamilies } from "../../../shared/domain/agent-policy/permission.ts";
 import { parseExtraTools } from "../../../shared/domain/agent-policy/extra-tools.ts";
 import {
@@ -129,7 +130,8 @@ export function loadCatalogue(input: MainLoopInputs): LoadedCatalogue {
   const families: ToolFamilies = { chat: input.chatTools === true };
   return {
     mode, extras, families, catalogue: catalogueFor(mode, rules, extras, families),
-    scriptTools: scriptToolsFor(mode, MEMORY_TOOLS, rules), rules,
+    // explore_parallel runs explorers: offered where a spawn reaches the explorer, as the header names it there.
+    scriptTools: scriptToolsFor(mode, explorerReachable(rules) ? [...MEMORY_TOOLS, EXPLORE_PARALLEL_TOOL] : MEMORY_TOOLS, rules), rules,
   };
 }
 

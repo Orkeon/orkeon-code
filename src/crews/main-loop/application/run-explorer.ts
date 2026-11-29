@@ -5,7 +5,10 @@
 // asked once for the profile and the thinking level of the act (route-agent.ts actRoute, ADR 0039): the brief is what
 // the pick reads.
 
-import type { Llm, Logger } from "../../../shared/application/ports.ts";
+import type { CrewMemory, Llm, Logger } from "../../../shared/application/ports.ts";
+import { leaveChildOutcome } from "../../../shared/application/agents/child-agent.ts";
+import { parseFanOutInput } from "../domain/explore-parallel.ts";
+import { EXPLORE_PARALLEL_ACK } from "../domain/prompts.ts";
 import { actRouted } from "../../../shared/application/agents/route-agent.ts";
 import type { ActRoute } from "../../../shared/application/agents/route-agent.ts";
 import { MAX_BRIEF_CHARS } from "../../../shared/domain/agents/charter.ts";
@@ -51,4 +54,21 @@ export async function runExplorer(input: unknown, deps: ExplorerDeps): Promise<s
     deps.log.warn(refusal);
     throw new Error(refusal);
   }
+}
+
+/**
+ * The explorer's body: a `spawn_agent` brief gets its report as the call's result (runExplorer); a brief of
+ * explore_parallel gets its outcome, the report or the failure, stored in the crew's memory under the key its input
+ * names (child-agent.ts leaveChildOutcome), and the child always answers a short line: the runtime hands that line
+ * to the turn as the child's completion, so neither the report nor a failure reaches the turn twice.
+ */
+export async function runExplorerChild(input: unknown, deps: ExplorerDeps & { memory: CrewMemory }): Promise<string> {
+  const call = parseFanOutInput(input);
+  if (call === null) return await runExplorer(input, deps);
+  try {
+    await leaveChildOutcome(deps.memory, call.key, undefined, () => runExplorer(call.brief, deps));
+  } catch {
+    // The failure is in the crew's memory, where the wait reads it; one the memory refused, the ended row tells.
+  }
+  return EXPLORE_PARALLEL_ACK;
 }

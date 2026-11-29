@@ -1,0 +1,82 @@
+// The inputs parseBriefs reads or refuses, the plans of a fan-out against the spawns left, and the settled children
+// joinReports joins.
+import type { Brief, ParsedBriefs } from "../../../../src/crews/main-loop/domain/explore-parallel.ts";
+import type { ChildSettled } from "../../../../src/shared/domain/agents/instances.ts";
+import type { PermissionRule } from "../../../../src/shared/domain/agent-policy/permission.ts";
+import {
+  EXPLORE_PARALLEL_NO_BRIEFS, NO_SPAWN_LEFT, exploreBriefDenied, exploreParallelBriefTooLong, exploreParallelEmptyBrief,
+  exploreParallelNotABrief,
+} from "../../../../src/crews/main-loop/domain/prompts.ts";
+
+/** The cap parseBriefs is given in these cases. */
+export const CAP = 40;
+
+export interface ParseCase {
+  name: string;
+  input: unknown;
+  expected: ParsedBriefs;
+}
+
+export const PARSE_CASES: readonly ParseCase[] = [
+  {
+    name: "reads a text brief and an object brief with its label and paths, trimmed",
+    input: { briefs: ["  where is the shell built?  ", { brief: "the gate", label: " gate ", paths: ["src/a", " ", 3] }] },
+    expected: { ok: true, briefs: [{ brief: "where is the shell built?" }, { brief: "the gate", label: "gate", paths: ["src/a"] }] },
+  },
+  { name: "refuses a call with no briefs", input: { briefs: [] }, expected: { ok: false, refused: EXPLORE_PARALLEL_NO_BRIEFS } },
+  { name: "refuses a call whose briefs are not a list", input: { briefs: "one" }, expected: { ok: false, refused: EXPLORE_PARALLEL_NO_BRIEFS } },
+  { name: "refuses an empty brief", input: { briefs: ["fine", "   "] }, expected: { ok: false, refused: exploreParallelEmptyBrief(2) } },
+  { name: "refuses a brief that is not text", input: { briefs: [{ label: "x" }] }, expected: { ok: false, refused: exploreParallelNotABrief(1) } },
+  {
+    name: "refuses a brief over the cap once its paths are added",
+    input: { briefs: [{ brief: "x".repeat(30), paths: ["src/long/path"] }] },
+    expected: { ok: false, refused: exploreParallelBriefTooLong(1, 57, CAP) },
+  },
+];
+
+/** Three briefs, a, b and c. */
+export const THREE: readonly Brief[] = [{ brief: "a" }, { brief: "b" }, { brief: "c" }];
+
+export interface PlanCase {
+  name: string;
+  remaining: number;
+  rules: PermissionRule[];
+  /** Each brief's refusal, in order; null for one that runs. */
+  expected: Array<string | null>;
+}
+
+/** A deny rule on the briefs that name b. */
+export const DENY_B: PermissionRule = { effect: "deny", tool: "spawn_agent", argument: "input", pattern: "b*" };
+
+export const PLAN_CASES: readonly PlanCase[] = [
+  { name: "runs every brief the spawns left have room for", remaining: 5, rules: [], expected: [null, null, null] },
+  { name: "refuses the briefs past the remaining spawns", remaining: 2, rules: [], expected: [null, null, NO_SPAWN_LEFT] },
+  { name: "runs none when the turn has no spawn left", remaining: -1, rules: [], expected: [NO_SPAWN_LEFT, NO_SPAWN_LEFT, NO_SPAWN_LEFT] },
+  {
+    name: "refuses a brief a deny rule on spawn_agent covers, its spawn left to the next brief",
+    remaining: 2, rules: [DENY_B], expected: [null, exploreBriefDenied("deny spawn_agent input=b*"), null],
+  },
+  {
+    name: "refuses every brief under a deny rule on every spawn of the explorer",
+    remaining: 5, rules: [{ effect: "deny", tool: "spawn_agent", argument: "agent", pattern: "explorer" }],
+    expected: ["a", "b", "c"].map(() => exploreBriefDenied("deny spawn_agent agent=explorer")),
+  },
+  {
+    name: "runs a brief an allow rule or a rule on another tool covers",
+    remaining: 5, rules: [{ effect: "allow", tool: "spawn_agent", argument: "input", pattern: "a*" }, { effect: "deny", tool: "grep" }],
+    expected: [null, null, null],
+  },
+];
+
+/** A brief whose paths a deny rule on the brief's text sees, as a spawn_agent input would carry them. */
+export const BRIEF_WITH_PATHS: Brief = { brief: "a", paths: ["secret/"] };
+export const DENY_SECRET: PermissionRule = { effect: "deny", tool: "spawn_agent", argument: "input", pattern: "*secret/*" };
+
+/** Two briefs settled: the first reported, the second failed. */
+export const SETTLED_PAIR: ReadonlyArray<{ brief: Brief; settled: ChildSettled }> = [
+  { brief: { brief: "a", label: "shell" }, settled: { status: "ok", reply: "the shell report" } },
+  { brief: { brief: "b" }, settled: { status: "failed", error: "explorer: out of iterations" } },
+];
+
+/** What joinReports makes of SETTLED_PAIR. */
+export const JOINED_PAIR = "## Brief 1 (shell): ok\nthe shell report\n\n## Brief 2: failed\nexplorer: out of iterations";

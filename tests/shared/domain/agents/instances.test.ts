@@ -4,13 +4,13 @@ import { describe, it } from "node:test";
 import { deepStrictEqual, ok, strictEqual } from "node:assert";
 
 import {
-  buildRepairBrief, describeInstance, instanceLimits, instanceRows, locateInstance, parseRequest, parseSnapshot,
-  requestKey, sendVerdict, settleSnapshot, snapshotKey, stopVerdict,
+  buildRepairBrief, describeInstance, instanceLimits, instanceRows, locateInstance, newestInstance, parseRequest,
+  parseSnapshot, requestKey, sendVerdict, settleSnapshot, snapshotKey, stopVerdict,
 } from "../../../../src/shared/domain/agents/instances.ts";
 import { MAX_BRIEF_CHARS } from "../../../../src/shared/domain/agents/charter.ts";
 import {
-  KEPT_RUNS, LIMIT_CASES, NO_REQUESTS, NOT_SNAPSHOTS, NOW, PLAN, RAW_SNAPSHOT, REPAIR_MENTIONS, ROW_RUNS, SEND_CASES,
-  SILENT_RUN, STOP_CASES, STOP_REQUEST, UNPARSED_RUN, VERIFY, deadChild, record, snapshot,
+  KEPT_RUNS, LIMIT_CASES, NEWEST_CASES, NO_REQUESTS, NOT_SNAPSHOTS, NOW, PLAN, RAW_SNAPSHOT, REPAIR_MENTIONS, ROW_RUNS,
+  SEND_CASES, SILENT_RUN, STOP_CASES, STOP_REQUEST, UNPARSED_RUN, VERIFY, deadChild, record, snapshot,
 } from "./instances.fixtures.ts";
 import { assertMentions } from "../../../support/assertions/text.ts";
 
@@ -318,4 +318,19 @@ describe("instanceRows and describeInstance", () => {
     ok(lines[2].endsWith(", effort low"));
     deepStrictEqual(lines.slice(-3), ["error: E", "report:", "R"]);
   });
+});
+
+describe("newestInstance", () => {
+  for (const c of NEWEST_CASES) {
+    it(c.name, () => {
+      // Arrange
+      const { rows } = c;
+
+      // Act
+      const newest = newestInstance(rows);
+
+      // Assert
+      strictEqual(newest, c.expected);
+    });
+  }
 });

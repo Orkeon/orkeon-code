@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — the explorers of a wide survey run at once
+
+- A new main-loop tool, `explore_parallel`, takes several independent briefs and runs one explorer per brief at the
+  same time (four at once, the rest queued), returning every report in one result, one header per brief. Several
+  `spawn_agent` calls in one message used to run one after another. A brief that fails, or one past the turn's 8
+  spawns, says so under its own header without hiding the other reports; a cancelled turn stops every explorer still
+  running. The header's search section now sends a wide survey's briefs in one `explore_parallel` call, and keeps
+  `spawn_agent` for a lone brief or a follow-up on a report. Each brief obeys the session's `spawn_agent` rules
+  as the spawn of the explorer it stands for: a brief a deny rule covers comes back refused, the others run. A deny
+  rule on every call of `explore_parallel` takes it out, and the explorer out of the header. A call waits 20 minutes
+  at most: an explorer still out then is stopped and reported failed.
+
 ### Changed — a turn in plan mode can spawn the explorer
 
 - The main loop's explorer is declared read-only (`.readOnly()`, Orkeon #500): the runtime holds its acts to `plan`

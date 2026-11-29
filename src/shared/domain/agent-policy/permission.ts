@@ -238,7 +238,16 @@ export const SCRIPT_TOOLS: ReadonlyArray<{ name: string; access: ScriptToolAcces
   // The shared memory's (M-5): the recall reads, the push writes a candidate file (an edit).
   { name: "memory_recall", access: "read" },
   { name: "memory_push", access: "edit" },
+  // The main loop's: several read-only explorers at once, so a read, offered in plan and dontAsk as a spawn of the
+  // explorer is. A read's result is one the runtime's pruning may cut (Orkeon JsLlmFacade: only `ToolAccess.Read`
+  // results are offered), where spawn_agent, a static edit read per call, never is; a script tool declares one static
+  // access, so an edit would keep the reports whole but refuse the tool in plan and dontAsk: kept a read
+  // (docs/permissions.md, "What each tool declares").
+  { name: "explore_parallel", access: "read" },
 ];
+
+/** The main loop's tool that runs several explorers at once (docs/turn.md, "The explorer"). */
+export const EXPLORE_PARALLEL_TOOL = "explore_parallel";
 
 /** The shared memory's tools, offered to the main loop by mode (scriptToolsFor). */
 export const MEMORY_TOOLS: readonly string[] = ["memory_recall", "memory_push"];
@@ -372,6 +381,7 @@ export const TOOL_ARGUMENTS: Readonly<Record<string, readonly string[]>> = {
   run_tests: ["command"],
   run_build: ["project"],
   memory_recall: ["query", "types", "top_k"],
+  explore_parallel: ["briefs"],
   memory_push: [
     "type", "title", "topic", "applies_when", "rationale", "correction", "detection_signal", "evidence", "tags",
   ],

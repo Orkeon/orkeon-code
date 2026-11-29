@@ -219,9 +219,11 @@ un changement comme un diff.
     si bien que le contexte du tour reste petit (la ligne de `file_read`, au-dessus, dit que chaque appel renvoie tout
     le contexte). Le budget est donné en toutes
     lettres, depuis `MAIN_LOOP_BUDGET.spawnedAgents` (l'en-tête ne contient aucun chiffre, et un test lie le mot au
-    compte) : huit lancements par tour au plus ; plusieurs briefs partent dans un même message, ce qui
-    épargne à chacun un appel du modèle principal, et le runtime les exécute l'un après l'autre ; au-delà un
-    lancement est refusé. L'`input` de l'appel est le brief et tout ce que voit l'explorateur : une
+    compte) : huit lancements par tour au plus, un par brief ; au-delà un lancement est refusé. Comment plusieurs
+    briefs partent est la règle de la section de recherche : tous ceux qui sont indépendants en un seul appel
+    `explore_parallel`, dont les explorateurs tournent ensemble ([L'explorateur](#lexplorateur)), puisque plusieurs
+    appels `spawn_agent` d'un même message s'exécutent l'un après l'autre. Le brief est tout ce que
+    voit l'explorateur : une
     question à laquelle quelques dizaines de lectures répondent (un lancement qui atteint son plafond d'itérations
     ne rend rien), les chemins, ce qu'il faut rapporter. Son rapport est une piste : le `path:line` sur lequel
     repose un changement est relu avant le changement ; un constat de la réponse cite le `path:line` du rapport,
@@ -263,9 +265,11 @@ est offerte :
   pour la forme du dépôt, est sinon l'appel par lequel le modèle commence et à partir duquel il continue).
   - Une question qui couvre plusieurs dépôts, ou qui demande de lire plus d'une dizaine de fichiers, a droit à un
     appel au plus pour s'orienter (`codebase_map`, ou `directory_read` de la racine, pour nommer les dépôts et écrire les briefs),
-    dit exactement ainsi pour que l'orientation ne glisse pas vers la lecture ; puis `spawn_agent` avec
-    `agent: "explorer"`, un brief par dépôt ou par dossier au lieu de ses propres lectures, les dossiers regroupés quand ils
-    dépassent les lancements ; puis seul ce que les
+    dit exactement ainsi pour que l'orientation ne glisse pas vers la lecture ; puis un seul appel
+    `explore_parallel`, jamais deux, qui tient tous les briefs indépendants, un par dépôt ou par dossier au lieu de ses
+    propres lectures, les dossiers regroupés quand ils dépassent les lancements, et ses explorateurs tournent ensemble
+    (deux appels d'un même message tourneraient l'un après l'autre) ; `spawn_agent` avec `agent: "explorer"` reste pour
+    un brief seul ou une suite à un rapport (un brief qui dépend du rapport d'un autre ne peut partir avec lui) ; puis seul ce que les
     rapports désignent est lu. La règle est la même dans tous les modes qui offrent l'explorateur ; en `plan`, c'est
     ainsi que se fait le survol qui précède un plan. Le tour n'apprend pas combien de dépôts le dossier contient
     (l'environnement ne donne que le dossier et son état git) : le déclencheur lit la demande.
@@ -385,7 +389,8 @@ est offerte :
 `crews/main-loop/domain/explorer-charter.ts`, `crews/main-loop/application/run-explorer.ts`. `spawn_agent` lance un
 agent que le crew contient, par son nom, et le runtime refuse de lancer `coder` à l'intérieur de lui-même. Chaque tour
 ajoute donc un `explorer` au crew avant d'agir. Sa réponse revient au tour comme résultat de l'appel `spawn_agent`, et
-les lectures qu'il a faites restent dans son propre contexte.
+les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
+(`crews/main-loop/application/explore-parallel.ts`) en exécute plusieurs en même temps, plus bas.
 
 - **Sa charte** : le mode `plan` et les outils de lecture et de recherche du code (les fichiers, leurs nœuds, les
   dossiers, `glob`, `grep`, l'index du code et ses requêtes de graphe). Ni shell, ni écriture, ni construction
@@ -408,10 +413,50 @@ les lectures qu'il a faites restent dans son propre contexte.
 - **Combien** : un tour lance 8 agents au plus (`spawnedAgents` de `crews/main-loop/domain/turn-budget.ts` ; le
   runtime en permet 3 quand un budget n'en nomme aucun). Le neuvième `spawn_agent` est refusé par une erreur d'outil que
   le modèle lit, et le tour continue avec les rapports qu'il tient (Orkeon #423 : atteindre le compte mettait fin au
-  tour à l'appel au modèle suivant, les rapports déjà reçus perdus). L'en-tête donne au modèle le compte, dit que
-  les lancements passent l'un après l'autre et qu'au-delà du budget un lancement est refusé. Les lancements s'exécutent l'un après l'autre, dans le temps du tour :
+  tour à l'appel au modèle suivant, les rapports déjà reçus perdus). L'en-tête donne au modèle le compte, un lancement
+  par brief, et qu'au-delà du budget un lancement est refusé. Plusieurs appels `spawn_agent` s'exécutent l'un après
+  l'autre ; les explorateurs d'un même appel `explore_parallel` tournent ensemble. Dans les deux cas dans le temps du tour :
   chaque explorateur part avec ce qui reste au tour pour plafond, et l'horloge du tour tourne pendant qu'il
   travaille.
+- **Plusieurs à la fois** : `explore_parallel` prend `briefs`, chacun un texte ou `{ brief, label?, paths? }` (les
+  chemins sont ajoutés au brief comme point de départ), et lance un explorateur par brief comme enfant d'arrière-plan
+  du tour (`ctx.spawnBackground`). Le crew en exécute quatre à la fois (`crew.concurrency`, `EXPLORER_CONCURRENCY`) ;
+  le runtime met les autres en file. L'appel les attend tous et rend leurs rapports en un seul résultat, un en-tête par
+  brief, dans l'ordre de l'appel : `## Brief <n> (<label>): ok`, ou `failed`, `cancelled`, `refused` avec la raison
+  dessous ; un brief en échec ne cache jamais les rapports à côté de lui.
+  - **Sa description** (`EXPLORE_PARALLEL_DESCRIPTION`) dit : les briefs tournent en même temps, un explorateur en
+    lecture seule chacun, et tous les rapports reviennent en un seul résultat, un en-tête par brief ; tous les briefs
+    indépendants vont dans un seul appel ; chaque brief compte parmi les lancements du tour, ceux au-delà revenant
+    non exécutés ; une question seule, ou qui dépend d'un rapport, va à `spawn_agent`.
+  - **Ce qu'il compte** : chaque brief compte parmi les 8. Les lancements que le tour a déjà faits sont comptés
+    d'abord, depuis les lignes d'instance du runtime, numérotées dans l'ordre où il les enregistre (`newestInstance`) :
+    ses appels `spawn_agent` et les explorateurs de ses appels `explore_parallel` précédents, jamais un lancement
+    refusé. Les briefs au-delà du reste reviennent `refused`, non exécutés ; un lancement que le runtime refuse est
+    `refused` aussi, et les autres tournent.
+  - **Les règles de la session** : les briefs partent par le lancement en arrière-plan du runtime, que la garde ne
+    voit jamais. Chaque brief est donc vérifié contre les règles `spawn_agent` de la session comme le lancement de
+    l'explorateur qu'il représente (`agent: "explorer"`, `input` : le brief avec ses chemins) : un brief qu'une règle
+    deny couvre revient `refused`, la règle nommée, sans prendre de lancement. Aucune règle ne fait demander un
+    lancement de l'explorateur (une règle refuse ou autorise, et ce lancement est une lecture) : aucun brief n'attend
+    de question.
+  - **L'attente** : chaque enfant est connu par la ligne d'instance que le runtime enregistre, en cours, au retour de
+    son lancement ; une ligne qui se termine sans résultat sous la clé de l'enfant le règle `failed`, quoi qu'ait
+    arrêté son corps avant qu'il en écrive un. L'attente dure 20 minutes au plus (`EXPLORE_PARALLEL_CEILING_MS` : les
+    deux vagues que quatre à la fois font des 8 lancements, chacune un explorateur à ses 30 itérations de 20 s) ;
+    au-delà, ou après trois pauses de suite qui reviennent aussitôt, tout explorateur encore dehors est arrêté et
+    rapporté `failed`. Un tour annulé arrête tout explorateur encore en cours et le marque `cancelled`, ce qui était
+    revenu gardé ; le runtime les arrête aussi quand l'act du tour se termine.
+  - **Les rapports** : chaque explorateur laisse son résultat, le rapport ou l'échec, dans la mémoire du crew sous une
+    clé à lui, et répond toujours une ligne courte : le runtime remet cette ligne à l'appel suivant du modèle comme fin
+    de l'enfant, si bien que ni le rapport ni un échec n'est envoyé deux fois. Chaque clé est effacée une fois
+    l'attente finie.
+  - **Où il est offert** : là où un lancement atteint l'explorateur ; une règle `deny` sur tous les appels
+    d'`explore_parallel` retire aussi l'explorateur de l'en-tête, puisque ses lignes nomment l'outil (`spawn_agent`
+    n'est pas refusé pour autant). Il déclare une lecture, il tourne donc en `plan` et en `dontAsk` ; son résultat est
+    de ceux que l'[élagage](#élagage-de-la-boucle-doutils) peut couper, ce qui n'arrive jamais au rapport d'un
+    `spawn_agent` ([permissions](permissions.md#ce-que-chaque-outil-déclare)). Le runtime ne donne aucun contexte à
+    un outil de script : le tour lie ce que l'outil appelle (ses enfants, son journal, ses règles, les lancements
+    faits avant lui) avant son act et le libère après.
 - **Son brief** : l'`input` de l'appel, sans les espaces autour. Un brief vide et un brief de plus de 24 000
   caractères sont refusés avant tout appel au modèle, et le tour lit le refus comme résultat de l'appel ; le
   lancement refusé compte quand même parmi les 8.

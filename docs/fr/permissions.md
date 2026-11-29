@@ -167,6 +167,7 @@ appel.
 | `chat_accounts`, `chat_list`, `chat_read`, `chat_search`, `chat_members`, `chat_meetings` | tout appel | | |
 | `chat_send`, `chat_edit`, `chat_delete`, `chat_react` | | | tout appel |
 | `spawn_agent` | un lancement d'un agent déclaré en lecture seule (l'explorateur) | tout autre appel | |
+| `explore_parallel` | tout appel | | |
 | `memory_recall` | tout appel | | |
 | `memory_push` | | tout appel | |
 | un outil MCP | ce que disent ses annotations, une fois son serveur de confiance ([Outils supplémentaires](#outils-supplémentaires)) | | |
@@ -191,6 +192,19 @@ Ce que le tableau ne dit pas, outil par outil :
   qu'un tour peut lancer (jusqu'à 8 par tour), est déclaré en lecture seule : un tour l'atteint dans tous les modes,
   et le runtime tient ses acts à `plan`, il ne change donc jamais rien ([tour](turn.md#lexplorateur)). Les autres
   enfants d'Orkeon Code ne nomment aucun mode : ils prennent celui du parent.
+- **`explore_parallel`.** L'outil propre à la boucle principale : un explorateur en lecture seule par brief, lancés
+  ensemble ([tour](turn.md#lexplorateur)). C'est une lecture, offerte partout où un lancement atteint l'explorateur,
+  `plan` et `dontAsk` compris. Ses briefs partent par le lancement en arrière-plan du runtime, que la garde ne voit
+  pas : l'outil vérifie donc lui-même chaque brief contre les règles de `spawn_agent`, comme le lancement de
+  l'explorateur qu'il représente (`agent=explorer`, `input=` le brief avec ses chemins) ; un brief qu'une règle deny
+  couvre revient `refused`, la règle nommée, sans prendre de lancement, et les autres briefs tournent. Aucune règle ne
+  fait demander un lancement de l'explorateur (une règle refuse ou autorise, et le lancement est une lecture). Une
+  règle peut aussi nommer l'outil lui-même, `deny explore_parallel briefs=*secret*` sur certains appels ; une règle
+  deny sur tous ses appels retire l'outil du catalogue et l'explorateur de l'en-tête, dont les lignes sur lui nomment
+  l'outil : le tour ne lance alors plus d'explorateur de lui-même (`spawn_agent` n'est pas refusé pour autant).
+  Lecture, son résultat est de ceux que l'[élagage](turn.md#élagage-de-la-boucle-doutils) du runtime peut couper quand il juge les anciens
+  résultats de lecture, ce qui n'arrive jamais au rapport d'un `spawn_agent` : un outil qu'Orkeon Code définit
+  déclare un seul accès pour tous ses appels, et déclarer une modification le refuserait en `plan` et en `dontAsk`.
 
 ### Outils réseau
 

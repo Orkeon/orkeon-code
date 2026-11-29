@@ -45,3 +45,14 @@ export const RUN_BUILD_DESCRIPTION =
   "for that test project. Never restores, except once on a tree that was never restored. Returns the exit code, " +
   "whether it restored, the tail of the output and the path of the whole log.";
 export const RUN_BUILD_PROJECT = "The test project to build, a plain relative path; absent, the whole build.";
+
+// explore_parallel
+export const EXPLORE_PARALLEL_DESCRIPTION =
+  "Run several independent briefs at once, one read-only explorer each, and return every report in one result, " +
+  "one header per brief. Put all the independent briefs in one call, never two. Each brief counts toward the " +
+  "turn's spawns; those past them come back not run. For one question, or one that depends on a report, use " +
+  "spawn_agent instead.";
+export const EXPLORE_BRIEFS = "The briefs, one per explorer, none depending on another's report.";
+export const EXPLORE_BRIEF = "All the explorer sees: one question, what to report.";
+export const EXPLORE_LABEL = "A few words naming the brief in the result's header.";
+export const EXPLORE_PATHS = "The paths the explorer starts from.";

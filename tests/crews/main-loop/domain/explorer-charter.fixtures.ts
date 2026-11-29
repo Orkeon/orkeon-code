@@ -41,6 +41,16 @@ export const REACHABLE_CASES: readonly ReachableCase[] = [
     reachable: true,
   },
   {
+    name: "is not reachable under a deny rule on the whole of explore_parallel, which the header names beside it",
+    rules: [{ effect: "deny", tool: "explore_parallel" }],
+    reachable: false,
+  },
+  {
+    name: "stays reachable under a deny rule on some calls of explore_parallel only",
+    rules: [{ effect: "deny", tool: "explore_parallel", argument: "briefs", pattern: "*secret*" }],
+    reachable: true,
+  },
+  {
     name: "stays reachable under a deny rule on another tool",
     rules: [{ effect: "deny", tool: "file_write" }],
     reachable: true,

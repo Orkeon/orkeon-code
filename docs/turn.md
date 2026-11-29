@@ -193,9 +193,9 @@ prompt as the model reads it, to review a change as a diff.
     own context and only its report comes back, so the turn's context stays small (the `file_read` line above says that every call sends the whole
     context again). The budget is given in words, from
     `MAIN_LOOP_BUDGET.spawnedAgents` (the header holds no digit, and a test ties the word to the count): at most
-    eight spawns a turn; several briefs go out in one message, which saves a call of the main model each, and the
-    runtime runs them one after another; past them one is refused. The
-    call's `input` is the brief and all the explorer sees: one question a few dozen reads can answer (a spawn that
+    eight spawns a turn, one per brief; past them one is refused. How several briefs go out is the search section's
+    rule: all the independent ones in a single `explore_parallel` call, whose explorers run together ([The
+    explorer](#the-explorer)), since several `spawn_agent` calls in one message run one after another. The brief is all the explorer sees: one question a few dozen reads can answer (a spawn that
     reaches its iteration cap returns nothing), the paths, what to report. Its report is a lead: the `path:line` a
     change rests on is read again before the change; a finding of the answer cites the report's own `path:line`,
     without reading it all again.
@@ -233,8 +233,10 @@ crew. Where the family is offered, the tools section carries its rules, those of
   otherwise the call the model starts with and carries on from).
   - A question across several repositories, or one that needs more than about ten files read, gets at most one call
     to orient (`codebase_map`, or `directory_read` of the root, to name the repositories and write the briefs), stated as exactly
-    that so that orienting does not slide into reading; then `spawn_agent` with `agent: "explorer"`, one brief per
-    repository or folder instead of the model's own reads, folders grouped when they outnumber the spawns; then only what the reports point to is read. The rule is
+    that so that orienting does not slide into reading; then one `explore_parallel` call, never two, that holds every
+    independent brief, one per repository or folder instead of the model's own reads, folders grouped when they
+    outnumber the spawns, and its explorers run together (two calls in one message would run one after the other); `spawn_agent` with `agent: "explorer"` stays for a lone brief or a follow-up on a report
+    (a brief that depends on another's report cannot go out with it); then only what the reports point to is read. The rule is
     the same in every mode that offers the explorer; in `plan` it is how the survey before a plan is made. The turn
     is not told how many repositories the folder holds (the environment gives the folder and its git status
     alone): the trigger reads the request.
@@ -347,7 +349,8 @@ crew. Where the family is offered, the tools section carries its rules, those of
 `crews/main-loop/domain/explorer-charter.ts`, `crews/main-loop/application/run-explorer.ts`. `spawn_agent` runs an
 agent the crew holds, by name, and the runtime refuses to run `coder` inside itself. So each turn adds an `explorer`
 to the crew before it acts. Its answer comes back to the turn as the result of the `spawn_agent` call, and the reads
-it made stay in its own context.
+it made stay in its own context. `explore_parallel` (`crews/main-loop/application/explore-parallel.ts`) runs several
+of them at once, below.
 
 - **Its charter**: `plan` mode and the read and search tools of the code (files, their nodes, folders, `glob`,
   `grep`, the code index and its graph queries). No shell, no write, no index build, no web. It has 30 tool-call
@@ -368,9 +371,45 @@ it made stay in its own context.
 - **How many**: a turn spawns 8 agents at most (`spawnedAgents` of `crews/main-loop/domain/turn-budget.ts`; the
   runtime allows 3 when a budget names none). The ninth `spawn_agent` is refused with a tool error the model reads,
   and the turn carries on with the reports it holds (Orkeon #423: reaching the count used to end the turn at the
-  next model call, the reports already received lost). The header gives the model the count, that the spawns run in
-  turn, and that past the budget a spawn is refused. The spawns run one after another, inside the turn's wall time: each explorer starts
+  next model call, the reports already received lost). The header gives the model the count, one spawn per brief,
+  and that past the budget a spawn is refused. Several `spawn_agent` calls run one after another; the explorers of one
+  `explore_parallel` call run together. Either way inside the turn's wall time: each explorer starts
   with what the turn has left as its ceiling, and the turn's wall clock runs while it works.
+- **Several at once**: `explore_parallel` takes `briefs`, each a text or `{ brief, label?, paths? }` (the paths are
+  added to the brief as where to start), and starts one explorer per brief as a background child of the turn
+  (`ctx.spawnBackground`). The crew runs four at once (`crew.concurrency`, `EXPLORER_CONCURRENCY`); the runtime queues
+  the rest. The call waits for every one and returns their reports in one result, one header per brief, in the call's
+  order: `## Brief <n> (<label>): ok`, or `failed`, `cancelled`, `refused` with the reason under it; a brief that
+  failed never hides the reports beside it.
+  - **Its description** (`EXPLORE_PARALLEL_DESCRIPTION`) says: the briefs run at once, one read-only explorer each,
+    and every report comes back in one result, one header per brief; all the independent briefs go in one call; each
+    brief counts toward the turn's spawns, those past them coming back not run; a lone question, or one that depends
+    on a report, goes to `spawn_agent`.
+  - **What it counts**: each brief counts toward the 8. The spawns the turn started already are counted first, from
+    the runtime's instance rows, numbered in the order it registers them (`newestInstance`): its `spawn_agent` calls
+    and the explorers of its earlier `explore_parallel` calls, a refused spawn never among them. The briefs past the
+    rest come back `refused`, not run; a spawn the runtime refuses is `refused` too, and the others run.
+  - **The session's rules**: the briefs start through the runtime's background spawn, which the gate never sees. So
+    each brief is checked against the session's `spawn_agent` rules as the spawn of the explorer it stands for
+    (`agent: "explorer"`, `input`: the brief with its paths): a brief a deny rule covers comes back `refused`, the
+    rule named, and takes no spawn. No rule asks about a spawn of the explorer (a rule denies or allows, and that
+    spawn is a read), so no brief waits on a question.
+  - **The wait**: each child is known by the instance row the runtime registers, running, as its spawn returns; a row
+    that ends without an outcome under the child's key settles it `failed`, whatever stopped its body before it
+    could write one. The wait lasts 20 minutes at most (`EXPLORE_PARALLEL_CEILING_MS`: the two waves four at once
+    make of the 8 spawns, each an explorer at its 30 iterations of 20 s); past it, or after three pauses in a row that
+    return at once, every explorer still out is stopped and reported `failed`. A cancelled turn stops every explorer
+    still running and marks it `cancelled`, what had come back kept; the runtime also stops them when the turn's act
+    ends.
+  - **The reports**: each explorer leaves its outcome, the report or the failure, in the crew's memory under a key of
+    its own, and always answers a short line: the runtime hands that line to the turn's next model call as the
+    child's completion, so neither the report nor a failure is sent twice. Each key is deleted once the wait is over.
+  - **Where it is offered**: where a spawn reaches the explorer; a deny rule on every call of `explore_parallel`
+    leaves the explorer out of the header too, since its lines name the tool (`spawn_agent` itself is not refused).
+    It declares a read, so it runs in `plan` and `dontAsk`; its result is one the [pruning](#pruning-the-tool-loop)
+    may cut, where a `spawn_agent` report never is ([permissions](permissions.md#what-each-tool-declares)). The
+    runtime hands a script tool no context, so the turn binds what the tool calls (its children, its log, its rules,
+    the spawns started before it) before its act and releases it after.
 - **Its brief**: the `input` of the call, trimmed. An empty brief and a brief over 24 000 characters are refused
   before any model call, and the turn reads the refusal as the call's result; the refused spawn still counts
   against the 8.

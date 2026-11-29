@@ -1,0 +1,163 @@
+// Several children run at once (explore_parallel): one wait for all, each known by the row its spawn made. Over a fake
+// ChildRuntime whose pause moves a fake clock. Run:
+//   node --test tests/shared/application/agents/child-agent.fan-out.test.ts
+import { describe, it } from "node:test";
+import { deepStrictEqual } from "node:assert";
+
+import { runChildFanOut } from "../../../../src/shared/application/agents/child-agent.ts";
+import { MAX_EARLY_WAKES } from "../../../../src/shared/application/agents/child-agent.ts";
+import { CHILD_ENDED_WITHOUT_REPLY, fanOutTimedOut, waitReturnedAtOnce } from "../../../../src/shared/application/agents/messages.ts";
+import { CEILING_MS, end, fanOutCalls, fanOutSetup, keyOf, settle } from "./child-agent.fan-out.fixtures.ts";
+
+describe("runChildFanOut", () => {
+  it("returns every settled child in the order of the calls, whichever ends first", async () => {
+    // Arrange
+    const { runtime, deps } = fanOutSetup();
+    runtime.script = (n, rt) => {
+      if (n === 1) settle(rt, 2, { ok: true, reply: "second" });
+      if (n === 2) settle(rt, 1, { ok: true, reply: "first" });
+    };
+
+    // Act
+    const settled = await runChildFanOut(deps, fanOutCalls(2), CEILING_MS);
+
+    // Assert
+    deepStrictEqual(settled, [{ status: "ok", reply: "first" }, { status: "ok", reply: "second" }]);
+  });
+
+  it("keeps the others when one child fails", async () => {
+    // Arrange
+    const { runtime, deps } = fanOutSetup();
+    runtime.script = (n, rt) => {
+      if (n === 1) settle(rt, 1, { ok: false, error: "explorer: out of iterations" });
+      if (n === 2) settle(rt, 2, { ok: true, reply: "second" });
+    };
+
+    // Act
+    const settled = await runChildFanOut(deps, fanOutCalls(2), CEILING_MS);
+
+    // Assert
+    deepStrictEqual(settled, [{ status: "failed", error: "explorer: out of iterations" }, { status: "ok", reply: "second" }]);
+  });
+
+  it("stops every running child and marks it cancelled when the wait is cancelled, keeping what settled", async () => {
+    // Arrange
+    const { runtime, deps } = fanOutSetup();
+    runtime.stopLeavesFailure = false;
+    runtime.failPauseAt = 2;
+    runtime.script = (n, rt) => {
+      if (n === 1) settle(rt, 1, { ok: true, reply: "first" });
+    };
+
+    // Act
+    const settled = await runChildFanOut(deps, fanOutCalls(3), CEILING_MS);
+
+    // Assert
+    deepStrictEqual([settled, runtime.stops], [[
+      { status: "ok", reply: "first" },
+      { status: "cancelled", error: "The operation was canceled." },
+      { status: "cancelled", error: "The operation was canceled." },
+    ], ["a2", "a3"]]);
+  });
+
+  it("reports a refused spawn and runs the rest", async () => {
+    // Arrange
+    const { runtime, deps } = fanOutSetup();
+    runtime.refuseSpawns = [2];
+    runtime.script = (n, rt) => {
+      if (n === 1) {
+        settle(rt, 1, { ok: true, reply: "first" });
+        settle(rt, 3, { ok: true, reply: "third" });
+      }
+    };
+
+    // Act
+    const settled = await runChildFanOut(deps, fanOutCalls(3), CEILING_MS);
+
+    // Assert
+    deepStrictEqual(settled, [
+      { status: "ok", reply: "first" },
+      { status: "refused", error: "spawned-agents budget exhausted" },
+      { status: "ok", reply: "third" },
+    ]);
+  });
+
+  it("settles as failed a child whose row ended without leaving an outcome", async () => {
+    // Arrange
+    const { runtime, deps } = fanOutSetup();
+    runtime.script = (n, rt) => {
+      if (n === 1) {
+        end(rt, 1, "failed");
+        settle(rt, 2, { ok: true, reply: "second" });
+      }
+    };
+
+    // Act
+    const settled = await runChildFanOut(deps, fanOutCalls(2), CEILING_MS);
+
+    // Assert
+    deepStrictEqual(settled, [{ status: "failed", error: CHILD_ENDED_WITHOUT_REPLY }, { status: "ok", reply: "second" }]);
+  });
+
+  it("stops the children still out at the ceiling and settles them as failed, keeping what settled", async () => {
+    // Arrange
+    const { runtime, deps } = fanOutSetup();
+    runtime.stopLeavesFailure = false;
+    runtime.script = (n, rt) => {
+      if (n === 1) settle(rt, 1, { ok: true, reply: "first" });
+    };
+
+    // Act
+    const settled = await runChildFanOut(deps, fanOutCalls(2), 3000);
+
+    // Assert
+    deepStrictEqual([settled, runtime.stops, runtime.pauses], [
+      [{ status: "ok", reply: "first" }, { status: "failed", error: fanOutTimedOut("explorer", 3) }], ["a2"], 3,
+    ]);
+  });
+
+  it("gives up after pauses in a row that return at once, stopping the children still out", async () => {
+    // Arrange
+    const { runtime, deps } = fanOutSetup();
+    runtime.advance = false;
+    runtime.stopLeavesFailure = false;
+
+    // Act
+    const settled = await runChildFanOut(deps, fanOutCalls(2), CEILING_MS);
+
+    // Assert
+    const why = waitReturnedAtOnce("explorer", MAX_EARLY_WAKES);
+    deepStrictEqual([settled, runtime.stops], [[{ status: "failed", error: why }, { status: "failed", error: why }], ["a1", "a2"]]);
+  });
+
+  it("stops no child whose row it never saw when the wait is cancelled", async () => {
+    // Arrange
+    const { runtime, deps } = fanOutSetup();
+    runtime.stopLeavesFailure = false;
+    runtime.rowless = [1];
+    runtime.failPauseAt = 1;
+
+    // Act
+    await runChildFanOut(deps, fanOutCalls(2), CEILING_MS);
+
+    // Assert
+    deepStrictEqual(runtime.stops, ["a1"]);
+  });
+
+  it("forgets the key of every child once the wait is over", async () => {
+    // Arrange
+    const { runtime, deps } = fanOutSetup();
+    runtime.script = (n, rt) => {
+      if (n === 1) {
+        settle(rt, 1, { ok: true, reply: "first" });
+        settle(rt, 2, { ok: false, error: "explorer: out of iterations" });
+      }
+    };
+
+    // Act
+    await runChildFanOut(deps, fanOutCalls(2), CEILING_MS);
+
+    // Assert
+    deepStrictEqual([runtime.deleted, runtime.memory.size], [[keyOf(1), keyOf(2)], 0]);
+  });
+});

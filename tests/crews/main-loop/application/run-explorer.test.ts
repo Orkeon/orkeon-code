@@ -3,7 +3,11 @@
 import { describe, it } from "node:test";
 import { deepStrictEqual, ok, rejects, strictEqual } from "node:assert";
 
-import { runExplorer } from "../../../../src/crews/main-loop/application/run-explorer.ts";
+import { runExplorer, runExplorerChild } from "../../../../src/crews/main-loop/application/run-explorer.ts";
+import { fanOutInput } from "../../../../src/crews/main-loop/domain/explore-parallel.ts";
+import { EXPLORE_PARALLEL_ACK } from "../../../../src/crews/main-loop/domain/prompts.ts";
+import { FakeCrewMemory } from "../../../support/doubles/fake-crew-memory.ts";
+import { assertFailureLeftInMemory } from "./run-explorer.assertions.ts";
 import { EXPLORER_SYSTEM } from "../../../../src/crews/main-loop/application/prompts.ts";
 import { EXPLORER_CUT_SHORT } from "../../../../src/crews/main-loop/application/messages.ts";
 import { budgetExhaustedAnswer, iterationsExhausted } from "../../../../src/shared/domain/llm-failure.ts";
@@ -179,4 +183,45 @@ describe("EXPLORER_SYSTEM", () => {
       assertOmits(system, [line]);
     });
   }
+});
+
+describe("runExplorerChild", () => {
+  it("stores the report of an explore_parallel brief under its key and answers the short line", async () => {
+    // Arrange
+    const llm = new FakeLlm();
+    llm.answers = ["the report"];
+    const memory = new FakeCrewMemory();
+
+    // Act
+    const answer = await runExplorerChild(fanOutInput("k1", "survey the crews"), { llm, log: new FakeLogger(), memory });
+
+    // Assert
+    deepStrictEqual([answer, [...memory.stored]], [EXPLORE_PARALLEL_ACK, [["k1", { ok: true, reply: "the report" }]]]);
+  });
+
+  it("stores the failure of an explore_parallel brief under its key and still answers the short line", async () => {
+    // Arrange
+    const llm = new FakeLlm();
+    llm.answers = [new Error("provider unreachable")];
+    const memory = new FakeCrewMemory();
+
+    // Act
+    const answer = await runExplorerChild(fanOutInput("k1", "survey the crews"), { llm, log: new FakeLogger(), memory });
+
+    // Assert
+    assertFailureLeftInMemory(answer, memory, "k1", "provider unreachable");
+  });
+
+  it("answers a spawn_agent brief with its report, storing nothing", async () => {
+    // Arrange
+    const llm = new FakeLlm();
+    llm.answers = ["the report"];
+    const memory = new FakeCrewMemory();
+
+    // Act
+    const answer = await runExplorerChild("survey the crews", { llm, log: new FakeLogger(), memory });
+
+    // Assert
+    deepStrictEqual([answer, memory.stored.size], ["the report", 0]);
+  });
 });

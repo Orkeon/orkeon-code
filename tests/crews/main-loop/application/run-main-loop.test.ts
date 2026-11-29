@@ -57,7 +57,7 @@ describe("loadCatalogue", () => {
   }
 
   for (const c of SCRIPT_TOOLS_CASES) {
-    it(`${c.name} of the shared memory`, () => {
+    it(c.name, () => {
       // Arrange
       const { input } = c;
 
