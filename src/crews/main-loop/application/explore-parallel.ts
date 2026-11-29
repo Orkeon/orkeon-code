@@ -10,6 +10,7 @@ import type { ChildRuntime, Logger } from "../../../shared/application/ports.ts"
 import { runChildFanOut } from "../../../shared/application/agents/child-agent.ts";
 import type { ChildSettled } from "../../../shared/domain/agents/instances.ts";
 import { newestInstance } from "../../../shared/domain/agents/instances.ts";
+import { treeSpawnsLeft } from "../../../shared/domain/agents/fan-out.ts";
 import type { PermissionRule } from "../../../shared/domain/agent-policy/permission.ts";
 import { MAX_BRIEF_CHARS } from "../../../shared/domain/agents/charter.ts";
 import { EXPLORER_CHARTER } from "../domain/explorer-charter.ts";
@@ -34,8 +35,8 @@ export type ExploreParallelResult = { ok: true; report: string } | { ok: false; 
 export async function exploreParallel(input: unknown, deps: ExploreParallelDeps): Promise<ExploreParallelResult> {
   const parsed = parseBriefs(input, MAX_BRIEF_CHARS);
   if (!parsed.ok) return parsed;
-  const spent = newestInstance(deps.runtime.instances()) - deps.baseline;
-  const plan = planFanOut(parsed.briefs, MAIN_LOOP_BUDGET.spawnedAgents - spent, deps.rules);
+  const left = treeSpawnsLeft(MAIN_LOOP_BUDGET.spawnedAgents, newestInstance(deps.runtime.instances()), deps.baseline);
+  const plan = planFanOut(parsed.briefs, left, deps.rules);
   const calls = plan.filter((p) => p.refusal === undefined).map((p) => {
     const key = deps.runtime.nextKey(EXPLORE_KEY_PREFIX);
     return { agent: EXPLORER_CHARTER.name, key, input: fanOutInput(key, briefText(p.brief)) };

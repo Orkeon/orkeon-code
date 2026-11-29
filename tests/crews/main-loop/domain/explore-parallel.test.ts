@@ -4,8 +4,9 @@
 import { describe, it } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert";
 
+import { orchestratorRoom } from "../../../../src/shared/domain/agents/fan-out.ts";
 import {
-  briefText, denyingRule, fanOutInput, joinReports, parseBriefs, parseFanOutInput, planFanOut,
+  EXPLORER_CONCURRENCY, MAIN_LOOP_CONCURRENCY, TURN_ORCHESTRATORS, briefText, denyingRule, fanOutInput, joinReports, parseBriefs, parseFanOutInput, planFanOut,
 } from "../../../../src/crews/main-loop/domain/explore-parallel.ts";
 import {
   BRIEF_WITH_PATHS, CAP, DENY_SECRET, JOINED_PAIR, JOINED_UNSOURCED, PARSE_CASES, PLAN_CASES, RENDER_CASES, SETTLED_PAIR,
@@ -40,6 +41,19 @@ describe("briefText", () => {
       strictEqual(text, c.expected);
     });
   }
+});
+
+describe("MAIN_LOOP_CONCURRENCY", () => {
+  it("leaves the turn's fan-out a permit for every slot while the turn waits on it", () => {
+    // Arrange
+    const waiting = TURN_ORCHESTRATORS;
+
+    // Act
+    const room = orchestratorRoom(waiting, MAIN_LOOP_CONCURRENCY, EXPLORER_CONCURRENCY);
+
+    // Assert
+    strictEqual(room, EXPLORER_CONCURRENCY);
+  });
 });
 
 describe("planFanOut", () => {

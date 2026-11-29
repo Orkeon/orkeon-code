@@ -5,7 +5,7 @@
 import type { ChildSettled } from "../../../shared/domain/agents/instances.ts";
 import { formatRule, matchesRule } from "../../../shared/domain/agent-policy/permission.ts";
 import type { PermissionRule } from "../../../shared/domain/agent-policy/permission.ts";
-import { slotNames } from "../../../shared/domain/agents/fan-out.ts";
+import { orchestratorRoom, slotNames } from "../../../shared/domain/agents/fan-out.ts";
 import { EXPLORER_CHARTER } from "./explorer-charter.ts";
 import { MAIN_LOOP_BUDGET } from "./turn-budget.ts";
 import { isUnsourced } from "./report.ts";
@@ -20,11 +20,16 @@ export const EXPLORER_CONCURRENCY = 4;
 
 /** The slots the explorers of explore_parallel run on (`explorer-1` …): the runtime runs the instances of one agent one
  *  at a time, so each slot is an agent of its own, built as the explorer `spawn_agent` reaches. */
-export const EXPLORER_SLOTS: readonly string[] = slotNames(EXPLORER_CHARTER.name, EXPLORER_CONCURRENCY);
-
 /** The crew's concurrency (`crew.concurrency`): a permit per slot, and one for the turn, whose act waits on the
  *  fan-out (a spawn_agent explorer beside a full fan-out runs at once too). */
 export const MAIN_LOOP_CONCURRENCY = EXPLORER_CONCURRENCY + 1;
+
+/** The bodies of the crew that wait on a fan-out while holding a permit: the turn alone (ADR 0048). */
+export const TURN_ORCHESTRATORS = 1;
+
+export const EXPLORER_SLOTS: readonly string[] = slotNames(
+  EXPLORER_CHARTER.name, orchestratorRoom(TURN_ORCHESTRATORS, MAIN_LOOP_CONCURRENCY, EXPLORER_CONCURRENCY),
+);
 
 /** What one iteration of an explorer is given, a model call and its reads, to size the wait's ceiling. */
 export const EXPLORER_ITERATION_MS = 20_000;

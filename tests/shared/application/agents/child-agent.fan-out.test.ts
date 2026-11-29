@@ -6,7 +6,7 @@ import { deepStrictEqual } from "node:assert";
 
 import { runChildFanOut } from "../../../../src/shared/application/agents/child-agent.ts";
 import { MAX_EARLY_WAKES } from "../../../../src/shared/application/agents/child-agent.ts";
-import { CHILD_ENDED_WITHOUT_REPLY, fanOutTimedOut, waitReturnedAtOnce } from "../../../../src/shared/application/agents/messages.ts";
+import { CHILD_ENDED_WITHOUT_REPLY, NO_FAN_OUT_ROOM, fanOutTimedOut, waitReturnedAtOnce } from "../../../../src/shared/application/agents/messages.ts";
 import { CEILING_MS, SLOTS, end, fanOutCalls, fanOutSetup, keyOf, settle, spawnedOn } from "./child-agent.fan-out.fixtures.ts";
 
 describe("runChildFanOut", () => {
@@ -211,6 +211,19 @@ describe("runChildFanOut", () => {
     const why = fanOutTimedOut("explorer", 2);
     deepStrictEqual([settled, spawnedOn(runtime), runtime.stops], [
       [{ status: "failed", error: why }, { status: "failed", error: why }], ["explorer-1"], ["a1"],
+    ]);
+  });
+
+  it("refuses every call at once, spawning none, when no slot is left to it", async () => {
+    // Arrange
+    const { runtime, deps } = fanOutSetup();
+
+    // Act
+    const settled = await runChildFanOut(deps, fanOutCalls(2), CEILING_MS, []);
+
+    // Assert
+    deepStrictEqual([settled, runtime.spawned], [
+      [{ status: "refused", error: NO_FAN_OUT_ROOM }, { status: "refused", error: NO_FAN_OUT_ROOM }], [],
     ]);
   });
 });

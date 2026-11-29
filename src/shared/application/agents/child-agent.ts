@@ -12,7 +12,7 @@ import type { ChildSettled, InstanceRecord, InstanceState, RunSnapshot } from ".
 import { assignSlots } from "../../domain/agents/fan-out.ts";
 import {
   CHILD_ENDED_WITHOUT_REPLY, CHILD_FAILED, STOPPED_BY_TASKS_STOP, instancesNotWritten, startedInBackground, tasksStopLine,
-  fanOutSettled, fanOutTimedOut, waitReturnedAtOnce,
+  NO_FAN_OUT_ROOM, fanOutSettled, fanOutTimedOut, waitReturnedAtOnce,
 } from "./messages.ts";
 
 type StateBag = Pick<SessionStore, "readState" | "writeState">;
@@ -304,7 +304,8 @@ function spawnedRow(rows: ReadonlyArray<{ id: string }>, before: ReadonlySet<str
  * child still out is stopped and every call still out, started or waiting, settled as failed. A wait that throws (the
  * run was cancelled) stops every child still running and settles every call still out as cancelled: what had settled
  * is kept. Each key is forgotten once the wait is over. The board of /tasks is not kept: the children are the turn's,
- * which waits for them in one tool call. Resolves in the order of `calls`.
+ * which waits for them in one tool call. With no slot, no permit left for a child (orchestratorRoom), every call is
+ * refused at once rather than left waiting. Resolves in the order of `calls`.
  */
 export async function runChildFanOut(
   deps: { runtime: ChildRuntime; clock: () => Date; log: Logger },
@@ -313,6 +314,7 @@ export async function runChildFanOut(
   slots: readonly string[],
 ): Promise<ChildSettled[]> {
   const { runtime, clock, log } = deps;
+  if (slots.length === 0) return calls.map(() => ({ status: "refused", error: NO_FAN_OUT_ROOM }));
   const settled: Array<ChildSettled | undefined> = calls.map(() => undefined);
   const ids: string[] = calls.map(() => "");
   const slotOf: Array<string | undefined> = calls.map(() => undefined);

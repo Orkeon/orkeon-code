@@ -1,0 +1,48 @@
+# ADR 0048: Nested fan-out: a deadlock guard and a tree-wide spawn count, no sub-orchestrator
+
+- **Status**: accepted
+- **Date**: 2026-11-29
+- **Builds on**: [ADR 0046](0046-main-loop-delegates-by-default.md), [ADR 0047](0047-profile-per-agent-kind.md),
+  [ADR 0050](0050-brief-and-report-contract.md)
+
+## Context
+
+`explore_parallel` fans a turn's briefs out to explorers. The next step looked like a nested fan-out: a read-only
+`sub-orchestrator` that splits a brief into briefs of its own, fans them out to explorers, then writes one synthesis.
+A probe with no model call, run on the pinned runtime, measured what the runtime allows:
+
+- **An agent is a mutex.** The instances of one agent name run one at a time: four children of one name took 4.1 s,
+  four of distinct names 1.1 s. `agentBuilder().concurrency(n > 1)` is refused, and an instance queued on the mutex
+  holds a permit of the crew while it waits. Hence the slots `explorer-1` to `explorer-4` of `explore_parallel`.
+- **A waiting body holds its permit.** A body that polls (the crew's memory, `ctx.receive`, a pause) keeps its permit
+  for the whole wait; only an `act` with `waitFor: "children"` gives it back. At a concurrency of C, at most C − 1
+  waiting bodies make progress, and their children need the permits left: two of them at C = 2 deadlock.
+- **The spawn budget counts per spawner.** A crew budget of 3 spawns let a tree of three agents spawn 6. A
+  `delegationDepth` of 1 refuses the grandchildren.
+- **A body that returns leaves its children running**, and one that swallows the error of a stop keeps running.
+
+## Decision
+
+- **No sub-orchestrator.** With the crew at 5 permits (4 slots and the turn) and the slots shared by the whole crew,
+  a tree of k waiting sub-orchestrators leaves `min(4, 5 − 1 − k)` explorers at once: 3, 2, 1 then 0 for k = 1 to 4,
+  where the flat fan-out of the turn runs 4. Each sub-orchestrator also adds two acts (its plan, its synthesis) in
+  series with its fan-out, and a spawn of its own against the turn's 8. More permits would not help: the slots bound
+  the explorers, and more slots raise the flat fan-out as much. What a synthesis would save the turn, the brief's
+  `expect` already asks of each report (ADR 0050). Nested fan-out runs fewer explorers, later and dearer, so it is not
+  built, and `explore_parallel` stays the one tool: no `fan_out` beside it, no word added to the header.
+- **The deadlock guard.** `orchestratorRoom(active, concurrency, slots)` (`shared/domain/agents/fan-out.ts`) is the
+  children a fan-out may run at once: what the `active` waiting bodies, its own included, leave of the concurrency,
+  never more than the slots. The main loop sizes its slots with it (`EXPLORER_SLOTS`, the turn the one waiting body),
+  and `runChildFanOut` refuses every call at once when no slot is left, rather than wait for ever.
+- **The spawns are counted for the tree.** `treeSpawnsLeft` counts the turn's spawns from the crew's instance rows,
+  numbered across the whole tree, so a child that spawns counts against the turn's 8, which the runtime's per-spawner
+  budget would not.
+
+## Consequences
+
+- A kind that waits on children of its own, if one is ever added, takes its room from `orchestratorRoom` with itself
+  among the active bodies, runs its briefs itself when the room is 0, stops its children on a cancel or a ceiling and
+  throws again when `ctx.signal` is aborted.
+- The guard costs nothing while the turn is the only waiting body: the main loop's 4 slots and 5 permits stand.
+- The measures are those of the pinned runtime; an `act` that waits for its children without its permit, or a
+  concurrency per agent, would reopen the question.

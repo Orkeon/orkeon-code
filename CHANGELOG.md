@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — a fan-out never waits for a permit it cannot get
+
+- A fan-out runs no more explorers at once than the permits the waiting bodies leave it, and with none left its briefs
+  come back refused at once instead of waiting for ever; the turn's spawns are counted across every agent it started,
+  the runtime's own budget counting per spawner. A sub-orchestrator that fans out in turn was measured and not built:
+  it would run fewer explorers at once than the turn's own fan-out, after two more model calls
+  ([ADR 0048](docs/adr/0048-nested-fan-out.md)).
+
 ### Fixed — the explorers of one `explore_parallel` call run together again
 
 - The runtime runs the instances of one agent one at a time, so the explorers of an `explore_parallel` call ran one

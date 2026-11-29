@@ -18,6 +18,8 @@ export const waitReturnedAtOnce = (agent: string, early: number): string =>
 /** Why a child of a fan-out still out at the wait's ceiling was stopped. */
 export const fanOutTimedOut = (agent: string, seconds: number): string =>
   `${agent} stopped: no outcome within ${seconds} s, the ceiling of the wait`;
+/** Why no child of a fan-out ran: no permit is left for one (ADR 0048), so it would have waited for ever. */
+export const NO_FAN_OUT_ROOM = "not run: no permit is left for a child of this fan-out, which would wait for ever";
 /** The log line of a fan-out once every child settled: how each ended, in the call's order. */
 export const fanOutSettled = (statuses: readonly string[]): string =>
   `${statuses.length} children run together: ${statuses.join(", ")}`;
