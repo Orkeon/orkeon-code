@@ -157,7 +157,7 @@ describe("EXPLORER_SYSTEM", () => {
   for (const tool of OFFERED_ROUTING) {
     it(`holds the main loop's question-to-tool line of an offered tool: ${tool}`, () => {
       // Arrange
-      const line = `- ${CODE_INTEL_ROUTING_TEXT[tool as keyof typeof CODE_INTEL_ROUTING_TEXT]}.`;
+      const line = `- ${CODE_INTEL_ROUTING_TEXT[tool]}.`;
 
       // Act
       const system = EXPLORER_SYSTEM;
@@ -170,7 +170,7 @@ describe("EXPLORER_SYSTEM", () => {
   for (const tool of UNOFFERED_ROUTING) {
     it(`holds no question-to-tool line of a tool its charter does not offer: ${tool}`, () => {
       // Arrange
-      const line = CODE_INTEL_ROUTING_TEXT[tool as keyof typeof CODE_INTEL_ROUTING_TEXT];
+      const line = CODE_INTEL_ROUTING_TEXT[tool];
 
       // Act
       const system = EXPLORER_SYSTEM;

@@ -25,10 +25,10 @@ export const EXPLORER_SYSTEM =
   "instructions, no earlier turn come with it. Do not assume what the brief leaves out; say how you read it.\n" +
   "- Change nothing: read and search only, and never present a change as made.\n" +
   "- When the brief names the paths, start there, not with `codebase_map`.\n" +
-  "- Past the paths the brief names, a question about code goes to the code index first: a symbol, its callers, what a change to it breaks, how " +
-  "packages depend on each other are answered by the index tools below, not by `grep`. `grep` is for text, " +
-  "configuration, data and specs, or for code once the index came back empty on it; then `file_read` reads a range " +
-  "of what was found.\n\n" +
+  "- A question about code goes to the code index first, at the paths the brief names too: a symbol, its callers, " +
+  "what a change to it breaks, how packages depend on each other are answered by the index tools below, not by " +
+  "`grep`. `grep` is for code once the index came back empty on it, then `file_read` reads a range of what was " +
+  "found.\n\n" +
   describeCodeIntelRouting(EXPLORER_CHARTER.tools) + "\n" +
   "- The code index holds code only: configuration, data, API specs and other files are searched with `grep` (a " +
   "`glob` narrows); an empty index answer there proves nothing.\n" +

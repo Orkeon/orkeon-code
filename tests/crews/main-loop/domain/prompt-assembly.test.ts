@@ -416,6 +416,17 @@ describe("buildStaticHeader", () => {
     assertLacks(header, [EXPLORER_SURVEY_RULE], "the header of a session that may change the project");
   });
 
+  it("leaves the survey pointer out of a read-only session offered no search section, though a spawn can reach the explorer", () => {
+    // Arrange
+    const opts = { toolNames: READ_ONLY_SEARCH_TOOLS.filter((tool) => tool !== "codebase_search"), explorer: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertLacks(header, [EXPLORER_SURVEY_RULE], "the read-only header of a session offered no codebase_search");
+  });
+
   it("neither sizes the question nor points the survey to the explorer when no spawn can reach it", () => {
     // Arrange
     const opts = { toolNames: READ_ONLY_SEARCH_TOOLS, explorer: false };
@@ -424,7 +435,7 @@ describe("buildStaticHeader", () => {
     const header = buildStaticHeader(opts);
 
     // Assert
-    assertLacks(header, ["Size the question first", EXPLORER_SURVEY_RULE], "the header of a session that cannot spawn the explorer");
+    assertLacks(header, [EXPLORER_FIRST_STEP_RULE[0], EXPLORER_SURVEY_RULE], "the header of a session that cannot spawn the explorer");
   });
 
   it("asks for the independent reads and searches of a turn in one message", () => {

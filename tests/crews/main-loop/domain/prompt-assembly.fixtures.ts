@@ -130,7 +130,7 @@ export const EXPLORER_FIRST_STEP_RULE: readonly string[] = [
   "one orienting call at most (`codebase_map` or `directory_read` of the root)",
   'then `spawn_agent` with `agent: "explorer"`, one brief per repository or folder, grouped when they outnumber the spawns',
   "read only what the reports point to",
-  "Past about ten reads or index calls of your own on one question, the rest goes to the explorer",
+  "A question sized narrow that grows past about ten reads or index calls of your own: the rest goes to the explorer",
   "Not for fewer files, files already read, or a question one index call answers whole",
 ];
 
@@ -146,7 +146,9 @@ export const EXPLORER_BOUNDARY_RULE: readonly string[] = [
 ];
 
 /** Where the first step sits: the playbook's heading, the step, then the routing by file type it comes before. */
-export const EXPLORER_FIRST_STEP_ORDER: readonly string[] = ["## How to search", "Size the question first", "Route by FILE TYPE"];
+export const EXPLORER_FIRST_STEP_ORDER: readonly string[] = [
+  "## How to search", "Size the question first", "Repositories that call each other", "Route by FILE TYPE",
+];
 
 /** The trigger said once: the tools section no longer holds it. */
 export const EXPLORER_TRIGGER = "more than about ten files to read";

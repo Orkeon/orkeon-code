@@ -208,8 +208,8 @@ un changement comme un diff.
     passe avant le web : un port, une commande ou une image que sa documentation et ses réglages d'exemple donnent
     l'emporte sur une valeur trouvée sur le web, et une valeur lue nulle part n'est pas donnée comme un fait.
   - Là où un lancement peut atteindre l'explorateur (ses permissions sont dans [L'explorateur](#lexplorateur)), sa
-    ligne suit les lignes sur la lecture, puisqu'elle répond au même coût. Elle ne dit plus quand lancer : cette
-    décision est la première étape de la section de recherche, plus bas, là où le modèle décide comment commencer (un
+    ligne suit les lignes sur la lecture, puisqu'elle répond au même coût. Quand lancer n'est pas dans cette ligne : c'est
+    la première étape de la section de recherche, plus bas, là où le modèle décide comment commencer (un
     tour `plan` réel citait le déclencheur quand il était dans cette ligne, et pourtant commençait par `codebase_map`
     et faisait quelque 75 lectures lui-même, en suivant les étapes de la section de recherche). La ligne dit
     que `spawn_agent` est offert sans être listé (la note sur les refus lit un outil non offert comme une décision du
@@ -276,8 +276,9 @@ est offerte :
     pas voir une frontière : sur un tour `plan` réel qui comparait quatre dépôts, les briefs sont partis un par dépôt
     ou par thème, et la comparaison a manqué sa constatation la plus grave, un client qui lisait encore des champs
     que l'autre service avait renommés, par un SDK plus ancien que le service.
-  - Une règle d'arrêt que le modèle peut vérifier pendant le tour : dès qu'il a fait lui-même une dizaine de lectures
-    ou d'appels d'index sur une question, le reste revient à l'explorateur (les appels d'index comptent aussi : les
+  - Une règle d'arrêt que le modèle peut vérifier pendant le tour : une question d'abord jugée étroite qui grandit
+    au-delà d'une dizaine de lectures ou d'appels d'index du modèle lui-même envoie le reste à l'explorateur (une
+    question large n'a que l'unique appel d'orientation, jamais dix lectures) (les appels d'index comptent aussi : les
     lignes de la question à l'outil qui suivent pourraient sinon en remplir un tour).
   - Quand ne pas lancer, puisque chaque lancement coûte un choix de routage, un act de 30 itérations au plus et du
     temps du tour : moins de fichiers, des fichiers déjà lus dans la conversation, ou une question à laquelle un seul
@@ -424,16 +425,19 @@ les lectures qu'il a faites restent dans son propre contexte.
   - Il ne change rien : il lit et cherche seulement, et ne présente aucun changement comme fait.
   - Quand le brief nomme les chemins, il commence par eux, pas par `codebase_map` : le tour a déjà fait l'unique
     appel d'orientation, et les explorateurs d'un tour, jusqu'à huit, le referaient chacun.
-  - Hors des chemins que nomme le brief, une question sur le code va d'abord à l'index du code : un symbole, ses appelants, ce qu'un changement de ce
-    symbole casse, comment les paquets dépendent les uns des autres trouvent leur réponse dans les outils de l'index,
-    pas dans `grep`. `grep` sert au texte, à la configuration, aux données et aux spécifications, ou au code une fois
-    que l'index est revenu vide ; puis `file_read` lit une plage de ce qui a été trouvé. Cette règle et le routage
+  - Une question sur le code va d'abord à l'index du code, aux chemins que nomme le brief aussi (la boucle principale
+    en nomme toujours, si bien qu'une règle pour le code au-delà d'eux ne s'appliquerait pas là où l'explorateur
+    travaille) : un symbole, ses appelants, ce qu'un changement de ce symbole casse, comment les paquets dépendent les
+    uns des autres trouvent leur réponse dans les outils de l'index, pas dans `grep`. `grep` sert au code une fois que
+    l'index est revenu vide, puis `file_read` lit une plage de ce qui a été trouvé ; les fichiers que l'index ne
+    contient pas vont à `grep` par la règle des types de fichiers plus bas. Cette règle et le routage
     qui la suit viennent juste après les règles de cadrage, avant les règles sur les lectures, les résultats coupés, l'arrêt et le rapport : placés en dernier, après les règles du rapport,
     avec l'index et `grep` offerts à égalité (« chercher avant de lire : l'index du code et `grep` »), les
     explorateurs d'un tour `plan` réel ont fait 199 appels `grep` et 147 appels `file_read` à quatre explorateurs et aucun appel à
     l'index.
   - Puis les lignes de la question à l'outil de la boucle principale (`describeCodeIntelRouting` de
-    `shared/domain/code-intel-routing.ts`, le même texte), pour les outils que sa charte offre et nul autre : la
+    `shared/domain/code-intel-routing.ts`, le même texte), ouvertes par « Ask the index before reading, by question: »
+    (`ASK_INDEX_BEFORE_READING`, puisque l'explorateur n'a pas de shell), pour les outils que sa charte offre et nul autre : la
     forme du dépôt, un symbole par son nom, les bases et les appelants d'un type, ce qu'un changement casse, comment
     les paquets dépendent les uns des autres, une forme de code, un texte à travers les fichiers, puis qu'un résultat
     marqué `truncated` est un échantillon, resserré par un paquet, un `root_fqn` ou un `glob`. À qui l'on disait

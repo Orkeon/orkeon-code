@@ -181,9 +181,9 @@ export const EXPLORER_FIRST_STEP =
   `with \`agent: "${EXPLORER_CHARTER.name}"\`, one brief per repository or folder, grouped when they outnumber the spawns. ` +
   "Repositories that call each other get one brief per boundary, consumer and service named: the calls, the fields " +
   "the service sends against those the client reads, the client or SDK version against the service's, any " +
-  "mismatch. Every brief counts toward the spawns; read only what the reports point to. Past about ten reads or " +
-  "index calls of your own on one question, the rest goes to the explorer. Not for fewer files, files already read, " +
-  "or a question one index call answers whole.";
+  "mismatch. Every brief counts toward the spawns; read only what the reports point to. A question sized narrow " +
+  "that grows past about ten reads or index calls of your own: the rest goes to the explorer. Not for fewer files, " +
+  "files already read, or a question one index call answers whole.";
 
 /** What the offered tools can and cannot do, one line each:a read-only mode is not told how to write, and the line
  *  about the shell appears only where the shell is offered. */

@@ -66,11 +66,13 @@ import { MAIN_LOOP_BUDGET } from "./turn-budget.ts";
  *  fields the other's service had renamed, and the comparison missed its most serious finding; the step now asks,
  *  where repositories call each other, for one brief per boundary with the consumer and the service named and what
  *  it compares, and says every brief counts toward the spawns, some 235 characters once the rest of the step was
- *  tightened (longest header 12 895). */
+ *  tightened; the stop rule then said it holds for a question first sized narrow that grows (longest header
+ *  12 929). */
 export const MAX_STATIC_HEADER_CHARS = 12_950;
 
 /** What the session lets the turn deliver — chosen from the catalogue, so stable per mode. A read-only session that
- *  can spawn the explorer is pointed to the first step of the playbook, where a wide survey goes to it. */
+ *  can spawn the explorer and is offered the search section is pointed to the first step of the playbook, where a
+ *  wide survey goes to it. */
 function describeSession(tools: readonly string[], explorer: boolean): string {
   return sessionBlock(tools.includes("file_write"), explorer && tools.includes("codebase_search"));
 }

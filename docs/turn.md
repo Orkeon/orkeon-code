@@ -183,7 +183,7 @@ prompt as the model reads it, to review a change as a diff.
     comes before the web: a port, a command or an image its documentation and example settings give wins over one
     found on the web, and a value read nowhere is not given as a fact.
   - Where a spawn can reach the explorer (its permissions are in [The explorer](#the-explorer)), its line follows
-    the lines on reading, since it answers the same cost. It no longer says when to spawn: that decision is the
+    the lines on reading, since it answers the same cost. When to spawn is not in this line: it is the
     first step of the search section below, where the model decides how to start (a live `plan` turn quoted the
     trigger when it sat in this line, yet opened with `codebase_map` and made some 75 reads itself, following the
     search section's steps). The line says `spawn_agent` is offered though not listed (the
@@ -245,8 +245,9 @@ crew. Where the family is offered, the tools section carries its rules, those of
     comparing four repositories, the briefs went one per repository or theme, and the comparison missed its most
     serious finding, a client still reading fields the other service had renamed, through an SDK older than the
     service.
-  - A stop rule the model can check during the turn: once it has made about ten reads or index calls itself on one
-    question, the rest goes to the explorer (index calls count too: the question-to-tool lines that follow could
+  - A stop rule the model can check during the turn: a question first sized narrow that grows past about ten reads
+    or index calls of the model's own sends the rest to the explorer (a wide question gets the one orienting call
+    alone, never ten reads) (index calls count too: the question-to-tool lines that follow could
     otherwise fill a turn with them).
   - When not to spawn, since each spawn costs a routing pick, an act of up to 30 iterations and wall time: fewer
     files, files already read in the conversation, or a question one index call answers whole; then the model searches itself, by
@@ -383,14 +384,16 @@ it made stay in its own context.
   - It changes nothing: it reads and searches only, and presents no change as made.
   - When the brief names the paths, it starts there, not with `codebase_map`: the turn already made the one
     orienting call, and the explorers of a turn, up to eight, would each repeat it.
-  - Past the paths the brief names, a question about code goes to the code index first: a symbol, its callers, what a change to it breaks, how
-    packages depend on each other are answered by the index tools, not by `grep`. `grep` is for text,
-    configuration, data and specs, or for code once the index came back empty on it; then `file_read` reads a range
-    of what was found. This rule and the routing below come right after the framing rules, before the rules on reads, cut results, stopping and the report: placed last, after
+  - A question about code goes to the code index first, at the paths the brief names too (the main loop always
+    names some, so a rule for the code past them would not apply where the explorer works): a symbol, its callers,
+    what a change to it breaks, how packages depend on each other are answered by the index tools, not by `grep`.
+    `grep` is for code once the index came back empty on it, then `file_read` reads a range of what was found;
+    the files the index does not hold go to `grep` by the file-type rule below. This rule and the routing below come right after the framing rules, before the rules on reads, cut results, stopping and the report: placed last, after
     the report rules, with the index and `grep` offered as equals ("search before you read: the code index and
     `grep`"), the explorers of a live plan turn made 199 `grep` and 147 `file_read` calls over four explorers and no index call.
   - Then the main loop's question-to-tool lines (`describeCodeIntelRouting` of
-    `shared/domain/code-intel-routing.ts`, the same text), for the tools its charter offers and no other: the
+    `shared/domain/code-intel-routing.ts`, the same text), opened by "Ask the index before reading, by question:"
+    (`ASK_INDEX_BEFORE_READING`, since the explorer has no shell), for the tools its charter offers and no other: the
     repository's shape, a symbol by name, a type's bases and callers, what a change breaks, how packages depend on
     each other, a code shape, a text across files, then that a result marked `truncated` is a sample, narrowed by one
     package, a `root_fqn` or a `glob`. Told only "the code index and `grep`", the explorer of an earlier live plan
