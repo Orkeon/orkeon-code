@@ -165,6 +165,15 @@ export function toolRealities(f: ToolRealityFlags): string {
         "an earlier result waits for it.",
     );
   }
+  if (f.explorer) {
+    lines.push(
+      "A question across several repositories or areas, or over a handful of files, starts with `spawn_agent` " +
+        `with \`agent: "${EXPLORER_CHARTER.name}"\`: one brief per repository or area, before reading them ` +
+        "yourself. Only its report returns: your context stays small. Not for a lookup of a few files. Eight spawns " +
+        "a turn, run one after another; a ninth is refused. Its `input` is all the agent sees: the goal, the paths " +
+        "or area, what to report. Its report is a lead: check what a change or a conclusion rests on.",
+    );
+  }
   if (f.editFile) {
     lines.push(
       "`edit_file` changes an existing file: the smallest `old_string` that is unique, after reading the range " +
@@ -196,14 +205,6 @@ export function toolRealities(f: ToolRealityFlags): string {
     lines.push(
       "The web tools come after the project's docs and example settings: a port, command or image " +
         "they give wins over the web's; a value read nowhere is no fact.",
-    );
-  }
-  if (f.explorer) {
-    lines.push(
-      `\`spawn_agent\` with \`agent: "${EXPLORER_CHARTER.name}"\`, the only agent it takes, hands a survey of many ` +
-        "files or a whole area to a read-only agent: only its report returns. Not for a lookup of a few files. Few " +
-        "spawns a turn: past the budget one is refused. Its `input` is the brief, all the agent sees: the goal, the " +
-        "paths or area, what to report. Its report is a lead: check what a change rests on.",
     );
   }
   if (f.chat) {

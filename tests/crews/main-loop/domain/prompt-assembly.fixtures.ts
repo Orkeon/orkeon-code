@@ -108,18 +108,20 @@ export const COMPACTED_IN_HISTORY_RULE: readonly string[] = [
   "report the gap it names, never fill it in",
 ];
 
-/** The explorer's line (docs/turn.md, "Its tools"): the agent it names, what is sent to it, what its report is. */
+/** The explorer's line (docs/turn.md, "Its tools"): when to reach for it, the agent it names, what it gains, its
+ *  budget, what is sent to it, what its report is. */
 export const EXPLORER_RULE: readonly string[] = [
+  "A question across several repositories or areas, or over a handful of files, starts with",
   '`spawn_agent` with `agent: "explorer"`',
-  "the only agent it takes",
-  "a survey of many files or a whole area",
-  "only its report returns",
+  "one brief per repository or area, before reading them yourself",
+  "Only its report returns: your context stays small",
   "Not for a lookup of a few files",
-  "Few spawns a turn",
-  "past the budget one is refused",
-  "Its `input` is the brief, all the agent sees",
+  "Eight spawns a turn",
+  "run one after another",
+  "a ninth is refused",
+  "Its `input` is all the agent sees",
   "the goal, the paths or area, what to report",
-  "Its report is a lead: check what a change rests on",
+  "Its report is a lead: check what a change or a conclusion rests on",
 ];
 
 /** The web tool a session adds as an extra tool (the others are built in): the longest header carries its line. */

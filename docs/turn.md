@@ -180,11 +180,19 @@ prompt as the model reads it, to review a change as a diff.
   - Where a web tool is offered (`web_search`, `http_api`, `web_scrape`, `scrape_element`, `browser`), the project
     comes before the web: a port, a command or an image its documentation and example settings give wins over one
     found on the web, and a value read nowhere is not given as a fact.
-  - Where a spawn can reach the explorer (its permissions are in [The explorer](#the-explorer)), `spawn_agent` with
-    `agent: "explorer"` hands a brief to a read-only agent of the crew, the only agent it takes: its reads stay in its own context and only its report comes back. It is for a survey of many
-    files or a whole area, never for a lookup of a few files. Few spawns a turn: past the budget one is refused. The
-    call's `input` is the brief and all the explorer sees: the goal, the paths or the area, what to report. Its
-    report is a lead: what a change rests on is checked first.
+  - Where a spawn can reach the explorer (its permissions are in [The explorer](#the-explorer)), its line follows
+    the lines on reading, since it answers the same cost. It opens with when to reach for it, never with when not
+    to: a question that spans several repositories or areas, or more than a handful of files, starts with
+    `spawn_agent` and `agent: "explorer"` (the only agent it takes, named so that no other is made up), one brief
+    per repository or area, sent before the model reads those areas itself. The rule is the same in every mode that offers it; in `plan` it is how the survey before a
+    plan is made. The turn is not told how many repositories the folder holds (the environment gives the folder and
+    its git status alone): the trigger reads the request. Then what the model gains: the explorer makes those reads
+    in its own context and only its report comes back, so the turn's context stays small (the `file_read` line above it
+    says that every call sends the whole context again). It is never for a lookup of a few files. The budget is
+    given as a number, in words (the header holds no digit): eight spawns a turn, run one after another (the runtime
+    does not run them together), and a ninth is refused. The call's `input` is the brief and all the explorer sees: the goal,
+    the paths or the area, what to report. Its report is a lead: what a change or a conclusion rests on is checked
+    first.
   - The lines about writing, editing, the shell and the web appear only in the modes that offer those tools, the
     line about the explorer only where a spawn can reach it.
 - **Refusals**: a tool not offered (the script tools are offered without being listed) or a refused call is a
@@ -329,8 +337,8 @@ it made stay in its own context.
 - **How many**: a turn spawns 8 agents at most (`spawnedAgents` of `crews/main-loop/domain/turn-budget.ts`; the
   runtime allows 3 when a budget names none). The ninth `spawn_agent` is refused with a tool error the model reads,
   and the turn carries on with the reports it holds (Orkeon #423: reaching the count used to end the turn at the
-  next model call, the reports already received lost). The header tells the model to spawn few, and that past the
-  budget a spawn is refused. The spawns run one after another, inside the turn's wall time: each explorer starts
+  next model call, the reports already received lost). The header gives the model the count, that the spawns run in
+  turn, and that past the budget a spawn is refused. The spawns run one after another, inside the turn's wall time: each explorer starts
   with what the turn has left as its ceiling, and the turn's wall clock runs while it works.
 - **Its brief**: the `input` of the call, trimmed. An empty brief and a brief over 24 000 characters are refused
   before any model call, and the turn reads the refusal as the call's result; the refused spawn still counts

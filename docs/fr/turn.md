@@ -203,13 +203,21 @@ un changement comme un diff.
   - Là où un outil web est offert (`web_search`, `http_api`, `web_scrape`, `scrape_element`, `browser`), le projet
     passe avant le web : un port, une commande ou une image que sa documentation et ses réglages d'exemple donnent
     l'emporte sur une valeur trouvée sur le web, et une valeur lue nulle part n'est pas donnée comme un fait.
-  - Là où un lancement peut atteindre l'explorateur (ses permissions sont dans [L'explorateur](#lexplorateur)),
-    `spawn_agent` avec `agent: "explorer"` confie un brief à un agent du crew en lecture seule, le seul agent qu'il
-    accepte : ses lectures restent dans son propre contexte et seul son rapport revient. Il sert au survol de
-    nombreux fichiers ou d'une zone entière, jamais à la consultation de quelques fichiers. Peu de lancements par
-    tour : au-delà du budget, un lancement est refusé. L'`input` de l'appel est le brief et tout ce que voit
-    l'explorateur : le but, les chemins ou la zone, ce qu'il faut rapporter. Son rapport est une piste : ce sur quoi
-    repose un changement est d'abord vérifié.
+  - Là où un lancement peut atteindre l'explorateur (ses permissions sont dans [L'explorateur](#lexplorateur)), sa
+    ligne suit les lignes sur la lecture, puisqu'elle répond au même coût. Elle s'ouvre sur quand y recourir, jamais
+    sur quand s'en passer : une question qui couvre plusieurs dépôts ou plusieurs zones, ou plus d'une poignée de
+    fichiers, commence par `spawn_agent` avec `agent: "explorer"` (le seul agent qu'il accepte, nommé pour qu'aucun autre ne
+    soit inventé), un brief par dépôt ou par
+    zone, envoyé avant que le modèle ne lise lui-même ces zones. La règle est la même dans tous les modes qui
+    l'offrent ; en `plan`, c'est ainsi que se fait le survol qui précède un plan. Le tour n'apprend pas combien de
+    dépôts le dossier contient (l'environnement ne donne que le dossier et son état git) : le déclencheur lit la
+    demande. Puis ce que le modèle y gagne : l'explorateur fait ces lectures dans son propre contexte et
+    seul son rapport revient, si bien que le contexte du tour reste petit (la ligne de `file_read`, au-dessus, dit que
+    chaque appel renvoie tout le contexte). Il ne sert jamais à la consultation de quelques fichiers. Le budget
+    est donné en nombre, en toutes lettres (l'en-tête ne contient aucun chiffre) : huit lancements par tour,
+    exécutés l'un après l'autre (le runtime ne les exécute pas ensemble), et un neuvième est refusé. L'`input` de l'appel est
+    le brief et tout ce que voit l'explorateur : le but, les chemins ou la zone, ce qu'il faut rapporter. Son rapport
+    est une piste : ce sur quoi repose un changement ou une conclusion est d'abord vérifié.
   - Les lignes sur l'écriture, l'édition, le shell et le web n'apparaissent que dans les modes qui offrent ces
     outils, celle sur l'explorateur que là où un lancement peut l'atteindre.
 - **Refus** : un outil non offert (les outils de script sont offerts sans être listés) ou un appel refusé est une
@@ -365,8 +373,8 @@ les lectures qu'il a faites restent dans son propre contexte.
 - **Combien** : un tour lance 8 agents au plus (`spawnedAgents` de `crews/main-loop/domain/turn-budget.ts` ; le
   runtime en permet 3 quand un budget n'en nomme aucun). Le neuvième `spawn_agent` est refusé par une erreur d'outil que
   le modèle lit, et le tour continue avec les rapports qu'il tient (Orkeon #423 : atteindre le compte mettait fin au
-  tour à l'appel au modèle suivant, les rapports déjà reçus perdus). L'en-tête dit au modèle d'en lancer peu, et
-  qu'au-delà du budget un lancement est refusé. Les lancements s'exécutent l'un après l'autre, dans le temps du tour :
+  tour à l'appel au modèle suivant, les rapports déjà reçus perdus). L'en-tête donne au modèle le compte, dit que
+  les lancements passent l'un après l'autre et qu'au-delà du budget un lancement est refusé. Les lancements s'exécutent l'un après l'autre, dans le temps du tour :
   chaque explorateur part avec ce qui reste au tour pour plafond, et l'horloge du tour tourne pendant qu'il
   travaille.
 - **Son brief** : l'`input` de l'appel, sans les espaces autour. Un brief vide et un brief de plus de 24 000
