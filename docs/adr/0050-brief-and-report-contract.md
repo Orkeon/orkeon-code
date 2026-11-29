@@ -23,8 +23,8 @@ with no citation read as one with them, and the turn could not tell a lead from 
 
 - **A structured brief.** A brief of `explore_parallel` is `{ question, paths?, excluded?, expect?, label? }`:
   `excluded` is what the turn already knows or ruled out (a text or a list), `expect` the shape of the report wanted.
-  A plain text is the question; the older `{ brief, label?, paths? }` is still read, `brief` as the question, so no
-  call the model learned is refused. A brief with no question is refused, as an empty one was.
+  A plain text is the question. A brief with no question is refused, as an empty one was. (The older
+  `{ brief, label?, paths? }` shape was read at first, then dropped: no shape is kept for an older call.)
 - **Rendered compact.** The question alone is the brief, as before. With other fields, the explorer is handed the
   question, a blank line, then one labelled line per field (`Start from:`, `Already known or ruled out, not to
   establish again:`, `Report as:`). The line texts live in the main loop's domain `prompts.ts`, the assembly in
