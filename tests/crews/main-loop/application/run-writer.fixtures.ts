@@ -32,7 +32,6 @@ export const WRITER_ITERATIONS_NOTICE = "Stopped after 20 tool-call iterations."
 export const WRITER_OUT_OF_ITERATIONS =
   /writer: it used its 20 tool-call turns without a summary; \/workspace\/docs\/report\.md may hold part of the document/;
 
-export const MEMORY_DIR = ".orkeon/memory";
 
 export const WRITER_RULE_MARKERS: Record<string, string> = {
   "the brief alone, with its target, outline and material": "the target on its `Target:` line, the outline, and the material to write from",

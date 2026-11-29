@@ -14,7 +14,7 @@ import { sameToolName } from "../../domain/agent-policy/permission.ts";
 import { memoryWriteRefusal } from "../../domain/shared-memory/layout.ts";
 import { mapStrings, textFromRoot } from "../../domain/dev/path-rebase.ts";
 import { callToVirtual, textToVirtual } from "../../domain/host-paths.ts";
-import { pathListRefusal } from "../../domain/agent-policy/path-rules.ts";
+import { PATH_LIST_ARGUMENTS, pathListRefusal } from "../../domain/agent-policy/path-rules.ts";
 import { ruledInputKey } from "../../domain/agent-policy/tool-input.ts";
 import { ambiguousArgument } from "../../domain/agent-policy/prompts.ts";
 import type { PermissionRule } from "../../domain/agent-policy/permission.ts";
@@ -61,19 +61,25 @@ export function onceMemoryDir(read: () => Promise<string>): () => Promise<string
   return () => (dir ??= read());
 }
 
-/** The callbacks of an act that runs no dev step (the main loop): the shared memory's guard, no hook. A call whose
- *  input spells an argument the session's `rules` read (a spawn's agent and input, always) in a way the host's gate
- *  would miss is refused first (ruledInputKey): the gate reads the key as spelled, the tool without regard to case. */
+/** The callbacks of an act that runs no dev step (the main loop, and each child of its turn: the explorer, the verifier,
+ *  the writer and their slots): the shared memory's guard, no hook. A call whose input spells an argument the session's
+ *  `rules` read (a spawn's agent and input, always), or a path argument the host's path lists read
+ *  (PATH_LIST_ARGUMENTS), in a way the host's gate would miss is refused first (ruledInputKey): the gate reads the key
+ *  as spelled, the tool without regard to case. Then the act's `own` refusal, when it has one (the writer's target),
+ *  then the shared memory's guard. */
 export function memoryGuardCallbacks(
   memoryDir: () => Promise<string>, rules: readonly PermissionRule[] = [],
+  own?: (tool: string, input: unknown) => string | null,
 ): Pick<ToolCallbacks, "forAct"> {
   const dir = onceMemoryDir(memoryDir);
   return {
     forAct() {
       return {
         async onToolCall(call) {
-          const twofold = ruledInputKey(rules, call.name, call.input);
+          const twofold = ruledInputKey(rules, call.name, call.input, PATH_LIST_ARGUMENTS);
           if (twofold !== null) return { deny: ambiguousArgument(call.name, twofold) };
+          const refused = own?.(call.name, call.input) ?? null;
+          if (refused !== null) return { deny: refused };
           try {
             const why = memoryWriteRefusal(await dir(), call.name, call.input);
             return why === null ? "allow" : { deny: memoryDenyText(why) };

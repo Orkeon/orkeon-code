@@ -305,7 +305,7 @@ function spawnedRow(rows: ReadonlyArray<{ id: string }>, before: ReadonlySet<str
  * row the runtime registers, running, as the spawn returns (AgentInstanceRegistry.Register runs inside it): a row that
  * ended without an outcome under the child's key settles it as failed, whatever the child's body did before it could
  * write one. A spawn the host refuses settles that call as refused, its slot free for the next; a child that fails
- * settles alone. Past `ceilingMs` of waiting, or after MAX_EARLY_WAKES pauses in a row that return at once, every
+ * settles alone; a spawn that throws once the run is cancelled is the cancel, never a refusal. Past `ceilingMs` of waiting, or after MAX_EARLY_WAKES pauses in a row that return at once, every
  * child still out is stopped and every call still out, started or waiting, settled as failed. A wait that throws (the
  * run was cancelled) stops every child still running and settles every call still out as cancelled: what had settled
  * is kept, unless the run itself was cancelled (`cancelled()`): the children are stopped and the keys forgotten as
@@ -341,6 +341,9 @@ export async function runChildFanOut(
           runtime.spawn(slot, calls[i].input);
           ids[i] = spawnedRow(runtime.instances(), before);
         } catch (error) {
+          // A spawn refused because the run was cancelled (BackgroundAgents.Spawn checks the token first) is the
+          // cancel itself: thrown to the wait's catch, which settles every call still out as cancelled.
+          if (deps.cancelled?.() === true) throw error;
           settled[i] = { status: "refused", error: firstLine(error) };
           runtime.retire(calls[i].key);
         }

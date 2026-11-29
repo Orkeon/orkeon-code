@@ -354,9 +354,11 @@ La garde lit les règles avant le mode, à chaque appel :
 
 La garde lit l'argument d'une règle sous la clé telle que le modèle l'a écrite, alors que l'outil lit ses arguments
 sans tenir compte de la casse : `{"Agent": "explorer"}` passerait `deny spawn_agent agent=explorer`. Le callback de la
-boucle principale refuse donc, avant la garde, un appel qui écrit autrement que l'outil un argument qu'une règle lit,
-ou l'`agent` ou l'`input` d'un `spawn_agent`, et l'équipage ne contient l'explorateur et le vérificateur que là où
-aucune règle n'en refuse le lancement.
+boucle principale, et celui de chaque enfant de son tour (l'explorateur, le vérificateur, le rédacteur, les slots
+d'`explore_parallel` et de `verify_claims`), refuse donc, avant la garde, un appel qui écrit autrement que l'outil un
+argument qu'une règle lit, un argument de chemin que lisent les [listes de chemins](#les-listes-de-chemins), ou
+l'`agent` ou l'`input` d'un `spawn_agent` (`{"Path": "/workspace/secrets/k"}`), et l'équipage ne contient
+l'explorateur et le vérificateur que là où aucune règle n'en refuse le lancement.
 
 Ajouter une règle remplace la règle d'effet contraire sur les mêmes appels ; les règles portant sur d'autres appels
 du même outil restent.
@@ -450,7 +452,9 @@ Comment les listes sont lues :
 Les entrées deny deviennent des règles deny de la garde, que `/permissions` liste sur une ligne à part : "paths.deny:
 no tool of the model reads or writes … (N rules)". Dans chaque crew, y compris ceux qui n'ont pas de callback
 propre, les callbacks du runtime refusent aussi ce que les listes couvrent, sous toute écriture : un appel, chaque
-opération d'un `edit_batch`, ce qu'un lecteur de dossiers atteint, et les mots d'une commande shell. Le refus nomme
+opération d'un `edit_batch`, ce qu'un lecteur de dossiers atteint, et les mots d'une commande shell ; un argument de
+chemin écrit autrement ou deux fois (`Path`, `rootPath`) est refusé, puisque l'outil lirait un chemin que les listes
+n'ont pas vu. Le refus nomme
 les deux écritures et l'entrée :
 "file_read on 'C:\proj\secrets\k' (/workspace/secrets/k) is refused by paths.deny '/workspace/secrets/*'".
 

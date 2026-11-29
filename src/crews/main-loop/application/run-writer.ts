@@ -6,59 +6,28 @@
 // of the act (route-agent.ts actRoute, ADR 0039), as the explorer's is.
 
 import type { Llm, Logger } from "../../../shared/application/ports.ts";
-import type { ToolCallbacks } from "../../../shared/application/dev/tool-callbacks.ts";
-import { onceMemoryDir } from "../../../shared/application/dev/tool-callbacks.ts";
-import { memoryDenyText } from "../../../shared/application/dev/tool-call-policy.ts";
-import { memoryGuardFailed } from "../../../shared/application/dev/prompts.ts";
 import { actRouted } from "../../../shared/application/agents/route-agent.ts";
 import type { ActRoute } from "../../../shared/application/agents/route-agent.ts";
 import type { HostSource } from "../../../shared/application/host-context.ts";
 import { IDENTITY_HOST } from "../../../shared/domain/host-layout.ts";
 import { MAX_BRIEF_CHARS } from "../../../shared/domain/agents/charter.ts";
-import { memoryWriteRefusal } from "../../../shared/domain/shared-memory/layout.ts";
 import { budgetExhaustedAnswerOf, iterationsExhaustedOf } from "../../../shared/domain/llm-failure.ts";
 import { WRITER_TARGET_FIELD } from "../domain/markers.ts";
 import { WRITER_CHARTER } from "../domain/writer-charter.ts";
-import { writerCallRefusal, writerTargetOf } from "../domain/writer-guard.ts";
+import { writerTargetOf } from "../domain/writer-guard.ts";
 import { WRITER_SYSTEM } from "./prompts.ts";
 import {
   WRITER_CUT_SHORT, WRITER_EMPTY_BRIEF, writerBriefTooLong, writerNoTarget, writerOutOfIterations, writerRunning,
 } from "./messages.ts";
 
 export interface WriterDeps {
-  /** The Llm of the act, its callback refusing every write but `target`'s (writerCallbacks). */
+  /** The Llm of the act, its callback refusing every write but `target`'s (child-callbacks.ts childCallbacks). */
   llmFor: (target: string) => Pick<Llm, "act">;
   log: Logger;
   /** The host's paths, so a target in the host's spelling is read as its virtual path; absent, the identity. */
   host?: HostSource;
   /** The route of the act to a cheaper profile and a thinking level; absent, it runs on the writer's own. */
   route?: ActRoute;
-}
-
-/**
- * The callbacks of the writer's act: a call writerCallRefusal refuses (a write off the target, a tool the writer is not
- * given) is denied with the reason, then the shared memory's guard holds as it does for the turn (a target under the
- * memory's candidates or entries is refused too).
- */
-export function writerCallbacks(target: string, memoryDir: () => Promise<string>): Pick<ToolCallbacks, "forAct"> {
-  const dir = onceMemoryDir(memoryDir);
-  return {
-    forAct() {
-      return {
-        async onToolCall(call) {
-          const off = writerCallRefusal(target, call.name, call.input);
-          if (off !== null) return { deny: off };
-          try {
-            const why = memoryWriteRefusal(await dir(), call.name, call.input);
-            return why === null ? "allow" : { deny: memoryDenyText(why) };
-          } catch (e) {
-            return { deny: memoryGuardFailed(String((e as Error)?.message ?? e)) };
-          }
-        },
-        async onToolResult() { return undefined; },
-      };
-    },
-  };
 }
 
 /** The writer's summary of what it wrote at the target `input` (the brief) names; throws on an empty brief, one over

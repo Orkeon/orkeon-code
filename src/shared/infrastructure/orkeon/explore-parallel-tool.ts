@@ -4,8 +4,9 @@
 // runtime calls a script tool without a context, so the coder's body binds what the tool needs for its run (its
 // children, its log, what the turn spent) in a slot before its act, and releases it after; the act's tool pump runs
 // the handler on the engine while that body awaits its act, so the context bound there is the turn's own. The
-// explorers are background children of the coder's act, and the act ending does not cancel them: the fan-out stops
-// those still out itself, at its ceiling or when its wait is cancelled (child-agent.ts runChildFanOut).
+// children are spawned while the coder's act runs, so they are that act's: the runtime cancels the background
+// children an act owns when it ends (BackgroundAgents.EndAct). The fan-out still stops those out itself, at its
+// ceiling or when its wait is cancelled (child-agent.ts runChildFanOut), since the act goes on after the tool returns.
 
 import type { ToolBuilderFactory } from "./script-tools.ts";
 import { scriptTool, scriptToolSlot } from "./script-tools.ts";

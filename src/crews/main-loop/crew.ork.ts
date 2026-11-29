@@ -67,7 +67,8 @@ import { liveIssuedKey, takeIssuedKey } from "../../shared/infrastructure/orkeon
 import { runExplorerChild } from "./application/run-explorer.ts";
 import { runVerifierChild } from "./application/run-verifier.ts";
 import { EXPLORER_SLOTS, MAIN_LOOP_CONCURRENCY } from "./domain/explore-parallel.ts";
-import { runWriter, writerCallbacks } from "./application/run-writer.ts";
+import { runWriter } from "./application/run-writer.ts";
+import { childCallbacks } from "./application/child-callbacks.ts";
 import { VERIFIER_SLOTS } from "./domain/verify-claims.ts";
 import { VERIFIER_CHARTER } from "./domain/verifier-charter.ts";
 import { routeRun } from "../../shared/application/agents/route-agent.ts";
@@ -89,6 +90,10 @@ const ports = {
   memory: orkeonMemoryStore(), tools: orkeonToolCalls(), config: orkeonConfigStore(),
 };
 
+/** The callbacks of a child act of the turn (child-callbacks.ts): the session's rules and the path lists read through
+ *  every key spelling, the writer's target when it is the writer's act. */
+const childGuard = (writerTarget?: string) => childCallbacks(memoryDirOf(ports.config), loaded.rules, writerTarget);
+
 /** The read-only explorer (`.readOnly()`) `spawn_agent` reaches by name (docs/turn.md, "The explorer"), and each slot of
  *  explore_parallel under its `name`, added to the crew by the coder's turn: the runtime runs an agent the crew holds, never the coder inside itself. Each spawn runs its body on
  *  its own `ctx`, and every route it builds shares `routes`, the crew run's: a misread ladder or a refused level is
@@ -103,13 +108,13 @@ const explorer = (routes: RouteRun, name: string) => orkeonSpawnedAgent("explore
   .readOnly()
   // A brief of explore_parallel leaves its report in the crew's memory and answers a short line (runExplorerChild).
   .body(async (input: unknown, ctx: any) => await runExplorerChild(input, {
-    llm: agentLlm(ctx), log: ctx.log, route: orkeonSpawnedActRoute(ctx, routes, "explorer"), memory: createCrewMemory(ctx),
+    llm: agentLlm(ctx, childGuard()), log: ctx.log, route: orkeonSpawnedActRoute(ctx, routes, "explorer"), memory: createCrewMemory(ctx),
     slot: name !== EXPLORER_CHARTER.name, issued: takeIssuedKey, live: liveIssuedKey,
   }));
 
 /** The writer `spawn_agent` reaches by name where the mode edits (docs/turn.md, "The writer"), added by the coder's
  *  turn when writerReachable says a spawn gets through. Not read-only: it writes its brief's target, and its act's
- *  callback refuses every other write (writerCallbacks). */
+ *  callback refuses every other write (childGuard). */
 const writer = (routes: RouteRun) => orkeonSpawnedAgent("writer")
   .name(WRITER_CHARTER.name)
   .role(WRITER_CHARTER.role)
@@ -117,7 +122,7 @@ const writer = (routes: RouteRun) => orkeonSpawnedAgent("writer")
   .tools(charterCatalogue(WRITER_CHARTER))
   .maxIterations(WRITER_CHARTER.maxIterations)
   .body(async (input: unknown, ctx: any) => await runWriter(input, {
-    llmFor: (target: string) => agentLlm(ctx, writerCallbacks(target, memoryDirOf(ports.config))),
+    llmFor: (target: string) => agentLlm(ctx, childGuard(target)),
     log: ctx.log, host: orkeonHostContext, route: orkeonSpawnedActRoute(ctx, routes, "writer"),
   }));
 
@@ -133,7 +138,7 @@ const verifier = (routes: RouteRun, name: string) => orkeonSpawnedAgent("verifie
   .readOnly()
   // The claims of verify_claims leave their verdicts in the crew's memory and answer a short line (runVerifierChild).
   .body(async (input: unknown, ctx: any) => await runVerifierChild(input, {
-    llm: agentLlm(ctx), log: ctx.log, route: orkeonSpawnedActRoute(ctx, routes, "verifier"), memory: createCrewMemory(ctx),
+    llm: agentLlm(ctx, childGuard()), log: ctx.log, route: orkeonSpawnedActRoute(ctx, routes, "verifier"), memory: createCrewMemory(ctx),
     slot: name !== VERIFIER_CHARTER.name, issued: takeIssuedKey, live: liveIssuedKey,
   }));
 

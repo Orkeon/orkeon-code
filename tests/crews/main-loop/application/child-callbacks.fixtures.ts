@@ -1,0 +1,28 @@
+// The children of the turn childCallbacks guards, the session's rule on secrets, and the calls whose keys the host's
+// gate or path lists would read otherwise than the tool.
+import type { PermissionRule } from "../../../../src/shared/domain/agent-policy/permission.ts";
+
+export const MEMORY_DIR = ".orkeon/memory";
+export const WRITER_TARGET = "/workspace/docs/report.md";
+
+/** A session rule on file_read's path, as `deny file_read path=/workspace/secrets*` writes it. */
+export const SECRETS_RULES: readonly PermissionRule[] = [
+  { effect: "deny", tool: "file_read", argument: "path", pattern: "/workspace/secrets*" },
+];
+
+/** Each child of the turn, the writer with its target. */
+export const CHILD_KINDS: ReadonlyArray<{ kind: string; target?: string }> = [
+  { kind: "explorer" },
+  { kind: "verifier" },
+  { kind: "writer", target: WRITER_TARGET },
+];
+
+/** Calls with a key spelled otherwise or twice, and the key each is refused on. */
+export const CRAFTED_KEY_CALLS: ReadonlyArray<{ name: string; call: { name: string; input: unknown }; key: string }> = [
+  { name: "refuses a file_read whose Path a session rule would miss", call: { name: "file_read", input: { Path: "/workspace/secrets/k" } }, key: "Path" },
+  { name: "refuses a file_read whose path is spelled twice", call: { name: "file_read", input: { path: "/workspace/src/a.ts", PATH: "/workspace/secrets/k" } }, key: "PATH" },
+  { name: "refuses a directory_read whose rootPath the path lists would miss", call: { name: "directory_read", input: { rootPath: "/workspace/secrets" } }, key: "rootPath" },
+  { name: "refuses a grep whose Path the path lists would miss", call: { name: "grep", input: { pattern: "key", Path: "/workspace/secrets" } }, key: "Path" },
+];
+
+export const PLAIN_READ = { name: "file_read", input: { path: "/workspace/src/a.ts" } };

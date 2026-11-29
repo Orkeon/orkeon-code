@@ -36,23 +36,24 @@ const underWorkspace = (path: string): boolean => path.startsWith(`${WORKSPACE}/
 const underGit = (path: string): boolean => path.split("/").some((segment) => segment.toLowerCase() === GIT_SEGMENT);
 
 /**
- * The target a writer's brief names: the path on its one line that opens with WRITER_TARGET_FIELD (backticks around
- * it dropped), resolved (a host spelling of `layout` read as its virtual path); null when no line names one, when the
- * path is blank, when two lines name one, or when the path, resolved, is not under /workspace or runs through a `.git`
- * folder. Pure.
+ * The target a writer's brief names: the path on its first non-blank line, which opens with WRITER_TARGET_FIELD
+ * (backticks around it dropped), resolved (a host spelling of `layout` read as its virtual path); null when that line
+ * is not one, when the path is blank, or when the path, resolved, is not under /workspace or runs through a `.git`
+ * folder. A later line that opens with the field (a report quoted in the material) is material, never a second
+ * target. Pure.
  */
 export function writerTargetOf(brief: string, layout: HostLayout = IDENTITY_HOST): string | null {
-  const named = brief.split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.startsWith(WRITER_TARGET_FIELD))
-    .map((line) => line.slice(WRITER_TARGET_FIELD.length).trim().replace(/^`(.*)`$/, "$1").trim());
-  if (named.length !== 1 || named[0] === "") return null;
-  const target = resolved(named[0], layout);
+  const first = brief.split("\n").map((line) => line.trim()).find((line) => line !== "") ?? "";
+  if (!first.startsWith(WRITER_TARGET_FIELD)) return null;
+  const named = first.slice(WRITER_TARGET_FIELD.length).trim().replace(/^`(.*)`$/, "$1").trim();
+  if (named === "") return null;
+  const target = resolved(named, layout);
   return underWorkspace(target) && !underGit(target) ? target : null;
 }
 
 /**
- * Why the writer's call of `tool` on `input` is refused, or null: a read of its charter goes through, a write goes
+ * Why the writer's call of `tool` on `input` is refused, or null: a call whose `path` or `create_backup` is spelled
+ * otherwise or twice is refused first, a read included; a read of its charter goes through, a write goes
  * through only on `target` (writerTargetOf's, resolved) with its `path` spelled one way (ambiguousInputKey: the runtime
  * reads `Path` as `path`, the last of the two winning) and no backup asked for (`create_backup` other than false: the
  * tool would write a second file beside the target), and any other tool is refused, whatever the runtime offers.
@@ -60,11 +61,11 @@ export function writerTargetOf(brief: string, layout: HostLayout = IDENTITY_HOST
  * virtual spelling. Pure.
  */
 export function writerCallRefusal(target: string, tool: string, input: unknown): string | null {
-  if (WRITER_READ_TOOLS.some((t) => sameToolName(t, tool))) return null;
-  if (!WRITER_WRITE_TOOLS.some((t) => sameToolName(t, tool))) return writerOtherTool(tool, target);
   const args = input !== null && typeof input === "object" && !Array.isArray(input) ? input as Readonly<Record<string, unknown>> : {};
   const twofold = ambiguousInputKey(args, [PATH_ARGUMENT, BACKUP_ARGUMENT]);
   if (twofold !== null) return writerAmbiguousArgument(tool, twofold);
+  if (WRITER_READ_TOOLS.some((t) => sameToolName(t, tool))) return null;
+  if (!WRITER_WRITE_TOOLS.some((t) => sameToolName(t, tool))) return writerOtherTool(tool, target);
   if (BACKUP_ARGUMENT in args && args[BACKUP_ARGUMENT] !== false) return backupArgumentRefused(tool, BACKUP_ARGUMENT);
   const path = typeof args[PATH_ARGUMENT] === "string" ? args[PATH_ARGUMENT] as string : "";
   return path.trim() !== "" && resolved(path, IDENTITY_HOST) === target ? null : writerOutsideTarget(tool, path, target);

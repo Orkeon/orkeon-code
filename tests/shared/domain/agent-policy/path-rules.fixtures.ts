@@ -1,6 +1,7 @@
 // Three hosts, the lists a user and a project may write, and the calls the lists judge.
 import { IDENTITY_HOST, type HostLayout } from "../../../../src/shared/domain/host-layout.ts";
 import type { PathLists, PathListValues, PathListsParse } from "../../../../src/shared/domain/agent-policy/path-rules.ts";
+import { ambiguousArgument } from "../../../../src/shared/domain/agent-policy/prompts.ts";
 
 const STATE = ["output", "tmp", "user-config", "memory"];
 const STATE_POSIX = "/home/me/.orkeon-code/projects/x";
@@ -196,7 +197,12 @@ export const REFUSAL_CASES: readonly RefusalCase[] = [
   { name: "a plain path with no list", lists: EMPTY, layout: POSIX, tool: "file_read", input: { path: "/workspace/x" }, expected: null },
   { name: "a tool that names no path", lists: SRC_ONLY, layout: POSIX, tool: "memory_recall", input: { query: "x" }, expected: null },
   { name: "an input that is not an object", lists: SRC_ONLY, layout: POSIX, tool: "file_read", input: "x", expected: null },
-  { name: "the identity host still judges the virtual spelling", lists: SECRETS, layout: IDENTITY_HOST, tool: "file_read", input: { path: "/workspace/secrets/k" }, expected: `file_read on '/workspace/secrets/k' ${BY_SECRETS}` },
+  { name: "the identity host still judges the virtual spelling", lists: SECRETS, layout: IDENTITY_HOST, tool: "file_read", input: { path: "/workspace/secrets/k" }, expected: `file_read on '/workspace/secrets/k' ${BY_SECRETS}` },  { name: "a Path the runtime reads as the path", lists: SECRETS, layout: POSIX, tool: "file_read", input: { Path: "/workspace/secrets/k" }, expected: ambiguousArgument("file_read", "Path") },
+  { name: "a path spelled twice", lists: SECRETS, layout: POSIX, tool: "file_read", input: { path: "/workspace/src/a.ts", PATH: "/workspace/secrets/k" }, expected: ambiguousArgument("file_read", "PATH") },
+  { name: "a rootPath the runtime reads as root_path", lists: SECRETS, layout: POSIX, tool: "directory_read", input: { rootPath: "/workspace/secrets" }, expected: ambiguousArgument("directory_read", "rootPath") },
+  { name: "a Command the runtime reads as the command", lists: SECRETS, layout: POSIX, tool: "shell_command", input: { Command: "cat /workspace/secrets/k" }, expected: ambiguousArgument("shell_command", "Command") },
+  { name: "an operation of an edit_batch whose Path is spelled otherwise", lists: SECRETS, layout: POSIX, tool: "edit_batch", input: { operations: [{ Path: "/workspace/secrets/k" }] }, expected: ambiguousArgument("edit_batch", "Path") },
+  { name: "a key no list reads, spelled in capitals", lists: SECRETS, layout: POSIX, tool: "file_write", input: { path: "/workspace/src/a.ts", Content: "x" }, expected: null },
 ];
 
 /** What the built-in /user-config rules cover, by the gate's own reading of them. */
