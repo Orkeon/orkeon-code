@@ -186,7 +186,7 @@ un changement comme un diff.
     centaine de lignes, la plage suivante seulement au besoin, puisque chaque appel d'un tour renvoie tout le
     contexte et que le budget du crew le somme (l'en-tête ne porte aucun chiffre, le nombre est dit en mots).
   - `file_write` remplace le fichier entier, donc un fichier dont la lecture est revenue coupée n'est jamais
-    réécrit.
+    réécrit : la partie que le modèle n'a pas vue serait perdue.
   - `edit_file` est la voie pour changer un fichier existant : le plus petit `old_string` qui soit unique, après
     lecture de la plage qui l'entoure, plus de contexte ou `replace_all` quand il ne l'est pas.
   - `file_write` sert à un fichier nouveau ou à un contenu réécrit en entier.
@@ -575,15 +575,23 @@ dans le contexte du rédacteur et que seul son résumé revienne.
   `glob`, `grep`) et les deux écritures sur un fichier (`file_write`, `edit_file`) ; ni shell, ni édition
   structurelle, ni construction d'index, ni ingestion. Une vingtaine d'itérations. Il n'est pas déclaré en lecture
   seule : il écrit.
-- **Son brief** : une ligne `Target: <path>` (un chemin relatif au projet, ou sous `/workspace`), puis le plan et la
-  matière. Un brief sans cible, ou avec deux, est refusé avant tout act, comme un brief vide ou un brief au-delà du
-  plafond des briefs.
+- **Son brief** : une ligne `Target: <path>` (un chemin relatif au projet, ou sous `/workspace`, ou dans l'écriture
+  du projet sur l'hôte, lue comme son chemin virtuel), puis le plan et la matière. Un brief sans cible, avec deux, ou
+  avec une cible qui sort de `/workspace` une fois ses `.` et `..` résolus, est refusé avant tout act, comme un brief
+  vide ou un brief au-delà du plafond des briefs.
 - **La cible seule** : le callback de l'act (`writer-guard.ts`) refuse toute écriture dont le `path` n'est pas la
   cible, et tout outil hors de la charte, avec une raison que le rédacteur lit ; la garde de la mémoire partagée tient
-  comme pour le tour. Un seul rédacteur tourne à la fois : un lancement pendant qu'un autre écrit est refusé.
+  comme pour le tour. Le `path` de l'appel et la cible sont comparés résolus de la même façon ; une écriture qui
+  écrit `path` autrement (`Path`, `PATH`, ou deux clés que le runtime lit comme une) est refusée, puisque le runtime
+  garde la dernière. Un lien symbolique n'est pas suivi ([permissions](permissions.md#ce-que-chaque-outil-déclare)).
+- **Un à la fois** : le runtime fait tourner les instances d'un même agent l'une après l'autre, si bien qu'un second
+  lancement du rédacteur attend que le premier ait fini. Un rédacteur prend aussi l'un des cinq permis du crew (le
+  tour et les quatre emplacements d'explorateur) : lancé pendant une répartition complète, il attend qu'un
+  emplacement en libère un.
 - **Son message système** (`WRITER_SYSTEM`) :
   - N'écrire que la cible ; toute autre écriture est refusée.
-  - Un long document s'écrit par parties, `file_write` avec `append: true`, et un passage se corrige avec `edit_file`.
+  - Le document s'écrit en un seul `file_write` quand il tient, puisque chaque appel peut interroger l'utilisateur ;
+    un long document par parties, `file_write` avec `append: true`, et un passage se corrige avec `edit_file`.
   - Écrire à partir de la matière donnée ; ne lire un fichier cité que pour le passage nécessaire.
   - N'inventer aucun fait, chiffre, nom ni citation ; garder chaque `path:line` de la matière tel quel.
   - Suivre le plan ; un manque que la matière ne comble pas est marqué comme ouvert, jamais comblé au jugé.

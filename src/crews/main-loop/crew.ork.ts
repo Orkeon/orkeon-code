@@ -66,7 +66,7 @@ import { CODER_GOAL, CODER_ROLE } from "./application/prompts.ts";
 import { isIssuedKey } from "../../shared/infrastructure/orkeon/child-agents.ts";
 import { runExplorerChild } from "./application/run-explorer.ts";
 import { EXPLORER_SLOTS, MAIN_LOOP_CONCURRENCY } from "./domain/explore-parallel.ts";
-import { createWriterSlot, runWriter, writerCallbacks } from "./application/run-writer.ts";
+import { runWriter, writerCallbacks } from "./application/run-writer.ts";
 import { routeRun } from "../../shared/application/agents/route-agent.ts";
 import type { RouteRun } from "../../shared/application/agents/route-agent.ts";
 import { MAIN_LOOP_BUDGET } from "./domain/turn-budget.ts";
@@ -104,9 +104,6 @@ const explorer = (routes: RouteRun, name: string) => orkeonSpawnedAgent("explore
     slot: name !== EXPLORER_CHARTER.name, issued: isIssuedKey,
   }));
 
-/** The one writer that runs at a time in this crew run (run-writer.ts WriterSlot). */
-const writerSlot = createWriterSlot();
-
 /** The writer `spawn_agent` reaches by name where the mode edits (docs/turn.md, "The writer"), added by the coder's
  *  turn when writerReachable says a spawn gets through. Not read-only: it writes its brief's target, and its act's
  *  callback refuses every other write (writerCallbacks). */
@@ -118,7 +115,7 @@ const writer = (routes: RouteRun) => orkeonSpawnedAgent("writer")
   .maxIterations(WRITER_CHARTER.maxIterations)
   .body(async (input: unknown, ctx: any) => await runWriter(input, {
     llmFor: (target: string) => agentLlm(ctx, writerCallbacks(target, memoryDirOf(ports.config))),
-    log: ctx.log, slot: writerSlot, route: orkeonSpawnedActRoute(ctx, routes, "writer"),
+    log: ctx.log, host: orkeonHostContext, route: orkeonSpawnedActRoute(ctx, routes, "writer"),
   }));
 
 /** What explore_parallel calls, bound by the coder's body for its run: the runtime hands a script tool no context. */

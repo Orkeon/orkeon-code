@@ -3,15 +3,16 @@
 import { describe, it } from "node:test";
 import { deepStrictEqual, ok, rejects, strictEqual } from "node:assert";
 
-import { createWriterSlot, runWriter, writerCallbacks } from "../../../../src/crews/main-loop/application/run-writer.ts";
+import { runWriter, writerCallbacks } from "../../../../src/crews/main-loop/application/run-writer.ts";
 import { WRITER_SYSTEM } from "../../../../src/crews/main-loop/application/prompts.ts";
-import { WRITER_BUSY, WRITER_CUT_SHORT } from "../../../../src/crews/main-loop/application/messages.ts";
+import { WRITER_CUT_SHORT } from "../../../../src/crews/main-loop/application/messages.ts";
 import { budgetExhaustedAnswer, iterationsExhausted } from "../../../../src/shared/domain/llm-failure.ts";
 import { FakeLlm } from "../../../support/doubles/fake-llm.ts";
 import { FakeLogger } from "../../../support/doubles/fake-logger.ts";
+import { windowsHost } from "../../../support/fixtures/host-context.ts";
 import {
   MEMORY_DIR, REFUSED_WRITER_BRIEFS, WRITER_BRIEF, WRITER_ITERATIONS_NOTICE, WRITER_OUT_OF_ITERATIONS, WRITER_RULE_MARKERS,
-  WRITER_TARGET,
+  WRITER_TARGET, WINDOWS_TARGET_BRIEF,
 } from "./run-writer.fixtures.ts";
 
 describe("runWriter", () => {
@@ -21,7 +22,7 @@ describe("runWriter", () => {
     llm.answers = ["wrote docs/report.md: two sections, 40 lines"];
 
     // Act
-    const summary = await runWriter(WRITER_BRIEF, { llmFor: () => llm, log: new FakeLogger(), slot: createWriterSlot() });
+    const summary = await runWriter(WRITER_BRIEF, { llmFor: () => llm, log: new FakeLogger() });
 
     // Assert
     strictEqual(summary, "wrote docs/report.md: two sections, 40 lines");
@@ -37,7 +38,7 @@ describe("runWriter", () => {
     const targets: string[] = [];
 
     // Act
-    await runWriter(WRITER_BRIEF, { llmFor: (target) => { targets.push(target); return llm; }, log: new FakeLogger(), slot: createWriterSlot() });
+    await runWriter(WRITER_BRIEF, { llmFor: (target) => { targets.push(target); return llm; }, log: new FakeLogger() });
 
     // Assert
     deepStrictEqual(targets, [WRITER_TARGET]);
@@ -49,7 +50,7 @@ describe("runWriter", () => {
       const llm = new FakeLlm();
 
       // Act
-      const run = runWriter(c.input, { llmFor: () => llm, log: new FakeLogger(), slot: createWriterSlot() });
+      const run = runWriter(c.input, { llmFor: () => llm, log: new FakeLogger() });
 
       // Assert
       await rejects(run, c.error);
@@ -64,7 +65,7 @@ describe("runWriter", () => {
 
     // Act
     await runWriter(WRITER_BRIEF, {
-      llmFor: () => llm, log: new FakeLogger(), slot: createWriterSlot(),
+      llmFor: () => llm, log: new FakeLogger(),
       route: async (task) => { asked.push(task); return { profile: null, effort: null }; },
     });
 
@@ -73,46 +74,19 @@ describe("runWriter", () => {
   });
 });
 
-describe("runWriter, one writer at a time", () => {
-  it("refuses a spawn while another writer runs, before any model call", async () => {
+describe("runWriter, a target in the host's spelling", () => {
+  it("builds the act's Llm for the virtual path of a target spelled on the host", async () => {
     // Arrange
     const llm = new FakeLlm();
-    const slot = createWriterSlot();
-    slot.busy = true;
+    const targets: string[] = [];
 
     // Act
-    const run = runWriter(WRITER_BRIEF, { llmFor: () => llm, log: new FakeLogger(), slot });
+    await runWriter(WINDOWS_TARGET_BRIEF, {
+      llmFor: (target) => { targets.push(target); return llm; }, log: new FakeLogger(), host: windowsHost,
+    });
 
     // Assert
-    await rejects(run, new RegExp(WRITER_BUSY));
-    strictEqual(llm.acts.length, 0);
-  });
-
-  it("frees the slot once its act failed, so the next writer can run", async () => {
-    // Arrange
-    const llm = new FakeLlm();
-    llm.answers = [new Error("provider unreachable")];
-    const slot = createWriterSlot();
-
-    // Act
-    await runWriter(WRITER_BRIEF, { llmFor: () => llm, log: new FakeLogger(), slot }).catch(() => undefined);
-
-    // Assert
-    strictEqual(slot.busy, false);
-  });
-
-  it("holds the slot while its act runs", async () => {
-    // Arrange
-    const llm = new FakeLlm();
-    const slot = createWriterSlot();
-    const seen: boolean[] = [];
-    llm.onAct = () => { seen.push(slot.busy); };
-
-    // Act
-    await runWriter(WRITER_BRIEF, { llmFor: () => llm, log: new FakeLogger(), slot });
-
-    // Assert
-    deepStrictEqual(seen, [true]);
+    deepStrictEqual(targets, ["/workspace/docs/r.md"]);
   });
 });
 
@@ -123,7 +97,7 @@ describe("runWriter, an act that stops short", () => {
     llm.answers = [budgetExhaustedAnswer("the partial summary")];
 
     // Act
-    const summary = await runWriter(WRITER_BRIEF, { llmFor: () => llm, log: new FakeLogger(), slot: createWriterSlot() });
+    const summary = await runWriter(WRITER_BRIEF, { llmFor: () => llm, log: new FakeLogger() });
 
     // Assert
     strictEqual(summary, `${WRITER_CUT_SHORT}\n\nthe partial summary`);
@@ -135,7 +109,7 @@ describe("runWriter, an act that stops short", () => {
     llm.answers = [iterationsExhausted(20, WRITER_ITERATIONS_NOTICE)];
 
     // Act
-    const run = runWriter(WRITER_BRIEF, { llmFor: () => llm, log: new FakeLogger(), slot: createWriterSlot() });
+    const run = runWriter(WRITER_BRIEF, { llmFor: () => llm, log: new FakeLogger() });
 
     // Assert
     await rejects(run, WRITER_OUT_OF_ITERATIONS);

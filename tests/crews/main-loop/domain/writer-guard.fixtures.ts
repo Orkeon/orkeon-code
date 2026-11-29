@@ -1,9 +1,17 @@
 // The briefs writerTargetOf reads, and the calls writerCallRefusal judges against one target.
+import type { HostLayout } from "../../../../src/shared/domain/host-layout.ts";
+
+/** A native Windows host, the project on a base with spaces: a target in its spelling is read as its virtual path. */
+export const WINDOWS_LAYOUT: HostLayout = {
+  flavour: "windows", automountRoot: "/mnt",
+  mounts: [{ virtual: "/workspace", windows: "C:\\ici est\\mon repertoire" }],
+};
 
 export interface TargetCase {
   name: string;
   brief: string;
   target: string | null;
+  layout?: HostLayout;
 }
 
 export const TARGET_CASES: readonly TargetCase[] = [
@@ -14,6 +22,14 @@ export const TARGET_CASES: readonly TargetCase[] = [
   { name: "names no target on a brief without the line", brief: "Write the report at docs/r.md", target: null },
   { name: "names no target on a blank one", brief: "Target:   \nOutline", target: null },
   { name: "names no target when two lines name one", brief: "Target: a.md\nTarget: b.md", target: null },
+  { name: "names no target that climbs out of /workspace", brief: "Target: ../../etc/passwd", target: null },
+  { name: "names no target that climbs out through an absolute path", brief: "Target: /workspace/../tmp/r.md", target: null },
+  { name: "names no target outside /workspace", brief: "Target: /output/r.md", target: null },
+  { name: "names no target at the root of /workspace", brief: "Target: docs/..", target: null },
+  {
+    name: "reads a target in the host's spelling as its virtual path", brief: "Target: C:\\ici est\\mon repertoire\\docs\\r.md",
+    target: "/workspace/docs/r.md", layout: WINDOWS_LAYOUT,
+  },
 ];
 
 export const TARGET = "/workspace/docs/report.md";
@@ -36,4 +52,10 @@ export const CALL_CASES: readonly CallCase[] = [
   { name: "refuses the shell", tool: "shell_command", input: { command: "echo x > docs/report.md" }, refused: true },
   { name: "refuses an edit_batch, even on the target", tool: "edit_batch", input: { operations: [{ path: "docs/report.md" }] }, refused: true },
   { name: "refuses a spawn of another agent", tool: "spawn_agent", input: { agent: "explorer" }, refused: true },
+  { name: "lets the target spelled with dots through", tool: "file_write", input: { path: "./docs/x/../report.md" }, refused: false },
+  { name: "refuses a Path the runtime reads in place of the target's path", tool: "file_write", input: { path: "docs/report.md", Path: "src/app.ts" }, refused: true },
+  { name: "refuses a path written after a Path", tool: "file_write", input: { Path: "src/app.ts", path: "docs/report.md" }, refused: true },
+  { name: "refuses a Path alone, even on the target", tool: "edit_file", input: { Path: "docs/report.md" }, refused: true },
+  { name: "refuses a PATH", tool: "file_write", input: { PATH: "src/app.ts", content: "x" }, refused: true },
+  { name: "refuses two keys of another argument that read as one", tool: "file_write", input: { path: "docs/report.md", content: "a", Content: "b" }, refused: true },
 ];

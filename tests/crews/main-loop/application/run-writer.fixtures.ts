@@ -17,11 +17,15 @@ export const REFUSED_WRITER_BRIEFS: readonly RefusedWriterBriefCase[] = [
     error: new RegExp(`over ${MAX_BRIEF_CHARS}; hand the material as paths`),
   },
   { name: "a brief that names no target", input: "Write the report at docs/r.md", error: /writer: the brief names no target; open it with one line 'Target: <path>'/ },
+  { name: "a brief whose target climbs out of /workspace", input: "Target: ../notes.md\nOutline", error: /writer: the brief names no target; .* the one file under \/workspace/ },
 ];
 
 export const WRITER_BRIEF = "  Target: docs/report.md\nOutline: findings, risks\nMaterial: the explorers' reports  ";
 
 export const WRITER_TARGET = "/workspace/docs/report.md";
+
+/** A brief whose target is spelled on the Windows host of tests/support/fixtures/host-context.ts. */
+export const WINDOWS_TARGET_BRIEF = "Target: C:\\ici est\\mon repertoire\\docs\\r.md\nOutline: one";
 
 export const WRITER_ITERATIONS_NOTICE = "Stopped after 20 tool-call iterations.";
 
@@ -33,6 +37,7 @@ export const MEMORY_DIR = ".orkeon/memory";
 export const WRITER_RULE_MARKERS: Record<string, string> = {
   "the brief alone, with its target, outline and material": "the target on its `Target:` line, the outline, and the material to write from",
   "writes the target and nothing else": "Write the target and nothing else: every other write is refused",
+  "writes the document in one call when it fits": "`file_write` writes it in one call when it fits, since each call may ask the user",
   "a long document goes in parts": "a long document goes in parts, the first section written, each next one appended (`append: true`)",
   "writes from the material given": "Write from the material the brief gives",
   "reads a cited file only for the passage needed": "reading a file it cites only for the passage you need",

@@ -4,6 +4,7 @@
 
 import { EXPLORER_CHARTER } from "./explorer-charter.ts";
 import { CITATION_FORM, WRITER_TARGET_FIELD } from "./markers.ts";
+import { ambiguousArgument } from "../../../shared/domain/agent-policy/prompts.ts";
 import { WRITER_CHARTER } from "./writer-charter.ts";
 
 // ── Static header ────────────────────────────────────────────────────────
@@ -209,6 +210,9 @@ export function writerLine(explorer: boolean): string {
 export const writerOutsideTarget = (tool: string, path: string, target: string): string =>
   `writer: ${tool} on '${path}' is refused: this brief's target is ${target}, the one file the writer writes`;
 
+/** The writer's refusal of a write whose path the runtime could read otherwise (`Path` beside `path`). */
+export const writerAmbiguousArgument = (tool: string, key: string): string => `writer: ${ambiguousArgument(tool, key)}`;
+
 /** The writer's refusal of a tool that is neither one of its reads nor a write of its target. */
 export const writerOtherTool = (tool: string, target: string): string =>
   `writer: ${tool} is refused: the writer reads the material and writes ${target} alone`;
@@ -221,10 +225,10 @@ export function toolRealities(f: ToolRealityFlags): string {
   ];
   if (f.fileRead) {
     lines.push(
-      "`file_read` reads a part of a file with `offset` and `limit`, in lines: read by range, a hundred lines or " +
-        "so, the next range only when needed, since each call resends the whole context.",
-      "Reads and searches that do not depend on each other go out together, in one message; a call that needs " +
-        "an earlier result waits for it.",
+      "`file_read` reads lines with `offset` and `limit`: read by range, a hundred lines or so, the next only " +
+        "when needed, since each call resends the whole context.",
+      "Reads and searches that do not depend on each other go out together, in one message; a call needing an " +
+        "earlier result waits for it.",
     );
   }
   if (f.explorer) lines.push(explorerLine(f.spawns, f.writer));
@@ -238,7 +242,7 @@ export function toolRealities(f: ToolRealityFlags): string {
   if (f.fileWrite) {
     lines.push(
       "`file_write` replaces the whole file (or appends): for a new file or a full rewrite, never of a file " +
-        "whose read came back cut.",
+        "whose read came back cut: the unseen part would be lost.",
     );
   }
   if (f.shell && f.shellReadsOnly) {
@@ -301,7 +305,7 @@ export function searchPlaybook(p: {
       "searching files (`cat`, `ls`, `find`, `sed`), which the tools do.\n"
     : "- For content no index covers, find the file with `glob` and read it.\n";
   const ingestRefresh = p.ragIngest
-    ? " Ingested documents are NOT: re-run `rag_ingest` after editing one you search again."
+    ? " Ingested text goes stale: re-run `rag_ingest` after editing one you search again."
     : "";
   return (
     "## How to search\n" +

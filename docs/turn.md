@@ -162,7 +162,8 @@ prompt as the model reads it, to review a change as a diff.
   - `file_read` reads a part of a file with `offset` and `limit`, in lines: the model reads by range, a hundred
     lines or so, the next range only when needed, since every call of a turn sends the whole context again and the
     crew budget sums it (the header holds no digit, so the count is said in words).
-  - `file_write` replaces the whole file, so a file whose read came back cut is never rewritten.
+  - `file_write` replaces the whole file, so a file whose read came back cut is never rewritten: the part the model
+    did not see would be lost.
   - `edit_file` is the way to change an existing file: the smallest `old_string` that is unique, after reading the
     range around it, more context or `replace_all` when it is not.
   - `file_write` is for a new file or a content rewritten whole.
@@ -511,15 +512,22 @@ context and only its summary comes back.
 - **Its charter** (`writer-charter.ts`): the reads (`file_read`, `node_outline`, `node_read`, `directory_read`,
   `glob`, `grep`) and the two writes on one file (`file_write`, `edit_file`); no shell, no structural edit, no index
   build, no ingest. About twenty iterations. It is not declared read-only: it writes.
-- **Its brief**: one line `Target: <path>` (a path relative to the project, or under `/workspace`), then the outline
-  and the material. A brief with no target, or with two, is refused before any act, as is an empty one or one past the
-  brief's ceiling.
+- **Its brief**: one line `Target: <path>` (a path relative to the project, or under `/workspace`, or in the host's
+  spelling of the project, read as its virtual path), then the outline and the material. A brief with no target, with
+  two, or with one that leaves `/workspace` once its `.` and `..` are resolved, is refused before any act, as is an
+  empty one or one past the brief's ceiling.
 - **The target alone**: the act's callback (`writer-guard.ts`) refuses every write whose `path` is not the target,
   and every tool outside the charter, with a reason the writer reads; the shared memory's guard holds as it does for
-  the turn. One writer runs at a time: a spawn while another writes is refused.
+  the turn. The call's `path` and the target are compared resolved alike; a write that spells `path` otherwise
+  (`Path`, `PATH`, or two keys the runtime reads as one) is refused, since the runtime keeps the last of them. A
+  symbolic link is not followed ([permissions](permissions.md#what-each-tool-declares)).
+- **One at a time**: the runtime runs the instances of one agent one after the other, so a second spawn of the writer
+  waits for the first to finish. A writer also takes one of the crew's five permits (the turn and the four explorer
+  slots): spawned while a full fan-out runs, it waits for a slot to free one.
 - **Its system message** (`WRITER_SYSTEM`):
   - Write the target alone; every other write is refused.
-  - A long document is written in parts, `file_write` with `append: true`, and a passage fixed with `edit_file`.
+  - The document is written in one `file_write` when it fits, since each call may ask the user; a long one in parts,
+    `file_write` with `append: true`, and a passage fixed with `edit_file`.
   - Write from the material given; read a cited file only for the passage needed.
   - Invent no fact, figure, name or citation; keep each `path:line` of the material as given.
   - Follow the outline; a gap the material does not fill is marked as open, never filled by guess.

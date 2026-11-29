@@ -10,10 +10,10 @@ describe("writerTargetOf", () => {
   for (const c of TARGET_CASES) {
     it(c.name, () => {
       // Arrange
-      const { brief } = c;
+      const { brief, layout } = c;
 
       // Act
-      const target = writerTargetOf(brief);
+      const target = writerTargetOf(brief, layout);
 
       // Assert
       strictEqual(target, c.target);

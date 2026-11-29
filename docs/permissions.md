@@ -179,8 +179,14 @@ What the table does not say, tool by tool:
   writer is not: a spawn of it is an edit, so `plan` and `dontAsk` never offer it, and their header never names it.
   Its tools are the reads and `file_write` and `edit_file` on the one target its brief names; its charter runs in
   `acceptEdits`, held to the turn's mode when that is stricter, so under `default` its write is asked
-  ([turn](turn.md#the-writer)). A deny rule `deny spawn_agent agent=writer` takes it out of every mode. Orkeon Code's
-  other children name no mode, so they take the spawner's.
+  ([turn](turn.md#the-writer)): once for the spawn, then once per write, so a document written in one `file_write`
+  asks twice and one written in three parts (`append: true`) four times, which is why the writer writes it in one
+  call when it fits. A deny rule `deny spawn_agent agent=writer` takes it out of every mode. Its guard compares paths
+  as text, after resolving `.` and `..`: a target that leaves `/workspace` is refused, and a write whose `path` is
+  spelled otherwise (`Path`, `PATH`, or beside one) is refused, since the runtime would read that one; a symbolic link
+  under the project is not followed (no tool tells one apart without a read), so a link named as the target writes
+  where it points. Name a regular file as the target. Orkeon Code's other children name no mode, so they take the
+  spawner's.
 - **`explore_parallel`.** The main loop's own tool: one read-only explorer per brief, run together
   ([turn](turn.md#the-explorer)). It is a read, offered wherever a spawn reaches the explorer, `plan` and `dontAsk`
   included. Its briefs start through the runtime's background spawn, which the gate does not see, so the tool checks
@@ -357,6 +363,7 @@ What the gate cannot see, the callback of the main loop and of every dev crew re
 | each operation of an `edit_batch` | |
 | the paths and the glob of a `structural_rewrite` that writes | `dry_run: false` |
 | a shell command reaching the folder segment by segment, in any case | `cd .orkeon/memory && … > entries/x.md`, `.orkeon//memory/entries` |
+| an argument spelled otherwise than the tool names it, or twice: the runtime snake-cases a key, matches it in any case and keeps the last | `{"path": "src/a.md", "Path": ".orkeon/memory/entries/x.md"}` |
 
 A glob standing for a segment (`cp x .orkeon/mem*/entries/`) is not read: the shell expands it after every check. A
 crew without a callback (`/code-review`, `/advisor`) runs under the gate's rules alone.

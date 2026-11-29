@@ -194,9 +194,15 @@ Ce que le tableau ne dit pas, outil par outil :
   de la boucle principale ne l'est pas : un lancement de lui est une modification, si bien que `plan` et `dontAsk` ne
   l'offrent jamais et que leur en-tête ne le nomme jamais. Ses outils sont les lectures et `file_write` et `edit_file`
   sur la seule cible que nomme son brief ; sa charte tourne en `acceptEdits`, ramenée au mode du tour quand celui-ci
-  est plus strict, si bien qu'en `default` son écriture est demandée ([tour](turn.md#le-rédacteur)). Une règle
-  `deny spawn_agent agent=writer` le retire de tous les modes. Les autres enfants d'Orkeon Code ne nomment aucun
-  mode : ils prennent celui du parent.
+  est plus strict, si bien qu'en `default` son écriture est demandée ([tour](turn.md#le-rédacteur)) : une fois pour
+  le lancement, puis une fois par écriture, si bien qu'un document écrit en un seul `file_write` demande deux fois et
+  un document écrit en trois parties (`append: true`) quatre fois ; c'est pourquoi le rédacteur l'écrit en un seul
+  appel quand il tient. Une règle `deny spawn_agent agent=writer` le retire de tous les modes. Sa garde compare les
+  chemins comme du texte, après avoir résolu `.` et `..` : une cible qui sort de `/workspace` est refusée, et une
+  écriture dont le `path` est écrit autrement (`Path`, `PATH`, ou à côté d'un autre) est refusée, puisque le runtime
+  lirait celui-là ; un lien symbolique du projet n'est pas suivi (aucun outil ne le distingue sans lecture), si bien
+  qu'un lien nommé comme cible écrit là où il pointe. Nommez un fichier ordinaire comme cible. Les autres enfants
+  d'Orkeon Code ne nomment aucun mode : ils prennent celui du parent.
 - **`explore_parallel`.** L'outil propre à la boucle principale : un explorateur en lecture seule par brief, lancés
   ensemble ([tour](turn.md#lexplorateur)). C'est une lecture, offerte partout où un lancement atteint l'explorateur,
   `plan` et `dontAsk` compris. Ses briefs partent par le lancement en arrière-plan du runtime, que la garde ne voit
@@ -382,6 +388,7 @@ appel, sous `orkeon run` aussi :
 | chaque opération d'un `edit_batch` | |
 | les chemins et le glob d'un `structural_rewrite` qui écrit | `dry_run: false` |
 | une commande shell qui atteint le dossier segment par segment, quelle que soit la casse | `cd .orkeon/memory && … > entries/x.md`, `.orkeon//memory/entries` |
+| un argument écrit autrement que l'outil ne le nomme, ou deux fois : le runtime met une clé en snake_case, la reconnaît quelle que soit la casse et garde la dernière | `{"path": "src/a.md", "Path": ".orkeon/memory/entries/x.md"}` |
 
 Un glob qui tient lieu de segment (`cp x .orkeon/mem*/entries/`) n'est pas lu : le shell le développe après tous les
 contrôles. Un crew sans callback (`/code-review`, `/advisor`) tourne sous les seules règles de la garde.

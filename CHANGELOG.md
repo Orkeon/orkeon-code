@@ -29,10 +29,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The main loop can hand the writing of one long document to a second kind of spawned agent, the writer
   (`spawn_agent` with `agent: "writer"`). Its brief opens with `Target: <path>`, then the outline and the material;
   it writes that file alone (every other write is refused), from the material given, keeping each `path:line` as
-  given and inventing nothing, and returns a short summary. One writer runs at a time. A spawn of it is an edit:
-  asked in `default`, never offered in `plan` nor `dontAsk`, and a deny rule on `spawn_agent agent=writer` takes it
-  out. It runs on `agents.writer.profile`, else `agents.profile`, else `llm.profile`
-  ([ADR 0049](docs/adr/0049-writer-and-verifier-kinds.md)).
+  given and inventing nothing, and returns a short summary. A target that leaves `/workspace` once its `..` are
+  resolved is refused, one in the host's spelling is read as its virtual path, and a write that spells `path`
+  otherwise (`Path`, or two keys the runtime reads as one) is refused; a symbolic link is not followed. The runtime
+  runs one writer at a time, a second spawn waiting for the first, and beside a full fan-out a writer waits for one of
+  the crew's permits. A spawn of it is an edit: asked in `default` (then each write is asked, so the writer writes
+  its document in one call when it fits), never offered in `plan` nor `dontAsk`, and a deny rule on
+  `spawn_agent agent=writer` takes it out. It runs on `agents.writer.profile`, else `agents.profile`, else
+  `llm.profile` ([ADR 0049](docs/adr/0049-writer-and-verifier-kinds.md)).
+
+### Fixed — the shared memory's guard reads an argument as the runtime does
+
+- The runtime snake-cases the keys of a tool's input and matches them in any case, keeping the last: a call that
+  named `path` and `Path` was checked on the first and wrote the second. The shared memory's guard now refuses a call
+  whose `path`, `operations`, `paths`, `glob`, `dry_run` or `command` is spelled otherwise or twice, and the writer's
+  guard does the same for its `path`.
 
 ### Changed — the main loop hands the reading to explorers by default
 

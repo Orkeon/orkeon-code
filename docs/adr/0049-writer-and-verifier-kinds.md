@@ -19,7 +19,11 @@ own ([ADR 0047](0047-profile-per-agent-kind.md)).
   `/config`, `/effort` and `/route` take it as they take the explorer's.
 - **One document, one target.** Its brief opens with `Target: <path>`, then the outline and the material. The act's
   callback refuses every write whose `path` is not the target, and every tool outside the charter (the reads,
-  `file_write`, `edit_file`); a brief with no target, or two, is refused before any act. One writer runs at a time.
+  `file_write`, `edit_file`); a brief with no target, two, or one that leaves `/workspace` once resolved, is refused
+  before any act. The target and the call's `path` are resolved alike (the host's spelling read as the virtual one,
+  `.` and `..` resolved), and a write that spells `path` otherwise or twice is refused, since the runtime reads keys
+  in any case and keeps the last. The runtime runs one writer at a time (the instances of one agent run one after
+  the other), so the crew keeps no slot of its own.
 - **Not read-only.** It writes, so the crew does not declare it `.readOnly()`: a spawn of it is an edit. The header
   names it, and the crew holds it, only in a mode that edits and when no deny rule matches a spawn of it
   (`writerReachable`); `plan` and `dontAsk` never see it. Its charter runs in `acceptEdits`, and the runtime runs it
@@ -30,7 +34,7 @@ own ([ADR 0047](0047-profile-per-agent-kind.md)).
   ([ADR 0050](0050-brief-and-report-contract.md)) survive into the document.
 - **The header pays for its line.** The writer's line is offered only where it is reachable, and the words it costs
   were taken from other lines, so every variant stays at or under `MAX_STATIC_HEADER_CHARS` (13 000; the longest is
-  12 994).
+  12 993).
 
 ## Verifier
 
@@ -40,6 +44,7 @@ will record its decision then.
 ## Consequences
 
 - A long document no longer fills the turn's context; the writer's profile can be a higher rung than the explorer's.
-- The guard reads a target under `/workspace`, relative or absolute; a host spelling of the target is not yet
-  converted, so such a brief is refused as writing outside it.
+- The guard compares paths lexically: a symbolic link under the project is not followed, so a link named as the
+  target writes where it points. No port tells a link apart without a read; the target is to be a regular file.
+- Under `default` each write is asked, the spawn once more: the writer writes its document in one call when it fits.
 - The gate's question inside a spawned writer under `default` has not been seen live yet.

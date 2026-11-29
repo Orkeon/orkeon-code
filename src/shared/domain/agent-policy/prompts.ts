@@ -23,3 +23,8 @@ export const MAY_ACT_CLAUSE =
 export const PROACTIVE_CLAUSE =
   "(Proactive mode: after the answer, suggest at most three concrete next steps under " +
   "'Next steps'; leave the list out when the work is self-contained.)";
+
+/** The refusal of a call whose input spells an argument in a way the runtime reads as another (ambiguousInputKey). */
+export const ambiguousArgument = (tool: string, key: string): string =>
+  `${tool} is refused: its argument '${key}' could be read as another of its arguments; ` +
+  "spell each argument once, exactly as the tool names it";

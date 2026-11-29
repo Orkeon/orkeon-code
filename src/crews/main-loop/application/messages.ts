@@ -120,11 +120,10 @@ export function writerBriefTooLong(length: number, max: number): string {
 
 /** The refusal of a brief that names no target, or more than one. */
 export function writerNoTarget(field: string): string {
-  return `writer: the brief names no target; open it with one line '${field} <path>', the one file the writer writes`;
+  return `writer: the brief names no target; open it with one line '${field} <path>', the one file under /workspace ` +
+    "the writer writes";
 }
 
-/** The refusal of a spawn while another writer runs: one writer at a time. */
-export const WRITER_BUSY = "writer: another writer is running; spawn the next one once its summary is back";
 
 /** The line above the summary of a writer whose token budget ran out: its wrap-up, made without tools. */
 export const WRITER_CUT_SHORT =
