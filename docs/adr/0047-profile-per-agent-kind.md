@@ -16,7 +16,8 @@ set: the runtime builds an agent on a profile (`llm.profile(name)`), not on a mo
 ## Decision
 
 - **A key per kind, `agents.<kind>.profile`.** The kinds are a list of the domain (`SPAWNED_AGENT_KINDS`), the
-  explorer alone for now: `agents.explorer.profile`. A new kind is one more name there, and its key is declared,
+  explorer alone when this was written: `agents.explorer.profile` (the writer and the verifier joined them,
+  [ADR 0049](0049-writer-and-verifier-kinds.md) and [ADR 0051](0051-verifier-kind.md)). A new kind is one more name there, and its key is declared,
   validated and listed by `/config` with the others. The names `llm.profile` takes are the ones it takes.
 - **The fallback chain.** A spawned agent of a kind runs on its kind's profile, else `agents.profile`, else the turn's
   `llm.profile`, else the host's default model (`agentProfileOf`, which `spawnedAgentInput` applies).

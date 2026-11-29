@@ -35,7 +35,7 @@ the whole context of the turn.
 
 - A question held in one repository that needs more than a handful of reads costs spawns and wall time where it cost reads
   of the turn: each spawn takes a routing pick and an act of up to 30 iterations. The budget of eight spawns a turn
-  is unchanged.
+  is unchanged here (raised to twelve by [ADR 0051](0051-verifier-kind.md)).
 - A change in a writing mode is no longer read whole by the turn before it edits: the explorers read it, and the turn
   reads again only the ranges their reports cite. An edit then rests on a report's `path:line`, which a wrong report
   makes wrong; the explorer's line still has the turn re-read the lines a change rests on.

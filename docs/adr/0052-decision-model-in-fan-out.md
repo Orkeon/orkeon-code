@@ -18,7 +18,7 @@ Three places were looked at:
 
 1. **A rung per kind.** Under `route.agents`, each spawned kind's act should be routed within its own kind's
    ceiling (`agents.<kind>.profile`).
-2. **The joined reports of `explore_parallel`.** Eight explorers can bring back more than a turn wants to read in
+2. **The joined reports of `explore_parallel`.** Several explorers can bring back more than a turn wants to read in
    one tool result, and nothing trims them on arrival: `compaction.prune` judges the *older* results of the read
    tools inside the loop, never the fresh result of a script tool.
 3. **The spot-check of `verify_claims`.** The header tells the turn to read one confirmed `path:line` itself; with

@@ -37,15 +37,15 @@ flowchart TD
 
 | Mode | Offered to the model | Local reads | Network reads (`http_api`, web) | File edits (`file_write`, `edit_file`, `node_*`, `edit_batch`, `structural_rewrite`), `rag_ingest` | Shell |
 |---|---|---|---|---|---|
-| `plan` | local reads, the shell for its reads, `read` [extra tools](#extra-tools), a spawn of the [explorer](turn.md#the-explorer) | ✅ | ❌ | ❌ | its [reads](#the-shells-reads) ✅, the rest ❌ |
-| `dontAsk` | local reads, `read` [extra tools](#extra-tools), a spawn of the [explorer](turn.md#the-explorer) | ✅ | ❌ | ❌ | ❌ |
+| `plan` | local reads, the shell for its reads, `read` [extra tools](#extra-tools), a spawn of the [explorer](turn.md#the-explorer) or the [verifier](turn.md#the-verifier), `explore_parallel`, `verify_claims` | ✅ | ❌ | ❌ | its [reads](#the-shells-reads) ✅, the rest ❌ |
+| `dontAsk` | local reads, `read` [extra tools](#extra-tools), a spawn of the [explorer](turn.md#the-explorer) or the [verifier](turn.md#the-verifier), `explore_parallel`, `verify_claims` | ✅ | ❌ | ❌ | ❌ |
 | `default` | every tool | ✅ | plain `http_api` GET ✅, its other methods ask you, web ✅ | asks you | its reads ✅, the rest asks you |
 | `acceptEdits` | every tool | ✅ | plain `http_api` GET ✅, its other methods ask you, web ✅ | ✅ | its reads ✅, the rest asks you |
 | `bypassPermissions` | every tool | ✅ | ✅ | ✅ | ✅ |
 
 `plan` and `dontAsk` promise that the turn changes nothing observable: no write, and no outbound request, since a
 request can carry the repository's content elsewhere. Their catalogue holds the local read tools, and the gate
-refuses anything else without asking, save a spawn of the main loop's explorer: the crew declares it read-only, so
+refuses anything else without asking, save a spawn of the main loop's explorer or verifier (and `explore_parallel`, `verify_claims`): the crew declares them read-only, so
 the spawn is a read and runs without a question ([`spawn_agent`](#what-each-tool-declares)). `plan` also offers the shell: a shell call runs there only when the shell
 declares it a read, and the model is told which commands those are. `dontAsk` offers no shell, since its gate
 honours the session's allow rules and an allow rule on `shell_command` would run a writing command there. The chat

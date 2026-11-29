@@ -88,7 +88,7 @@ définir, la connexion à lancer dans un terminal. `/permissions` liste les outi
 /permissions add deny chat_delete
 ```
 
-- Seul l'agent principal a les outils : les explorateurs qu'il lance et les autres crews ne les ont pas.
+- Seul l'agent principal a les outils : les agents qu'il lance (explorateur, rédacteur, vérificateur) et les autres crews ne les ont pas.
 - Un message lu dans Teams est un texte écrit par quelqu'un d'autre. Le runtime le filtre et l'agent a pour consigne
   de le traiter comme une donnée ; ni l'un ni l'autre n'est une garantie. La frontière est la vôtre : les droits et
   les deux listes de lieux. Ne donnez pas `Send` et un `Read` large à une session que vous ne surveillez pas.

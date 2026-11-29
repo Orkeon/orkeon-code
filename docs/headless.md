@@ -29,7 +29,7 @@ Under `orkeon run` (`orkeon-code run`) the gate has no one to ask, and decides e
 
 | Mode | Under `orkeon run` |
 |---|---|
-| `default` | Reads only, a `github` read action and a plain `http_api` GET included: every other call is refused (the edits, `rag_eval`, a `spawn_agent` of any agent but the explorer, the shell but its reads, a `github` or `http_api` write) |
+| `default` | Reads only, a `github` read action and a plain `http_api` GET included: every other call is refused (the edits, `rag_eval`, a `spawn_agent` of any agent but the explorer or the verifier, the shell but its reads, a `github` or `http_api` write) |
 | `acceptEdits` | Reads and edits (`file_write`, `edit_file`, `node_*`, `edit_batch`, `structural_rewrite`, `rag_ingest`, `rag_eval`, `spawn_agent`), a `github` read action and a plain `http_api` GET; the shell but its reads and the `github` and `http_api` writes are refused |
 | `plan`, `dontAsk` | Reads only, a `spawn_agent` of the explorer or the verifier, `explore_parallel` and `verify_claims` included |
 | `bypassPermissions` | Everything |

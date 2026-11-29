@@ -31,7 +31,7 @@ mode :
 
 | Mode | Sous `orkeon run` |
 |---|---|
-| `default` | Lectures seulement, une action de lecture de `github` et un GET simple d'`http_api` compris : tout autre appel est refusé (les modifications, `rag_eval`, un `spawn_agent` de tout agent sauf l'explorateur, le shell hors ses lectures, une écriture de `github` ou d'`http_api`) |
+| `default` | Lectures seulement, une action de lecture de `github` et un GET simple d'`http_api` compris : tout autre appel est refusé (les modifications, `rag_eval`, un `spawn_agent` de tout agent sauf l'explorateur ou le vérificateur, le shell hors ses lectures, une écriture de `github` ou d'`http_api`) |
 | `acceptEdits` | Lectures et modifications (`file_write`, `edit_file`, `node_*`, `edit_batch`, `structural_rewrite`, `rag_ingest`, `rag_eval`, `spawn_agent`), une action de lecture de `github` et un GET simple d'`http_api` ; le shell hors ses lectures et les écritures de `github` et d'`http_api` sont refusés |
 | `plan`, `dontAsk` | Lectures seulement, un `spawn_agent` de l'explorateur ou du vérificateur, `explore_parallel` et `verify_claims` compris |
 | `bypassPermissions` | Tout |

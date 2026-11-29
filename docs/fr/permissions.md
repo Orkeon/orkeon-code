@@ -39,16 +39,16 @@ flowchart TD
 
 | Mode | Offert au modèle | Lectures locales | Lectures réseau (`http_api`, web) | Modifications de fichiers (`file_write`, `edit_file`, `node_*`, `edit_batch`, `structural_rewrite`), `rag_ingest` | Shell |
 |---|---|---|---|---|---|
-| `plan` | lectures locales, le shell pour ses lectures, [outils supplémentaires](#outils-supplémentaires) `read`, un lancement de l'[explorateur](turn.md#lexplorateur) | ✅ | ❌ | ❌ | ses [lectures](#les-lectures-du-shell) ✅, le reste ❌ |
-| `dontAsk` | lectures locales, [outils supplémentaires](#outils-supplémentaires) `read`, un lancement de l'[explorateur](turn.md#lexplorateur) | ✅ | ❌ | ❌ | ❌ |
+| `plan` | lectures locales, le shell pour ses lectures, [outils supplémentaires](#outils-supplémentaires) `read`, un lancement de l'[explorateur](turn.md#lexplorateur) ou du [vérificateur](turn.md#le-vérificateur), `explore_parallel`, `verify_claims` | ✅ | ❌ | ❌ | ses [lectures](#les-lectures-du-shell) ✅, le reste ❌ |
+| `dontAsk` | lectures locales, [outils supplémentaires](#outils-supplémentaires) `read`, un lancement de l'[explorateur](turn.md#lexplorateur) ou du [vérificateur](turn.md#le-vérificateur), `explore_parallel`, `verify_claims` | ✅ | ❌ | ❌ | ❌ |
 | `default` | tous les outils | ✅ | GET simple de `http_api` ✅, ses autres méthodes vous sont demandées, web ✅ | vous est demandé | ses lectures ✅, le reste vous est demandé |
 | `acceptEdits` | tous les outils | ✅ | GET simple de `http_api` ✅, ses autres méthodes vous sont demandées, web ✅ | ✅ | ses lectures ✅, le reste vous est demandé |
 | `bypassPermissions` | tous les outils | ✅ | ✅ | ✅ | ✅ |
 
 `plan` et `dontAsk` promettent que le tour ne change rien d'observable : aucune écriture, et aucune requête
 sortante, puisqu'une requête peut emporter ailleurs le contenu du dépôt. Leur catalogue contient les outils de
-lecture locale, et la garde refuse tout le reste sans demander, sauf un lancement de l'explorateur de la boucle
-principale : le crew le déclare en lecture seule, le lancement est donc une lecture et passe sans question
+lecture locale, et la garde refuse tout le reste sans demander, sauf un lancement de l'explorateur ou du vérificateur de la boucle
+principale (et `explore_parallel`, `verify_claims`) : le crew les déclare en lecture seule, le lancement est donc une lecture et passe sans question
 ([`spawn_agent`](#ce-que-chaque-outil-déclare)). `plan` offre aussi le shell : un appel du shell n'y
 passe que lorsque le shell le déclare lecture, et le modèle apprend quelles commandes le sont. `dontAsk` n'offre pas
 le shell, puisque sa garde suit les règles allow de la session et qu'une règle allow sur `shell_command` y lancerait
