@@ -38,6 +38,7 @@ A probe with no model call, run on the pinned runtime, measured what the runtime
 - **The spawns are counted for the tree.** `treeSpawnsLeft` counts the turn's spawns from the crew's instance rows,
   numbered across the whole tree, so the explorers of earlier calls and the turn's `spawn_agent` calls count against the
   8 that gates `explore_parallel`. It gates that tool only: `spawn_agent` stays capped per spawner by the runtime.
+  (ADR 0051 raised the budget to 12, so a fan-out, a verification and the writer fit in one turn.)
 
 ## Consequences
 

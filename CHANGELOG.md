@@ -42,14 +42,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it would run fewer explorers at once than the turn's own fan-out, after two more model calls
   ([ADR 0048](docs/adr/0048-nested-fan-out.md)).
 
-### Fixed — the explorers of one `explore_parallel` call run together again
-
-- The runtime runs the instances of one agent one at a time, so the explorers of an `explore_parallel` call ran one
-  after the other, four briefs taking four times one. They now run on four slots, `explorer-1` to `explorer-4`, built
-  as the explorer (its charter, its profile, read-only): a brief starts on a free slot, the others wait for one. The
-  crew's concurrency is a permit per slot and one for the turn (5). A slot runs only the keys the turn issued: a `spawn_agent`
-  that names one, whatever its input, is refused, so the session's rules on the explorer still hold.
-
 ### Added — a writer the main loop spawns for a long document
 
 - The main loop can hand the writing of one long document to a second kind of spawned agent, the writer
@@ -58,8 +50,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   given and inventing nothing, and returns a short summary. A target that leaves `/workspace` once its `..` are
   resolved is refused, one in the host's spelling is read as its virtual path, and a write that spells `path`
   otherwise (`Path`, or two keys the runtime reads as one) is refused; a symbolic link is not followed. The runtime
-  runs one writer at a time, a second spawn waiting for the first, and beside a full fan-out a writer waits for one of
-  the crew's permits. A spawn of it is an edit: asked in `default` (then each write is asked, so the writer writes
+  runs one writer at a time, a second spawn waiting for the first; the tool calls of one message run one after
+  another, so a writer never overlaps a fan-out or a verification. A spawn of it is an edit: asked in `default` (then each write is asked, so the writer writes
   its document in one call when it fits), never offered in `plan` nor `dontAsk`, and a deny rule on
   `spawn_agent agent=writer` takes it out. It runs on `agents.writer.profile`, else `agents.profile`, else
   `llm.profile` ([ADR 0049](docs/adr/0049-writer-and-verifier-kinds.md)).
@@ -83,10 +75,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added — a profile per kind of spawned agent
 
 - A new session key, `agents.<kind>.profile`, names the host profile of one kind of agent the main turn spawns:
-  `agents.explorer.profile` for the explorer, the only kind so far. A spawned agent runs on its kind's profile, else
-  `agents.profile`, else `llm.profile`. Under `route.agents` it is that kind's ceiling: a `crews` rule of
-  `route-rules.json` never raises the explorer above it. A future writer or verifier can run on a higher rung while
-  the explorer stays lower (ADR 0047).
+  `agents.explorer.profile`, `agents.writer.profile` and `agents.verifier.profile` for the explorer, the writer and
+  the verifier. A spawned agent runs on its kind's profile, else `agents.profile`, else `llm.profile`. Under
+  `route.agents` it is that kind's ceiling: a `crews` rule of `route-rules.json` never raises an agent above it. The
+  writer or the verifier can run on a higher rung while the explorer stays lower
+  ([ADR 0047](docs/adr/0047-profile-per-agent-kind.md)).
 
 ### Removed — the charter's unused model
 
@@ -104,8 +97,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added — the explorers of a wide survey run at once
 
 - A new main-loop tool, `explore_parallel`, takes several independent briefs and runs one explorer per brief at the
-  same time (four at once, the rest queued), returning every report in one result, one header per brief. Several
-  `spawn_agent` calls in one message used to run one after another. A brief that fails, or one past the turn's 8
+  same time, returning every report in one result, one header per brief. Several `spawn_agent` calls in one message
+  run one after another, and so do the instances of one agent, so the briefs run on four slots, `explorer-1` to
+  `explorer-4`, built as the explorer (its charter, its profile, read-only): a brief starts on a free slot, the others
+  wait for one. The crew's concurrency is a permit per slot and one for the turn (5). A slot runs only the keys the
+  turn issued: a `spawn_agent` that names one, whatever its input, is refused, and the plain `explorer` never takes a
+  key, so the session's rules on the explorer still hold. A brief that fails, or one past the turn's 12
   spawns, says so under its own header without hiding the other reports; a cancelled turn stops every explorer still
   running. The header's search section now sends a wide survey's briefs in one `explore_parallel` call, and keeps
   `spawn_agent` for a lone brief or a follow-up on a report. Each brief obeys the session's `spawn_agent` rules

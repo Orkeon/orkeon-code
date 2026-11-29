@@ -6,12 +6,13 @@
 
 import type { DecisionAnswers, DecisionQuestions } from "../../../shared/domain/decision/questions.ts";
 import { yesNo } from "../../../shared/domain/decision/questions.ts";
-import { CHARS_PER_TOKEN, FILE_READ_CUT_TOKENS } from "../../../shared/domain/compaction-thresholds.ts";
+import { FILE_READ_CUT_CHARS } from "../../../shared/domain/compaction-thresholds.ts";
 import { reportCitations } from "./report.ts";
 import { reportSectionsCut, sectionBlock, sectionHelps, sectionsState } from "./prompts.ts";
 
-/** The joined reports past which they are pruned: one file_read's cut, 32 000 characters, what one read may bring. */
-export const JOINED_REPORTS_PRUNE_CHARS = FILE_READ_CUT_TOKENS * CHARS_PER_TOKEN;
+/** The joined reports past which they are pruned: one file_read's cut (FILE_READ_CUT_CHARS), what one read may bring; the
+ *  doc of compaction.prune names the same number (config-schema.ts). */
+export const JOINED_REPORTS_PRUNE_CHARS = FILE_READ_CUT_CHARS;
 /** The sections of one report judged in one request; the sections past them are kept as they are. */
 export const MAX_SECTIONS_JUDGED = 24;
 /** A section as the decision model reads it: its head is enough to judge it. */

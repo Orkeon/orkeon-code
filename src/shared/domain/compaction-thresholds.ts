@@ -11,9 +11,12 @@ import { A_TOKEN_COUNT } from "./messages.ts";
 /** chars→tokens heuristic shared with the token_budget tool. */
 export const CHARS_PER_TOKEN = 4;
 
+/** The runtime's cut of a file_read result, in characters. */
+export const FILE_READ_CUT_CHARS = 32_000;
+
 /** The largest single tool result a turn receives: the runtime cuts a file_read
- *  result at 32 000 characters. */
-export const FILE_READ_CUT_TOKENS = 32_000 / CHARS_PER_TOKEN;
+ *  result at FILE_READ_CUT_CHARS. */
+export const FILE_READ_CUT_TOKENS = FILE_READ_CUT_CHARS / CHARS_PER_TOKEN;
 
 /** The longest answer a turn may write: `Llm:MaxTokens` of config/appsettings.example.json. */
 export const ANSWER_RESERVE_TOKENS = 24_576;

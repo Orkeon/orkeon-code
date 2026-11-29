@@ -42,8 +42,8 @@ input it returns; an `"ask"` it returns is judged as an edit in `default` once t
 
 What bounds a turn, whatever the mode:
 
-- the crew budget of `main-loop`: 200 tool calls, 30 minutes, 700k context tokens (the context counted once), 8 spawned
-  explorers ([The explorer](turn.md#the-explorer)), 40 iterations of the loop at the default effort (10 to 160 with
+- the crew budget of `main-loop`: 200 tool calls, 30 minutes, 700k context tokens (the context counted once), 12 spawned
+  agents ([The explorer](turn.md#the-explorer)), 40 iterations of the loop at the default effort (10 to 160 with
   `/effort`);
 - the script timeout of the settings: `Orkeon:Cli:ScriptCommands:Limits` for the REPL, `Orkeon:Scripting:Limits` for
   the `orkeon run` of a standalone run (30 minutes each in the example);

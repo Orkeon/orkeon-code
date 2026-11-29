@@ -218,8 +218,9 @@ the file sets. A key linked to an identity refuses every call that does not name
   - `Engine`: `claude`, the only one;
   - `Command`: the executable, `claude` on the `PATH` or a full path;
   - `MaxProcesses`: CLI processes alive at once, 4 by default; past it an idle one is closed, never a wait. The
-    explorers of one `explore_parallel` run four at once: with `agents.explorer.profile` on the CLI, keep
-    `MaxProcesses` at 4 or above, so that each holds a process of its own and none closes another's between its acts;
+    explorers of one `explore_parallel` run four at once, and so do the verifiers of one `verify_claims`, under
+    `agents.verifier.profile`: with either profile on the CLI, keep `MaxProcesses` at 4 or above, so that each holds a
+    process of its own and none closes another's between its acts;
   - `MaxToolResultCharacters`: the longest tool result handed to the CLI, 100000 by default;
   - `AutocompactTokens`: where the CLI would compact on its own, kept above every window since Orkeon compacts first;
   - `RequireLogin`: above.
@@ -356,7 +357,7 @@ What the table leaves out:
 
 - the script engine's `ExecutionTimeout` above, which stops while a question waits for you;
 - The main-loop crew's own budget, written in its code (`src/crews/main-loop/domain/turn-budget.ts`): 200 tool
-  calls, 700k context tokens, 8 spawned explorers and 30 minutes of wall time, which stops while a tool call waits
+  calls, 700k context tokens, 12 spawned agents and 30 minutes of wall time, which stops while a tool call waits
   for your answer.
   - The context is counted once: each call charges its completion plus the lesser of what its prompt grew by and
     the part of it the provider's cache did not serve, so a turn of n calls on a context of c tokens spends about c

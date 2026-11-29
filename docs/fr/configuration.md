@@ -234,8 +234,9 @@ celui de la section).
   - `Engine` : `claude`, le seul ;
   - `Command` : l'exécutable, `claude` sur le `PATH` ou un chemin complet ;
   - `MaxProcesses` : les processus de CLI vivants à la fois, 4 par défaut ; au-delà, un inactif est fermé, jamais
-    d'attente. Les explorateurs d'un même `explore_parallel` tournent à quatre à la fois : avec
-    `agents.explorer.profile` sur la CLI, gardez `MaxProcesses` à 4 ou plus, pour que chacun tienne un processus à
+    d'attente. Les explorateurs d'un même `explore_parallel` tournent à quatre à la fois, comme les vérificateurs d'un
+    même `verify_claims`, sous `agents.verifier.profile` : avec l'un ou l'autre profil sur la CLI, gardez
+    `MaxProcesses` à 4 ou plus, pour que chacun tienne un processus à
     lui et qu'aucun ne ferme celui d'un autre entre ses acts ;
   - `MaxToolResultCharacters` : le plus long résultat d'outil remis à la CLI, 100000 par défaut ;
   - `AutocompactTokens` : là où la CLI compacterait d'elle-même, gardé au-dessus de toute fenêtre puisqu'Orkeon
@@ -384,7 +385,7 @@ Ce que le tableau laisse de côté :
 
 - l'`ExecutionTimeout` du moteur de script ci-dessus, qui s'arrête pendant qu'une question vous attend ;
 - Le budget propre du crew de la boucle principale, écrit dans son code
-  (`src/crews/main-loop/domain/turn-budget.ts`) : 200 appels d'outils, 700k tokens de contexte, 8 explorateurs lancés
+  (`src/crews/main-loop/domain/turn-budget.ts`) : 200 appels d'outils, 700k tokens de contexte, 12 agents lancés
   et 30 minutes de temps réel, qui s'arrête pendant qu'un appel d'outil attend votre réponse.
   - Le contexte est compté une fois : chaque appel paie sa complétion plus le plus petit de ce dont son prompt a
     grandi et de la part que le cache du fournisseur n'a pas servie, donc un tour de n appels sur un contexte de c

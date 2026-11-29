@@ -170,7 +170,7 @@ export const NUMBER_WORDS: readonly string[] = [
 /** The explorer's line: the agents it takes (the explorer alone, or the writer too where `writer`), what the turn
  *  gains, its budget (`spawns`, a word), its brief and what its report is worth. When to spawn it is the first step of
  *  the search playbook (explorerFirstStep). */
-export function explorerLine(spawns: string, writer: boolean): string {
+function explorerLine(spawns: string, writer: boolean): string {
   return "`spawn_agent` is offered without being listed; " +
     (writer ? "it takes the explorer and the writer; only a " : "the explorer is the only agent it takes, and only its ") +
     "report returns, so your context stays small. " +
@@ -185,7 +185,7 @@ export function explorerLine(spawns: string, writer: boolean): string {
  *  independent brief goes out in one explore_parallel call, never two (one per boundary between repositories that
  *  call each other), spawn_agent for a lone brief or a follow-up, the claims an answer rests on handed to the verifier
  *  where it can be reached (`verifier`), a few cited lines checked otherwise, and the stop rule. */
-export function explorerFirstStep(verifier: boolean): string {
+function explorerFirstStep(verifier: boolean): string {
   return "Size the question first: do yourself only what one call or a handful of reads settle (a named file, a symbol, " +
   "files already read); all else, one repository or several, goes to explorers: you split and answer. " +
   "A change: brief the search, then read and edit only the cited ranges. " +
@@ -202,13 +202,13 @@ export function explorerFirstStep(verifier: boolean): string {
 
 /** Where the verifier can be reached (verifierReachable): the claims an answer rests on are checked by verify_claims,
  *  the turn then reading one confirmed line itself, a spot-check of the verifier. */
-export const CLAIMS_TO_VERIFIER = `Claims an answer rests on go to \`${VERIFY_CLAIMS_TOOL}\`, then read one confirmed ` +
+const CLAIMS_TO_VERIFIER = `Claims an answer rests on go to \`${VERIFY_CLAIMS_TOOL}\`, then read one confirmed ` +
   `\`${CITATION_FORM}\` yourself.`;
 
 /** The writer's line, where a spawn reaches it: the long document it drafts in the turn's place, the brief that names
  *  its one target, the outline and the material, one writer at a time, and the read back of what the turn checks. It
  *  follows the explorer's line, which names `spawn_agent`, or names the tool itself where the explorer is out. */
-export function writerLine(explorer: boolean): string {
+function writerLine(explorer: boolean): string {
   return (explorer ? "The writer (" : "`spawn_agent` (offered without being listed) with ") +
     `\`agent: "${WRITER_CHARTER.name}"\`` + (explorer ? ")" : "") + " drafts a long document: its brief opens with " +
     `\`${WRITER_TARGET_FIELD} <path>\`, then the outline and the material (reports, \`${CITATION_FORM}\`). ` +

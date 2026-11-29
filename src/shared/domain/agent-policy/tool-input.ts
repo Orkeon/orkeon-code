@@ -5,7 +5,7 @@
 
 /** A key folded as far as the runtime could read two keys as one: its case, `_` and `-` dropped. Looser than the
  *  runtime's own matching, so a key it reads as an argument always folds to that argument's fold. */
-export function foldedInputKey(key: string): string {
+function foldedInputKey(key: string): string {
   return key.toLowerCase().replace(/[_-]/g, "");
 }
 

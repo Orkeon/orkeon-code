@@ -37,7 +37,7 @@ export const EXPLORER_ITERATION_MS = 20_000;
 /** The waves one explore_parallel call is given time for: two of the four slots, eight explorers, more than an audit's
  *  six. The turn's spawns are not the measure: they also pay for the verifiers and the writer (MAIN_LOOP_BUDGET), and
  *  three waves would reach the turn's whole wall time. */
-export const EXPLORE_PARALLEL_WAVES = 2;
+const EXPLORE_PARALLEL_WAVES = 2;
 
 /** The longest one explore_parallel call waits: its waves, each an explorer at its iteration cap (2 × 30 × 20 s,
  *  20 minutes, inside the turn's 30). Past it the explorers still out are stopped and reported failed. */

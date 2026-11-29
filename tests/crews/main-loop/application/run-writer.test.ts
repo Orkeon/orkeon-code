@@ -9,6 +9,7 @@ import { WRITER_CUT_SHORT } from "../../../../src/crews/main-loop/application/me
 import { budgetExhaustedAnswer, iterationsExhausted } from "../../../../src/shared/domain/llm-failure.ts";
 import { FakeLlm } from "../../../support/doubles/fake-llm.ts";
 import { FakeLogger } from "../../../support/doubles/fake-logger.ts";
+import { FakeActRoute } from "../../../support/doubles/fake-act-route.ts";
 import { windowsHost } from "../../../support/fixtures/host-context.ts";
 import {
   MEMORY_DIR, REFUSED_WRITER_BRIEFS, WRITER_BRIEF, WRITER_ITERATIONS_NOTICE, WRITER_OUT_OF_ITERATIONS, WRITER_RULE_MARKERS,
@@ -61,16 +62,13 @@ describe("runWriter", () => {
   it("asks its route once, under the writer's name, about the trimmed brief", async () => {
     // Arrange
     const llm = new FakeLlm();
-    const asked: unknown[] = [];
+    const route = new FakeActRoute();
 
     // Act
-    await runWriter(WRITER_BRIEF, {
-      llmFor: () => llm, log: new FakeLogger(),
-      route: async (task) => { asked.push(task); return { profile: null, effort: null }; },
-    });
+    await runWriter(WRITER_BRIEF, { llmFor: () => llm, log: new FakeLogger(), route: route.route });
 
     // Assert
-    deepStrictEqual(asked, [{ crew: "writer", brief: WRITER_BRIEF.trim() }]);
+    deepStrictEqual(route.asked, [{ crew: "writer", brief: WRITER_BRIEF.trim() }]);
   });
 });
 

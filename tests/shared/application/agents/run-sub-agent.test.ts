@@ -6,6 +6,7 @@ import { deepStrictEqual, ok, strictEqual } from "node:assert";
 import { runSubAgent } from "../../../../src/shared/application/agents/run-sub-agent.ts";
 import { FakeLlm } from "../../../support/doubles/fake-llm.ts";
 import { FakeLogger } from "../../../support/doubles/fake-logger.ts";
+import { FakeActRoute } from "../../../support/doubles/fake-act-route.ts";
 import { budgetExhaustedAnswer, iterationsExhausted } from "../../../../src/shared/domain/llm-failure.ts";
 import { CANCELLED_ACTS, CHARTER, FINAL_EXTRACTION_FAILURES, ROUTES, acceptsNine, call } from "./run-sub-agent.fixtures.ts";
 
@@ -91,13 +92,13 @@ describe("runSubAgent", () => {
     // Arrange
     const llm = new FakeLlm();
     llm.extractions = [new Error("not JSON"), { count: 1 }];
-    const asked: unknown[] = [];
+    const route = new FakeActRoute();
 
     // Act
-    await runSubAgent(llm, call(), async (task) => { asked.push(task); return { profile: null, effort: null }; });
+    await runSubAgent(llm, call(), route.route);
 
     // Assert
-    deepStrictEqual(asked, [{ crew: "code-reader", brief: "BRIEF TEXT" }]);
+    deepStrictEqual(route.asked, [{ crew: "code-reader", brief: "BRIEF TEXT" }]);
   });
 
   it("makes no call for an invalid charter", async () => {

@@ -45,7 +45,7 @@ le mode de l'act, donc refusé ici (les callbacks d'Orkeon Code ne demandent jam
 Ce qui borne un tour, quel que soit le mode :
 
 - le budget du crew `main-loop` : 200 appels d'outils, 30 minutes, 700k tokens de contexte (le contexte compté une
-  fois), 8 explorateurs lancés ([L'explorateur](turn.md#lexplorateur)), 40 itérations de la boucle à l'effort par
+  fois), 12 agents lancés ([L'explorateur](turn.md#lexplorateur)), 40 itérations de la boucle à l'effort par
   défaut (10 à 160 avec `/effort`) ;
 - le délai d'exécution des scripts dans les settings : `Orkeon:Cli:ScriptCommands:Limits` pour le REPL,
   `Orkeon:Scripting:Limits` pour l'`orkeon run` d'une exécution indépendante (30 minutes chacun dans l'exemple) ;

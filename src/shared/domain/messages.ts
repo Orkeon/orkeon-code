@@ -126,20 +126,24 @@ export const ANSWER_LANGUAGE_DOC: ConfigKeyDoc = {
   consumedBy: "/assistant, /summary, /transcribe --then, /voice send and /voice --go (the main loop's prompt)",
 };
 
-export const PRUNE_DOC: ConfigKeyDoc = {
+/** `n` with its thousands apart: 32 000. */
+const grouped = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+
+/** The doc of `compaction.prune`, the joined reports of explore_parallel pruned past `joinedReportsChars`. */
+export const pruneDoc = (joinedReportsChars: number): ConfigKeyDoc => ({
   description:
     "'on' lets the host's decision model prune the tool loop of a turn: past a share of the call's usable window, an older " +
     "result of a read tool that is no longer needed is removed or cut to its first characters, with a note that says how " +
     "to get it back. Both numbers are the host's (Orkeon:Compaction:Prune FillShare and HeadChars): 0.4 of the window and " +
     "300 characters unless the host sets others. Needs a decision provider on the host; without one nothing is pruned. The runtime does the pruning: " +
     "one older than Orkeon 1.4.0 ignores the setting and prunes nothing, without a word. The joined reports of " +
-    "explore_parallel past 32 000 characters lose their sections least relevant to their brief's question, each report " +
+    `explore_parallel past ${grouped(joinedReportsChars)} characters lose their sections least relevant to their brief's question, each report ` +
     "keeping one at least and naming what was cut. " +
     "Omitted = 'off'.",
   consumedBy:
     "/assistant, /summary, /transcribe --then, /voice send and /voice --go (the tool results of a turn in progress, the joined reports of explore_parallel); " +
     "/dev-spec, /dev-change, /dev-plan, /dev-implement, /dev-verify and /dev-batches (the acts of their reviewer, roles and auditor)",
-};
+});
 
 export const VERIFY_RANK_DOC: ConfigKeyDoc = {
   description:
