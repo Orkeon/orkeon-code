@@ -4,10 +4,9 @@
 // leave room for, the input one verifier is handed and the joined verdicts, one line per claim in the call's order.
 
 import type { ChildSettled } from "../../../shared/domain/agents/instances.ts";
-import { formatRule, matchesRule } from "../../../shared/domain/agent-policy/permission.ts";
 import type { PermissionRule } from "../../../shared/domain/agent-policy/permission.ts";
 import { orchestratorRoom, slotNames } from "../../../shared/domain/agents/fan-out.ts";
-import { EXPLORER_ITERATION_MS, MAIN_LOOP_CONCURRENCY, TURN_ORCHESTRATORS } from "./explore-parallel.ts";
+import { EXPLORER_ITERATION_MS, MAIN_LOOP_CONCURRENCY, TURN_ORCHESTRATORS, planSpawns } from "./explore-parallel.ts";
 import { VERIFIER_CHARTER } from "./verifier-charter.ts";
 import { reportCitations } from "./report.ts";
 import { VERDICT_CONFIRMED, VERDICT_REFUTED, VERDICT_UNVERIFIABLE } from "./markers.ts";
@@ -16,7 +15,7 @@ import { parseVerdicts, refCitation } from "./verdict.ts";
 import type { Verdict } from "./verdict.ts";
 import type { DecisionAnswers, DecisionQuestions } from "../../../shared/domain/decision/questions.ts";
 import {
-  CLAIM_WEIGHT_INSTRUCTIONS, NO_REQUEST_STATE, NO_SPAWN_LEFT, VERIFY_CLAIMS_NO_CLAIMS, claimLine, spotCheckLine, claimsBrief, verdictLine, verifyClaimBadId, verifyClaimBadRefs,
+  CLAIM_WEIGHT_INSTRUCTIONS, NO_REQUEST_STATE, VERIFY_CLAIMS_NO_CLAIMS, claimLine, spotCheckLine, claimsBrief, verdictLine, verifyClaimBadId, verifyClaimBadRefs,
   verifyClaimBadText, verifyClaimNotAClaim, verifyClaimsDenied, verifyClaimsTooMany, verifySummary,
 } from "./prompts.ts";
 
@@ -122,20 +121,13 @@ export interface PlannedGroup {
   refusal?: string;
 }
 
-/** The groups in their order: a group a deny rule on spawn_agent covers (as the spawn of the verifier with its input)
- *  is refused, taking no spawn; the others run while the `remaining` spawns of the turn last, those past them refused. */
+/** The groups in their order, as planSpawns plans them (explore-parallel.ts), each a spawn of the verifier on its
+ *  claims' text. */
 export function planVerification(
   groups: readonly Claim[][], remaining: number, rules: readonly PermissionRule[],
 ): PlannedGroup[] {
-  let room = Math.max(0, Math.floor(remaining));
-  return groups.map((claims) => {
-    const spawn = { agent: VERIFIER_CHARTER.name, input: claimsText(claims) };
-    const rule = rules.find((r) => r.effect === "deny" && matchesRule(r, "spawn_agent", spawn));
-    if (rule !== undefined) return { claims, refusal: verifyClaimsDenied(formatRule(rule)) };
-    if (room === 0) return { claims, refusal: NO_SPAWN_LEFT };
-    room -= 1;
-    return { claims };
-  });
+  return planSpawns(groups, remaining, rules, (claims) => ({ agent: VERIFIER_CHARTER.name, input: claimsText(claims) }), verifyClaimsDenied)
+    .map(({ item, refusal }) => (refusal === undefined ? { claims: item } : { claims: item, refusal }));
 }
 
 /** The verdicts of one group: read from the verifier's reply when it gave one, else every claim unverifiable with why. */

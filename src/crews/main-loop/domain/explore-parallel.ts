@@ -139,17 +139,28 @@ export function denyingRule(rules: readonly PermissionRule[], brief: Brief): Per
   return rules.find((rule) => rule.effect === "deny" && matchesRule(rule, "spawn_agent", spawn));
 }
 
-/** The briefs of a call in its order: a brief a deny rule on spawn_agent covers is refused as that spawn would be,
- *  and takes no spawn; the others run while the `remaining` spawns of the turn last, those past them refused. */
-export function planFanOut(briefs: readonly Brief[], remaining: number, rules: readonly PermissionRule[]): PlannedBrief[] {
+/** Items of a fan-out in their order (a brief, a group of claims): an item a deny rule on spawn_agent covers, as the
+ *  spawn `spawnOf` says it stands for, is refused with `denied` of the rule and takes no spawn; the others run while
+ *  the `remaining` spawns of the turn last, those past them refused. Each entry carries its item and, refused, why. */
+export function planSpawns<T>(
+  items: readonly T[], remaining: number, rules: readonly PermissionRule[],
+  spawnOf: (item: T) => { agent: string; input: string }, denied: (rule: string) => string,
+): Array<{ item: T; refusal?: string }> {
   let room = Math.max(0, Math.floor(remaining));
-  return briefs.map((brief) => {
-    const rule = denyingRule(rules, brief);
-    if (rule !== undefined) return { brief, refusal: exploreBriefDenied(formatRule(rule)) };
-    if (room === 0) return { brief, refusal: NO_SPAWN_LEFT };
+  return items.map((item) => {
+    const spawn = spawnOf(item);
+    const rule = rules.find((r) => r.effect === "deny" && matchesRule(r, "spawn_agent", spawn));
+    if (rule !== undefined) return { item, refusal: denied(formatRule(rule)) };
+    if (room === 0) return { item, refusal: NO_SPAWN_LEFT };
     room -= 1;
-    return { brief };
+    return { item };
   });
+}
+
+/** The briefs of a call in its order, as planSpawns plans them, each a spawn of the explorer on its brief text. */
+export function planFanOut(briefs: readonly Brief[], remaining: number, rules: readonly PermissionRule[]): PlannedBrief[] {
+  return planSpawns(briefs, remaining, rules, (brief) => ({ agent: EXPLORER_CHARTER.name, input: briefText(brief) }), exploreBriefDenied)
+    .map(({ item, refusal }) => (refusal === undefined ? { brief: item } : { brief: item, refusal }));
 }
 
 /** The input of one explorer of the fan-out: its brief, and the key of the crew's memory its report goes under. */

@@ -37,10 +37,14 @@ export function ambiguousInputKey(input: Readonly<Record<string, unknown>>, name
  * The first key of a call of `tool` on `input` the host's gate could read otherwise than the tool does
  * (ambiguousInputKey), over the arguments the session's `rules` read for that tool, and always over an act tool's agent
  * and input: the gate looks a rule's argument up as spelled, so `Path` would pass a rule on `path` the tool then
- * honours. Null when every key reads one way, or when no rule reads an argument of a tool that is not an act tool. Pure.
+ * honours; over the arguments `also` names too (the path arguments the host's path lists read). Null when every key reads
+ * one way, or when neither a rule nor `also` names an argument of a tool that is not an act tool. Pure.
  */
-export function ruledInputKey(rules: readonly PermissionRule[], tool: string, input: unknown): string | null {
+export function ruledInputKey(
+  rules: readonly PermissionRule[], tool: string, input: unknown, also: readonly string[] = [],
+): string | null {
   const names = [
+    ...also,
     ...(ACT_TOOLS.some((t) => sameToolName(t, tool)) ? ACT_ARGUMENTS : []),
     ...rules.flatMap((r) => (r.argument !== undefined && sameToolName(r.tool, tool) ? [r.argument] : [])),
   ];

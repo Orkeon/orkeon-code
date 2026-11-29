@@ -3,7 +3,7 @@
 import { describe, it } from "node:test";
 import { deepStrictEqual, ok, rejects, strictEqual } from "node:assert";
 
-import { runWriter, writerCallbacks } from "../../../../src/crews/main-loop/application/run-writer.ts";
+import { runWriter } from "../../../../src/crews/main-loop/application/run-writer.ts";
 import { WRITER_SYSTEM } from "../../../../src/crews/main-loop/application/prompts.ts";
 import { WRITER_CUT_SHORT } from "../../../../src/crews/main-loop/application/messages.ts";
 import { budgetExhaustedAnswer, iterationsExhausted } from "../../../../src/shared/domain/llm-failure.ts";
@@ -12,7 +12,7 @@ import { FakeLogger } from "../../../support/doubles/fake-logger.ts";
 import { FakeActRoute } from "../../../support/doubles/fake-act-route.ts";
 import { windowsHost } from "../../../support/fixtures/host-context.ts";
 import {
-  MEMORY_DIR, REFUSED_WRITER_BRIEFS, WRITER_BRIEF, WRITER_ITERATIONS_NOTICE, WRITER_OUT_OF_ITERATIONS, WRITER_RULE_MARKERS,
+  REFUSED_WRITER_BRIEFS, WRITER_BRIEF, WRITER_ITERATIONS_NOTICE, WRITER_OUT_OF_ITERATIONS, WRITER_RULE_MARKERS,
   WRITER_TARGET, WINDOWS_TARGET_BRIEF,
 } from "./run-writer.fixtures.ts";
 
@@ -111,42 +111,6 @@ describe("runWriter, an act that stops short", () => {
 
     // Assert
     await rejects(run, WRITER_OUT_OF_ITERATIONS);
-  });
-});
-
-describe("writerCallbacks", () => {
-  it("lets a write of the target through", async () => {
-    // Arrange
-    const callbacks = writerCallbacks(WRITER_TARGET, async () => MEMORY_DIR).forAct("acceptEdits", true);
-
-    // Act
-    const verdict = await callbacks.onToolCall({ name: "file_write", input: { path: "docs/report.md", content: "x" } });
-
-    // Assert
-    strictEqual(verdict, "allow");
-  });
-
-  it("denies a write of another file, naming the target", async () => {
-    // Arrange
-    const callbacks = writerCallbacks(WRITER_TARGET, async () => MEMORY_DIR).forAct("acceptEdits", true);
-
-    // Act
-    const verdict = await callbacks.onToolCall({ name: "file_write", input: { path: "src/app.ts", content: "x" } });
-
-    // Assert
-    ok(typeof verdict === "object" && "deny" in verdict && verdict.deny.includes(WRITER_TARGET), JSON.stringify(verdict));
-  });
-
-  it("denies a target under the shared memory's entries", async () => {
-    // Arrange
-    const target = `/workspace/${MEMORY_DIR}/entries/x.md`;
-    const callbacks = writerCallbacks(target, async () => MEMORY_DIR).forAct("acceptEdits", true);
-
-    // Act
-    const verdict = await callbacks.onToolCall({ name: "file_write", input: { path: target, content: "x" } });
-
-    // Assert
-    ok(typeof verdict === "object" && "deny" in verdict, JSON.stringify(verdict));
   });
 });
 

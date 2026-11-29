@@ -329,9 +329,12 @@ The gate reads the rules before the mode, at every call:
 - a call no rule matches is decided by the mode.
 
 The gate reads a rule's argument under the key as the model spelled it, while the tool reads its arguments in any
-case: `{"Agent": "explorer"}` would pass `deny spawn_agent agent=explorer`. The main loop's callback therefore refuses,
-before the gate, a call that spells an argument a rule reads, or a `spawn_agent`'s `agent` or `input`, in another way
-than the tool names it, and the crew holds the explorer and the verifier only where no rule denies a spawn of them.
+case: `{"Agent": "explorer"}` would pass `deny spawn_agent agent=explorer`. The callback of the main loop, and that of
+each child of its turn (the explorer, the verifier, the writer, the slots of `explore_parallel` and `verify_claims`),
+therefore refuses, before the gate, a call that spells an argument a rule reads, a path argument the
+[path lists](#the-path-lists) read, or a `spawn_agent`'s `agent` or `input`, in another way than the tool names it
+(`{"Path": "/workspace/secrets/k"}`), and the crew holds the explorer and the verifier only where no rule denies a
+spawn of them.
 
 Adding a rule replaces the rule of the opposite effect on the same calls; rules on other calls of the same tool stay.
 
@@ -421,7 +424,8 @@ How the lists are read:
 The deny entries become deny rules of the gate, listed by `/permissions` on their own line: "paths.deny: no tool of
 the model reads or writes … (N rules)". In every crew, the ones without callbacks of their own included, the host's
 callbacks also refuse what the lists cover in any spelling: a call, each operation of an `edit_batch`, what a folder
-reader reaches, and the words of a shell command. The refusal names both spellings and the entry:
+reader reaches, and the words of a shell command; a path argument spelled otherwise or twice (`Path`, `rootPath`) is
+refused, since the tool would read a path the lists never saw. The refusal names both spellings and the entry:
 "file_read on 'C:\proj\secrets\k' (/workspace/secrets/k) is refused by paths.deny '/workspace/secrets/*'".
 
 > [!NOTE]

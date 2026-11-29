@@ -73,6 +73,20 @@ describe("runChildFanOut", () => {
     deepStrictEqual([runtime.stops, runtime.deleted], [["a1", "a2"], [keyOf(1), keyOf(2)]]);
   });
 
+  it("settles the calls as cancelled and throws again when a spawn fails because the run was cancelled", async () => {
+    // Arrange
+    const { runtime, deps } = fanOutSetup();
+    runtime.refuseSpawns = [2];
+    runtime.spawnRefusal = "The operation was canceled.";
+
+    // Act
+    const run = runChildFanOut({ ...deps, cancelled: () => true }, fanOutCalls(2), CEILING_MS, SLOTS);
+
+    // Assert
+    await rejects(run, { message: runtime.spawnRefusal });
+    deepStrictEqual([runtime.stops, runtime.retired], [["a1"], [keyOf(1), keyOf(2)]]);
+  });
+
   it("reports a refused spawn and runs the rest", async () => {
     // Arrange
     const { runtime, deps } = fanOutSetup();

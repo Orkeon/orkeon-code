@@ -74,6 +74,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   their slots, only where no rule denies a spawn of them. The writer also refuses `create_backup` and a target under
   `.git/`; the keys of a fan-out are retired once it settles and no longer guessable.
 
+### Fixed — the turn's children read a key as the gate does
+
+- The explorer, the verifier, the writer and the slots of `explore_parallel` and `verify_claims` ran without the main
+  loop's callback: `file_read {"Path": "/workspace/secrets/k"}` passed `deny file_read path=/workspace/secrets*`. Every
+  child act now refuses an argument a session rule or the path lists read when it is spelled otherwise or twice, the
+  path lists refuse such a path argument in every crew, and the writer refuses it on its reads too.
+- The writer reads its target on the first line of its brief alone: a later `Target:` line, in a quoted report, is
+  material, and a brief that does not open with one is refused.
+- A fan-out whose spawn fails because the turn was cancelled stops and throws the cancel, rather than reporting the
+  brief refused.
+
 ### Fixed — /permissions and /model show the fan-out's tools and profiles
 
 - `/permissions` lists `explore_parallel` and `verify_claims` among the session's tools, and as removed by a deny rule

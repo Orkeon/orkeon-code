@@ -9,16 +9,29 @@ import { readFileSync } from "node:fs";
 import { chainedMethods } from "./syntax.ts";
 
 describe("read-only agents", () => {
-  it("declares the main loop's explorer read-only, so a turn in plan can spawn it", () => {
+  it("declares the main loop's read-only children read-only, so a turn in plan can spawn them", () => {
     // Arrange
     const src = readFileSync(new URL("../../src/crews/main-loop/crew.ork.ts", import.meta.url), "utf-8");
 
     // Act
-    const methods = chainedMethods("crew.ork.ts", src, "explorer");
+    const methods = chainedMethods("crew.ork.ts", src, "readOnlyChild");
 
     // Assert
-    ok(methods.includes("readOnly"), `the explorer's builder calls no .readOnly(): ${methods.join(", ")}`);
+    ok(methods.includes("readOnly"), `the read-only children's builder calls no .readOnly(): ${methods.join(", ")}`);
   });
+
+  for (const kind of ["explorer", "verifier"]) {
+    it(`builds the main loop's ${kind} with the read-only children's builder`, () => {
+      // Arrange
+      const src = readFileSync(new URL("../../src/crews/main-loop/crew.ork.ts", import.meta.url), "utf-8");
+
+      // Act
+      const built = new RegExp(`const ${kind} = \\([^)]*\\) => readOnlyChild\\(`).test(src);
+
+      // Assert
+      ok(built, `the ${kind} is not built by readOnlyChild`);
+    });
+  }
 
   it("never declares the main loop's writer read-only, which would hold its acts to plan and its target unwritten", () => {
     // Arrange
