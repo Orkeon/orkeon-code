@@ -93,6 +93,15 @@ export const OUTSIDE_LADDER_CASES: readonly { readonly name: string; readonly va
     values: { "route.agents": "on", "llm.profile": "guarded" },
     text: `${STATUS_OUTSIDE}\n  ⚠ llm.profile is 'guarded', which is not on the ladder: nothing is routed. Set it to a rung, or unset it.`,
   },
+  {
+    name: "says that nothing is routed under an agents.explorer.profile outside the ladder",
+    values: { "route.agents": "on", "agents.explorer.profile": "subscription" },
+    text: `${STATUS_ON}\n  ⚠ agents.explorer.profile is 'subscription', which is not on the ladder: nothing is routed. Set it to a rung, or unset it.`,
+  },
+  {
+    name: "says nothing more under an agents.explorer.profile that is a rung",
+    values: { "route.agents": "on", "agents.explorer.profile": "small" }, text: STATUS_ON,
+  },
   { name: "says nothing more under a profile that is a rung, whatever its case", values: { "route.agents": "on", "agents.profile": "Large" }, text: STATUS_ON },
   {
     name: "says nothing of a profile outside the ladder while the routing is off",

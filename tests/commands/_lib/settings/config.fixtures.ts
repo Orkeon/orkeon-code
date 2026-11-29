@@ -139,3 +139,9 @@ export const PROFILE_UNSET_LOWERED_TEXT = `llm.profile session override removed 
 export const AGENTS_PROFILE_SET_LOWERED_TEXT =
   "agents.profile = large [session] — overrides the file until /clear.\n" +
   "⚠ effort, dev steps and sub-agents (the profile 'large'): 'medium' is sent to glm-5.3 as 'low' (it takes low, high, max).";
+
+/** What `/config set --session agents.explorer.profile large` answers when `large` sends the stored `medium` as `low`:
+ *  the explorer agents run on it. */
+export const AGENT_KIND_PROFILE_SET_LOWERED_TEXT =
+  "agents.explorer.profile = large [session] — overrides the file until /clear.\n" +
+  "⚠ effort, explorer agents (the profile 'large'): 'medium' is sent to glm-5.3 as 'low' (it takes low, high, max).";

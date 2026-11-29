@@ -189,6 +189,11 @@ export const theProfile = (name: string): string => `the profile '${name}'`;
 export const effortWarningDevSteps = (note: string, on: string): string => `⚠ effort, dev steps and sub-agents (${on}): ${note}.`;
 /** Under the thinking line of `show`, the same. */
 export const thinkingDevSteps = (note: string, on: string): string => `\n  dev steps and sub-agents (${on}): ${note}`;
+/** The same line for a kind of spawned agent that runs on a profile of its own (`agents.<kind>.profile`). */
+export const effortWarningAgentKind = (kind: string, note: string, on: string): string => `⚠ effort, ${kind} agents (${on}): ${note}.`;
+/** Under the thinking line of `show`, the same, for each kind that names a profile. */
+export const thinkingAgentKind = (kind: string, note: string, on: string): string => `\n  ${kind} agents (${on}): ${note}`;
+export const goesAsAsked = "the level goes as asked";
 export const sentAs = (sent: string): string => `, sent as '${sent}'`;
 export const NONE_SENT = ", none sent";
 export const unknownEffort = (level: string, levels: readonly string[]): string =>

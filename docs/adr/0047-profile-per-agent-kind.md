@@ -19,7 +19,7 @@ set: the runtime builds an agent on a profile (`llm.profile(name)`), not on a mo
   explorer alone for now: `agents.explorer.profile`. A new kind is one more name there, and its key is declared,
   validated and listed by `/config` with the others. The names `llm.profile` takes are the ones it takes.
 - **The fallback chain.** A spawned agent of a kind runs on its kind's profile, else `agents.profile`, else the turn's
-  `llm.profile`, else the host's default model (`agentProfileOf`).
+  `llm.profile`, else the host's default model (`agentProfileOf`, which `spawnedAgentInput` applies).
 - **The plumbing.** `/assistant` reads the keys of every kind before the launch and hands those that name a profile
   to the main loop as `agentKindProfiles`, a map by kind, beside `agentsLlmProfile`. A value that is no profile name
   is warned about at the launch and the kind follows `agents.profile`. The crews the commands launch never read it.
@@ -36,5 +36,7 @@ set: the runtime builds an agent on a profile (`llm.profile(name)`), not on a mo
   crews on the dearest rung, the explorers on the cheapest, each routed below its own ceiling.
 - The explorers of one `explore_parallel` run four at once, the `MaxProcesses` default of `Llm:AgentCli`: a kind on
   the CLI keeps the limit at 4 or above, or one explorer's idle process is closed for another's.
-- A writer, a verifier or a sub-orchestrator added later takes its kind's name at its call site and gets its key with
-  no other change.
+- A writer, a verifier or a sub-orchestrator added later takes its kind's name at its call site and gets its key
+  declared, validated and listed by `/config`, warned about by `/effort` and `/route`, with one more name in
+  `SPAWNED_AGENT_KINDS`. It also needs its row in `docs/configuration.md` (and `docs/fr/`), the text of
+  `docs/turn.md` (and `docs/fr/`) that names its profile, and the call site that passes its kind to the wiring.

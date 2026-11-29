@@ -196,18 +196,18 @@ export const UNREAD_LEVEL_RECORDS: readonly { readonly name: string; readonly ef
   { name: "it is no object", effort: "low" },
 ];
 
-/** The bounds of a spawned explorer's pick, its ceiling the profile of its kind: a crews floor held at it. */
+/** The bounds of a spawned explorer's pick, its ceiling `session` (the profile of its kind): a crews floor held at it. */
 export const KIND_CEILING_CASES: readonly {
-  readonly name: string; readonly input: Record<string, unknown>; readonly floor: number; readonly expected: RouteBounds;
+  readonly name: string; readonly session: string; readonly floor: number; readonly expected: RouteBounds;
 }[] = [
   {
     name: "holds a crews floor above the explorer's own profile at it, the agents' profile higher",
-    input: { llmProfile: "large", agentsLlmProfile: "large", agentKindProfiles: { explorer: "medium" } }, floor: 2,
+    session: "medium", floor: 2,
     expected: { ladder: LADDER, floor: "medium", ceiling: "medium", fallback: "medium" },
   },
   {
     name: "keeps a crews floor up to the explorer's own profile when it lies above the agents' one",
-    input: { llmProfile: "small", agentsLlmProfile: "small", agentKindProfiles: { explorer: "large" } }, floor: 2,
+    session: "large", floor: 2,
     expected: { ladder: LADDER, floor: "large", ceiling: "large", fallback: "large" },
   },
 ];

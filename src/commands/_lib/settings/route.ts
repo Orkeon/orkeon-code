@@ -19,7 +19,7 @@ import {
   ROUTE_AGENTS_CONFIG_KEY, ROUTE_EFFORT_CONFIG_KEY, ROUTE_LADDER_CONFIG_KEY, ladderMisread, ladderOf, parseRecords, routable,
   routeBounds, routeHeld, routeNotAsked, routeOn,
 } from "../../../shared/domain/agents/model-route.ts";
-import { AGENTS_PROFILE_CONFIG_KEY, LLM_PROFILE_CONFIG_KEY, llmProfileProblem } from "../../../shared/domain/llm-profile.ts";
+import { AGENTS_PROFILE_CONFIG_KEY, LLM_PROFILE_CONFIG_KEY, SPAWNED_AGENT_KINDS, agentKindProfileConfigKey, llmProfileProblem } from "../../../shared/domain/llm-profile.ts";
 import { providerEffort } from "../../../shared/domain/agent-policy/behavior-flags.ts";
 import type { EffortLevel } from "../../../shared/domain/agent-policy/behavior-flags.ts";
 import { EFFORT_STATE_KEY, ROUTE_RECENT_STATE_KEY } from "../../../shared/domain/session-keys.ts";
@@ -118,6 +118,17 @@ async function decisionState(
   }
 }
 
+/** The kinds of spawned agent whose `agents.<kind>.profile` names a profile, with the key that names it. */
+async function kindLaunchProfiles(config: RouteCommandDeps["config"]): Promise<LaunchProfile[]> {
+  const found: LaunchProfile[] = [];
+  for (const kind of SPAWNED_AGENT_KINDS) {
+    const key = agentKindProfileConfigKey(kind);
+    const value = await setting(config, key);
+    if (typeof value === "string" && llmProfileProblem(value) === undefined) found.push({ profile: value.trim(), key });
+  }
+  return found;
+}
+
 async function status(deps: RouteCommandDeps): Promise<CommandView> {
   const on = routeOn(await setting(deps.config, ROUTE_AGENTS_CONFIG_KEY));
   const stored = await setting(deps.config, ROUTE_LADDER_CONFIG_KEY);
@@ -129,7 +140,9 @@ async function status(deps: RouteCommandDeps): Promise<CommandView> {
   const levelLine = standing.levelRefused === undefined ? null : routeLevelRefusedLine(standing.levelRefused);
   const misread = ladderMisread(stored) ? routeLadderInvalid(stored, ladder.join(",")) : null;
   const outside = launch !== null && !routable(launch.profile, ladder) ? routeOutsideLadder(launch.profile, launch.key) : null;
-  const top = [head, levelLine, misread, outside].filter((line) => line !== null);
+  const kinds = on ? await kindLaunchProfiles(deps.config) : [];
+  const outsideKinds = kinds.filter((kind) => !routable(kind.profile, ladder)).map((kind) => routeOutsideLadder(kind.profile, kind.key));
+  const top = [head, levelLine, misread, outside, ...outsideKinds].filter((line) => line !== null);
   const { reasoning } = deps;
   if (reasoning === undefined) return { text: top.join("\n") };
   const effort = providerEffort(await deps.session.readState(EFFORT_STATE_KEY).catch(() => null));

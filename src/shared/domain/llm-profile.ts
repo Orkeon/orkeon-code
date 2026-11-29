@@ -86,8 +86,8 @@ export function agentProfileOf(input: Readonly<Record<string, unknown>>, kind: S
 export function spawnedAgentInput(
   input: Readonly<Record<string, unknown>>, kind: SpawnedAgentKind,
 ): Readonly<Record<string, unknown>> {
-  const profile = agentKindProfileOf(input, kind) ?? agentsProfileOf(input);
-  if (profile === null) return input;
+  if (agentKindProfileOf(input, kind) === null && agentsProfileOf(input) === null) return input;
+  const profile = agentProfileOf(input, kind);
   const { [LLM_PROFILE_FALLBACK_INPUT_KEY]: _routed, ...rest } = input;
   return { ...rest, [LLM_PROFILE_INPUT_KEY]: profile };
 }
