@@ -9,12 +9,12 @@ import {
   SEARCH_MODES, MATCH_ORIGINS, RAG_SEARCH_PARAMS,
   indexCacheNote, readIndexSummary, readMapEntries, readMapSymbolCount, readSearchHits,
   readSymbolSource, readFlowPathCount, firstSymbolFqn, readMatchOrigin, readRefreshedFiles,
-  readGraph, readImpact, readPackageSummary, readSymbolDetail,
+  readGraph, readImpact, readPackageSummary, readSymbolDetail, readDeclaredManifest,
   readSearchHitsWithOrigin, readSymbolLocation, readExternalImports,
 } from "../../../src/shared/domain/code-intel-contract.ts";
 import { READ_TOOLS } from "../../../src/shared/domain/agent-policy/permission.ts";
 import {
-  ADD_LOCATION, CYCLIC_GRAPH_CYCLES, CYCLIC_GRAPH_RAW, DEP_GRAPH_RAW, EXTERNAL_GRAPH_RAW, EXTERNAL_IMPORTS, EMPTY_MAPS, FIRST_LINES, FLOW_PATH_COUNTS, HITS_WITH_HOLES, IMPACT_RAW,
+  ADD_LOCATION, DECLARED_CASES, CYCLIC_GRAPH_CYCLES, CYCLIC_GRAPH_RAW, DEP_GRAPH_RAW, EXTERNAL_GRAPH_RAW, EXTERNAL_IMPORTS, EMPTY_MAPS, FIRST_LINES, FLOW_PATH_COUNTS, HITS_WITH_HOLES, IMPACT_RAW,
   INDEX_CACHE_CASES, INDEX_CACHE_NOTES, INDEX_FILE_COUNTS, INDEX_RAW, LOCATION_FQNS, MAP_RAW, MAP_SYMBOL_COUNTS, MATCH_ORIGIN_CASES, NOT_SEARCH_PAYLOADS, PKG_SUMMARY_LISTS,
   PKG_SUMMARY_RAW, REFRESHED_FILES_CASES, SEARCH_RAW, SOURCE_RAW, SUB_GRAPH_RAW, SYMBOL_DETAIL_RAW,
 } from "./code-intel-contract.fixtures.ts";
@@ -532,6 +532,21 @@ describe("readPackageSummary", () => {
     // Assert
     deepStrictEqual({ exports: p.exports, entryPoints: p.entryPoints }, PKG_SUMMARY_LISTS);
   });
+});
+
+describe("readDeclaredManifest", () => {
+  for (const c of DECLARED_CASES) {
+    it(c.name, () => {
+      // Arrange
+      const { raw } = c;
+
+      // Act
+      const declared = readDeclaredManifest(raw);
+
+      // Assert
+      deepStrictEqual(declared, c.expected);
+    });
+  }
 });
 
 describe("readSymbolDetail", () => {

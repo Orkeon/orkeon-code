@@ -9,12 +9,12 @@ import { strictEqual, deepStrictEqual, ok } from "node:assert";
 
 import { PERMISSIONS_USAGE } from "../../../../src/commands/_lib/settings/messages.ts";
 import { CONFIG_FILE_PATH, USER_CONFIG_FILE_PATH } from "../../../../src/shared/application/config-store.ts";
-import { CHAT_TOOLS, CHAT_WRITE_TOOLS, MEMORY_TOOLS, RULEABLE_TOOLS, scriptToolAccess, toolsetFor } from "../../../../src/shared/domain/agent-policy/permission.ts";
+import { ACT_TOOLS, CHAT_TOOLS, CHAT_WRITE_TOOLS, MEMORY_TOOLS, RULEABLE_TOOLS, scriptToolAccess, toolsetFor } from "../../../../src/shared/domain/agent-policy/permission.ts";
 import { RULE_SETS } from "../../../../src/shared/domain/agent-policy/rule-sets.ts";
 import { resolveFallbackMode } from "../../../../src/shared/domain/permission-modes.ts";
 import { DEFAULT_MODE_STATE_KEY, PERMISSION_RULES_STATE_KEY } from "../../../../src/shared/domain/session-keys.ts";
 import { secretsHost } from "../../../support/fixtures/host-context.ts";
-import { assertMentions } from "../../../support/assertions/text.ts";
+import { assertMentions, assertOmits } from "../../../support/assertions/text.ts";
 import {
   CALLBACK,
   GATE_OFF,
@@ -120,6 +120,20 @@ describe("/permissions show", () => {
     assertMentions(lines[4], CHAT_WRITE_TOOLS);
   });
 
+  for (const mode of ["plan", "dontAsk"]) {
+    it(`does not list spawn_agent as withheld by ${mode}, where a spawn of the read-only explorer gets through`, async () => {
+      // Arrange
+      const { store, run } = permissionsHarness();
+      store.state.set(DEFAULT_MODE_STATE_KEY, mode);
+
+      // Act
+      const lines = (await run("show")).text!.split("\n");
+
+      // Assert
+      assertOmits(lines[4], ["spawn_agent"]);
+    });
+  }
+
   it("names no chat tool in the catalogue nor as withheld on a host without a chat account", async () => {
     // Arrange
     const { store, run } = permissionsHarness();
@@ -151,7 +165,7 @@ describe("/permissions show", () => {
     // Orkeon Code's own tools belong to the dev crews that attach them: never listed for the session, except the
     // shared memory's, which plan offers memory_recall of and withholds memory_push; nor the chat tools, which no
     // mode offers on a host without a chat account.
-    const withheld = RULEABLE_TOOLS.filter((t) => !toolsetFor("plan").includes(t) && !CHAT_TOOLS.includes(t)
+    const withheld = RULEABLE_TOOLS.filter((t) => !toolsetFor("plan").includes(t) && !CHAT_TOOLS.includes(t) && !ACT_TOOLS.includes(t)
       && (scriptToolAccess(t) === undefined || t === "memory_push"));
     strictEqual(lines[4], `  ↳ withheld by mode : ${withheld.join(", ")}`);
     strictEqual(lines[5], "  ↳ removed by rule  : file_read");

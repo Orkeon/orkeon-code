@@ -142,7 +142,7 @@ export interface ToolRealityFlags {
   /** The shell is offered for its reads alone (a read-only mode): its line names the commands that pass. */
   shellReadsOnly: boolean;
   web: boolean;
-  /** `spawn_agent` can reach the explorer: the mode and the session's rules let a spawn of it through. */
+  /** `spawn_agent` can reach the explorer: no deny rule of the session refuses a spawn of it. */
   explorer: boolean;
   /** A chat tool is offered (an account is declared): its reads' rules. */
   chat: boolean;

@@ -98,7 +98,7 @@ export async function buildTurnPrompt(
 
   return {
     system: buildStaticHeader({
-      toolNames: toolsetFor(mode, extras, families), scriptTools, instructions, explorer: explorerReachable(mode, rules),
+      toolNames: toolsetFor(mode, extras, families), scriptTools, instructions, explorer: explorerReachable(rules),
       shellReadsOnly: shellReadsOnly(mode),
     }),
     context: assembleContext({

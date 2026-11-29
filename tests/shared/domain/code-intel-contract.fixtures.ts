@@ -3,7 +3,7 @@
 
 // ── Captured payloads. Verbatim from the live calls; do not "tidy" them. ──
 import { WORKSPACE } from "../../../src/shared/domain/vfs.ts";
-import type { IndexSummary } from "../../../src/shared/domain/code-intel-contract.ts";
+import type { DeclaredManifest, IndexSummary } from "../../../src/shared/domain/code-intel-contract.ts";
 
 export const INDEX_RAW = {
   index_id: "e4efebf4",
@@ -124,6 +124,45 @@ export const PKG_SUMMARY_LISTS = {
   exports: [`${WORKSPACE}/src/index.ts::greet`, `${WORKSPACE}/src/math.ts::add`],
   entryPoints: [`${WORKSPACE}/src/index.ts`],
 };
+
+/** `package_summary` payloads asked with include_declared, and what readDeclaredManifest reads from each. */
+export const DECLARED_CASES: readonly { readonly name: string; readonly raw: unknown; readonly expected: DeclaredManifest }[] = [
+  {
+    name: "reads each declared package with its version, group and indexed fqn, in the manifest's order",
+    raw: {
+      declared_dependencies: [
+        { name: "react", version: "^18.2.0", group: "dependencies" },
+        { name: "@acme/core", version: "1.0.0", group: "dependencies", fqn: `${WORKSPACE}::core` },
+      ],
+    },
+    expected: {
+      dependencies: [
+        { name: "react", version: "^18.2.0", group: "dependencies" },
+        { name: "@acme/core", version: "1.0.0", group: "dependencies", fqn: `${WORKSPACE}::core` },
+      ],
+    },
+  },
+  {
+    name: "leaves out a version, a group and an fqn the payload gives as null",
+    raw: { declared_dependencies: [{ name: "Newtonsoft.Json", version: null, group: null, fqn: null }] },
+    expected: { dependencies: [{ name: "Newtonsoft.Json" }] },
+  },
+  {
+    name: "drops an entry without a name",
+    raw: { declared_dependencies: [{ version: "1.0.0" }, { name: " " }, { name: "Dapper", version: "2.1.35" }] },
+    expected: { dependencies: [{ name: "Dapper", version: "2.1.35" }] },
+  },
+  {
+    name: "reads the note of a manifest that was not read",
+    raw: { declared_dependencies: [], declared_note: "manifest kind 'pyproject' is not read: only csproj and package.json are" },
+    expected: { dependencies: [], note: "manifest kind 'pyproject' is not read: only csproj and package.json are" },
+  },
+  {
+    name: "reads nothing from a payload without the declared fields",
+    raw: { fqn: "pkg.a" },
+    expected: { dependencies: [] },
+  },
+];
 
 export const SYMBOL_DETAIL_RAW = {
   fqn: `${WORKSPACE}/src/index.ts::greet`,

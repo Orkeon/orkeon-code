@@ -79,21 +79,24 @@ with the bash launcher ([WSL tutorial](wsl-tutorial.md)). On both, a path spelle
 model's calls and in what a command prints ([architecture](architecture.md#the-vfs-and-the-host-platform));
 under WSL a Windows program is reachable without confinement only, and still receives `/mnt/c/…` paths.
 
-- Orkeon Code is checked against Orkeon's sources at the commit in `.orkeon-version` (`f4778e0`, `main` after
-  Orkeon/orkeon#499, ten commits after Orkeon `1.4.0`, 2026-11-28): the [source mode](#source-mode-an-orkeon-checkout) runs that commit, the reference runtime.
+- Orkeon Code is checked against Orkeon's sources at the commit in `.orkeon-version` (`ffb543d`, `main` after
+  Orkeon/orkeon#503, eleven commits after Orkeon `1.4.0`, 2026-11-28): the [source mode](#source-mode-an-orkeon-checkout) runs that commit, the reference runtime.
 - The [tool mode](#tool-mode-orkeon-repl-installed) (the Debian package on the apt `stable` channel, the release
   archives) runs Orkeon's last release, `1.4.0`, and the
   [docker mode](#docker-mode-nothing-to-install-but-docker) its image, `ghcr.io/orkeon/orkeon:latest`: both are
-  ten commits behind the pin at this writing, and lack what it adds: the `browser` tool (they have it under its
-  former name `firefox`, which Orkeon Code no longer offers), the chat tools, and `--effort` on the `agent-cli`
-  provider: `/status` says which runtime runs ([ADR 0013](adr/0013-pin-on-orkeon-commit.md)).
+  eleven commits behind the pin at this writing, and lack what it adds: the `browser` tool (they have it under its
+  former name `firefox`, which Orkeon Code no longer offers), the chat tools, `--effort` on the `agent-cli`
+  provider, and the read-only agent the main loop's explorer is declared as: on `1.4.0` every launch of the main
+  loop fails, until a runtime release carries Orkeon #503: a turn of the conversation (`/assistant`, free text),
+  `/verify`, `/summary`, `/transcribe --then` and `/voice`. `/status` says which runtime runs
+  ([ADR 0013](adr/0013-pin-on-orkeon-commit.md)).
 - The typings are those of the pin ([Development](development.md#typings)).
 
 The launcher picks the first available mode, in this order, unless `--mode` says otherwise.
 
 ### Tool mode: `orkeon-repl` installed
 
-The REPL is `orkeon-repl` (`Orkeon.ConsoleApp`) of the last release, `1.4.0`, ten commits behind the pin at this writing (see above). The
+The REPL is `orkeon-repl` (`Orkeon.ConsoleApp`) of the last release, `1.4.0`, eleven commits behind the pin at this writing (see above). The
 Debian package and the
 release archives carry it self-contained, with its own esbuild: no .NET to install.
 
@@ -128,7 +131,7 @@ overrides it).
 
 ### Docker mode: nothing to install but Docker
 
-The launcher runs `ghcr.io/orkeon/orkeon:latest`, the image of the last release (`1.4.0` at this writing, seven
+The launcher runs `ghcr.io/orkeon/orkeon:latest`, the image of the last release (`1.4.0` at this writing, eleven
 commits behind the pin; `ORKEON_CODE_IMAGE` names another image), which carries the
 REPL and esbuild; the image is built for `linux/amd64` and `linux/arm64`, and Docker pulls the one of your machine. The project is mounted in the
 container; on Linux the container runs with your uid, so the files the agent writes belong to you. The shell tool
@@ -158,9 +161,9 @@ whose `global.json` pins another SDK still works. It needs the .NET 10 SDK, the 
 The checkout should sit at the commit of `.orkeon-version`, the one the commands were checked against. The launcher
 moves it there itself when nothing of yours is in the way: no tracked file changed, on `main` or detached, and behind
 the pin (fetched from `origin main` when missing). It then says `orkeon-code: ORKEON_SOURCE moved from <sha7> to the pin
-f4778e0.` and the build restores the solution. Otherwise (a branch of your own, uncommitted work, commits ahead of the
+ffb543d.` and the build restores the solution. Otherwise (a branch of your own, uncommitted work, commits ahead of the
 pin, or `ORKEON_SOURCE_FOLLOW_PIN=0`) it leaves the checkout alone, warns (`orkeon-code: warning: ORKEON_SOURCE is at
-<sha7>, the pin of .orkeon-version is f4778e0: the commands were checked against the pin.`) and runs anyway.
+<sha7>, the pin of .orkeon-version is ffb543d: the commands were checked against the pin.`) and runs anyway.
 
 ### No runtime on the machine: the one Orkeon Code downloads
 
@@ -212,6 +215,18 @@ The banner prints the project, the settings and the mode. In the REPL:
 | `/exit` | Leave |
 
 Text typed without a leading `/` is sent to `/assistant`. The full list: [Slash commands](commands.md).
+
+One turn runs at a time. A line typed while a turn runs waits for it: the prompt answers `Queued [t2] behind t1.`,
+the tasks list shows the line as `queued behind t1`, and the line becomes the next turn when that one ends (`Launching
+queued [t2]: <the line>`), in the order typed. A turn that ends on the approval of a plan holds the lines typed
+meanwhile until the plan is carried out. `/cancel --ticket=t2` drops a waiting line. Three lines wait at most: a
+fourth is refused (`Rejected: queue of 3 line(s) of 'assistant' is full.`).
+
+`Esc Esc` stops the running turn, and so does `/cancel --ticket=t1`; either can drop every line that waits: the
+runtime frees the turn's slot before the
+stopped turn's work has ended, so each waiting line is launched at once and refused with `the turn stopped (t1) is
+still ending: this line was not sent. Type it again once that turn has ended.` The text of each refused line stays on
+its `Launching queued [t2]: …` line, to copy and type again.
 
 - On a terminal the REPL is a split-pane TUI: the transcript, the prompt, and below it the tasks list (`↓` or `F4`)
   that names the background commands (`/dev-batches`, `/analyze`).

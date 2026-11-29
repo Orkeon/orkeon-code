@@ -64,7 +64,7 @@ describe("launchAssistantTurn", () => {
     deepStrictEqual(crews.launches[0].options, { onMain: true, exclusive: true });
   });
 
-  it("says a turn is running and the line was not sent when the host refuses a second turn", async () => {
+  it("says the stopped turn is still ending and the line was not sent when the host refuses a second turn", async () => {
     // Arrange
     const { crews, deps } = assistantLaunchSetup();
     crews.launchFailure = new Error(TURN_RUNNING_ERROR);

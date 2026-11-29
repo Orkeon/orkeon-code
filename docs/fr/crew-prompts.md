@@ -399,6 +399,9 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
 - Quand la récolte liste des dépôts (un checkout qui est un dossier de plusieurs), nomme le dépôt de chaque concept
   et de chaque paquet d'entrée, et donne une ligne par dépendance entre dépôts avec les paquets qui la portent, ou
   dit que la récolte n'en montre aucune.
+- Quand la récolte marque des paquets déclarés dont les versions diffèrent, d'un dépôt à l'autre ou dans un même
+  dépôt, donne une ligne pour chacun, avec les versions de chaque dépôt, cinq au plus, les premiers que la récolte
+  liste, et dit combien elle en marque d'autres.
 - Rédigée dans la langue `answer.language` de la session quand elle est réglée, y compris la mention qu'une partie
   n'est pas dans la récolte.
 

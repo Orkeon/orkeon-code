@@ -380,7 +380,7 @@ describe("runMainLoop — the turn", () => {
     deepStrictEqual(llm.acts.map((a) => a.request), [{
       maxIterations: maxIterationsFor(DEFAULT_BEHAVIOR_FLAGS.effort),
       permissionMode: "plan",
-      system: buildStaticHeader({ toolNames: toolsetFor("plan"), shellReadsOnly: true }),
+      system: buildStaticHeader({ toolNames: toolsetFor("plan"), explorer: true, shellReadsOnly: true }),
       context: BARE_TURN_CONTEXT,
       model: "",
     }]);
@@ -432,6 +432,33 @@ describe("runMainLoop — the turn", () => {
     );
   });
 
+  it("names the explorer in a dontAsk turn without an allow rule", async () => {
+    // Arrange
+    const { llm, deps } = turnSetup();
+    const input = { prompt: "survey the crews", permissionMode: "dontAsk" };
+
+    // Act
+    await runMainLoop(input, loadCatalogue(input), deps);
+
+    // Assert
+    strictEqual(
+      llm.acts[0].request.system,
+      buildStaticHeader({ toolNames: toolsetFor("dontAsk"), scriptTools: scriptToolsFor("dontAsk", MEMORY_TOOLS), explorer: true }),
+    );
+  });
+
+  it("leaves the explorer out of a plan turn whose rules deny spawn_agent", async () => {
+    // Arrange
+    const { llm, deps } = turnSetup();
+    const input = { prompt: "survey the crews", permissionMode: "plan", permissionRules: ["deny spawn_agent"] };
+
+    // Act
+    await runMainLoop(input, loadCatalogue(input), deps);
+
+    // Assert
+    strictEqual(llm.acts[0].request.system, buildStaticHeader({ toolNames: toolsetFor("plan"), shellReadsOnly: true }));
+  });
+
   it("lists the extra tools of the mode in the system message", async () => {
     // Arrange
     const { llm, deps } = turnSetup();
@@ -441,7 +468,7 @@ describe("runMainLoop — the turn", () => {
     await runMainLoop(input, loadCatalogue(input), deps);
 
     // Assert
-    strictEqual(llm.acts[0].request.system, buildStaticHeader({ toolNames: [...toolsetFor("plan"), "transcribe_audio"], shellReadsOnly: true }));
+    strictEqual(llm.acts[0].request.system, buildStaticHeader({ toolNames: [...toolsetFor("plan"), "transcribe_audio"], explorer: true, shellReadsOnly: true }));
   });
 
   it("announces what the rules changed in the catalogue, and the rules without effect", async () => {

@@ -37,15 +37,16 @@ flowchart TD
 
 | Mode | Offered to the model | Local reads | Network reads (`http_api`, web) | File edits (`file_write`, `edit_file`, `node_*`, `edit_batch`, `structural_rewrite`), `rag_ingest` | Shell |
 |---|---|---|---|---|---|
-| `plan` | local reads, the shell for its reads, `read` [extra tools](#extra-tools) | ✅ | ❌ | ❌ | its [reads](#the-shells-reads) ✅, the rest ❌ |
-| `dontAsk` | local reads, `read` [extra tools](#extra-tools) | ✅ | ❌ | ❌ | ❌ |
+| `plan` | local reads, the shell for its reads, `read` [extra tools](#extra-tools), a spawn of the [explorer](turn.md#the-explorer) | ✅ | ❌ | ❌ | its [reads](#the-shells-reads) ✅, the rest ❌ |
+| `dontAsk` | local reads, `read` [extra tools](#extra-tools), a spawn of the [explorer](turn.md#the-explorer) | ✅ | ❌ | ❌ | ❌ |
 | `default` | every tool | ✅ | plain `http_api` GET ✅, its other methods ask you, web ✅ | asks you | its reads ✅, the rest asks you |
 | `acceptEdits` | every tool | ✅ | plain `http_api` GET ✅, its other methods ask you, web ✅ | ✅ | its reads ✅, the rest asks you |
 | `bypassPermissions` | every tool | ✅ | ✅ | ✅ | ✅ |
 
 `plan` and `dontAsk` promise that the turn changes nothing observable: no write, and no outbound request, since a
 request can carry the repository's content elsewhere. Their catalogue holds the local read tools, and the gate
-refuses anything else without asking. `plan` also offers the shell: a shell call runs there only when the shell
+refuses anything else without asking, save a spawn of the main loop's explorer: the crew declares it read-only, so
+the spawn is a read and runs without a question ([`spawn_agent`](#what-each-tool-declares)). `plan` also offers the shell: a shell call runs there only when the shell
 declares it a read, and the model is told which commands those are. `dontAsk` offers no shell, since its gate
 honours the session's allow rules and an allow rule on `shell_command` would run a writing command there. The chat
 writes and Orkeon Code's own tools that execute (`run_tests`, `run_build`) stay out of both modes.
@@ -152,7 +153,7 @@ write. Where the access depends on the arguments, the gate reads it per call.
 | `browser` | `navigate`, `back`, `snapshot`, `read`, `find`, `search`, `tabs`, `new_tab`, `switch_tab` | `screenshot` | `click`, `type`, `press`, `evaluate`, `close_tab`, `close` |
 | `chat_accounts`, `chat_list`, `chat_read`, `chat_search`, `chat_members`, `chat_meetings` | every call | | |
 | `chat_send`, `chat_edit`, `chat_delete`, `chat_react` | | | every call |
-| `spawn_agent` | | every call | |
+| `spawn_agent` | a spawn of an agent declared read-only (the explorer) | every other call | |
 | `memory_recall` | every call | | |
 | `memory_push` | | every call | |
 | an MCP tool | what its annotations say, once its server is trusted ([Extra tools](#extra-tools)) | | |
@@ -167,12 +168,14 @@ What the table does not say, tool by tool:
 - **`github` and `rag_eval`.** They are offered with the file edits, in the writing modes only, whatever a call
   declares. `github` can open a pull request, and `rag_eval` ingests its corpus into a collection of the knowledge
   index and writes its reports. Neither belongs to a mode that promises nothing changes.
-- **`spawn_agent`.** The runtime offers it to every act, whatever the catalogue: asked about in `default`, refused in
-  `plan` and `dontAsk`. A rule may name it, and an allow rule on it holds in `dontAsk` too (`/permissions` warns when
-  you add one). The child it spawns runs under the stricter of its own mode and its spawner's. The main loop's
-  explorer, the only kind of agent a turn can spawn (up to 8 per turn), names `plan`, so it never changes anything
-  ([turn](turn.md#the-explorer)). Orkeon Code's other
-  children name none, so they take the spawner's.
+- **`spawn_agent`.** The runtime offers it to every act, whatever the catalogue. A spawn of an agent its crew
+  declares read-only is a read: it runs in every mode, `plan` and `dontAsk` included, without a question. A spawn of
+  any other agent is an edit: asked about in `default`, refused in `plan` and `dontAsk`. A rule may name it, and an
+  allow rule on it holds in `dontAsk` too (`/permissions` warns when you add one); a deny rule refuses it in every
+  mode. The child it spawns runs under the stricter of its own mode and its spawner's. The main loop's explorer, the
+  only kind of agent a turn can spawn (up to 8 per turn), is declared read-only: a turn reaches it in every mode, and
+  the runtime holds its acts to `plan`, so it never changes anything ([turn](turn.md#the-explorer)). Orkeon Code's
+  other children name no mode, so they take the spawner's.
 
 ### Network tools
 
@@ -232,9 +235,11 @@ of the catalogue.
   as it was, and a line says so; a mode that cannot be written is said too, and the turn still runs in the mode
   picked. `No, keep planning`, or Esc, changes nothing: the next message
   says what the plan should change. A turn that failed or gave no answer asks nothing. A console without panels does
-  not ask either, and prints a line saying how to leave plan mode. While the plan is carried out, a new line of
-  `/assistant` is refused, as while any turn runs: a turn is launched exclusively, and the refusal says that a turn
-  is running, that the line was not sent, and that `Esc Esc` stops the turn. The plan is the turn's
+  not ask either, and prints a line saying how to leave plan mode. A line typed while the plan is carried out
+  waits for that turn, as while any turn runs: it is sent once the plan turn and the turn that carries it out have
+  both ended. A line typed while the plan turn runs, or while its question waits, is launched after the approval: a
+  waiting line runs in the session's mode at its launch, which is the mode picked when the session was in `plan`, so
+  a follow-up typed during that plan turn can then edit files. The plan is the turn's
   answer, kept in the conversation, not a file.
 - **Fallback**: with neither, the mode is `default`, or the one set by `/config set permissions.fallback <mode>`
   (`--session` keeps it for the session only). Every turn that uses the fallback says which mode applied and where

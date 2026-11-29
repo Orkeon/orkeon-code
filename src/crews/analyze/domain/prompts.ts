@@ -63,8 +63,9 @@ export const inRepository = (name: string): string => ` (repository ${name})`;
 
 export const sharedExternalsSection = (scope: string): string =>
   "## External dependencies shared between repositories\n" +
-  "What the modules import from outside the index, as the import names it (a namespace or a module, no package " +
-  "id nor version), when two repositories or more import it: the most shared first, each with its repositories " +
+  "From the imports, not the manifests: what the modules import from outside the index, as the import names it (a " +
+  "namespace or a module, no package id nor version), when two repositories or more import it: the most shared " +
+  "first, each with its repositories " +
   "and how many of their modules import it. " + scope + "\n";
 export const sharedExternal = (name: string, users: string): string => `- ${name} — ${users}`;
 export const inEcosystem = (ecosystem: string): string => ` (${ecosystem})`;
@@ -83,6 +84,46 @@ export const externalsReadSample = (names: string, cap: number): string =>
   "are not here.";
 export const externalsNotRead = (names: string): string =>
   `Not read for ${names}: the index did not answer.`;
+
+export const sharedDeclaredSection = (scope: string): string =>
+  "## Packages declared by several repositories\n" +
+  "From the manifests, not the imports: the package ids two repositories or more declare (the PackageReference " +
+  "items of a csproj, the dependency groups of a package.json), each with its repositories and the versions read, " +
+  "as written in the csproj, the nearest Directory.Packages.props or the package.json: no other file is read, " +
+  "nothing is resolved. Those whose versions differ come first, marked ⚠; a version not read beside one read is " +
+  "marked apart, not as a difference. " + scope + "\n";
+export const declaredUnplaced = (packages: number): string =>
+  ` What ${packages} package(s) whose repository is unknown declare is not counted.`;
+export const sharedDeclaredLine = (name: string, ecosystem: string, marks: string, users: string): string =>
+  `- ${name} (${ecosystem})${marks} — ${users}`;
+export const ofTheIndex = (ecosystem: string): string => `${ecosystem}, a package of the index`;
+export const VERSIONS_DIFFER = " ⚠ versions differ";
+export const VERSION_NOT_READ = " · a version not read";
+export const repositoryVersions = (repository: string, versions: string): string => `${repository} ${versions}`;
+export const VERSIONS_JOINT = " and ";
+export const NO_VERSION_READ = "(no version read)";
+export const NO_SHARED_DECLARED = "None: no package id is declared by two repositories or more.";
+export const noneAmongRead = (read: number, asked: number): string =>
+  `None among the manifests read (${read} of ${asked} packages): no package id is declared by two of their ` +
+  "repositories or more.";
+export const NO_MANIFEST_READ = "Nothing compared: no package's manifest was read.";
+export const unreadRepositories = (names: string): string =>
+  `\nNo manifest read in ${names}: what is declared there is not compared.`;
+export const moreDeclaredOmitted = (omitted: number, cap: number): string =>
+  `\n… ${omitted} more declared package(s) omitted (cap ${cap}).`;
+export const declaredIndexedLeftOut = (count: number): string =>
+  `\nLeft out: ${count} id(s) declared by two repositories or more, at one version read wherever they are declared, ` +
+  "that name a package of the index. The use of such a package is not read from a manifest: a C# file that imports " +
+  "one of its namespaces and names a type of it is a dependency between repositories, whatever the PackageReference " +
+  "or ProjectReference items say; an npm " +
+  "import by its name stays an external dependency, never one between repositories.";
+export const declaredNotes = (packages: number, notes: string, more: string): string =>
+  `\nManifests not read, or read in part, for ${packages} package(s): ${notes}${more}.`;
+export const declaredNote = (reason: string, packages: number): string => `${reason} (${packages} package(s))`;
+export const declaredNoteAt = (reason: string, packages: number, path: string): string =>
+  `${reason} (${packages} package(s), such as ${path})`;
+export const DECLARED_NOTES_JOINT = "; ";
+export const andMoreNotes = (more: number): string => `; and ${more} more`;
 
 export const NO_MODULE_CYCLE = "Cycles in the whole module graph: none.";
 export const moduleCyclesUnnamed = (count: number): string =>
@@ -119,7 +160,7 @@ export function languageLine(language: string): string {
 }
 
 /** The ask of the synthesis, each part bounded so a large harvest still gives one screen. */
-export const synthesisAsk = (maxConcepts: number): string =>
+export const synthesisAsk = (maxConcepts: number, maxDiffering: number): string =>
   "From the harvest below, produce a codebase analysis that fits on one screen, in three parts:\n" +
   "1. The business/domain objects: one line per concept, at most about " + maxConcepts + " concepts, " +
   "those with the most symbols first (group the symbols that represent one concept; name the concept, list " +
@@ -131,6 +172,8 @@ export const synthesisAsk = (maxConcepts: number): string =>
   "orchestrates.\n" +
   "When the harvest lists repositories, name the repository of each concept and of each entry package, and " +
   "give in part 2 one line per dependency between repositories, naming the packages that carry it; say so " +
-  "when the harvest shows none.\n" +
+  "when the harvest shows none. When it marks declared packages whose versions differ, give in part 2 one line " +
+  "per such package, with the versions of each repository, at most " + maxDiffering + " of them, the first the " +
+  "harvest lists, then say how many more it marks.\n" +
   "When the harvest holds nothing for a part, write \"not in the harvest\" instead of filling it; when " +
   "it says it left packages or symbols out, say the analysis covers only what it shows.\n\n";

@@ -183,7 +183,7 @@ the file sets. A key linked to an identity refuses every call that does not name
 - A CLI that still runs on a key rather than its login is refused before it answers, and the call does not fall back
   (`Llm:AgentCli:RequireLogin`, `true`).
 - Before the first run: `claude` on the `PATH`, signed in once (`claude /login`).
-- Any mode but docker: Orkeon `1.4.0` carries the provider, and so does the pin, ten commits past it, so the tool
+- Any mode but docker: Orkeon `1.4.0` carries the provider, and so does the pin, eleven commits past it, so the tool
   and source modes run it. The image
   has neither `claude` nor its login.
 - Every verb of `orkeon` takes these settings, `orkeon runs list` among them (Orkeon #472).
@@ -552,6 +552,10 @@ A role or a routed crew may run on another model again: the warnings speak of th
   every start: it names the state files of the dev batches a compaction wrote in the last 7 days
   (`.orkeon/dev/<code>/state-F<n>.md`, with the first open step) and the batches Code's event log leaves open.
 - It prints nothing when there is none.
+- What it printed goes with the first line typed without a `/`: when that line waits behind a turn begun with
+  `/assistant <request>`, its `Launching queued [t2]: …` line shows the whole start block before the request: the
+  `[Session start script: …]` header, the printed lines, then the script's own source under `[Script source]`, up to
+  `[End of session start script]`. A waiting line dropped or refused takes that block with it.
 - Set `Orkeon__Cli__Session__StartScript` to another virtual path to run your own, or, on Linux and macOS, to an
   empty value to run none.
 - Make it a `.ork.ts`, which the runtime runs through its script host: any other file goes to `sh` through

@@ -304,7 +304,7 @@ export const TOOL_ARGUMENTS: Readonly<Record<string, readonly string[]>> = {
     "node_kinds", "max_cycles", "max_cycle_members",
   ],
   impact_analysis: ["target", "direction", "max_depth", "max_nodes"],
-  package_summary: ["fqn", "include_public_exports", "include_dependencies", "max_exports"],
+  package_summary: ["fqn", "include_public_exports", "include_dependencies", "include_external", "include_declared", "max_exports"],
   sub_graph: ["seeds", "edge_kinds", "depth", "direction", "max_nodes", "include_mermaid", "node_kinds"],
   symbol_detail: ["fqn", "expand", "include_signature", "include_doc", "include_body_metrics", "max_children"],
   edge_list: ["cursor", "edge_kinds", "page_size", "root_fqn"],

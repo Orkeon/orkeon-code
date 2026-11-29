@@ -7,13 +7,63 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed — a line typed while a turn runs is refused in the assistant's own words
+### Changed — a turn in plan mode can spawn the explorer
 
-- A line of `/assistant` typed while a turn runs was refused by the runtime's instance quota: `Rejected: quota of 1
-  instance(s) of 'assistant' reached.` The turn is now launched exclusively (Orkeon #239) and the command has no
-  quota: the refusal reads `a turn is running (t1): this line was not sent. Wait for its answer, or stop it with Esc
-  Esc, then type the line again.` The line is still not kept: a queue is asked of the runtime (Orkeon #502).
-  `/verify`, `/summary` and the speech commands still run beside a turn, as before.
+- The main loop's explorer is declared read-only (`.readOnly()`, Orkeon #500): the runtime holds its acts to `plan`
+  and its calls to reads, and a `spawn_agent` of it is a read. A turn in `plan`, and in `dontAsk` without an allow
+  rule, can now hand a survey to the explorer, and the header names it there; in `default` the spawn no longer asks.
+  A deny rule that matches a spawn of it still refuses it in every mode. The explorer's routed profile is logged but
+  no longer listed by `/route why`, since a read-only agent cannot write the session's state.
+
+### Added — `/analyze` lists the packages several repositories declare, with their versions
+
+- Over a folder of several repositories, the harvest adds, after the external dependencies they share, the package
+  ids two repositories or more declare in their manifests (the `PackageReference` items of a csproj, the dependency
+  groups of a `package.json`), each with the versions read in its repositories, as written in the csproj, its nearest
+  `Directory.Packages.props` or the `package.json`: no other file is read, nothing is resolved. An id whose versions
+  differ, between the repositories or inside one, comes first and is marked:
+  ``- `Serilog` (NuGet) ⚠ versions differ — `api` `3.1.1`, `billing` `4.0.0` ``. A version not read beside one
+  read is marked apart (`· a version not read`, the repository's `(no version read)`), not as a difference. NuGet ids
+  are compared ignoring case, npm names as written. One declared by one repository alone is not listed; 30 are, and
+  the line after them says how many were left out.
+- An id that names a package of the index is listed when its versions differ or one is not read, said to be one; at
+  one version read wherever it is declared it is left out and counted. Whether code uses it is not read from a manifest: a C# file that imports one
+  of its namespaces and names a type of it is a dependency between repositories, whatever the `PackageReference` or
+  `ProjectReference` items say; an npm import by its name stays an external dependency.
+- When no package's manifest was read (repositories in Python, Go, Rust or Maven), the section says nothing was
+  compared; when some were not, its "None" holds for the manifests read, with their count, and it names the
+  repositories none of whose manifests was read. Each reason a manifest was not read (a kind other than csproj and
+  `package.json`, a file not found or malformed) is said once, its path cut out, with how many packages gave it and the
+  first path; what a package whose repository is unknown declares is not counted, and the harvest says so.
+- The synthesis gives a line per declared package whose versions differ, between the repositories or inside one,
+  five at most, and says how many more the harvest marks.
+- The manifests are read by the `package_summary` calls the harvest already makes (`include_declared`, Orkeon #501):
+  no extra call. An ordinary checkout does not ask for them and is read as before.
+
+### Changed — the pin moves to Orkeon `ffb543d` (#503)
+
+- The pin is Orkeon `main` after Orkeon #503, eleven commits past `1.4.0`
+  ([ADR 0045](docs/adr/0045-orkeon-after-503.md)). It answers three issues opened from this project: a crew
+  declares an agent read-only (#500), `package_summary` returns what a manifest declares (#501), a busy async
+  command can queue a line (#502).
+- With this pin the conversation does not run on the release `1.4.0` of the tool and docker modes, until a runtime
+  release carries #503: the main loop declares its explorer `.readOnly()`, a builder method `1.4.0` lacks, so every
+  launch of the main loop fails there: a turn of `/assistant`, `/verify`, `/summary`, `/transcribe --then` and
+  `/voice`. The source mode runs the pin.
+
+### Changed — a line typed while a turn runs waits for it
+
+- A line of `/assistant` typed while a turn runs is kept and becomes the next turn, in the order typed (Orkeon #502):
+  the prompt answers `Queued [t2] behind t1.`, the tasks list shows it `queued`, and `Launching queued [t2]: <the
+  line>` starts it once the turn before it has ended. The turn that carries out an approved plan holds the lines
+  typed meanwhile until it ends; a waiting line runs in the session's mode at its launch, which is the mode picked
+  for the plan when the session was in `plan`, so a follow-up typed during that plan turn can edit files. `/cancel --ticket=t2` drops a waiting
+  line. Three lines wait at most, so a runaway paste does not queue a dozen turns: a fourth reads `Rejected: queue
+  of 3 line(s) of 'assistant' is full.` `/verify`, `/summary` and the speech commands still run beside a turn.
+- The turn is still launched exclusively (Orkeon #239). Stopping a turn with `Esc Esc` while lines wait can drop
+  them all: the runtime frees the slot before the stopped turn's work has ended, so each waiting line is launched
+  and refused at once, reading `the turn stopped (t1) is still ending: this line was not sent. Type it again once
+  that turn has ended.`; its text stays on its `Launching queued [t2]: …` line ([getting started](docs/getting-started.md)).
 
 ### Fixed — the turn that carries a plan out keeps the session's language
 
@@ -92,8 +142,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   accepting edits or asking before each one launches a second turn that carries the plan out in that mode, and once
   it is launched moves a session in `plan` to it; a launch refused leaves the mode as it was and says so, a mode that
   cannot be written is said; keeping the plan changes nothing ([permissions](docs/permissions.md#choosing-the-mode)). A turn that failed or gave no
-  answer asks nothing, and a line of `/assistant` typed while the plan is carried out is refused by the command's
-  concurrency limit, as while any turn runs. The question belongs to the launch of the plan turn, which attaches
+  answer asks nothing, and a line of `/assistant` typed while the plan is carried out waits for that turn to end,
+  as while any turn runs. The question belongs to the launch of the plan turn, which attaches
   its own state (Orkeon #493): the turn that carries the plan out, or any other launch, asks nothing.
 - In a `plan` turn of `/assistant` on a console with panels, the model is told that a request for a change or a file
   ends on its plan, which the user approves, and no longer answers that the session is read-only; no other launch in

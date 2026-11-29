@@ -197,7 +197,7 @@ celui de la section).
 - Une CLI qui tourne malgré tout sur une clé plutôt que sur sa connexion est refusée avant de répondre, et l'appel
   ne bascule pas (`Llm:AgentCli:RequireLogin`, `true`).
 - Avant le premier lancement : `claude` sur le `PATH`, connecté une fois (`claude /login`).
-- Tout mode sauf docker : Orkeon `1.4.0` porte le fournisseur, et l'épingle aussi, dix commits plus loin, si bien
+- Tout mode sauf docker : Orkeon `1.4.0` porte le fournisseur, et l'épingle aussi, onze commits plus loin, si bien
   que les modes tool et source l'exécutent. L'image n'a ni `claude` ni sa connexion.
 - Chaque verbe d'`orkeon` accepte ces settings, `orkeon runs list` compris (Orkeon #472).
 - [`config/appsettings.agent-cli.example.json`](../../config/appsettings.agent-cli.example.json) est l'exemple :
@@ -591,6 +591,10 @@ la session.
   (`.orkeon/dev/<code>/state-F<n>.md`, avec la première étape ouverte) et les lots que le journal d'événements de
   Code laisse ouverts.
 - Il n'imprime rien quand il n'y en a pas.
+- Ce qu'il a imprimé part avec la première ligne tapée sans `/` : quand cette ligne attend derrière un tour lancé par
+  `/assistant <requête>`, sa ligne `Launching queued [t2]: …` montre tout le bloc de démarrage avant la requête :
+  l'en-tête `[Session start script: …]`, les lignes imprimées, puis la source même du script sous `[Script source]`,
+  jusqu'à `[End of session start script]`. Une ligne en attente retirée ou refusée emporte ce bloc avec elle.
 - Réglez `Orkeon__Cli__Session__StartScript` sur un autre chemin virtuel pour exécuter le vôtre ou, sous Linux et
   macOS, sur une valeur vide pour n'en exécuter aucun.
 - Faites-en un `.ork.ts`, que le runtime exécute par son hôte de scripts : tout autre fichier passe à `sh` par

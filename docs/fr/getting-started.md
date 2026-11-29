@@ -79,21 +79,25 @@ avec le lanceur bash ([tutoriel WSL](wsl-tutorial.md)). Sur les deux, un chemin 
 dans les appels du modèle et dans ce qu'une commande imprime ([architecture](architecture.md#le-vfs-et-la-plateforme-hôte)) ;
 sous WSL un programme Windows n'est joignable que sans confinement, et reçoit encore des chemins `/mnt/c/…`.
 
-- Orkeon Code est vérifié contre les sources d'Orkeon au commit de `.orkeon-version` (`f4778e0`, `main` après
-  Orkeon/orkeon#499, dix commits après Orkeon `1.4.0`, 2026-11-28) : le [mode source](#mode-source--un-checkout-dorkeon) exécute ce commit, le runtime de référence.
+- Orkeon Code est vérifié contre les sources d'Orkeon au commit de `.orkeon-version` (`ffb543d`, `main` après
+  Orkeon/orkeon#503, onze commits après Orkeon `1.4.0`, 2026-11-28) : le [mode source](#mode-source--un-checkout-dorkeon) exécute ce commit, le runtime de référence.
 - Le [mode tool](#mode-tool--orkeon-repl-installé) (le paquet Debian sur le canal apt `stable`, les archives de
   release) exécute la dernière release d'Orkeon, `1.4.0`, et le
   [mode docker](#mode-docker--rien-à-installer-sauf-docker) son image, `ghcr.io/orkeon/orkeon:latest` : les deux sont
-  à ce jour dix commits derrière l'épingle, et n'ont pas ce qu'elle ajoute : l'outil `browser` (ils l'ont sous son
-  ancien nom `firefox`, qu'Orkeon Code n'offre plus), les outils de chat, et `--effort` sur le fournisseur
-  `agent-cli` : `/status` dit quel runtime tourne ([ADR 0013](../adr/0013-pin-on-orkeon-commit.md)).
+  à ce jour onze commits derrière l'épingle, et n'ont pas ce qu'elle ajoute : l'outil `browser` (ils l'ont sous son
+  ancien nom `firefox`, qu'Orkeon Code n'offre plus), les outils de chat, `--effort` sur le fournisseur
+  `agent-cli`, et l'agent en lecture seule, que l'explorateur de la boucle principale est déclaré être : sur `1.4.0`
+  chaque lancement de la boucle principale échoue, jusqu'à ce qu'une release du runtime porte Orkeon #503 : un tour de
+  la conversation (`/assistant`, texte libre), `/verify`, `/summary`, `/transcribe --then` et `/voice`. `/status` dit
+  quel runtime tourne
+  ([ADR 0013](../adr/0013-pin-on-orkeon-commit.md)).
 - Les typings sont ceux de l'épingle ([Développement](development.md#typings)).
 
 Le lanceur prend le premier mode disponible, dans cet ordre, sauf si `--mode` en décide autrement.
 
 ### Mode tool : `orkeon-repl` installé
 
-Le REPL est `orkeon-repl` (`Orkeon.ConsoleApp`) de la dernière release, `1.4.0`, à ce jour dix commits derrière l'épingle (voir plus haut). Le paquet Debian et les
+Le REPL est `orkeon-repl` (`Orkeon.ConsoleApp`) de la dernière release, `1.4.0`, à ce jour onze commits derrière l'épingle (voir plus haut). Le paquet Debian et les
 archives de release le livrent autonome, avec son propre esbuild : aucun .NET à installer.
 
 **Debian et Ubuntu** (amd64, arm64) : le paquet `orkeon` installe `/usr/bin/orkeon-repl`. Ajoutez la source apt
@@ -128,7 +132,7 @@ celui que npm a installé (`ORKEON_ESBUILD_PATH` le remplace).
 ### Mode docker : rien à installer sauf Docker
 
 Le lanceur exécute `ghcr.io/orkeon/orkeon:latest`, l'image de la dernière release (`1.4.0` à ce jour,
-dix commits derrière l'épingle ; `ORKEON_CODE_IMAGE` nomme une autre image), qui porte le
+onze commits derrière l'épingle ; `ORKEON_CODE_IMAGE` nomme une autre image), qui porte le
 REPL et esbuild ; l'image est construite pour `linux/amd64` et `linux/arm64`, et Docker tire celle de votre machine. Le projet est monté dans le
 conteneur ; sous Linux, le conteneur tourne avec votre uid, si bien que les fichiers que l'agent écrit vous
 appartiennent. L'outil shell tourne dans le conteneur.
@@ -158,9 +162,9 @@ ce checkout, ou `ORKEON_ESBUILD_PATH`.
 Le checkout devrait être au commit de `.orkeon-version`, celui contre lequel les commandes ont été vérifiées. Le
 lanceur l'y amène lui-même quand rien de vous n'est en jeu : aucun fichier suivi modifié, sur `main` ou détaché, et en
 retard sur l'épingle (récupéré depuis `origin main` s'il manque). Il dit alors `orkeon-code: ORKEON_SOURCE moved from
-<sha7> to the pin f4778e0.` et le build restaure la solution. Sinon (une branche à vous, du travail non commité, des
+<sha7> to the pin ffb543d.` et le build restaure la solution. Sinon (une branche à vous, du travail non commité, des
 commits en avance sur l'épingle, ou `ORKEON_SOURCE_FOLLOW_PIN=0`), il laisse le checkout tel quel, avertit
-(`orkeon-code: warning: ORKEON_SOURCE is at <sha7>, the pin of .orkeon-version is f4778e0: the commands were checked
+(`orkeon-code: warning: ORKEON_SOURCE is at <sha7>, the pin of .orkeon-version is ffb543d: the commands were checked
 against the pin.`) et lance quand même.
 
 ### Aucun runtime sur la machine : celui qu'Orkeon Code télécharge
@@ -214,6 +218,19 @@ La bannière affiche le projet, les settings et le mode. Dans le REPL :
 | `/exit` | Quitter |
 
 Le texte saisi sans `/` initial est envoyé à `/assistant`. La liste complète : [Commandes](commands.md).
+
+Un seul tour s'exécute à la fois. Une ligne tapée pendant un tour l'attend : l'invite répond `Queued [t2] behind t1.`,
+la liste des tâches montre la ligne comme `queued behind t1`, et la ligne devient le tour suivant quand celui-ci se
+termine (`Launching queued [t2]: <la ligne>`), dans l'ordre de saisie. Un tour qui se termine sur l'approbation d'un plan
+retient les lignes tapées entre-temps jusqu'à ce que le plan soit exécuté. `/cancel --ticket=t2` retire une ligne en
+attente. Trois lignes attendent au plus : une quatrième est refusée (`Rejected: queue of 3 line(s) of 'assistant' is
+full.`).
+
+`Esc Esc` arrête le tour en cours, `/cancel --ticket=t1` aussi ; l'un et l'autre peuvent faire perdre toutes les
+lignes qui attendent : le runtime libère la place du tour
+avant que le travail du tour arrêté soit terminé, si bien que chaque ligne en attente est lancée aussitôt et refusée
+avec `the turn stopped (t1) is still ending: this line was not sent. Type it again once that turn has ended.` Le texte
+de chaque ligne refusée reste sur sa ligne `Launching queued [t2]: …`, à copier et retaper.
 
 - Sur un terminal, le REPL est une TUI en deux volets : la transcription, l'invite, et dessous la liste des tâches
   (`↓` ou `F4`) qui nomme les commandes en arrière-plan (`/dev-batches`, `/analyze`).

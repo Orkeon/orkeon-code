@@ -36,10 +36,10 @@ describe("explorerReachable", () => {
   for (const c of REACHABLE_CASES) {
     it(c.name, () => {
       // Arrange
-      const { mode, rules } = c;
+      const { rules } = c;
 
       // Act
-      const reachable = explorerReachable(mode, rules);
+      const reachable = explorerReachable(rules);
 
       // Assert
       strictEqual(reachable, c.reachable);

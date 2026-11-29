@@ -103,3 +103,41 @@ export const NOT_DERIVED_SOURCE = [
   `other.write = async () => {};`,
   `class Faker extends Base {}`,
 ].join("\n");
+
+/** A command file: the descriptor's keys, a comment that names a key it does not declare, a second call after it. */
+export const DESCRIPTOR_SOURCE = [
+  `defineAsyncCommand({`,
+  `  name: "assistant",`,
+  `  // maxQueued: 9,`,
+  `  maxConcurrent: 1,`,
+  `  whenBusy: "queue",`,
+  `  dispatch: async () => ({}),`,
+  `});`,
+  `defineAsyncCommand({ name: "other" });`,
+].join("\n");
+
+export const DESCRIPTOR_KEYS = [
+  ["name", `"assistant"`], ["maxConcurrent", "1"], ["whenBusy", `"queue"`], ["dispatch", "async () => ({})"],
+];
+
+/** A builder chain held by a variable, an arrow that returns it, and another chain beside it. */
+export const CHAIN_SOURCE = [
+  `const explorer = (routes) => agent()`,
+  `  .name("explorer")`,
+  `  // .verbose()`,
+  `  .readOnly()`,
+  `  .body(async () => run(routes));`,
+  `const coder = agent().name("coder").withState(() => ({}));`,
+].join("\n");
+
+export const CHAINED_METHODS = ["name", "readOnly", "body"];
+
+/** A builder chain whose arguments call `.readOnly()` on other objects, never on the chain itself. */
+export const NESTED_READ_ONLY_SOURCE = [
+  `const explorer = (routes) => agent()`,
+  `  .name("explorer")`,
+  `  .tools(catalogue().readOnly())`,
+  `  .body(async () => run(routes.readOnly()));`,
+].join("\n");
+
+export const NESTED_CHAINED_METHODS = ["name", "tools", "body"];

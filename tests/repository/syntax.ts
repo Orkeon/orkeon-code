@@ -1,6 +1,6 @@
 // What the repository rules read from the syntax tree of one file, beyond its imports: the reads of the clock and
-// the timers, the ports a module names, the methods a double declares, and the doubles derived outside
-// tests/support/doubles/. Pure: the caller hands the source text, and each hit names its file, its line and what it is.
+// the timers, the ports a module names, the methods a double declares, the doubles derived outside
+// tests/support/doubles/, the keys a call's descriptor declares and the methods a builder chain calls. Pure: the caller hands the source text, and each hit names its file, its line and what it is.
 import ts from "typescript";
 
 /** One thing a rule looks for, where it was found. */
@@ -189,4 +189,59 @@ export function derivedDoubles(
   };
   visit(source);
   return hits;
+}
+
+/**
+ * The keys of the object literal handed to each call of `callee` (`defineAsyncCommand({ … })`), with the source text
+ * of their values; a key a comment names is no key. The first call's when the file holds several.
+ */
+export function descriptorKeys(file: string, text: string, callee: string): Map<string, string> {
+  const source = parse(file, text);
+  let keys: Map<string, string> | null = null;
+  const visit = (node: ts.Node): void => {
+    if (keys === null && ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === callee) {
+      const [descriptor] = node.arguments;
+      if (descriptor && ts.isObjectLiteralExpression(descriptor)) {
+        keys = new Map();
+        for (const property of descriptor.properties) {
+          if (ts.isPropertyAssignment(property) && (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))) {
+            keys.set(property.name.text, property.initializer.getText(source));
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return keys ?? new Map();
+}
+
+/** The methods called along the initializer of the variable `name` (`const explorer = … .name(…).readOnly()`), in
+ *  the order of the source, on the chain's spine only: a call inside an argument or an arrow's body is not one of
+ *  them. An arrow initializer's chain is the one its expression body holds. Empty when the file declares no such
+ *  variable. */
+export function chainedMethods(file: string, text: string, name: string): string[] {
+  const source = parse(file, text);
+  const methods: string[] = [];
+  const spine = (start: ts.Expression): void => {
+    let node: ts.Expression = start;
+    for (;;) {
+      if (ts.isParenthesizedExpression(node)) node = node.expression;
+      else if (ts.isArrowFunction(node) && !ts.isBlock(node.body)) node = node.body;
+      else break;
+    }
+    while (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      methods.unshift(node.expression.name.text);
+      node = node.expression.expression;
+    }
+  };
+  const visit = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === name && node.initializer) {
+      spine(node.initializer);
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return methods;
 }

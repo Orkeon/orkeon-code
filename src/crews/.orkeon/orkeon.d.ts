@@ -269,6 +269,18 @@ declare global {
          */
         announceMounts(value: boolean): this;
         concurrency(n: number): this;
+        /**
+         * Declares that the agent only reads (#500). Every `ctx.llm.act` of its runs is held to
+         * `permissionMode: "plan"` whatever mode it asks and whatever mode its spawner holds, and the act
+         * loop denies a call its tool does not declare a read for, with or without a permission gate; a
+         * `ctx.tools.*` call of its body is refused unless the tool declares a read for that call, and
+         * the global `tools` refuses such a call while any read-only agent runs. Its run never starts or
+         * adds an agent that is not read-only too (`spawn_agent`, `ctx.spawnBackground`,
+         * `ctx.delegate`, `ctx.spawn` refuse it). `spawn_agent` of this agent declares a read, so an act
+         * in `plan` can spawn it. Procedural shape only: a declarative crew (`globalThis.crew = crew`)
+         * holding a read-only agent is refused at load.
+         */
+        readOnly(): this;
         withState<S>(factory: (() => S) | S): AgentBuilder<TIn, TOut, S>;
         /**
          * Registers built-in tool names resolved by `IToolRegistry` at runtime.
@@ -4265,19 +4277,26 @@ declare global {
             readonly range: { readonly end_byte: number; readonly end_line: number; readonly start_byte: number; readonly start_line: number; };
         }>;
 
-        /** `package_summary` - What is in this package? Returns the file and symbol counts of one package by FQN (an L1_Package entry of codebase_map), its entry points, its public exports and the packages it depends on, at most max_exports exports (50), truncated when the list was cut. For the dependency edges between packages, dependency_graph. */
+        /** `package_summary` - What is in this package? Returns the file and symbol counts of one package by FQN (an L1_Package entry of codebase_map), its entry points, its public exports and the indexed packages it depends on, at most max_exports exports (50), truncated when the list was cut. dependencies holds indexed packages only. include_external adds the import targets that resolve to no indexed module, as dependency_graph names them (ext::dotnet::…; for TypeScript ext::npm:: and the module specifier as written, such as lodash/fp, node:fs or a sibling workspace package imported by name): not package ids. For package ids and versions, include_declared: what the csproj PackageReference items or the package.json dependency groups declare, as written (MSBuild not evaluated: no Condition, no imported file), each with the FQN of the indexed package of that name in the same ecosystem when exactly one matches. For the dependency edges between packages, dependency_graph. */
         packageSummary(input: {
             /** FQN of the package (an entry of codebase_map at L1_Package). */
             fqn: string;
+            /** Also return declared_dependencies: the packages the manifest declares (PackageReference of a csproj, dependency groups of a package.json), name and version as written. Read from the file, never resolved or fetched; MSBuild is not evaluated (no Condition, no imported file). */
+            include_declared?: boolean;
             /** Return the packages this one depends on. */
             include_dependencies?: boolean;
+            /** Also return external_dependencies: the import targets that resolve to no indexed module, as dependency_graph names them (ext::dotnet::…; for TypeScript ext::npm:: and the module specifier as written, a sibling workspace package imported by name included). Not package ids: for those, include_declared. */
+            include_external?: boolean;
             /** Return the public exports of the package. */
             include_public_exports?: boolean;
             /** Most exports returned, at least 1 (default 50); truncated says when more exist. */
             max_exports?: number;
         }, ctx?: ExecutionContext): Promise<{
+            readonly declared_dependencies: readonly { readonly fqn?: string; readonly group?: string; readonly name: string; readonly version?: string; }[];
+            readonly declared_note?: string;
             readonly dependencies: readonly string[];
             readonly entry_points: readonly string[];
+            readonly external_dependencies: readonly string[];
             readonly file_count: number;
             readonly fqn: string;
             readonly name?: string;

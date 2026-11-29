@@ -312,7 +312,10 @@ it made stay in its own context.
 
 - **Its charter**: `plan` mode and the read and search tools of the code (files, their nodes, folders, `glob`,
   `grep`, the code index and its graph queries). No shell, no write, no index build, no web. It has 30 tool-call
-  iterations. It runs under the stricter of `plan` and the turn's mode, on the session's `agents.profile`, else its
+  iterations. The crew declares it read-only (`.readOnly()`, Orkeon #500): the runtime holds each of its acts to
+  `plan` whatever mode they ask and denies a call its tool does not declare a read for. While it runs, the runtime
+  also refuses every call through the global `tools` that is not a read, from any code on the engine, the turn's
+  own included: such a call cannot say whose code makes it, so the runtime fails closed. It runs under the stricter of `plan` and the turn's mode, on the session's `agents.profile`, else its
   `llm.profile`, else the host's default model: `/model` does not reach it, nor `/effort` save as the ceiling of the level
   `route.effort` picks for it (below). Under an `agents.profile`
   the turn and its explorer run on two profiles: the turn stays on `llm.profile`.
@@ -321,7 +324,8 @@ it made stay in its own context.
   `explorer`, and answers a rung of the ladder, never above the profile the explorer is built on. With `route.effort`
   on it answers the thinking level of that act too, never above the one `/effort` stored. Without a decision the act
   stays on the explorer's own profile and level, save for a session on the host's default model under a rule's floor
-  (`.orkeon/route-rules.json`), which takes the floor's rung as a launch does.
+  (`.orkeon/route-rules.json`), which takes the floor's rung as a launch does. The choice is logged, but `/route why`
+  does not list it: the record is a write of the session's state, which a read-only agent's run cannot make.
 - **How many**: a turn spawns 8 agents at most (`spawnedAgents` of `crews/main-loop/domain/turn-budget.ts`; the
   runtime allows 3 when a budget names none). The ninth `spawn_agent` is refused with a tool error the model reads,
   and the turn carries on with the reports it holds (Orkeon #423: reaching the count used to end the turn at the
@@ -349,11 +353,12 @@ it made stay in its own context.
     words: the answer to the brief first, each fact with the `path:line` it rests on, what it could not establish
     said as such and never guessed, no file content beyond the few lines a fact needs as evidence.
   - It writes in the language of the brief.
-- **Permissions**: `spawn_agent` is asked about in `default`, accepted in `acceptEdits` and `bypassPermissions`, and
-  refused in `plan` and `dontAsk`; an allow rule on it holds in `dontAsk`, never in `plan`
-  ([permissions](permissions.md#what-each-tool-declares)). The header names the explorer only where a spawn of it
-  can get through: not in `plan`, in `dontAsk` only under an allow rule that matches it, and nowhere a deny rule
-  matches it (`explorerReachable`). A rule on the brief (`input`) matches some spawns only and changes nothing there.
+- **Permissions**: a spawn of the explorer is a read, since the crew declares it read-only, so it runs without a
+  question in every mode, `plan` and `dontAsk` included, with no allow rule; a deny rule that matches it refuses it
+  in every mode ([permissions](permissions.md#what-each-tool-declares)). A turn in `plan` can therefore hand its
+  survey to the explorer. The header names the explorer only where a spawn of it can get through: in every mode,
+  save where a deny rule matches it (`explorerReachable`). A rule on the brief (`input`) matches some spawns only and
+  changes nothing there.
 
 ## Routing a crew to a profile
 
@@ -436,7 +441,9 @@ is picked at each launch of `/dev-spec` (and its alias `/dev-change`), `/dev-pla
   - The line and `/route why` show the level after the profile: `route: dev-plan on 'small' (the decision model's
     pick; picked 'small' at 0.90; effort 'low' (the decision model's pick; picked 'low' at 0.80))`.
 - **The explorer's act** is routed as a sub-agent's act is, below: under the name `explorer`, on the brief
-  `spawn_agent` handed it, with the profile it is built on (`agents.profile`, else the turn's) as the ceiling.
+  `spawn_agent` handed it, with the profile it is built on (`agents.profile`, else the turn's) as the ceiling. Its
+  choice is logged but not kept for `/route why`: the record is a write of the session's state, which a read-only
+  run cannot make.
 - **A sub-agent's act inside a crew** ([ADR 0029](adr/0029-orkeon-after-333.md)): the reviewer of `/dev-spec`,
   `/dev-change` and `/dev-plan`, the reviewer of the next batch of `/dev-batches` and the auditor of `/dev-verify`
   each make one act the same pick routes, asked under the sub-agent's name with its brief, the same floors and
@@ -447,7 +454,8 @@ is picked at each launch of `/dev-spec` (and its alias `/dev-change`), `/dev-pla
   - Without a decision (no answer, an unsure pick) the act stays where the crew runs. The exception is a session on
     the host's default model under a rule's floor: the act takes that floor, as a launch does.
   - A pick that is the crew's own profile and a rung the host does not declare leave the act where the crew runs.
-  - Each of these choices is logged and listed by `/route why` like a launch, the one rung left aside.
+  - Each of these choices is logged and listed by `/route why` like a launch, the one rung left aside; the
+    explorer's is logged only.
 - **It fails open**: each case below routes nothing and keeps nothing for `/route why`. A launch runs on the
   session's profile, an act where its crew runs.
   - The setting off or unreadable, a host without the pick (in a crew, a `ctx.llm.pick` that says the host wires
@@ -467,7 +475,7 @@ is picked at each launch of `/dev-spec` (and its alias `/dev-change`), `/dev-pla
   session's profile; on the host's default model, the floor of a rule, else that default model. The choice is
   logged and kept, with what stood.
 - **The trace**: each choice writes the log line `route: <crew> on '<profile>' (<why>)`, on the profile really
-  used, and the last 5 are kept in the session for `/route why`.
+  used, and the last 5 are kept in the session for `/route why`, the explorer's aside (logged only).
   - The why gives the reason, what stood when the pick decided nothing, and the model's pick with its probability
     when it made one.
   - The choice is made before the launch, so a launch the host then refuses (a crew already running) has still

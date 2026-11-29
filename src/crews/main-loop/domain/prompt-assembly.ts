@@ -123,8 +123,8 @@ export function buildStaticHeader(opts: {
    *  listed under Tools, but the rules that name one read them. Stable per mode, as the catalogue is. */
   scriptTools?: readonly string[];
   instructions?: InstructionsFile;
-  /** The explorer can be spawned (explorerReachable of the mode and the rules): the header names it. Stable per
-   *  session, as the mode and the rules are. */
+  /** The explorer can be spawned (explorerReachable of the session's rules): the header names it. Stable per
+   *  session, as the rules are. */
   explorer?: boolean;
   /** The mode offers `shell_command` for the calls it declares a read alone (permission.ts shellReadsOnly): the
    *  shell's lines name those reads. Stable per mode. */

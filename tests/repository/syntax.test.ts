@@ -1,10 +1,12 @@
-// The syntax readers the repository rules are built on: clock reads, ports, the methods of a double, derived doubles.
+// The syntax readers the repository rules are built on: clock reads, ports, the methods of a double, derived doubles,
+// the keys of a descriptor, the methods of a builder chain.
 import { describe, it } from "node:test";
 import { deepStrictEqual } from "node:assert";
-import { classMethods, clockReads, derivedDoubles, portNames } from "./syntax.ts";
+import { chainedMethods, classMethods, clockReads, derivedDoubles, descriptorKeys, portNames } from "./syntax.ts";
 import {
+  CHAINED_METHODS, CHAIN_SOURCE, DESCRIPTOR_KEYS, DESCRIPTOR_SOURCE,
   CLOCK_AND_TIMER_READS, CLOCK_READS, CLOCK_SOURCE, DERIVED_DOUBLES, DERIVED_SOURCE, DOUBLE_METHODS, DOUBLE_SOURCE,
-  METHODS, NOT_DERIVED_SOURCE, PICKED_DOUBLES, PICKED_SOURCE, PORTS, PORTS_SOURCE, linesOf,
+  METHODS, NESTED_CHAINED_METHODS, NESTED_READ_ONLY_SOURCE, NOT_DERIVED_SOURCE, PICKED_DOUBLES, PICKED_SOURCE, PORTS, PORTS_SOURCE, linesOf,
 } from "./syntax.fixtures.ts";
 
 describe("syntax: clock reads", () => {
@@ -85,5 +87,40 @@ describe("syntax: ports and doubles", () => {
 
     // Assert
     deepStrictEqual(hits, []);
+  });
+});
+
+describe("syntax: descriptors and builder chains", () => {
+  it("reads the keys of the first descriptor a call is handed, and none a comment names", () => {
+    // Arrange
+    const source = DESCRIPTOR_SOURCE;
+
+    // Act
+    const keys = descriptorKeys("a.cmd.ts", source, "defineAsyncCommand");
+
+    // Assert
+    deepStrictEqual([...keys], DESCRIPTOR_KEYS);
+  });
+
+  it("reads the methods a variable's builder chain calls, in order, and none a comment names", () => {
+    // Arrange
+    const source = CHAIN_SOURCE;
+
+    // Act
+    const methods = chainedMethods("crew.ork.ts", source, "explorer");
+
+    // Assert
+    deepStrictEqual(methods, CHAINED_METHODS);
+  });
+
+  it("reads none of the methods called inside the chain's arguments or an arrow's body", () => {
+    // Arrange
+    const source = NESTED_READ_ONLY_SOURCE;
+
+    // Act
+    const methods = chainedMethods("crew.ork.ts", source, "explorer");
+
+    // Assert
+    deepStrictEqual(methods, NESTED_CHAINED_METHODS);
   });
 });

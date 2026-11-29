@@ -39,15 +39,17 @@ flowchart TD
 
 | Mode | Offert au modèle | Lectures locales | Lectures réseau (`http_api`, web) | Modifications de fichiers (`file_write`, `edit_file`, `node_*`, `edit_batch`, `structural_rewrite`), `rag_ingest` | Shell |
 |---|---|---|---|---|---|
-| `plan` | lectures locales, le shell pour ses lectures, [outils supplémentaires](#outils-supplémentaires) `read` | ✅ | ❌ | ❌ | ses [lectures](#les-lectures-du-shell) ✅, le reste ❌ |
-| `dontAsk` | lectures locales, [outils supplémentaires](#outils-supplémentaires) `read` | ✅ | ❌ | ❌ | ❌ |
+| `plan` | lectures locales, le shell pour ses lectures, [outils supplémentaires](#outils-supplémentaires) `read`, un lancement de l'[explorateur](turn.md#lexplorateur) | ✅ | ❌ | ❌ | ses [lectures](#les-lectures-du-shell) ✅, le reste ❌ |
+| `dontAsk` | lectures locales, [outils supplémentaires](#outils-supplémentaires) `read`, un lancement de l'[explorateur](turn.md#lexplorateur) | ✅ | ❌ | ❌ | ❌ |
 | `default` | tous les outils | ✅ | GET simple de `http_api` ✅, ses autres méthodes vous sont demandées, web ✅ | vous est demandé | ses lectures ✅, le reste vous est demandé |
 | `acceptEdits` | tous les outils | ✅ | GET simple de `http_api` ✅, ses autres méthodes vous sont demandées, web ✅ | ✅ | ses lectures ✅, le reste vous est demandé |
 | `bypassPermissions` | tous les outils | ✅ | ✅ | ✅ | ✅ |
 
 `plan` et `dontAsk` promettent que le tour ne change rien d'observable : aucune écriture, et aucune requête
 sortante, puisqu'une requête peut emporter ailleurs le contenu du dépôt. Leur catalogue contient les outils de
-lecture locale, et la garde refuse tout le reste sans demander. `plan` offre aussi le shell : un appel du shell n'y
+lecture locale, et la garde refuse tout le reste sans demander, sauf un lancement de l'explorateur de la boucle
+principale : le crew le déclare en lecture seule, le lancement est donc une lecture et passe sans question
+([`spawn_agent`](#ce-que-chaque-outil-déclare)). `plan` offre aussi le shell : un appel du shell n'y
 passe que lorsque le shell le déclare lecture, et le modèle apprend quelles commandes le sont. `dontAsk` n'offre pas
 le shell, puisque sa garde suit les règles allow de la session et qu'une règle allow sur `shell_command` y lancerait
 une commande qui écrit. Les écritures du chat et les outils propres à Orkeon Code qui exécutent (`run_tests`,
@@ -164,7 +166,7 @@ appel.
 | `browser` | `navigate`, `back`, `snapshot`, `read`, `find`, `search`, `tabs`, `new_tab`, `switch_tab` | `screenshot` | `click`, `type`, `press`, `evaluate`, `close_tab`, `close` |
 | `chat_accounts`, `chat_list`, `chat_read`, `chat_search`, `chat_members`, `chat_meetings` | tout appel | | |
 | `chat_send`, `chat_edit`, `chat_delete`, `chat_react` | | | tout appel |
-| `spawn_agent` | | tout appel | |
+| `spawn_agent` | un lancement d'un agent déclaré en lecture seule (l'explorateur) | tout autre appel | |
 | `memory_recall` | tout appel | | |
 | `memory_push` | | tout appel | |
 | un outil MCP | ce que disent ses annotations, une fois son serveur de confiance ([Outils supplémentaires](#outils-supplémentaires)) | | |
@@ -180,12 +182,15 @@ Ce que le tableau ne dit pas, outil par outil :
   quoi qu'un appel déclare. `github` peut ouvrir une pull request ; `rag_eval` ingère son corpus dans une collection
   de l'index de connaissances et écrit ses rapports. Aucun des deux n'a sa place dans un mode qui promet que rien ne
   change.
-- **`spawn_agent`.** Le runtime l'offre à chaque act, quel que soit le catalogue : demandé en `default`, refusé en
-  `plan` et en `dontAsk`. Une règle peut le nommer, et une règle allow sur lui vaut aussi en `dontAsk` (`/permissions`
-  avertit quand vous en ajoutez une). L'enfant qu'il lance tourne sous le plus strict de son propre mode et de celui
-  de son parent. L'explorateur de la boucle principale, le seul type d'agent qu'un tour peut lancer (jusqu'à 8 par
-  tour), nomme `plan` : il ne change donc jamais rien ([tour](turn.md#lexplorateur)). Les autres enfants d'Orkeon Code n'en nomment aucun : ils
-  prennent celui du parent.
+- **`spawn_agent`.** Le runtime l'offre à chaque act, quel que soit le catalogue. Le lancement d'un agent que son
+  crew déclare en lecture seule est une lecture : il passe dans tous les modes, `plan` et `dontAsk` compris, sans
+  question. Le lancement de tout autre agent est une modification : demandé en `default`, refusé en `plan` et en
+  `dontAsk`. Une règle peut le nommer, et une règle allow sur lui vaut aussi en `dontAsk` (`/permissions` avertit
+  quand vous en ajoutez une) ; une règle deny le refuse dans tous les modes. L'enfant qu'il lance tourne sous le plus
+  strict de son propre mode et de celui de son parent. L'explorateur de la boucle principale, le seul type d'agent
+  qu'un tour peut lancer (jusqu'à 8 par tour), est déclaré en lecture seule : un tour l'atteint dans tous les modes,
+  et le runtime tient ses acts à `plan`, il ne change donc jamais rien ([tour](turn.md#lexplorateur)). Les autres
+  enfants d'Orkeon Code ne nomment aucun mode : ils prennent celui du parent.
 
 ### Outils réseau
 
@@ -249,9 +254,12 @@ du catalogue.
   n'exécute rien et laisse le mode tel qu'il était, et une ligne le dit ; un mode qui ne peut être écrit est signalé
   aussi, et le tour s'exécute quand même dans le mode choisi. `No, keep planning`, ou Échap, ne change
   rien : le message suivant dit ce que le plan doit changer. Un tour échoué ou sans réponse ne pose pas la question.
-  Une console sans panneaux ne la pose pas non plus et affiche comment quitter le mode plan. Pendant que le plan est
-  exécuté, une nouvelle ligne de `/assistant` est refusée, comme pendant tout tour : un tour est lancé en exclusivité,
-  et le refus dit qu'un tour est en cours, que la ligne n'a pas été envoyée et que `Esc Esc` arrête le tour. Le plan est la réponse du
+  Une console sans panneaux ne la pose pas non plus et affiche comment quitter le mode plan. Une ligne tapée pendant
+  que le plan est exécuté attend ce tour, comme pendant tout tour : elle est envoyée une fois le tour du plan et celui
+  qui l'exécute tous deux terminés. Une ligne tapée pendant le tour du plan, ou pendant que sa question attend, est
+  lancée après l'approbation : une ligne en attente s'exécute dans le mode de la session à son lancement, qui est le
+  mode choisi quand la session était en `plan`, si bien qu'une suite tapée pendant ce tour du plan peut alors modifier
+  des fichiers. Le plan est la réponse du
   tour, gardée dans la conversation, pas un fichier.
 - **Repli** : sans l'un ni l'autre, le mode est `default`, ou celui que fixe
   `/config set permissions.fallback <mode>` (`--session` le garde pour la seule session). Chaque tour qui utilise le

@@ -1,57 +1,47 @@
-// The sessions explorerReachable judges: a mode and its rules, and whether a spawn of the explorer gets through.
+// The session rules explorerReachable judges, and whether a spawn of the explorer gets through. The mode is not an
+// input: a spawn of the read-only explorer is a read in every mode, so only a deny rule that matches it decides.
 import type { PermissionRule } from "../../../../src/shared/domain/agent-policy/permission.ts";
 
 export interface ReachableCase {
   name: string;
-  mode: string;
   rules: readonly PermissionRule[];
   reachable: boolean;
 }
 
 export const REACHABLE_CASES: readonly ReachableCase[] = [
-  { name: "is reachable in default, where spawn_agent is asked about", mode: "default", rules: [], reachable: true },
-  { name: "is reachable in acceptEdits", mode: "acceptEdits", rules: [], reachable: true },
-  { name: "is not reachable in plan, which refuses spawn_agent", mode: "plan", rules: [], reachable: false },
-  { name: "is not reachable in dontAsk without an allow rule", mode: "dontAsk", rules: [], reachable: false },
+  { name: "is reachable under no rule, a spawn of it being a read", rules: [], reachable: true },
   {
-    name: "is reachable in dontAsk under an allow rule on spawn_agent",
-    mode: "dontAsk",
+    name: "is reachable under an allow rule on spawn_agent, which changes nothing",
     rules: [{ effect: "allow", tool: "spawn_agent" }],
     reachable: true,
   },
   {
-    name: "is reachable in dontAsk under an allow rule on the explorer's name",
-    mode: "dontAsk",
-    rules: [{ effect: "allow", tool: "spawn_agent", argument: "agent", pattern: "explorer" }],
-    reachable: true,
-  },
-  {
-    name: "is not reachable in plan under an allow rule, which plan's gate never reads",
-    mode: "plan",
-    rules: [{ effect: "allow", tool: "spawn_agent" }],
-    reachable: false,
-  },
-  {
-    name: "is not reachable in default under a deny rule on spawn_agent",
-    mode: "default",
+    name: "is not reachable under a deny rule on the whole of spawn_agent",
     rules: [{ effect: "deny", tool: "spawn_agent" }],
     reachable: false,
   },
   {
-    name: "is not reachable in bypassPermissions under a deny rule on the explorer's name",
-    mode: "bypassPermissions",
+    name: "is not reachable under a deny rule on the explorer's name, an allow rule beside it",
+    rules: [{ effect: "allow", tool: "spawn_agent" }, { effect: "deny", tool: "spawn_agent", argument: "agent", pattern: "explorer" }],
+    reachable: false,
+  },
+  {
+    name: "is not reachable under a deny rule whose pattern matches the explorer's name",
     rules: [{ effect: "deny", tool: "spawn_agent", argument: "agent", pattern: "expl*" }],
     reachable: false,
   },
   {
-    name: "stays reachable in default under a deny rule on some briefs only",
-    mode: "default",
+    name: "stays reachable under a deny rule on some briefs only",
     rules: [{ effect: "deny", tool: "spawn_agent", argument: "input", pattern: "*secret*" }],
     reachable: true,
   },
   {
-    name: "stays reachable in default under a deny rule on file_write",
-    mode: "default",
+    name: "stays reachable under a deny rule on another agent's name",
+    rules: [{ effect: "deny", tool: "spawn_agent", argument: "agent", pattern: "coder" }],
+    reachable: true,
+  },
+  {
+    name: "stays reachable under a deny rule on another tool",
     rules: [{ effect: "deny", tool: "file_write" }],
     reachable: true,
   },
