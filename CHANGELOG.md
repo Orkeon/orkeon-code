@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — a read-only verifier checks the claims an answer rests on
+
+- `verify_claims` hands the claims an answer or a change rests on, each with the `path:line` it cites, to read-only
+  verifiers (a few claims each, on slots `verifier-1` to `verifier-4`, counted with the turn's spawns): each claim
+  comes back `confirmed`, `refuted` or `unverifiable`, with the `path:line` that decides it, so the turn no longer
+  re-reads the cited lines itself. It runs in `plan` and `dontAsk`; a deny rule on `spawn_agent agent=verifier` or on
+  `verify_claims` takes it away. The new session key `agents.verifier.profile` names the verifier's profile
+  ([ADR 0051](docs/adr/0051-verifier-kind.md)).
+
 ### Added — a fan-out is sized by the permits the waiting bodies leave it
 
 - A fan-out runs no more explorers at once than the permits the waiting bodies leave it, computed from the crew's

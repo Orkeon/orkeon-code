@@ -299,7 +299,8 @@ est offerte :
     que l'autre service avait renommés, par un SDK plus ancien que le service.
   - Les rapports sont vérifiés, pas pris en bloc : là où une conclusion de la réponse repose sur eux, le tour relit
     lui-même quelques-uns des `path:line` qu'ils citent (la ligne de l'explorateur ajoute qu'un changement relit les
-    lignes sur lesquelles il repose).
+    lignes sur lesquelles il repose) ; là où le vérificateur peut être atteint, les affirmations sur lesquelles une
+    réponse repose vont plutôt à `verify_claims` ([Le vérificateur](#le-vérificateur)).
   - Un changement qui dépasse une poignée de lectures suit le même chemin : le tour confie la recherche à des briefs,
     puis ne lit et ne modifie que les plages que les rapports citent, au lieu de relire les fichiers que les
     explorateurs ont lus.
@@ -606,6 +607,47 @@ dans le contexte du rédacteur et que seul son résumé revienne.
 - **Son profil** : `agents.writer.profile`, sinon `agents.profile`, sinon `llm.profile`
   ([configuration](configuration.md#le-llm)). Sous `route.agents`, son act est routé sous le nom `writer`, ce profil
   pour plafond.
+
+### Le vérificateur
+
+Le vérificateur (`crews/main-loop/domain/verifier-charter.ts`, ADR 0051) vérifie les affirmations sur lesquelles une
+réponse repose, pour que le tour ne relise pas lui-même les lignes que les explorateurs ont citées. Il est en lecture
+seule comme l'explorateur, avec moins d'outils et d'itérations : `file_read`, `node_outline`, `node_read`, `glob`,
+`grep` et les outils de l'index `codebase_search`, `symbol_source` et `symbol_detail`, 20 itérations au plus, en
+`plan`.
+
+- **L'outil** : `verify_claims` (`crews/main-loop/application/verify-claims.ts`) prend `claims`, chacune
+  `{ id?, claim, refs }` : un énoncé sur une ligne de 500 caractères au plus, et une à quatre `refs`, chacune un seul
+  `path:line` (la citation des rapports, sans backticks). Un `id` absent vaut `c<n>` ; un id est un nom court, unique
+  dans l'appel. 24 affirmations au plus ; un appel sans affirmation, avec trop d'affirmations, ou dont une enfreint
+  ces règles est refusé avant tout lancement, avec la première en faute.
+- **Ses vérificateurs** : les affirmations sont réparties dans leur ordre entre des vérificateurs de 6 affirmations
+  au plus, en groupes de tailles égales, qui tournent ensemble sur des créneaux à eux (`verifier-1` à `verifier-4`),
+  avec des clés que le tour émet sous `main-loop:verify`, comme les explorateurs d'`explore_parallel`. Chaque
+  vérificateur compte parmi les 8 lancements du tour, partagés avec les explorateurs ; un groupe au-delà, ou qu'une
+  règle deny sur `spawn_agent` avec `agent=verifier` couvre, n'est pas lancé. L'appel attend 400 secondes au plus
+  (une vague de 20 itérations de 20 s).
+- **Son résultat** : une ligne `Verdicts: N confirmed, N refuted, N unverifiable`, puis une ligne par affirmation,
+  dans l'ordre de l'appel : `<id> confirmed|refuted|unverifiable — <path:line> <preuve>`. La réponse du vérificateur
+  est lue avec tolérance (`domain/verdict.ts` : une puce, du gras ou des backticks, deux-points ou tiret, toute
+  casse) : une ligne pour un id qu'il n'a pas reçu est écartée, la première ligne d'un id l'emporte, une affirmation
+  sans ligne est `unverifiable`, de même qu'une confirmation qui ne cite aucun `path:line`. Un groupe dont le
+  vérificateur a échoué, a été refusé ou a manqué de temps rend chacune de ses affirmations `unverifiable`, avec la
+  raison.
+- **Son prompt** (`VERIFIER_SYSTEM`) : les affirmations sont tout ce qu'il sait ; il ne change rien ; il tente
+  d'abord de réfuter chaque affirmation, en lisant chaque plage qu'elle cite (`file_read` avec `offset` et `limit`),
+  un symbole par les outils de l'index ; `confirmed` seulement sur les lignes vues qui rendent l'affirmation vraie,
+  citées ; `refuted` quand les lignes disent autre chose ou n'existent pas ; `unverifiable` quand les lectures ne
+  tranchent pas. Il juge chaque affirmation telle qu'écrite : aucune affirmation nouvelle, aucun autre constat,
+  aucune ligne devinée. Les lectures indépendantes partent ensemble ; il rend les verdicts qu'il tient avant sa
+  dernière itération ; sa réponse est une ligne par affirmation dans l'ordre donné, dans la langue des affirmations.
+- **Où il est offert** : là où un lancement atteint le vérificateur et où aucune règle deny ne couvre tous les appels
+  de `verify_claims` (`verifierReachable`). Il déclare une lecture, il tourne donc en `plan` et en `dontAsk`. L'étape
+  de recherche de l'en-tête confie alors à `verify_claims` les affirmations sur lesquelles une réponse repose, à la
+  place de la vérification par le tour de quelques lignes citées ; ailleurs, le tour les vérifie lui-même.
+  `spawn_agent` avec `agent: "verifier"` l'atteint aussi, son input étant les affirmations en texte, une par ligne.
+- **Son profil** : `agents.verifier.profile` ([configuration](configuration.md)), comme `agents.explorer.profile`
+  pour l'explorateur.
 
 ## Router un crew vers un profil
 

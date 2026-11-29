@@ -244,10 +244,15 @@ export const SCRIPT_TOOLS: ReadonlyArray<{ name: string; access: ScriptToolAcces
   // access, so an edit would keep the reports whole but refuse the tool in plan and dontAsk: kept a read
   // (docs/permissions.md, "What each tool declares").
   { name: "explore_parallel", access: "read" },
+  // The main loop's: read-only verifiers on the claims of the explorers' reports, a read for the same reasons.
+  { name: "verify_claims", access: "read" },
 ];
 
 /** The main loop's tool that runs several explorers at once (docs/turn.md, "The explorer"). */
 export const EXPLORE_PARALLEL_TOOL = "explore_parallel";
+
+/** The main loop's tool that hands claims to read-only verifiers (docs/turn.md, "The verifier"). */
+export const VERIFY_CLAIMS_TOOL = "verify_claims";
 
 /** The shared memory's tools, offered to the main loop by mode (scriptToolsFor). */
 export const MEMORY_TOOLS: readonly string[] = ["memory_recall", "memory_push"];
@@ -382,6 +387,7 @@ export const TOOL_ARGUMENTS: Readonly<Record<string, readonly string[]>> = {
   run_build: ["project"],
   memory_recall: ["query", "types", "top_k"],
   explore_parallel: ["briefs"],
+  verify_claims: ["claims"],
   memory_push: [
     "type", "title", "topic", "applies_when", "rationale", "correction", "detection_signal", "evidence", "tags",
   ],

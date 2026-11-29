@@ -26,3 +26,15 @@ export const CITATION_PATTERN = new RegExp(
 /** The field of a writer's brief that names its target: the header tells the turn to open the brief with it, and the
  *  writer's guard reads the path after it (writer-charter.ts writerTargetOf). */
 export const WRITER_TARGET_FIELD = "Target:";
+
+// ── The verifier's verdicts ─────────────────────────────────────────────
+
+/** The verdicts the verifier's prompt asks for and its parser reads (verdict.ts), one per claim. */
+export const VERDICT_CONFIRMED = "confirmed";
+export const VERDICT_REFUTED = "refuted";
+export const VERDICT_UNVERIFIABLE = "unverifiable";
+export const VERDICTS = [VERDICT_CONFIRMED, VERDICT_REFUTED, VERDICT_UNVERIFIABLE] as const;
+export type VerdictWord = (typeof VERDICTS)[number];
+
+/** What stands between a verdict and its evidence on a verdict line: `<id> confirmed — src/app.ts:42 …`. */
+export const VERDICT_SEPARATOR = "—";

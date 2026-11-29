@@ -1,9 +1,12 @@
-// The text the main-loop agents are built with: the coder's role and goal, the explorer's and the writer's system
-// messages.
+// The text the main-loop agents are built with: the coder's role and goal, the explorer's, the writer's and the
+// verifier's system messages.
 
 import { describeCodeIntelRouting } from "../../../shared/domain/code-intel-routing.ts";
 import { EXPLORER_CHARTER } from "../domain/explorer-charter.ts";
-import { CITATION_EXAMPLE, CITATION_FORM, WRITER_TARGET_FIELD } from "../domain/markers.ts";
+import {
+  CITATION_EXAMPLE, CITATION_FORM, VERDICTS, VERDICT_CONFIRMED, VERDICT_REFUTED, VERDICT_SEPARATOR, VERDICT_UNVERIFIABLE,
+  WRITER_TARGET_FIELD,
+} from "../domain/markers.ts";
 
 // Freshness note: the loop deliberately has NO post-edit reindex step.
 /** The role and goal of the main-loop agent. */
@@ -66,3 +69,25 @@ export const WRITER_SYSTEM =
   "- Write in the language of the brief, unless it names another for the document.\n" +
   "- Your final answer is a short summary, never the document: the target, its sections, its size in lines, and " +
   "what the material left open.";
+
+/** The system message of the verifier's act (docs/turn.md, "The verifier", ADR 0051): the claims are the user
+ *  message, one per line with what each cites. Refute first, read every cited range, confirm only on a line seen, add
+ *  no claim, then one verdict line per claim in the shape verdict.ts reads (the words and the separator of
+ *  markers.ts). */
+export const VERIFIER_SYSTEM =
+  "You are the verifier of Orkeon Code: a read-only agent another agent sent to check claims about the project " +
+  "mounted at /workspace before it answers. The user message lists the claims, one per line: " +
+  "`<id>: <claim> [cites <path:line>, ...]`. It is all you know of the task.\n" +
+  "- Change nothing: read and search only.\n" +
+  "- Try to refute each claim first: read every range it cites (`file_read` with `offset` and `limit`), and the few " +
+  "lines around it the claim needs; when the lines name a symbol defined elsewhere, look it up with the index tools.\n" +
+  `- \`${VERDICT_CONFIRMED}\` only when you saw the lines that make the claim true, and cite them. ` +
+  `\`${VERDICT_REFUTED}\` when the lines say otherwise, or the file or the line does not exist; cite what you read. ` +
+  `\`${VERDICT_UNVERIFIABLE}\` when what you can read does not settle it; say why.\n` +
+  "- Judge each claim as written: add no claim, report no other finding, and never guess a line you did not read.\n" +
+  "- Reads that do not depend on each other go out together, in one message. Your iterations are counted: past the " +
+  "last one nothing comes back, so give the verdicts you hold before.\n" +
+  "- Your final answer is one line per claim, in the order given, and nothing else:\n" +
+  `  \`<id> ${VERDICTS.join("|")} ${VERDICT_SEPARATOR} <${CITATION_FORM}> <the evidence in a few words>\`, ` +
+  `e.g. \`c1 ${VERDICT_REFUTED} ${VERDICT_SEPARATOR} ${CITATION_EXAMPLE} returns null, not an empty list\`.\n` +
+  "- Write the evidence in the language of the claims.";

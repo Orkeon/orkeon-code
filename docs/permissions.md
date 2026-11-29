@@ -153,8 +153,9 @@ write. Where the access depends on the arguments, the gate reads it per call.
 | `browser` | `navigate`, `back`, `snapshot`, `read`, `find`, `search`, `tabs`, `new_tab`, `switch_tab` | `screenshot` | `click`, `type`, `press`, `evaluate`, `close_tab`, `close` |
 | `chat_accounts`, `chat_list`, `chat_read`, `chat_search`, `chat_members`, `chat_meetings` | every call | | |
 | `chat_send`, `chat_edit`, `chat_delete`, `chat_react` | | | every call |
-| `spawn_agent` | a spawn of an agent declared read-only (the explorer) | every other call (the writer) | |
+| `spawn_agent` | a spawn of an agent declared read-only (the explorer, the verifier) | every other call (the writer) | |
 | `explore_parallel` | every call | | |
+| `verify_claims` | every call | | |
 | `memory_recall` | every call | | |
 | `memory_push` | | every call | |
 | an MCP tool | what its annotations say, once its server is trusted ([Extra tools](#extra-tools)) | | |
@@ -173,9 +174,10 @@ What the table does not say, tool by tool:
   declares read-only is a read: it runs in every mode, `plan` and `dontAsk` included, without a question. A spawn of
   any other agent is an edit: asked about in `default`, refused in `plan` and `dontAsk`. A rule may name it, and an
   allow rule on it holds in `dontAsk` too (`/permissions` warns when you add one); a deny rule refuses it in every
-  mode. The child it spawns runs under the stricter of its own mode and its spawner's. The main loop's explorer, one
-  of the two kinds of agent a turn can spawn (up to 8 per turn), is declared read-only: a turn reaches it in every mode, and
-  the runtime holds its acts to `plan`, so it never changes anything ([turn](turn.md#the-explorer)). The main loop's
+  mode. The child it spawns runs under the stricter of its own mode and its spawner's. The main loop's explorer and
+  verifier, two of the three kinds of agent a turn can spawn (up to 8 per turn), are declared read-only: a turn reaches
+  them in every mode, and the runtime holds their acts to `plan`, so they never change anything
+  ([turn](turn.md#the-explorer), [the verifier](turn.md#the-verifier)). The main loop's
   writer is not: a spawn of it is an edit, so `plan` and `dontAsk` never offer it, and their header never names it.
   Its tools are the reads and `file_write` and `edit_file` on the one target its brief names; its charter runs in
   `acceptEdits`, held to the turn's mode when that is stricter, so under `default` its write is asked
@@ -187,6 +189,13 @@ What the table does not say, tool by tool:
   under the project is not followed (no tool tells one apart without a read), so a link named as the target writes
   where it points. Name a regular file as the target. Orkeon Code's other children name no mode, so they take the
   spawner's.
+- **`verify_claims`.** The main loop's own tool: read-only verifiers, a few claims each, run together
+  ([turn](turn.md#the-verifier)). It is a read, offered wherever a spawn reaches the verifier, `plan` and `dontAsk`
+  included. As with `explore_parallel`, the tool checks each group of claims against the `spawn_agent` rules, as the
+  spawn of the verifier (`agent=verifier`, `input=` the claims as text): a group a deny rule covers comes back
+  unverifiable, the rule named, and takes no spawn. A deny rule on `agent=verifier`, or on every call of
+  `verify_claims`, takes the tool out of the catalogue, and the header's search step falls back to the turn's own
+  check of a few cited lines.
 - **`explore_parallel`.** The main loop's own tool: one read-only explorer per brief, run together
   ([turn](turn.md#the-explorer)). It is a read, offered wherever a spawn reaches the explorer, `plan` and `dontAsk`
   included. Its briefs start through the runtime's background spawn, which the gate does not see, so the tool checks

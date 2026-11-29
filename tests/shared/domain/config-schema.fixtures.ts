@@ -30,6 +30,7 @@ export const CONSUMERS: Record<string, string> = {
   "agents.profile": "/assistant (the agents its turn spawns), /review, /commit, /advisor, /memory admit, the dev steps and every other command that launches a crew other than the main loop (the model their agents run on)",
   "agents.explorer.profile": "/assistant (the explorer agents its turn spawns)",
   "agents.writer.profile": "/assistant (the writer agents its turn spawns)",
+  "agents.verifier.profile": "/assistant (the verifier agents its turn spawns)",
   "paths.deny": "/assistant, the dev steps and every other command that launches a crew (each act's calls), /permissions (the deny rules in the gate), /doctor",
   "paths.allow": "/assistant, the dev steps and every other command that launches a crew (each act's calls), /permissions (the deny rules in the gate), /doctor",
 };

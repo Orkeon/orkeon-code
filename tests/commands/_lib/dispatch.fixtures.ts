@@ -117,6 +117,7 @@ export const UNREADABLE_EXTRA_TOOLS_WARNINGS = [
   `agents.profile could not be read (${WORKSPACE}/.orkeon/config.json could not be read or parsed): the agents follow llm.profile this launch`,
   `agents.explorer.profile could not be read (${WORKSPACE}/.orkeon/config.json could not be read or parsed): these agents follow agents.profile, else llm.profile, this launch`,
   `agents.writer.profile could not be read (${WORKSPACE}/.orkeon/config.json could not be read or parsed): these agents follow agents.profile, else llm.profile, this launch`,
+  `agents.verifier.profile could not be read (${WORKSPACE}/.orkeon/config.json could not be read or parsed): these agents follow agents.profile, else llm.profile, this launch`,
 ];
 
 /** A tools.extra with a tool registered, one not, a bad access, a second entry of a name and a built-in tool. */
@@ -181,6 +182,7 @@ export const UNREADABLE_VOICE_WARNINGS = [
   "agents.profile could not be read (config.json unreadable): the agents follow llm.profile this launch",
   "agents.explorer.profile could not be read (config.json unreadable): these agents follow agents.profile, else llm.profile, this launch",
   "agents.writer.profile could not be read (config.json unreadable): these agents follow agents.profile, else llm.profile, this launch",
+  "agents.verifier.profile could not be read (config.json unreadable): these agents follow agents.profile, else llm.profile, this launch",
 ];
 
 /** A session where /mode plan was run, with the stores it holds. */

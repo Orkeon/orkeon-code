@@ -146,7 +146,7 @@ on the Ollama service, or the model silently loses its instructions and its tool
   Without the key the agents follow `llm.profile`. The launch log of a turn shows it as `agentsLlmProfile`.
 - The session key `agents.<kind>.profile` names the profile of one kind of agent the main turn spawns, over
   `agents.profile`: `agents.explorer.profile` for the explorer, `agents.writer.profile` for the writer,
-  `/config set agents.explorer.profile haiku`. A spawned agent runs on its kind's profile, else `agents.profile`, else
+  `agents.verifier.profile` for the verifier, `/config set agents.explorer.profile haiku`. A spawned agent runs on its kind's profile, else `agents.profile`, else
   `llm.profile`, else the host's default model. The crews the commands launch never read it. The launch log of a
   turn shows it as `agentKindProfiles`. With `route.agents` on, the kind's profile is the ceiling of its pick: a
   `crews` rule of `route-rules.json` naming a higher rung is held at it.
@@ -400,6 +400,7 @@ Inside the REPL, `/config` lists, reads and writes the session keys, stored in t
 | `agents.profile` | `llm.profile` | the host profile of every agent but the main turn's: the crews the commands launch and the explorer a turn spawns ([the LLM](#the-llm)) |
 | `agents.explorer.profile` | `agents.profile` | the host profile of the explorer a turn spawns, its ceiling under `route.agents` ([the LLM](#the-llm)) |
 | `agents.writer.profile` | `agents.profile` | the host profile of the writer a turn spawns, its ceiling under `route.agents` ([the LLM](#the-llm)) |
+| `agents.verifier.profile` | `agents.profile` | the host profile of the verifier a turn spawns, its ceiling under `route.agents` ([the LLM](#the-llm)) |
 | `advisor.model` | the session's own, which makes it a self-review | the model of `/advisor`'s second opinion |
 | `commit.requireConfirm` | `true` | `false` lets `/commit` run without its confirmation, as `--yes` does |
 | `spinnerVerbs` | | |

@@ -6,10 +6,11 @@
 
 import type { ContextPruning } from "../../../shared/application/compaction/prune-context.ts";
 import {
-  EXPLORE_PARALLEL_TOOL, MEMORY_TOOLS, catalogueFor, parseStoredRule, resolvePermissionMode, scriptToolsFor,
+  EXPLORE_PARALLEL_TOOL, MEMORY_TOOLS, VERIFY_CLAIMS_TOOL, catalogueFor, parseStoredRule, resolvePermissionMode, scriptToolsFor,
 } from "../../../shared/domain/agent-policy/permission.ts";
 import { explorerReachable } from "../domain/explorer-charter.ts";
 import { writerReachable } from "../domain/writer-charter.ts";
+import { verifierReachable } from "../domain/verifier-charter.ts";
 import type { CatalogueDecision, ExtraTool, PermissionRule, ToolFamilies } from "../../../shared/domain/agent-policy/permission.ts";
 import { parseExtraTools } from "../../../shared/domain/agent-policy/extra-tools.ts";
 import {
@@ -136,8 +137,13 @@ export function loadCatalogue(input: MainLoopInputs): LoadedCatalogue {
   const families: ToolFamilies = { chat: input.chatTools === true };
   return {
     mode, extras, families, catalogue: catalogueFor(mode, rules, extras, families),
-    // explore_parallel runs explorers: offered where a spawn reaches the explorer, as the header names it there.
-    scriptTools: scriptToolsFor(mode, explorerReachable(rules) ? [...MEMORY_TOOLS, EXPLORE_PARALLEL_TOOL] : MEMORY_TOOLS, rules), rules,
+    // explore_parallel runs explorers: offered where a spawn reaches the explorer, as the header names it there;
+    // verify_claims runs verifiers, offered where a spawn reaches the verifier.
+    scriptTools: scriptToolsFor(mode, [
+      ...MEMORY_TOOLS,
+      ...(explorerReachable(rules) ? [EXPLORE_PARALLEL_TOOL] : []),
+      ...(verifierReachable(rules) ? [VERIFY_CLAIMS_TOOL] : []),
+    ], rules), rules,
     writer: writerReachable(mode, rules),
   };
 }

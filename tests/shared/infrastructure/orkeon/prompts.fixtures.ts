@@ -25,3 +25,21 @@ export const EXPLORE_FIELD_RULES: readonly DescriptionRule[] = [
   { name: "the expected shape is the report's", marker: /^The shape of the report you want back/ },
   { name: "the label names the header", marker: /naming the brief in the result's header/ },
 ];
+
+/** The rules the verify_claims tool description states (docs/turn.md, The verifier), one marker each. */
+export const VERIFY_CLAIMS_RULES: readonly DescriptionRule[] = [
+  { name: "the claims an answer rests on are checked before it is given", marker: /^Check the claims your answer rests on before you give it/ },
+  { name: "instead of the turn's own reads of their lines", marker: /instead of reading their lines again yourself/ },
+  { name: "read-only verifiers read the cited lines", marker: /read-only verifiers read the lines each claim cites/ },
+  { name: "one verdict line per claim with its path:line", marker: /one line per claim, confirmed, refuted or unverifiable, with the path:line that decides it/ },
+  { name: "a refuted or unverifiable claim is not stated as fact", marker: /A refuted or unverifiable claim is not stated as fact/ },
+  { name: "each verifier counts toward the turn's spawns", marker: /counts toward the turn's spawns/ },
+];
+
+/** The rules the descriptions of a claim's fields state, one marker each. */
+export const VERIFY_FIELD_RULES: readonly DescriptionRule[] = [
+  { name: "only the claims the answer rests on", marker: /the ones the answer or the change rests on, not every line of the reports/ },
+  { name: "the id starts the verdict line", marker: /A short name the verdict line starts with/ },
+  { name: "one statement as the answer would write it", marker: /^One statement to check/ },
+  { name: "the refs are the path:line it rests on", marker: /The path:line it rests on \(src\/a\.ts:40-52\), one to four/ },
+];

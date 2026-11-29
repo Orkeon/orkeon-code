@@ -236,7 +236,7 @@ describe("the tool lists", () => {
     deepStrictEqual([...offered].sort(), RULEABLE_TOOLS.filter((t) => !attached(t)).sort());
   });
 
-  it("declare the access of Orkeon Code's own tools: the validation and explore_parallel read, the test run and the build execute", () => {
+  it("declare the access of Orkeon Code's own tools: the validation, explore_parallel and verify_claims read, the test run and the build execute", () => {
     // Arrange
     const expected = SCRIPT_TOOLS_DECLARED;
 

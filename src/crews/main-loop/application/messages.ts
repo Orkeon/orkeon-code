@@ -139,3 +139,31 @@ export function writerOutOfIterations(iterations: number, target: string): strin
 export function writerRunning(target: string, length: number, mode: string): string {
   return `writer: ${target}, from a brief of ${length} characters, in ${mode}`;
 }
+
+// ── The verifier (a spawn_agent call reads its refusal as the call's result) ──
+
+/** The refusal of a spawn_agent that names a slot of verify_claims: a slot runs that tool's claims alone, so no spawn
+ *  escapes the session's rules on the verifier. */
+export const VERIFIER_SLOT_REFUSAL =
+  "verifier slot: it runs the claims of verify_claims only; call verify_claims, or spawn_agent the agent `verifier`";
+
+export const VERIFIER_NO_CLAIMS = "verifier: no claim to check; its input is the claims, one per line, with the path:line each cites";
+
+/** The refusal of an input over the size the verifier takes. */
+export function verifierInputTooLong(length: number, max: number): string {
+  return `verifier: the claims are ${length} characters, over ${max}; send fewer`;
+}
+
+/** The warning above a verifier's wrap-up when its token budget ran out. */
+export const VERIFIER_CUT_SHORT =
+  "verifier: its token budget ran out, so these verdicts are its wrap-up, cut short: a claim with no line was not checked";
+
+/** The refusal of a verifier stopped at its cap of iterations: no verdict, nothing kept. */
+export function verifierOutOfIterations(iterations: number): string {
+  return `verifier: it used its ${iterations} tool-call turns without its verdicts; send fewer claims, each citing its lines`;
+}
+
+/** The log line of a verifier's act: the size of its input, its mode. */
+export function verifierRunning(length: number, mode: string): string {
+  return `verifier: claims of ${length} characters, in ${mode}`;
+}

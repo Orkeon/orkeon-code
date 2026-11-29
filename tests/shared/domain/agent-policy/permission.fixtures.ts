@@ -176,6 +176,7 @@ export const SCRIPT_TOOLS_DECLARED = [
   { name: "memory_recall", access: "read" },
   { name: "memory_push", access: "edit" },
   { name: "explore_parallel", access: "read" },
+  { name: "verify_claims", access: "read" },
 ];
 
 export const SCRIPT_TOOL_ACCESS_CASES: readonly { name: string; tool: string; access: string | undefined }[] = [

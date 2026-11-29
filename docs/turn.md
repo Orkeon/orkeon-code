@@ -264,7 +264,9 @@ crew. Where the family is offered, the tools section carries its rules, those of
     serious finding, a client still reading fields the other service had renamed, through an SDK older than the
     service.
   - The reports are checked, not taken whole: where a conclusion of the answer rests on them, the turn reads a few
-    of the `path:line` they cite itself (the explorer's line adds that a change re-reads the lines it rests on).
+    of the `path:line` they cite itself (the explorer's line adds that a change re-reads the lines it rests on);
+    where the verifier can be reached, the claims an answer rests on go to `verify_claims` instead
+    ([The verifier](#the-verifier)).
   - A change past a handful of reads goes the same way: the turn briefs the search, then reads and edits only the
     ranges the reports cite, rather than reading again the files the explorers read.
   - A stop rule the model can check during the turn: a question first sized small that grows past a handful of reads or
@@ -541,6 +543,43 @@ context and only its summary comes back.
 - **Its profile**: `agents.writer.profile`, else `agents.profile`, else `llm.profile`
   ([configuration](configuration.md#the-llm)). Under `route.agents` its act is routed under the name `writer`, that
   profile as its ceiling.
+
+### The verifier
+
+The verifier (`crews/main-loop/domain/verifier-charter.ts`, ADR 0051) checks the claims an answer rests on, so that
+the turn does not read the lines the explorers cited again itself. It is read-only like the explorer, with fewer
+tools and iterations: `file_read`, `node_outline`, `node_read`, `glob`, `grep` and the code index's `codebase_search`,
+`symbol_source` and `symbol_detail`, at most 20 iterations, in `plan`.
+
+- **The tool**: `verify_claims` (`crews/main-loop/application/verify-claims.ts`) takes `claims`, each
+  `{ id?, claim, refs }`: a statement on one line of at most 500 characters, and one to four `refs`, each a single
+  `path:line` (the citation the reports use, backticks dropped). An absent `id` is `c<n>`; an id is a short name,
+  unique in the call. At most 24 claims; a call with none, too many, or a claim that breaks one of these rules is
+  refused before any spawn, with the first claim at fault.
+- **Its verifiers**: the claims are split in their order across verifiers of at most 6 claims each, of even sizes,
+  run together on slots of their own (`verifier-1` to `verifier-4`), with keys the turn issues under
+  `main-loop:verify`, as the explorers of `explore_parallel` are. Each verifier counts toward the turn's 8 spawns,
+  shared with the explorers; a group past them, or one a deny rule on `spawn_agent` with `agent=verifier` covers,
+  is not run. The call waits at most 400 seconds (one wave of 20 iterations of 20 s).
+- **Its result**: a line `Verdicts: N confirmed, N refuted, N unverifiable`, then one line per claim, in the call's
+  order: `<id> confirmed|refuted|unverifiable — <path:line> <evidence>`. The verifier's reply is read tolerantly
+  (`domain/verdict.ts`: a list marker, bold or backticks, a colon or a dash, any case): a line for an id it was not
+  handed is dropped, the first line of an id wins, a claim with no line is unverifiable, and so is a confirmation
+  that cites no `path:line`. A group whose verifier failed, was refused or ran out of time gives each of its claims
+  unverifiable, with why.
+- **Its prompt** (`VERIFIER_SYSTEM`): the claims are all it knows; it changes nothing; it tries to refute each claim
+  first, reading every range the claim cites (`file_read` with `offset` and `limit`), a symbol through the index
+  tools; `confirmed` only on the lines seen that make the claim true, cited; `refuted` when the lines say otherwise
+  or are gone; `unverifiable` when the reads do not settle it. It judges each claim as written: no new claim, no
+  other finding, no line guessed. Independent reads go out together; it gives the verdicts it holds before its last
+  iteration; its answer is one line per claim in the order given, in the language of the claims.
+- **Where it is offered**: where a spawn reaches the verifier and no deny rule covers every call of
+  `verify_claims` (`verifierReachable`). It declares a read, so it runs in `plan` and `dontAsk`. There the header's
+  search step hands the claims an answer rests on to `verify_claims`, in place of the turn's own check of a few
+  cited lines; elsewhere the turn checks them itself. `spawn_agent` with `agent: "verifier"` reaches it too, its
+  input the claims as text, one per line.
+- **Its profile**: `agents.verifier.profile` ([configuration](configuration.md)), as `agents.explorer.profile` for
+  the explorer.
 
 ## Routing a crew to a profile
 

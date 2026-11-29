@@ -51,7 +51,7 @@ import {
   orkeonToolCalls,
 } from "../../shared/infrastructure/orkeon/wiring.ts";
 import { memoryTools } from "../../shared/infrastructure/orkeon/memory-tools.ts";
-import { exploreParallelDeps, exploreParallelSlot, exploreParallelTools } from "../../shared/infrastructure/orkeon/explore-parallel-tool.ts";
+import { exploreParallelDeps, exploreParallelSlot, exploreParallelTools, verifyClaimsTools } from "../../shared/infrastructure/orkeon/explore-parallel-tool.ts";
 import { createCrewMemory } from "../../shared/infrastructure/orkeon/crew-memory.ts";
 import { agentLlm } from "../../shared/infrastructure/orkeon/llm.ts";
 import { memoryGuardCallbacks } from "../../shared/application/dev/tool-callbacks.ts";
@@ -65,8 +65,11 @@ import { suggestSkills } from "../../shared/application/skills/suggest-skills.ts
 import { CODER_GOAL, CODER_ROLE } from "./application/prompts.ts";
 import { isIssuedKey } from "../../shared/infrastructure/orkeon/child-agents.ts";
 import { runExplorerChild } from "./application/run-explorer.ts";
+import { runVerifierChild } from "./application/run-verifier.ts";
 import { EXPLORER_SLOTS, MAIN_LOOP_CONCURRENCY } from "./domain/explore-parallel.ts";
 import { runWriter, writerCallbacks } from "./application/run-writer.ts";
+import { VERIFIER_SLOTS } from "./domain/verify-claims.ts";
+import { VERIFIER_CHARTER } from "./domain/verifier-charter.ts";
 import { routeRun } from "../../shared/application/agents/route-agent.ts";
 import type { RouteRun } from "../../shared/application/agents/route-agent.ts";
 import { MAIN_LOOP_BUDGET } from "./domain/turn-budget.ts";
@@ -118,7 +121,23 @@ const writer = (routes: RouteRun) => orkeonSpawnedAgent("writer")
     log: ctx.log, host: orkeonHostContext, route: orkeonSpawnedActRoute(ctx, routes, "writer"),
   }));
 
-/** What explore_parallel calls, bound by the coder's body for its run: the runtime hands a script tool no context. */
+/** The read-only verifier (`.readOnly()`) `spawn_agent` reaches by name (docs/turn.md, "The verifier"), and each slot
+ *  of verify_claims under its `name`, built as the explorer is: its own charter, its kind's profile, its route. */
+const verifier = (routes: RouteRun, name: string) => orkeonSpawnedAgent("verifier")
+  .name(name)
+  .role(VERIFIER_CHARTER.role)
+  .goal(VERIFIER_CHARTER.goal)
+  .tools(charterCatalogue(VERIFIER_CHARTER))
+  .maxIterations(VERIFIER_CHARTER.maxIterations)
+  // Read-only (Orkeon #500), as the explorer: a spawn of it is a read, so plan reaches it.
+  .readOnly()
+  // The claims of verify_claims leave their verdicts in the crew's memory and answer a short line (runVerifierChild).
+  .body(async (input: unknown, ctx: any) => await runVerifierChild(input, {
+    llm: agentLlm(ctx), log: ctx.log, route: orkeonSpawnedActRoute(ctx, routes, "verifier"), memory: createCrewMemory(ctx),
+    slot: name !== VERIFIER_CHARTER.name, issued: isIssuedKey,
+  }));
+
+/** What explore_parallel and verify_claims call, bound by the coder's body for its run: the runtime hands a script tool no context. */
 const exploreSlot = exploreParallelSlot();
 
 const coder = orkeonAgent()
@@ -131,6 +150,8 @@ const coder = orkeonAgent()
   .withAutonomousTools([
     ...memoryTools(ToolBuilder, orkeonMemoryToolPorts, loaded.mode, loaded.scriptTools),
     ...exploreParallelTools(ToolBuilder, exploreSlot, loaded.scriptTools),
+    // verify_claims where the turn offers it (a spawn reaches the verifier): its verifiers run at once, one per slot.
+    ...verifyClaimsTools(ToolBuilder, exploreSlot, loaded.scriptTools),
   ])
   .maxIterations(40)
   .withState(() => ({ permissionMode: loaded.mode, [BREAKER_RUN_FIELD]: 0 }))
@@ -143,10 +164,12 @@ const coder = orkeonAgent()
     const routes = routeRun();
     for (const name of [EXPLORER_CHARTER.name, ...EXPLORER_SLOTS]) if (!ctx.crew.has(name)) ctx.spawn(explorer(routes, name));
     if (loaded.writer && !ctx.crew.has(WRITER_CHARTER.name)) ctx.spawn(writer(routes));
+    for (const name of [VERIFIER_CHARTER.name, ...VERIFIER_SLOTS]) if (!ctx.crew.has(name)) ctx.spawn(verifier(routes, name));
     const trace = createToolTrace();
     const llm = agentLlm(ctx, tracedCallbacks(memoryGuardCallbacks(memoryDirOf(ports.config)), trace));
     const log = ctx.log;
-    // The spawns the turn starts from here on, spawn_agent's and explore_parallel's, count toward the tool's room.
+    // The spawns the turn starts from here on, spawn_agent's, explore_parallel's and verify_claims', count toward
+    // the room of both tools.
     const release = exploreSlot.bind(exploreParallelDeps(ctx, crew, loaded.rules));
     try {
       return await runMainLoop(inputs(), loaded, {

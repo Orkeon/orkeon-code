@@ -59,3 +59,14 @@ export const EXPLORE_PATHS = "The paths the explorer starts from.";
 export const EXPLORE_EXCLUDED =
   "What you already know or ruled out, so the explorer does not establish it again.";
 export const EXPLORE_EXPECT = "The shape of the report you want back (a table of callers, a yes or no with its line).";
+
+// verify_claims
+export const VERIFY_CLAIMS_DESCRIPTION =
+  "Check the claims your answer rests on before you give it, instead of reading their lines again yourself: " +
+  "read-only verifiers read the lines each claim cites and return one line per claim, confirmed, refuted or " +
+  "unverifiable, with the path:line that decides it. A refuted or unverifiable claim is not stated as fact. Each " +
+  "verifier, a few claims, counts toward the turn's spawns.";
+export const VERIFY_CLAIMS = "The claims, the ones the answer or the change rests on, not every line of the reports.";
+export const VERIFY_CLAIM_ID = "A short name the verdict line starts with; absent, c1, c2 and so on.";
+export const VERIFY_CLAIM_TEXT = "One statement to check, as you would write it in the answer.";
+export const VERIFY_CLAIM_REFS = "The path:line it rests on (src/a.ts:40-52), one to four, as the reports cite them.";

@@ -16,9 +16,10 @@ export const RESERVED_AUTO_PROFILE = "auto";
 export const LLM_PROFILE_INPUT_KEY = "llmProfile";
 /** The field of the main loop's input that carries `agents.profile`: the profile of the agents its turn spawns. */
 export const AGENTS_PROFILE_INPUT_KEY = "agentsLlmProfile";
-/** The kinds of agent the main turn spawns, each of which may run on a profile of its own (`agents.<kind>.profile`).
- *  The explorer and the writer; a verifier or a sub-orchestrator is one more name here. */
-export const SPAWNED_AGENT_KINDS = ["explorer", "writer"] as const;
+/** The kinds of agent the main turn spawns, each of which may run on a profile of its own (`agents.<kind>.profile`):
+ *  the explorer, the writer (ADR 0049), the verifier of the explorers' claims (ADR 0051); another kind is one more
+ *  name here. */
+export const SPAWNED_AGENT_KINDS = ["explorer", "writer", "verifier"] as const;
 export type SpawnedAgentKind = (typeof SPAWNED_AGENT_KINDS)[number];
 /** The session key naming the profile of one kind of spawned agent: `agents.explorer.profile`. */
 export const agentKindProfileConfigKey = (kind: SpawnedAgentKind): string => `agents.${kind}.profile`;

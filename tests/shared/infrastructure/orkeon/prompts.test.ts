@@ -5,8 +5,9 @@ import { match } from "node:assert";
 
 import {
   EXPLORE_EXCLUDED, EXPLORE_EXPECT, EXPLORE_LABEL, EXPLORE_PARALLEL_DESCRIPTION, EXPLORE_PATHS, EXPLORE_QUESTION,
+  VERIFY_CLAIMS, VERIFY_CLAIMS_DESCRIPTION, VERIFY_CLAIM_ID, VERIFY_CLAIM_REFS, VERIFY_CLAIM_TEXT,
 } from "../../../../src/shared/infrastructure/orkeon/prompts.ts";
-import { EXPLORE_FIELD_RULES, EXPLORE_PARALLEL_RULES } from "./prompts.fixtures.ts";
+import { EXPLORE_FIELD_RULES, EXPLORE_PARALLEL_RULES, VERIFY_CLAIMS_RULES, VERIFY_FIELD_RULES } from "./prompts.fixtures.ts";
 
 describe("EXPLORE_PARALLEL_DESCRIPTION", () => {
   for (const rule of EXPLORE_PARALLEL_RULES) {
@@ -26,6 +27,37 @@ describe("EXPLORE_PARALLEL_DESCRIPTION", () => {
 describe("the explore_parallel brief fields", () => {
   const fields = [EXPLORE_QUESTION, EXPLORE_PATHS, EXPLORE_EXCLUDED, EXPLORE_EXPECT, EXPLORE_LABEL];
   for (const [i, rule] of EXPLORE_FIELD_RULES.entries()) {
+    it(`states the rule: ${rule.name}`, () => {
+      // Arrange
+      const marker = rule.marker;
+
+      // Act
+      const description = fields[i];
+
+      // Assert
+      match(description, marker);
+    });
+  }
+});
+
+describe("VERIFY_CLAIMS_DESCRIPTION", () => {
+  for (const rule of VERIFY_CLAIMS_RULES) {
+    it(`states the rule: ${rule.name}`, () => {
+      // Arrange
+      const marker = rule.marker;
+
+      // Act
+      const description = VERIFY_CLAIMS_DESCRIPTION;
+
+      // Assert
+      match(description, marker);
+    });
+  }
+});
+
+describe("the verify_claims claim fields", () => {
+  const fields = [VERIFY_CLAIMS, VERIFY_CLAIM_ID, VERIFY_CLAIM_TEXT, VERIFY_CLAIM_REFS];
+  for (const [i, rule] of VERIFY_FIELD_RULES.entries()) {
     it(`states the rule: ${rule.name}`, () => {
       // Arrange
       const marker = rule.marker;

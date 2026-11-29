@@ -3,8 +3,9 @@
 // "Prompt assembly" (ADR 0003).
 
 import { EXPLORER_CHARTER } from "./explorer-charter.ts";
-import { CITATION_FORM, WRITER_TARGET_FIELD } from "./markers.ts";
+import { CITATION_FORM, VERDICT_CONFIRMED, VERDICT_REFUTED, VERDICT_SEPARATOR, VERDICT_UNVERIFIABLE, WRITER_TARGET_FIELD } from "./markers.ts";
 import { ambiguousArgument } from "../../../shared/domain/agent-policy/prompts.ts";
+import { VERIFY_CLAIMS_TOOL } from "../../../shared/domain/agent-policy/permission.ts";
 import { WRITER_CHARTER } from "./writer-charter.ts";
 
 // ── Static header ────────────────────────────────────────────────────────
@@ -168,7 +169,7 @@ export const NUMBER_WORDS: readonly string[] = [
 
 /** The explorer's line: the agents it takes (the explorer alone, or the writer too where `writer`), what the turn
  *  gains, its budget (`spawns`, a word), its brief and what its report is worth. When to spawn it is the first step of
- *  the search playbook (EXPLORER_FIRST_STEP). */
+ *  the search playbook (explorerFirstStep). */
 export function explorerLine(spawns: string, writer: boolean): string {
   return "`spawn_agent` is offered without being listed; " +
     (writer ? "it takes the explorer and the writer; only a " : "the explorer is the only agent it takes, and only its ") +
@@ -182,9 +183,10 @@ export function explorerLine(spawns: string, writer: boolean): string {
  *  keeps only what one call or a handful of reads settle and orchestrates the rest (ADR 0046), a change edits only the
  *  ranges the reports cite, one call at most orients, every
  *  independent brief goes out in one explore_parallel call, never two (one per boundary between repositories that
- *  call each other), spawn_agent for a lone brief or a follow-up, a few cited lines checked, and the stop rule. */
-export const EXPLORER_FIRST_STEP =
-  "Size the question first: do yourself only what one call or a handful of reads settle (a named file, a symbol, " +
+ *  call each other), spawn_agent for a lone brief or a follow-up, the claims an answer rests on handed to the verifier
+ *  where it can be reached (`verifier`), a few cited lines checked otherwise, and the stop rule. */
+export function explorerFirstStep(verifier: boolean): string {
+  return "Size the question first: do yourself only what one call or a handful of reads settle (a named file, a symbol, " +
   "files already read); all else, one repository or several, goes to explorers: you split and answer. " +
   "A change: brief the search, then read and edit only the cited ranges. " +
   "One orienting call at most (`codebase_map` or `directory_read` of the root), then one `explore_parallel` call, " +
@@ -193,8 +195,14 @@ export const EXPLORER_FIRST_STEP =
   `with \`agent: "${EXPLORER_CHARTER.name}"\` for a lone brief or a follow-up. ` +
   "Repositories that call each other get one brief per boundary, consumer and service named: the calls, the fields " +
   "sent against those read, the SDK version against the service's, any " +
-  "mismatch. Every brief counts toward the spawns. Check a few `path:line` a conclusion rests on. Past a " +
-  "handful of reads or index calls, brief the rest.";
+  "mismatch. Every brief counts toward the spawns. " +
+  (verifier ? CLAIMS_TO_VERIFIER : "Check a few `path:line` a conclusion rests on.") +
+  " Past a handful of reads or index calls, brief the rest.";
+}
+
+/** Where the verifier can be reached (verifierReachable): the claims an answer rests on are checked by verify_claims,
+ *  not by the turn's own reads of the lines they cite. */
+export const CLAIMS_TO_VERIFIER = `Claims an answer rests on go to \`${VERIFY_CLAIMS_TOOL}\`.`;
 
 /** The writer's line, where a spawn reaches it: the long document it drafts in the turn's place, the brief that names
  *  its one target, the outline and the material, one writer at a time, and the read back of what the turn checks. It
@@ -295,7 +303,7 @@ export function toolsBlock(tools: readonly string[], realities: string): string 
  *  freshness of the code results. */
 export function searchPlaybook(p: {
   searchRouting: string; codeIntelRouting: string; shell: boolean; shellReadsOnly: boolean; ragIngest: boolean;
-  explorer: boolean;
+  explorer: boolean; verifier: boolean;
 }): string {
   const lastResort = p.shell && p.shellReadsOnly
     ? "- The shell adds little in this mode: never use it for reading, listing or searching files (`cat`, `ls`, " +
@@ -309,7 +317,7 @@ export function searchPlaybook(p: {
     : "";
   return (
     "## How to search\n" +
-    (p.explorer ? EXPLORER_FIRST_STEP + "\n" : "") +
+    (p.explorer ? explorerFirstStep(p.verifier) + "\n" : "") +
     "Route by FILE TYPE: the indexes cover disjoint ground, and the wrong one returns an empty " +
     "answer that reads as \"not found\":\n" +
     p.searchRouting + "\n" +
@@ -514,3 +522,70 @@ export function exploreBriefDenied(rule: string): string {
 /** What an explorer of explore_parallel answers once its outcome is stored, a report or a failure: the runtime hands
  *  this line to the turn as the child's completion, and the outcome itself comes back in the tool's result. */
 export const EXPLORE_PARALLEL_ACK = "outcome delivered in the explore_parallel result";
+
+// ── verify_claims ────────────────────────────────────────────────────────
+
+/** The refusal of a call that names no claim. */
+export const VERIFY_CLAIMS_NO_CLAIMS =
+  "verify_claims: `claims` is a list of one claim or more, each `{ id?, claim, refs }`";
+
+/** The refusal of a call over the claims one call checks. */
+export function verifyClaimsTooMany(count: number, max: number): string {
+  return `verify_claims: ${count} claims, over ${max}; send the ones the answer rests on`;
+}
+
+/** The refusal of a claim that is not an object with a `claim` text (`n` counts from one). */
+export function verifyClaimNotAClaim(n: number): string {
+  return `verify_claims: claim ${n} is not an object with a \`claim\` text`;
+}
+
+/** The refusal of a claim whose text is empty or too long. */
+export function verifyClaimBadText(n: number, length: number, max: number): string {
+  return `verify_claims: claim ${n} is ${length} characters; a claim is one statement of 1 to ${max}`;
+}
+
+/** The refusal of a claim whose id is not a short name or is taken by another claim of the call. */
+export function verifyClaimBadId(n: number, id: string): string {
+  return `verify_claims: claim ${n} has the id \`${id}\`, not a short name of its own (letters, digits, \`.\`, \`-\`, \`_\`)`;
+}
+
+/** The refusal of a claim with no `path:line`, too many, or one that is none. */
+export function verifyClaimBadRefs(n: number, max: number): string {
+  return `verify_claims: claim ${n} needs \`refs\`, 1 to ${max} \`${CITATION_FORM}\` it rests on (\`src/a.ts:40-52\`)`;
+}
+
+/** One claim as the verifier is handed it: its id, the statement, the lines it cites. */
+export function claimLine(id: string, claim: string, refs: readonly string[]): string {
+  return `${id}: ${claim} [cites ${refs.join(", ")}]`;
+}
+
+/** The verifier's input: one claim per line. */
+export function claimsBrief(lines: readonly string[]): string {
+  return lines.join("\n");
+}
+
+/** The evidence of a claim the verifier gave no verdict line for. */
+export const VERDICT_MISSING = "the verifier gave no verdict for it";
+
+/** The evidence of a claim the verifier confirmed without the `path:line` it read. */
+export function confirmedUncited(evidence: string): string {
+  return `confirmed without a ${CITATION_FORM} seen, so not taken${evidence === "" ? "" : `: ${evidence}`}`;
+}
+
+/** One verdict line: the claim's id, its verdict, the evidence when there is some. */
+export function verdictLine(id: string, verdict: string, evidence: string): string {
+  return evidence === "" ? `${id} ${verdict}` : `${id} ${verdict} ${VERDICT_SEPARATOR} ${evidence}`;
+}
+
+/** The first line of the tool's result: how many claims came back each way. */
+export function verifySummary(confirmed: number, refuted: number, unverifiable: number): string {
+  return `Verdicts: ${confirmed} ${VERDICT_CONFIRMED}, ${refuted} ${VERDICT_REFUTED}, ${unverifiable} ${VERDICT_UNVERIFIABLE}`;
+}
+
+/** Why the claims of a verifier a session rule denies as a spawn_agent of the verifier were not checked. */
+export function verifyClaimsDenied(rule: string): string {
+  return `not checked: the session rule \`${rule}\` denies it as a spawn_agent of the verifier`;
+}
+
+/** What a verifier of verify_claims answers once its outcome is stored: the verdicts come back in the tool's result. */
+export const VERIFY_CLAIMS_ACK = "outcome delivered in the verify_claims result";

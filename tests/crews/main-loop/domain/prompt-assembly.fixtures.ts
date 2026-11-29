@@ -139,6 +139,11 @@ export const EXPLORER_FIRST_STEP_RULE: readonly string[] = [
   "Past a handful of reads or index calls, brief the rest",
 ];
 
+/** Where the verifier can be reached (docs/turn.md, "Searching the code", ADR 0051): the claims an answer rests on go
+ *  to it, in place of the turn's own check of a few cited lines. */
+export const VERIFIER_STEP_RULE = "Claims an answer rests on go to `verify_claims`";
+export const OWN_CHECK_RULE = "Check a few `path:line` a conclusion rests on";
+
 /** What a change past a handful of reads reads and edits itself (docs/turn.md, "Searching the code", ADR 0046). */
 export const EXPLORER_CHANGE_RULE = "A change: brief the search, then read and edit only the cited ranges";
 

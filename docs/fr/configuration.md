@@ -157,7 +157,7 @@ prompt système d'un tour fait environ 2 250 tokens avant les schémas d'outils 
   montre sous `agentsLlmProfile`.
 - La clé de session `agents.<kind>.profile` nomme le profil d'une sorte d'agent que lance le tour principal, par-dessus
   `agents.profile` : `agents.explorer.profile` pour l'explorateur, `agents.writer.profile` pour le
-  rédacteur, `/config set agents.explorer.profile haiku`. Un agent lancé tourne sur le profil de sa sorte, sinon `agents.profile`, sinon
+  rédacteur, `agents.verifier.profile` pour le vérificateur, `/config set agents.explorer.profile haiku`. Un agent lancé tourne sur le profil de sa sorte, sinon `agents.profile`, sinon
   `llm.profile`, sinon le modèle par défaut du runtime. Les crews que lancent les commandes ne la lisent jamais. Le
   journal du lancement d'un tour la montre sous `agentKindProfiles`. Avec `route.agents` sur `on`, le profil de la
   sorte est le plafond de son choix : une règle `crews` de `route-rules.json` qui nomme un barreau plus haut y est
@@ -428,6 +428,7 @@ Dans le REPL, `/config` liste, lit et écrit les clés de session, rangées dans
 | `agents.profile` | `llm.profile` | le profil du runtime de tous les agents sauf celui du tour principal : les crews que lancent les commandes et l'explorateur que lance un tour ([le LLM](#le-llm)) |
 | `agents.explorer.profile` | `agents.profile` | le profil du runtime de l'explorateur que lance un tour, son plafond sous `route.agents` ([le LLM](#le-llm)) |
 | `agents.writer.profile` | `agents.profile` | le profil du runtime du rédacteur que lance un tour, son plafond sous `route.agents` ([le LLM](#le-llm)) |
+| `agents.verifier.profile` | `agents.profile` | le profil du runtime du vérificateur que lance un tour, son plafond sous `route.agents` ([le LLM](#le-llm)) |
 | `advisor.model` | celui de la session, ce qui en fait une auto-relecture | le modèle du second avis de `/advisor` |
 | `commit.requireConfirm` | `true` | `false` laisse `/commit` s'exécuter sans sa confirmation, comme `--yes` |
 | `spinnerVerbs` | | |

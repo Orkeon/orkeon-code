@@ -73,7 +73,8 @@ import { MAIN_LOOP_BUDGET } from "./turn-budget.ts";
  *  after the other (longest header 12 989); the step then delegated by default within its own length, the threshold
  *  of about ten retired (ADR 0046, longest header still 12 989); a change then read and edited only the ranges the
  *  reports cite, paid for by trimming the step (12 987); the writer's line, offered only where a spawn reaches it, paid for
- *  by shorter wording in other lines (ADR 0049, 12 994). */
+ *  by shorter wording in other lines (ADR 0049, 12 994); the claims an answer rests on then went to the verifier where it
+ *  can be reached, in place of the turn's check of a few cited lines (ADR 0051, MEASURE). */
 export const MAX_STATIC_HEADER_CHARS = 13_000;
 
 /** What the session lets the turn deliver — chosen from the catalogue, so stable per mode. A read-only session that
@@ -128,7 +129,9 @@ function describeToolRealities(tools: readonly string[], explorer: boolean, writ
  * index_codebase again "just in case". The last resort depends on the catalogue:
  * the shell where it is offered, a plain read where it is not.
  */
-function describeSearchPlaybook(tools: readonly string[], shellReadsOnly: boolean, explorer: boolean): string {
+function describeSearchPlaybook(
+  tools: readonly string[], shellReadsOnly: boolean, explorer: boolean, verifier: boolean,
+): string {
   return searchPlaybook({
     searchRouting: describeSearchRouting(tools),
     codeIntelRouting: describeCodeIntelRouting(tools),
@@ -137,6 +140,8 @@ function describeSearchPlaybook(tools: readonly string[], shellReadsOnly: boolea
     ragIngest: tools.includes("rag_ingest"),
     // When to spawn the explorer is the playbook's first step: the model decides there how to start.
     explorer,
+    // Where the verifier can be reached, the claims an answer rests on go to it rather than to the turn's own reads.
+    verifier,
   });
 }
 
@@ -161,6 +166,9 @@ export function buildStaticHeader(opts: {
   /** The writer can be spawned (writerReachable of the mode and the session's rules): the header names it. Stable per
    *  mode, as the rules are. */
   writer?: boolean;
+  /** The verifier can be reached (verifierReachable of the session's rules): the search step hands it the claims an
+   *  answer rests on. Stable per session, as the rules are. */
+  verifier?: boolean;
   /** The mode offers `shell_command` for the calls it declares a read alone (permission.ts shellReadsOnly): the
    *  shell's lines name those reads. Stable per mode. */
   shellReadsOnly?: boolean;
@@ -168,6 +176,7 @@ export function buildStaticHeader(opts: {
   const shellReadsOnly = opts.shellReadsOnly === true;
   const explorer = opts.explorer === true;
   const writer = opts.writer === true;
+  const verifier = opts.verifier === true;
   // Sorted so a differently-ordered catalogue still yields the same bytes.
   const tools = [...opts.toolNames].sort();
   const parts = [
@@ -181,7 +190,7 @@ export function buildStaticHeader(opts: {
   // (plan/dontAsk keep them; a hypothetical catalogue without codebase_search
   // must not advertise it).
   if (tools.includes("codebase_search")) {
-    parts.push(describeSearchPlaybook(tools, shellReadsOnly, explorer));
+    parts.push(describeSearchPlaybook(tools, shellReadsOnly, explorer, verifier));
   }
   const instructions = opts.instructions;
   if (instructions !== undefined && instructions.content.trim().length > 0) {

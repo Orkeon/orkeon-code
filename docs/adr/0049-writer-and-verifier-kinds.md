@@ -1,6 +1,6 @@
 # ADR 0049: the writer and the verifier, two more kinds of spawned agent
 
-- **Status**: accepted (the writer); proposed (the verifier)
+- **Status**: accepted (the writer); the verifier is decided in [ADR 0051](0051-verifier-kind.md)
 - **Date**: 2026-11-29
 - **Builds on**: [ADR 0046](0046-main-loop-delegates-by-default.md), [ADR 0047](0047-profile-per-agent-kind.md),
   [ADR 0050](0050-brief-and-report-contract.md)
@@ -38,8 +38,7 @@ own ([ADR 0047](0047-profile-per-agent-kind.md)).
 
 ## Verifier
 
-A third kind, a verifier that checks a change or a document against its sources, comes in a later lot. This ADR
-will record its decision then.
+The third kind, the read-only verifier, is decided in [ADR 0051](0051-verifier-kind.md).
 
 ## Consequences
 

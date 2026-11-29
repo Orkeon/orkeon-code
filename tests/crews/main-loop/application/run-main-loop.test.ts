@@ -380,7 +380,7 @@ describe("runMainLoop — the turn", () => {
     deepStrictEqual(llm.acts.map((a) => a.request), [{
       maxIterations: maxIterationsFor(DEFAULT_BEHAVIOR_FLAGS.effort),
       permissionMode: "plan",
-      system: buildStaticHeader({ toolNames: toolsetFor("plan"), explorer: true, shellReadsOnly: true }),
+      system: buildStaticHeader({ toolNames: toolsetFor("plan"), explorer: true, verifier: true, shellReadsOnly: true }),
       context: BARE_TURN_CONTEXT,
       model: "",
     }]);
@@ -397,7 +397,7 @@ describe("runMainLoop — the turn", () => {
 
     // Assert
     strictEqual(llm.acts[0].request.permissionMode, "acceptEdits");
-    strictEqual(llm.acts[0].request.system, buildStaticHeader({ toolNames: toolsetFor("acceptEdits"), scriptTools: scriptToolsFor("acceptEdits", MEMORY_TOOLS), explorer: true, writer: true }));
+    strictEqual(llm.acts[0].request.system, buildStaticHeader({ toolNames: toolsetFor("acceptEdits"), scriptTools: scriptToolsFor("acceptEdits", MEMORY_TOOLS), explorer: true, writer: true, verifier: true }));
     deepStrictEqual(log.lines, ["info: permission mode 'acceptEdits' — session default via /mode"]);
   });
 
@@ -413,7 +413,7 @@ describe("runMainLoop — the turn", () => {
     // Assert
     strictEqual(llm.acts[0].request.permissionMode, "default");
     deepStrictEqual(loaded.catalogue.tools, toolsetFor("default"));
-    strictEqual(llm.acts[0].request.system, buildStaticHeader({ toolNames: toolsetFor("default"), scriptTools: scriptToolsFor("default", MEMORY_TOOLS), explorer: true, writer: true }));
+    strictEqual(llm.acts[0].request.system, buildStaticHeader({ toolNames: toolsetFor("default"), scriptTools: scriptToolsFor("default", MEMORY_TOOLS), explorer: true, writer: true, verifier: true }));
     deepStrictEqual(log.lines, ["info: permission mode 'default' — no mode given at launch, built-in 'default'"]);
   });
 
@@ -428,7 +428,7 @@ describe("runMainLoop — the turn", () => {
     // Assert
     strictEqual(
       llm.acts[0].request.system,
-      buildStaticHeader({ toolNames: toolsetFor("dontAsk"), scriptTools: scriptToolsFor("dontAsk", MEMORY_TOOLS), explorer: true }),
+      buildStaticHeader({ toolNames: toolsetFor("dontAsk"), scriptTools: scriptToolsFor("dontAsk", MEMORY_TOOLS), explorer: true, verifier: true }),
     );
   });
 
@@ -443,7 +443,7 @@ describe("runMainLoop — the turn", () => {
     // Assert
     strictEqual(
       llm.acts[0].request.system,
-      buildStaticHeader({ toolNames: toolsetFor("dontAsk"), scriptTools: scriptToolsFor("dontAsk", MEMORY_TOOLS), explorer: true }),
+      buildStaticHeader({ toolNames: toolsetFor("dontAsk"), scriptTools: scriptToolsFor("dontAsk", MEMORY_TOOLS), explorer: true, verifier: true }),
     );
   });
 
@@ -468,7 +468,7 @@ describe("runMainLoop — the turn", () => {
     await runMainLoop(input, loadCatalogue(input), deps);
 
     // Assert
-    strictEqual(llm.acts[0].request.system, buildStaticHeader({ toolNames: [...toolsetFor("plan"), "transcribe_audio"], explorer: true, shellReadsOnly: true }));
+    strictEqual(llm.acts[0].request.system, buildStaticHeader({ toolNames: [...toolsetFor("plan"), "transcribe_audio"], explorer: true, verifier: true, shellReadsOnly: true }));
   });
 
   it("announces what the rules changed in the catalogue, and the rules without effect", async () => {

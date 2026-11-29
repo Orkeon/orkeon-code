@@ -166,8 +166,9 @@ appel.
 | `browser` | `navigate`, `back`, `snapshot`, `read`, `find`, `search`, `tabs`, `new_tab`, `switch_tab` | `screenshot` | `click`, `type`, `press`, `evaluate`, `close_tab`, `close` |
 | `chat_accounts`, `chat_list`, `chat_read`, `chat_search`, `chat_members`, `chat_meetings` | tout appel | | |
 | `chat_send`, `chat_edit`, `chat_delete`, `chat_react` | | | tout appel |
-| `spawn_agent` | un lancement d'un agent déclaré en lecture seule (l'explorateur) | tout autre appel (le rédacteur) | |
+| `spawn_agent` | un lancement d'un agent déclaré en lecture seule (l'explorateur, le vérificateur) | tout autre appel (le rédacteur) | |
 | `explore_parallel` | tout appel | | |
+| `verify_claims` | tout appel | | |
 | `memory_recall` | tout appel | | |
 | `memory_push` | | tout appel | |
 | un outil MCP | ce que disent ses annotations, une fois son serveur de confiance ([Outils supplémentaires](#outils-supplémentaires)) | | |
@@ -188,9 +189,10 @@ Ce que le tableau ne dit pas, outil par outil :
   question. Le lancement de tout autre agent est une modification : demandé en `default`, refusé en `plan` et en
   `dontAsk`. Une règle peut le nommer, et une règle allow sur lui vaut aussi en `dontAsk` (`/permissions` avertit
   quand vous en ajoutez une) ; une règle deny le refuse dans tous les modes. L'enfant qu'il lance tourne sous le plus
-  strict de son propre mode et de celui de son parent. L'explorateur de la boucle principale, l'un des deux types
-  d'agent qu'un tour peut lancer (jusqu'à 8 par tour), est déclaré en lecture seule : un tour l'atteint dans tous les modes,
-  et le runtime tient ses acts à `plan`, il ne change donc jamais rien ([tour](turn.md#lexplorateur)). Le rédacteur
+  strict de son propre mode et de celui de son parent. L'explorateur et le vérificateur de la boucle principale, deux
+  des trois types d'agent qu'un tour peut lancer (jusqu'à 8 par tour), sont déclarés en lecture seule : un tour les
+  atteint dans tous les modes, et le runtime tient leurs acts à `plan`, ils ne changent donc jamais rien
+  ([tour](turn.md#lexplorateur), [le vérificateur](turn.md#le-vérificateur)). Le rédacteur
   de la boucle principale ne l'est pas : un lancement de lui est une modification, si bien que `plan` et `dontAsk` ne
   l'offrent jamais et que leur en-tête ne le nomme jamais. Ses outils sont les lectures et `file_write` et `edit_file`
   sur la seule cible que nomme son brief ; sa charte tourne en `acceptEdits`, ramenée au mode du tour quand celui-ci
@@ -203,6 +205,14 @@ Ce que le tableau ne dit pas, outil par outil :
   lirait celui-là ; un lien symbolique du projet n'est pas suivi (aucun outil ne le distingue sans lecture), si bien
   qu'un lien nommé comme cible écrit là où il pointe. Nommez un fichier ordinaire comme cible. Les autres enfants
   d'Orkeon Code ne nomment aucun mode : ils prennent celui du parent.
+- **`verify_claims`.** L'outil propre à la boucle principale : des vérificateurs en lecture seule, quelques
+  affirmations chacun, lancés ensemble ([tour](turn.md#le-vérificateur)). C'est une lecture, offerte partout où un
+  lancement atteint le vérificateur, `plan` et `dontAsk` compris. Comme pour `explore_parallel`, l'outil vérifie chaque
+  groupe d'affirmations contre les règles de `spawn_agent`, comme le lancement du vérificateur (`agent=verifier`,
+  `input=` les affirmations en texte) : un groupe qu'une règle deny couvre revient `unverifiable`, la règle nommée,
+  sans prendre de lancement. Une règle deny sur `agent=verifier`, ou sur tous les appels de `verify_claims`, retire
+  l'outil du catalogue, et l'étape de recherche de l'en-tête revient à la vérification par le tour de quelques lignes
+  citées.
 - **`explore_parallel`.** L'outil propre à la boucle principale : un explorateur en lecture seule par brief, lancés
   ensemble ([tour](turn.md#lexplorateur)). C'est une lecture, offerte partout où un lancement atteint l'explorateur,
   `plan` et `dontAsk` compris. Ses briefs partent par le lancement en arrière-plan du runtime, que la garde ne voit
