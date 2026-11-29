@@ -49,7 +49,7 @@ flowchart TD
 sortante, puisqu'une requête peut emporter ailleurs le contenu du dépôt. Leur catalogue contient les outils de
 lecture locale, et la garde refuse tout le reste sans demander, sauf un lancement de l'explorateur de la boucle
 principale : le crew le déclare en lecture seule, le lancement est donc une lecture et passe sans question
-([`spawn_agent`](#ce-que-déclare-chaque-outil)). `plan` offre aussi le shell : un appel du shell n'y
+([`spawn_agent`](#ce-que-chaque-outil-déclare)). `plan` offre aussi le shell : un appel du shell n'y
 passe que lorsque le shell le déclare lecture, et le modèle apprend quelles commandes le sont. `dontAsk` n'offre pas
 le shell, puisque sa garde suit les règles allow de la session et qu'une règle allow sur `shell_command` y lancerait
 une commande qui écrit. Les écritures du chat et les outils propres à Orkeon Code qui exécutent (`run_tests`,
