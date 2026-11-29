@@ -34,7 +34,7 @@ import {
   EMPTY_SKILLS_CASES, GAUGE_TIER_CASES, HOOK_STEPS, INSTRUCTIONS_FILE_CASES, KEPT_BUFFER_CASES, LEGACY_PARTS,
   MARKED_PARTS, MARKED_PARTS_IN_ORDER, OUTPUT_STYLE_CASES, REFUSAL_NOTE, REFUSAL_SCOPE, REPEATED_REQUEST_HISTORY, RULE_MARKERS,
   LESSONS_TOOL_RULE, COMPACTED_IN_HISTORY_RULE, EXPLORER_RULE, LONGEST_HEADER_RULES, WEB_EXTRA_TOOLS,
-  EXPLORER_FIRST_STEP_RULE, EXPLORER_BOUNDARY_RULE, EXPLORER_FIRST_STEP_ORDER, EXPLORER_TRIGGER, EXPLORER_SURVEY_RULE, READ_ONLY_SEARCH_TOOLS, WRITABLE_SEARCH_TOOLS,
+  EXPLORER_FIRST_STEP_RULE, EXPLORER_BOUNDARY_RULE, EXPLORER_FIRST_STEP_ORDER, EXPLORER_TRIGGER, EXPLORER_SURVEY_RULE, RETIRED_EXPLORER_THRESHOLDS, READ_ONLY_SEARCH_TOOLS, WRITABLE_SEARCH_TOOLS,
   CHAT_FAMILY, CHAT_PARAGRAPH_MARKERS, CHAT_READ_RULES, CHAT_READS_ONLY, CHAT_REFUSAL_CODES, CHAT_WRITE_RULES,
   MARKED_WINDOW_CASES, UNCONFIGURED_PREFERENCES_CASES, LESSONS_TOOLS, builtParts, toolTurns, userMessages,
   NOT_SHELL_READS_MODES, SHELL_READS_RULES, WITHOUT_FILE_WRITE, WRITING_SHELL_MARKERS, spawnBudgetMarker,
@@ -359,6 +359,17 @@ describe("buildStaticHeader", () => {
 
     // Assert
     assertMentions(header, EXPLORER_FIRST_STEP_RULE, "the playbook of a session that can spawn the explorer");
+  });
+
+  it("delegates past a few reads, with no threshold of about ten, when a spawn can reach the explorer", () => {
+    // Arrange
+    const opts = { toolNames: READ_ONLY_SEARCH_TOOLS, explorer: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertLacks(header, RETIRED_EXPLORER_THRESHOLDS, "the header of a session that can spawn the explorer");
   });
 
   it("asks for one brief on the boundary when repositories are compared, when a spawn can reach the explorer", () => {

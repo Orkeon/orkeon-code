@@ -29,7 +29,7 @@ export function sessionBlock(canChange: boolean, explorer: boolean): string {
 
 /** The read-only session's pointer to the first step of How to search, where the survey is sized. */
 export const EXPLORER_SURVEY_CLAUSE =
-  "A survey of several repositories or more than about ten files goes to the explorer (How to search).";
+  "A survey past a few reads goes to the explorers (How to search).";
 
 export const REPORTING_BLOCK =
   "## Reporting back\n" +
@@ -172,20 +172,21 @@ export function explorerLine(spawns: string): string {
     "to report. Its report is a lead: re-read the `path:line` a change rests on; a finding cites the report's.";
 }
 
-/** The first step of the search playbook where a spawn can reach the explorer: the question is sized first, one call
- *  at most orients, every independent brief goes out in one explore_parallel call, never two (one per boundary between repositories
- *  that call each other), spawn_agent for a lone brief or a follow-up, the stop rule, and what stays the turn's own
- *  reads. */
+/** The first step of the search playbook where a spawn can reach the explorer: the question is sized first, the turn
+ *  keeps only what one call or a few reads settle and orchestrates the rest (ADR 0046), one call at most orients, every
+ *  independent brief goes out in one explore_parallel call, never two (one per boundary between repositories that
+ *  call each other), spawn_agent for a lone brief or a follow-up, a few cited lines checked, and the stop rule. */
 export const EXPLORER_FIRST_STEP =
-  "Size the question first. Several repositories, or more than about ten files to read: one orienting call at most " +
-  "(`codebase_map` or `directory_read` of the root), then one `explore_parallel` call, never two, holding every " +
-  "independent brief, one per repository or folder, grouped when they outnumber the spawns; `spawn_agent` " +
+  "Size the question first: do yourself only what one call or a few reads settle (a named file, a symbol to look " +
+  "up, files already read); all else, one repository or several, goes to explorers: you split, check and answer. " +
+  "One orienting call at most (`codebase_map` or `directory_read` of the root), then one `explore_parallel` call, " +
+  "never two, holding every independent brief, one per repository or folder, grouped when they outnumber the " +
+  "spawns; `spawn_agent` " +
   `with \`agent: "${EXPLORER_CHARTER.name}"\` for a lone brief or a follow-up on a report. ` +
   "Repositories that call each other get one brief per boundary, consumer and service named: the calls, the fields " +
   "the service sends against those the client reads, the client or SDK version against the service's, any " +
-  "mismatch. Every brief counts toward the spawns; read only what the reports point to. A question sized narrow " +
-  "that grows past about ten reads or index calls of your own: the rest goes to the explorer. Not for fewer files, " +
-  "files already read, or a question one index call answers whole.";
+  "mismatch. Every brief counts toward the spawns. Check a few cited `path:line` a conclusion rests on. Past a few " +
+  "reads or index calls, brief the rest.";
 
 /** What the offered tools can and cannot do, one line each:a read-only mode is not told how to write, and the line
  *  about the shell appears only where the shell is offered. */

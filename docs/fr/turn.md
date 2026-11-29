@@ -122,8 +122,8 @@ un changement comme un diff.
   l'utilisateur lit.
 - **La session** : ce que le tour peut livrer, d'après le catalogue. En lecture seule : une évaluation, ou un plan que
   l'utilisateur peut approuver (fichiers, étapes, risques, comment ce sera vérifié) ; là où un lancement peut atteindre
-  l'explorateur et que la section de recherche est offerte, un survol de plusieurs dépôts ou de plus d'une dizaine de
-  fichiers lui revient, comme le dit cette section
+  l'explorateur et que la section de recherche est offerte, un survol qui dépasse quelques lectures lui revient, comme le
+  dit cette section
   (`plan` est le mode qui survole avant de répondre, et le bloc de session est le premier endroit où il lit comment
   commencer). Sinon le projet peut changer, et
   une action destructrice ou tournée vers l'extérieur que la requête n'appelle pas clairement est proposée dans la
@@ -263,7 +263,13 @@ est offerte :
 - **Mesurer la question d'abord**, là où un lancement peut atteindre l'explorateur : la section s'ouvre sur elle,
   avant le routage par type de fichier et avant les lignes de la question à l'outil (dont la première, `codebase_map`
   pour la forme du dépôt, est sinon l'appel par lequel le modèle commence et à partir duquel il continue).
-  - Une question qui couvre plusieurs dépôts, ou qui demande de lire plus d'une dizaine de fichiers, a droit à un
+  - Le tour orchestre et les explorateurs lisent ([ADR 0046](../adr/0046-main-loop-delegates-by-default.md)) : le
+    modèle du tour (`llm.profile`, souvent plus cher que l'`agents.profile` de l'explorateur) planifie, découpe la
+    question en briefs indépendants, vérifie les rapports et écrit la réponse. Il ne garde pour lui que ce qu'un appel
+    ou quelques lectures règlent : un fichier que la demande nomme, un symbole qu'un appel d'index trouve, des fichiers
+    déjà lus dans la conversation. Tout le reste va aux explorateurs, une question tenue dans un seul dépôt comprise :
+    le seuil d'une dizaine de fichiers qui gardait une telle question dans le tour faisait lire le modèle le plus cher.
+  - Une question qui dépasse ces quelques lectures, dans un dépôt ou plusieurs, a droit à un
     appel au plus pour s'orienter (`codebase_map`, ou `directory_read` de la racine, pour nommer les dépôts et écrire les briefs),
     dit exactement ainsi pour que l'orientation ne glisse pas vers la lecture ; puis un seul appel
     `explore_parallel`, jamais deux, qui tient tous les briefs indépendants, un par dépôt ou par dossier au lieu de ses
@@ -280,13 +286,16 @@ est offerte :
     pas voir une frontière : sur un tour `plan` réel qui comparait quatre dépôts, les briefs sont partis un par dépôt
     ou par thème, et la comparaison a manqué sa constatation la plus grave, un client qui lisait encore des champs
     que l'autre service avait renommés, par un SDK plus ancien que le service.
-  - Une règle d'arrêt que le modèle peut vérifier pendant le tour : une question d'abord jugée étroite qui grandit
-    au-delà d'une dizaine de lectures ou d'appels d'index du modèle lui-même envoie le reste à l'explorateur (une
-    question large n'a que l'unique appel d'orientation, jamais dix lectures) (les appels d'index comptent aussi : les
+  - Les rapports sont vérifiés, pas pris en bloc : là où une conclusion de la réponse repose sur eux, le tour relit
+    lui-même quelques-uns des `path:line` qu'ils citent (la ligne de l'explorateur ajoute qu'un changement relit les
+    lignes sur lesquelles il repose).
+  - Une règle d'arrêt que le modèle peut vérifier pendant le tour : une question d'abord jugée petite qui grandit
+    au-delà de quelques lectures ou appels d'index du modèle lui-même envoie le reste aux explorateurs (une question
+    large n'a que l'unique appel d'orientation, jamais une suite de lectures) (les appels d'index comptent aussi : les
     lignes de la question à l'outil qui suivent pourraient sinon en remplir un tour).
-  - Quand ne pas lancer, puisque chaque lancement coûte un choix de routage, un act de 30 itérations au plus et du
-    temps du tour : moins de fichiers, des fichiers déjà lus dans la conversation, ou une question à laquelle un seul
-    appel d'index répond en entier ; le modèle cherche alors lui-même, selon les étapes qui suivent.
+  - Ce que le tour garde, puisque chaque lancement coûte un choix de routage, un act de 30 itérations au plus et du
+    temps du tour : ce qu'un appel ou quelques lectures règlent ; le modèle cherche alors lui-même, selon les étapes
+    qui suivent.
   - Une session que l'explorateur ne peut atteindre n'a rien de tout cela : la section s'ouvre sur le routage par type
     de fichier.
 - **Recherche** :

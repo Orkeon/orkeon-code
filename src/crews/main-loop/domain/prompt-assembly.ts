@@ -70,7 +70,8 @@ import { MAIN_LOOP_BUDGET } from "./turn-budget.ts";
  *  then went out in one explore_parallel call, run together, spawn_agent kept for a lone brief or a follow-up, within
  *  the same ceiling once the explorer's line dropped what the tool now says (12 949); from 12 950 to 13 000 for the
  *  search step saying that call holds every independent brief, never two, since two calls in one message ran one
- *  after the other (longest header 12 989). */
+ *  after the other (longest header 12 989); the step then delegated by default within its own length, the threshold
+ *  of about ten retired (ADR 0046, longest header still 12 989). */
 export const MAX_STATIC_HEADER_CHARS = 13_000;
 
 /** What the session lets the turn deliver — chosen from the catalogue, so stable per mode. A read-only session that

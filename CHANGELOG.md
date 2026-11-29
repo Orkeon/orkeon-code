@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — the main loop hands the reading to explorers by default
+
+- The main loop no longer reads up to about ten files itself before it delegates. It keeps only what one call or a
+  few reads settle (a file named, a symbol to look up, files already read); every other question, one held in a single
+  repository included, goes to explorers in one `explore_parallel` call, and the turn splits the question, checks a
+  few of the lines the reports cite and writes the answer. The turn's model, often the dearest, no longer does most of
+  the reading ([ADR 0046](docs/adr/0046-main-loop-delegates-by-default.md)).
+
 ### Added — the explorers of a wide survey run at once
 
 - A new main-loop tool, `explore_parallel`, takes several independent briefs and runs one explorer per brief at the

@@ -123,18 +123,25 @@ export const EXPLORER_RULE: readonly string[] = [
 ];
 
 /** The first step of How to search where a spawn can reach the explorer (docs/turn.md, "Searching the code"): the
- *  question sized first, one orienting call at most, the briefs, the stop rule, when not to spawn. */
+ *  question sized first, what the turn keeps for itself and what it delegates (ADR 0046), one orienting call at most,
+ *  the briefs, the check of the reports, the stop rule. */
 export const EXPLORER_FIRST_STEP_RULE: readonly string[] = [
   "Size the question first",
-  "Several repositories, or more than about ten files to read",
-  "one orienting call at most (`codebase_map` or `directory_read` of the root)",
+  "do yourself only what one call or a few reads settle",
+  "(a named file, a symbol to look up, files already read)",
+  "all else, one repository or several, goes to explorers",
+  "you split, check and answer",
+  "One orienting call at most (`codebase_map` or `directory_read` of the root)",
   "then one `explore_parallel` call, never two, holding every independent brief",
   "one per repository or folder, grouped when they outnumber the spawns",
   '`spawn_agent` with `agent: "explorer"` for a lone brief or a follow-up on a report',
-  "read only what the reports point to",
-  "A question sized narrow that grows past about ten reads or index calls of your own: the rest goes to the explorer",
-  "Not for fewer files, files already read, or a question one index call answers whole",
+  "Check a few cited `path:line` a conclusion rests on",
+  "Past a few reads or index calls, brief the rest",
 ];
+
+/** The thresholds the turn kept a question under before it delegated, retired when delegating became the default
+ *  (ADR 0046). */
+export const RETIRED_EXPLORER_THRESHOLDS: readonly string[] = ["about ten files", "about ten reads"];
 
 /** The briefs on the boundaries between repositories that call each other (docs/turn.md, "Searching the code"):
  *  what each covers, which no brief bound to one repository sees, and that they count toward the spawns. */
@@ -153,11 +160,10 @@ export const EXPLORER_FIRST_STEP_ORDER: readonly string[] = [
 ];
 
 /** The trigger said once: the tools section no longer holds it. */
-export const EXPLORER_TRIGGER = "more than about ten files to read";
+export const EXPLORER_TRIGGER = "all else, one repository or several, goes to explorers";
 
 /** The read-only session's pointer to the explorer for a wide survey (the plan mode's survey). */
-export const EXPLORER_SURVEY_RULE =
-  "A survey of several repositories or more than about ten files goes to the explorer (How to search)";
+export const EXPLORER_SURVEY_RULE = "A survey past a few reads goes to the explorers (How to search)";
 
 /** The tools a read-only catalogue with the playbook holds, as `plan` offers them in part. */
 export const READ_ONLY_SEARCH_TOOLS: readonly string[] = ["file_read", "codebase_search", "codebase_map"];
