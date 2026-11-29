@@ -115,6 +115,7 @@ export const UNREADABLE_EXTRA_TOOLS_WARNINGS = [
   "permission rule 'deny create_issue' is dormant: tools.extra does not list its tool, the gate does not get it",
   `llm.profile could not be read (${WORKSPACE}/.orkeon/config.json could not be read or parsed): the host's default model this launch`,
   `agents.profile could not be read (${WORKSPACE}/.orkeon/config.json could not be read or parsed): the agents follow llm.profile this launch`,
+  `agents.explorer.profile could not be read (${WORKSPACE}/.orkeon/config.json could not be read or parsed): these agents follow agents.profile, else llm.profile, this launch`,
 ];
 
 /** A tools.extra with a tool registered, one not, a bad access, a second entry of a name and a built-in tool. */
@@ -177,6 +178,7 @@ export const UNREADABLE_VOICE_WARNINGS = [
   "voice.reply could not be read (config.json unreadable): the answer is not read aloud this turn",
   "llm.profile could not be read (config.json unreadable): the host's default model this launch",
   "agents.profile could not be read (config.json unreadable): the agents follow llm.profile this launch",
+  "agents.explorer.profile could not be read (config.json unreadable): these agents follow agents.profile, else llm.profile, this launch",
 ];
 
 /** A session where /mode plan was run, with the stores it holds. */

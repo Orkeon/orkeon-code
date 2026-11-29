@@ -366,8 +366,8 @@ of them at once, below.
   iterations. The crew declares it read-only (`.readOnly()`, Orkeon #500): the runtime holds each of its acts to
   `plan` whatever mode they ask and denies a call its tool does not declare a read for. While it runs, the runtime
   also refuses every call through the global `tools` that is not a read, from any code on the engine, the turn's
-  own included: such a call cannot say whose code makes it, so the runtime fails closed. It runs under the stricter of `plan` and the turn's mode, on the session's `agents.profile`, else its
-  `llm.profile`, else the host's default model: `/model` does not reach it, nor `/effort` save as the ceiling of the level
+  own included: such a call cannot say whose code makes it, so the runtime fails closed. It runs under the stricter of `plan` and the turn's mode, on the session's `agents.explorer.profile`, else its
+  `agents.profile`, else its `llm.profile`, else the host's default model: `/model` does not reach it, nor `/effort` save as the ceiling of the level
   `route.effort` picks for it (below). Under an `agents.profile`
   the turn and its explorer run on two profiles: the turn stays on `llm.profile`.
 - **Its route**: with `route.agents` on, its act is routed as a reviewer's is
@@ -548,7 +548,7 @@ is picked at each launch of `/dev-spec` (and its alias `/dev-change`), `/dev-pla
   - The line and `/route why` show the level after the profile: `route: dev-plan on 'small' (the decision model's
     pick; picked 'small' at 0.90; effort 'low' (the decision model's pick; picked 'low' at 0.80))`.
 - **The explorer's act** is routed as a sub-agent's act is, below: under the name `explorer`, on the brief
-  `spawn_agent` handed it, with the profile it is built on (`agents.profile`, else the turn's) as the ceiling. Its
+  `spawn_agent` handed it, with the profile it is built on (`agents.explorer.profile`, else `agents.profile`, else the turn's) as the ceiling. Its
   choice is logged but not kept for `/route why`: the record is a write of the session's state, which a read-only
   run cannot make.
 - **A sub-agent's act inside a crew** ([ADR 0029](adr/0029-orkeon-after-333.md)): the reviewer of `/dev-spec`,

@@ -71,6 +71,9 @@ export interface MainLoopInputs {
   /** The session's `agents.profile`, as launchMainLoop hands it: the explorer the turn spawns is built on it
    *  (the crew's entry point); absent, the explorer runs on the turn's own profile. */
   agentsLlmProfile?: unknown;
+  /** The session's `agents.<kind>.profile`, by kind, as launchMainLoop hands it: the spawned agents of a kind are
+   *  built on theirs over `agentsLlmProfile` (the crew's entry point). */
+  agentKindProfiles?: unknown;
   /** A tool call the launching command asks for before the turn ({ tool, args, label, as? }):
    *  /transcribe --then hands over the transcription this way, its result following the
    *  request under its label in the message the model reads and the session keeps;

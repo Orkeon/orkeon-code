@@ -155,6 +155,13 @@ prompt système d'un tour fait environ 2 250 tokens avant les schémas d'outils 
   de `/assistant` restent sur `llm.profile`, sinon sur le modèle par défaut du runtime : la conversation tourne sur un
   modèle, les agents sur un autre. Sans la clé, les agents suivent `llm.profile`. Le journal du lancement d'un tour la
   montre sous `agentsLlmProfile`.
+- La clé de session `agents.<kind>.profile` nomme le profil d'une sorte d'agent que lance le tour principal, par-dessus
+  `agents.profile` : `agents.explorer.profile` pour l'explorateur, la seule sorte pour l'instant, `/config set
+  agents.explorer.profile haiku`. Un agent lancé tourne sur le profil de sa sorte, sinon `agents.profile`, sinon
+  `llm.profile`, sinon le modèle par défaut du runtime. Les crews que lancent les commandes ne la lisent jamais. Le
+  journal du lancement d'un tour la montre sous `agentKindProfiles`. Avec `route.agents` sur `on`, le profil de la
+  sorte est le plafond de son choix : une règle `crews` de `route-rules.json` qui nomme un barreau plus haut y est
+  ramenée.
 - Un nom que le runtime ne déclare pas fait échouer le chargement du crew, son erreur listant les profils que le runtime
   connaît.
 - Un simple profil LLM marche de la même façon, sans modèle de décision devant.
@@ -227,7 +234,9 @@ celui de la section).
   - `Engine` : `claude`, le seul ;
   - `Command` : l'exécutable, `claude` sur le `PATH` ou un chemin complet ;
   - `MaxProcesses` : les processus de CLI vivants à la fois, 4 par défaut ; au-delà, un inactif est fermé, jamais
-    d'attente ;
+    d'attente. Les explorateurs d'un même `explore_parallel` tournent à quatre à la fois : avec
+    `agents.explorer.profile` sur la CLI, gardez `MaxProcesses` à 4 ou plus, pour que chacun tienne un processus à
+    lui et qu'aucun ne ferme celui d'un autre entre ses acts ;
   - `MaxToolResultCharacters` : le plus long résultat d'outil remis à la CLI, 100000 par défaut ;
   - `AutocompactTokens` : là où la CLI compacterait d'elle-même, gardé au-dessus de toute fenêtre puisqu'Orkeon
     compacte d'abord ;
@@ -417,6 +426,7 @@ Dans le REPL, `/config` liste, lit et écrit les clés de session, rangées dans
 | `review.lenses` | les trois | les angles de `/review`, séparés par des virgules parmi `correctness`, `security` et `style` |
 | `llm.profile` | le modèle par défaut du runtime | le profil du runtime sur lequel tourne le tour principal, et les agents de chaque crew sauf si `agents.profile` est posé ([le LLM](#le-llm)) |
 | `agents.profile` | `llm.profile` | le profil du runtime de tous les agents sauf celui du tour principal : les crews que lancent les commandes et l'explorateur que lance un tour ([le LLM](#le-llm)) |
+| `agents.explorer.profile` | `agents.profile` | le profil du runtime de l'explorateur que lance un tour, son plafond sous `route.agents` ([le LLM](#le-llm)) |
 | `advisor.model` | celui de la session, ce qui en fait une auto-relecture | le modèle du second avis de `/advisor` |
 | `commit.requireConfirm` | `true` | `false` laisse `/commit` s'exécuter sans sa confirmation, comme `--yes` |
 | `spinnerVerbs` | | |
@@ -443,7 +453,8 @@ Ce que le tableau laisse de côté :
   est décrit dans [Le déroulement d'un tour](turn.md#compaction-et-mémoire).
 - **`route.agents`** se règle aussi par `/route on` ; voir
   [Router un crew vers un profil](turn.md#router-un-crew-vers-un-profil). Le plafond du choix est `agents.profile`
-  quand il est posé, sinon `llm.profile`. Un lancement qui n'a qu'un barreau où choisir (une session sur le plus bas,
+  quand il est posé, sinon `llm.profile` ; pour un agent que lance le tour principal, le `agents.<kind>.profile` de sa
+  sorte d'abord. Un lancement qui n'a qu'un barreau où choisir (une session sur le plus bas,
   ou le plancher d'une règle au barreau de la session ou au-dessus) ne demande rien.
 - **`route.effort`** ne demande rien tant que `route.agents` n'est pas sur `on`, ni pour un lancement ou un act à qui
   il ne reste qu'un barreau. Les niveaux parmi lesquels il choisit sont ceux du runtime
@@ -517,6 +528,7 @@ Ce que le tableau laisse de côté :
   hôte. Ils sont comparés sur l'écriture virtuelle, un deny l'emportant, et appliqués au prochain démarrage.
 - **`llm.profile`** nomme un profil LLM, ou un profil de décision avec Jev devant.
 - **`agents.profile`** prend les mêmes noms. Il déplace les agents et laisse les tours de `/assistant` où ils sont.
+- **`agents.<kind>.profile`** prend aussi les mêmes noms, et ne déplace que les agents lancés de cette sorte.
 
 ### Les commandes qui changent le déroulement des tours suivants
 

@@ -1,13 +1,17 @@
 // The profiles a command reads before it launches a crew. `llm.profile` is the session's: the main turn runs on it.
 // `agents.profile` is the one of every other agent: the crews the commands launch and the explorer the main turn
-// spawns; omitted, they follow `llm.profile`. Each read answers the profile's name, or the line to warn with when
+// spawns; omitted, they follow `llm.profile`. `agents.<kind>.profile` is the one of the spawned agents of one kind
+// (the explorer); omitted, they follow `agents.profile`. Each read answers the profile's name, or the line to warn with when
 // the setting cannot be read or holds no profile name (the launch then goes on without it).
 
 import type { ConfigStore } from "./config-store.ts";
 import { CONFIG_FILE_PATH } from "./config-store.ts";
-import { AGENTS_PROFILE_CONFIG_KEY, LLM_PROFILE_CONFIG_KEY, llmProfileProblem } from "../domain/llm-profile.ts";
 import {
-  agentsProfileRejected, agentsProfileUnreadable, couldNotBeReadOrParsed, llmProfileRejected, llmProfileUnreadable,
+  AGENTS_PROFILE_CONFIG_KEY, LLM_PROFILE_CONFIG_KEY, SPAWNED_AGENT_KINDS, agentKindProfileConfigKey, llmProfileProblem,
+} from "../domain/llm-profile.ts";
+import type { SpawnedAgentKind } from "../domain/llm-profile.ts";
+import {
+  agentKindProfileRejected, agentKindProfileUnreadable, agentsProfileRejected, agentsProfileUnreadable, couldNotBeReadOrParsed, llmProfileRejected, llmProfileUnreadable,
 } from "./messages.ts";
 
 export interface LlmProfileRead {
@@ -21,6 +25,13 @@ export interface LlmProfileRead {
 export interface CrewProfileRead {
   /** `agents.profile`, else `llm.profile`; null for the host's default model. */
   profile: string | null;
+  warnings: string[];
+}
+
+/** The `agents.<kind>.profile` the session names, by kind, and the lines to warn with on the way. */
+export interface AgentKindProfilesRead {
+  /** The kinds whose key names a profile; a kind absent follows `agents.profile`. */
+  profiles: Partial<Record<SpawnedAgentKind, string>>;
   warnings: string[];
 }
 
@@ -64,4 +75,18 @@ export async function readCrewProfile(config: ProfileConfig): Promise<CrewProfil
   const session = await readLlmProfile(config);
   if (session.warning !== undefined) warnings.push(session.warning);
   return { profile: session.profile, warnings };
+}
+
+/** The session's `agents.<kind>.profile` of every spawned agent kind: the kinds it names none for are left out. */
+export async function readAgentKindProfiles(config: ProfileConfig): Promise<AgentKindProfilesRead> {
+  const profiles: Partial<Record<SpawnedAgentKind, string>> = {};
+  const warnings: string[] = [];
+  for (const kind of SPAWNED_AGENT_KINDS) {
+    const read = await readProfile(config, {
+      key: agentKindProfileConfigKey(kind), rejected: agentKindProfileRejected, unreadable: agentKindProfileUnreadable,
+    });
+    if (read.warning !== undefined) warnings.push(read.warning);
+    if (read.profile !== null) profiles[kind] = read.profile;
+  }
+  return { profiles, warnings };
 }

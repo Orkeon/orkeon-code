@@ -16,6 +16,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the reading; a change is searched the same way, and the turn reads and edits only the ranges the reports cite
   ([ADR 0046](docs/adr/0046-main-loop-delegates-by-default.md)).
 
+### Added — a profile per kind of spawned agent
+
+- A new session key, `agents.<kind>.profile`, names the host profile of one kind of agent the main turn spawns:
+  `agents.explorer.profile` for the explorer, the only kind so far. A spawned agent runs on its kind's profile, else
+  `agents.profile`, else `llm.profile`. Under `route.agents` it is that kind's ceiling: a `crews` rule of
+  `route-rules.json` never raises the explorer above it. A future writer or verifier can run on a higher rung while
+  the explorer stays lower (ADR 0047).
+
+### Removed — the charter's unused model
+
+- A sub-agent's charter no longer carries a `model` field: nothing set it, and a profile per kind replaces it.
+
 ### Added — the explorers of a wide survey run at once
 
 - A new main-loop tool, `explore_parallel`, takes several independent briefs and runs one explorer per brief at the

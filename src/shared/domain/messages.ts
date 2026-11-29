@@ -77,6 +77,16 @@ export const AGENTS_PROFILE_DOC: ConfigKeyDoc = {
   consumedBy: "/assistant (the agents its turn spawns), /review, /commit, /advisor, /memory admit, the dev steps and every other command that launches a crew other than the main loop (the model their agents run on)",
 };
 
+/** The doc of `agents.<kind>.profile`, for one kind of agent the main turn spawns. */
+export const agentKindProfileDoc = (kind: string): ConfigKeyDoc => ({
+  description:
+    `The host profile of the ${kind} agents the main turn spawns, over agents.profile, e.g. 'subscription' for them ` +
+    "alone while the other agents stay on agents.profile. A name as llm.profile takes it; one the host does not " +
+    `declare fails the turn that spawns. It is the ceiling of route.agents for the ${kind}: a rule of route-rules.json ` +
+    "never raises it above. Omitted = they follow agents.profile, else llm.profile.",
+  consumedBy: `/assistant (the ${kind} agents its turn spawns)`,
+});
+
 export const COMMIT_REQUIRE_CONFIRM_DOC: ConfigKeyDoc = {
   description:
     "'false' lets /commit launch without a confirmation prompt. Omitted = 'true' " +

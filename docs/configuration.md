@@ -144,6 +144,12 @@ on the Ollama service, or the model silently loses its instructions and its tool
   `/advisor`, `/compact` and the others) and the explorer the main turn spawns. The turns of `/assistant` stay on
   `llm.profile`, else on the host's default model: the conversation runs on one model, the agents on another.
   Without the key the agents follow `llm.profile`. The launch log of a turn shows it as `agentsLlmProfile`.
+- The session key `agents.<kind>.profile` names the profile of one kind of agent the main turn spawns, over
+  `agents.profile`: `agents.explorer.profile` for the explorer, the only kind so far, `/config set
+  agents.explorer.profile haiku`. A spawned agent runs on its kind's profile, else `agents.profile`, else
+  `llm.profile`, else the host's default model. The crews the commands launch never read it. The launch log of a
+  turn shows it as `agentKindProfiles`. With `route.agents` on, the kind's profile is the ceiling of its pick: a
+  `crews` rule of `route-rules.json` naming a higher rung is held at it.
 - A name the host does not declare fails the crew's load, its error listing the profiles the host knows.
 - A plain LLM profile works the same way, with no decision model in front.
 - The per-call model of `/advisor` (`advisor.model`) still applies on top of the profile.
@@ -211,7 +217,9 @@ the file sets. A key linked to an identity refuses every call that does not name
 - `Llm:AgentCli` tells Orkeon how to start the CLI, shared by every profile on the provider:
   - `Engine`: `claude`, the only one;
   - `Command`: the executable, `claude` on the `PATH` or a full path;
-  - `MaxProcesses`: CLI processes alive at once, 4 by default; past it an idle one is closed, never a wait;
+  - `MaxProcesses`: CLI processes alive at once, 4 by default; past it an idle one is closed, never a wait. The
+    explorers of one `explore_parallel` run four at once: with `agents.explorer.profile` on the CLI, keep
+    `MaxProcesses` at 4 or above, so that each holds a process of its own and none closes another's between its acts;
   - `MaxToolResultCharacters`: the longest tool result handed to the CLI, 100000 by default;
   - `AutocompactTokens`: where the CLI would compact on its own, kept above every window since Orkeon compacts first;
   - `RequireLogin`: above.
@@ -390,6 +398,7 @@ Inside the REPL, `/config` lists, reads and writes the session keys, stored in t
 | `review.lenses` | all three | the lenses of `/review`, comma-separated among `correctness`, `security` and `style` |
 | `llm.profile` | the host's default model | the host profile the main turn runs on, and every crew's agents unless `agents.profile` is set ([the LLM](#the-llm)) |
 | `agents.profile` | `llm.profile` | the host profile of every agent but the main turn's: the crews the commands launch and the explorer a turn spawns ([the LLM](#the-llm)) |
+| `agents.explorer.profile` | `agents.profile` | the host profile of the explorer a turn spawns, its ceiling under `route.agents` ([the LLM](#the-llm)) |
 | `advisor.model` | the session's own, which makes it a self-review | the model of `/advisor`'s second opinion |
 | `commit.requireConfirm` | `true` | `false` lets `/commit` run without its confirmation, as `--yes` does |
 | `spinnerVerbs` | | |
@@ -415,7 +424,8 @@ What the table leaves out:
 - **`compaction.prune`** needs a [decision provider](decision-models-local.md) on the host; the mechanism is in
   [How a turn runs](turn.md#compaction-and-memory).
 - **`route.agents`** is also set by `/route on`; see [Routing a crew to a profile](turn.md#routing-a-crew-to-a-profile).
-  The ceiling of the pick is `agents.profile` when set, else `llm.profile`. A launch with a single rung to choose
+  The ceiling of the pick is `agents.profile` when set, else `llm.profile`; for an agent the main turn spawns, its
+  kind's `agents.<kind>.profile` first. A launch with a single rung to choose
   from (a session on the lowest rung, or a rule's floor at the session's rung or above it) asks nothing.
 - **`route.effort`** asks nothing unless `route.agents` is on, nor for a launch or an act left with a single rung. The
   levels it picks among are the host's (`Orkeon:Decision:Effort:Levels`; `low`, `medium`, `high` when the host lists
@@ -483,6 +493,7 @@ What the table leaves out:
   virtual spelling, a deny winning, and applied at the next start.
 - **`llm.profile`** names an LLM profile, or a decision profile with Jev in front.
 - **`agents.profile`** takes the same names. It moves the agents and leaves the turns of `/assistant` where they are.
+- **`agents.<kind>.profile`** takes the same names too, and moves the spawned agents of that kind alone.
 
 ### Commands that change how the next turns run
 

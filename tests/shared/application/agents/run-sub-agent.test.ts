@@ -22,7 +22,6 @@ describe("runSubAgent", () => {
     // Assert
     deepStrictEqual(outcome, { ok: true, value: 3, reply: "the reply", tries: 1 });
     deepStrictEqual(llm.acts, [{ prompt: "BRIEF TEXT", request: { system: "SYSTEM TEXT", permissionMode: "plan", maxIterations: 12 } }]);
-    ok(!("model" in llm.acts[0].request));
     deepStrictEqual(llm.extracts, [{ prompt: "answer from: the reply", schema: { type: "object" } }]);
   });
 
@@ -48,18 +47,6 @@ describe("runSubAgent", () => {
 
     // Assert
     ok(!("tools" in llm.acts[0].request));
-  });
-
-  it("passes the charter's model only when it has one", async () => {
-    // Arrange
-    const llm = new FakeLlm();
-    llm.extractions = [{ count: 1 }];
-
-    // Act
-    await runSubAgent(llm, call({ charter: { ...CHARTER, model: "small-model" } }));
-
-    // Assert
-    strictEqual(llm.acts[0].request.model, "small-model");
   });
 
   for (const c of ROUTES) {

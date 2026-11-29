@@ -411,7 +411,7 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
   lequel son outil ne déclare pas une lecture. Tant qu'il tourne, le runtime refuse aussi tout appel par le `tools`
   global qui n'est pas une lecture, de n'importe quel code du moteur, celui du tour compris : un tel appel ne peut
   dire de quel code il vient, le runtime refuse donc par prudence. Il tourne sous le plus strict de `plan` et du mode du tour,
-  sur le `agents.profile` de la session, sinon son `llm.profile`, sinon le modèle par défaut de l'hôte : `/model` ne l'atteint
+  sur le `agents.explorer.profile` de la session, sinon son `agents.profile`, sinon son `llm.profile`, sinon le modèle par défaut de l'hôte : `/model` ne l'atteint
   pas, ni `/effort` sinon comme plafond du niveau que `route.effort` lui choisit (plus bas). Sous un `agents.profile`, le tour et son explorateur tournent sur deux profils : le tour
   reste sur `llm.profile`.
 - **Sa route** : avec `route.agents` sur `on`, son act est routé comme celui d'un relecteur
@@ -613,8 +613,8 @@ décision sur le runtime, ce profil est choisi à chaque lancement de `/dev-spec
   - La ligne et `/route why` montrent le niveau après le profil : `route: dev-plan on 'small' (the decision model's
     pick; picked 'small' at 0.90; effort 'low' (the decision model's pick; picked 'low' at 0.80))`.
 - **L'act de l'explorateur** est routé comme l'act d'un sous-agent, ci-dessous : sous le nom `explorer`, sur le
-  brief que `spawn_agent` lui a remis, avec pour plafond le profil sur lequel il est construit (`agents.profile`,
-  sinon celui du tour). Son choix est journalisé mais pas gardé pour `/route why` : l'enregistrement est une
+  brief que `spawn_agent` lui a remis, avec pour plafond le profil sur lequel il est construit (`agents.explorer.profile`,
+  sinon `agents.profile`, sinon celui du tour). Son choix est journalisé mais pas gardé pour `/route why` : l'enregistrement est une
   écriture de l'état de la session, qu'une exécution en lecture seule ne peut pas faire.
 - **L'act d'un sous-agent dans un crew** ([ADR 0029](../adr/0029-orkeon-after-333.md)) :
   - Le relecteur de `/dev-spec`, `/dev-change` et `/dev-plan`, le relecteur du lot suivant de `/dev-batches` et

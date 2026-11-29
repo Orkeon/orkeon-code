@@ -87,7 +87,7 @@ const ports = {
  *  coder's turn: the runtime runs an agent the crew holds, never the coder inside itself. Each spawn runs its body on
  *  its own `ctx`, and every route it builds shares `routes`, the crew run's: a misread ladder or a refused level is
  *  said once for all the explorers of the run. */
-const explorer = (routes: RouteRun) => orkeonSpawnedAgent()
+const explorer = (routes: RouteRun) => orkeonSpawnedAgent("explorer")
   .name(EXPLORER_CHARTER.name)
   .role(EXPLORER_CHARTER.role)
   .goal(EXPLORER_CHARTER.goal)
@@ -97,7 +97,7 @@ const explorer = (routes: RouteRun) => orkeonSpawnedAgent()
   .readOnly()
   // A brief of explore_parallel leaves its report in the crew's memory and answers a short line (runExplorerChild).
   .body(async (input: unknown, ctx: any) => await runExplorerChild(input, {
-    llm: agentLlm(ctx), log: ctx.log, route: orkeonSpawnedActRoute(ctx, routes), memory: createCrewMemory(ctx),
+    llm: agentLlm(ctx), log: ctx.log, route: orkeonSpawnedActRoute(ctx, routes, "explorer"), memory: createCrewMemory(ctx),
   }));
 
 /** What explore_parallel calls, bound by the coder's body for its run: the runtime hands a script tool no context. */

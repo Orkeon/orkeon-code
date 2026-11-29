@@ -415,6 +415,33 @@ describe("launchMainLoop — agents.profile", () => {
   });
 });
 
+describe("launchMainLoop — agents.<kind>.profile", () => {
+  it("hands agents.explorer.profile to the crew in agentKindProfiles, beside agents.profile", async () => {
+    // Arrange
+    const { crews, config, deps } = mainLoopDeps();
+    await config.writeSession({ "agents.profile": "medium", "agents.explorer.profile": "small" });
+
+    // Act
+    await launchMainLoop(deps, { prompt: "fix it", permissionMode: "plan" });
+
+    // Assert
+    const { agentsLlmProfile, agentKindProfiles } = crews.launches[0].input;
+    deepStrictEqual({ agentsLlmProfile, agentKindProfiles }, { agentsLlmProfile: "medium", agentKindProfiles: { explorer: "small" } });
+  });
+
+  it("hands the main loop no agentKindProfiles when the session names no kind's profile", async () => {
+    // Arrange
+    const { crews, config, deps } = mainLoopDeps();
+    await config.writeSession({ "agents.profile": "medium" });
+
+    // Act
+    await launchMainLoop(deps, { prompt: "fix it", permissionMode: "plan" });
+
+    // Assert
+    strictEqual("agentKindProfiles" in crews.launches[0].input, false);
+  });
+});
+
 describe("launchMainLoop", () => {
   it("launches the turn exclusively when asked", async () => {
     // Arrange
