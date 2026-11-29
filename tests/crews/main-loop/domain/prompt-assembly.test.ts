@@ -36,7 +36,7 @@ import {
   EMPTY_SKILLS_CASES, GAUGE_TIER_CASES, HOOK_STEPS, INSTRUCTIONS_FILE_CASES, KEPT_BUFFER_CASES, LEGACY_PARTS,
   MARKED_PARTS, MARKED_PARTS_IN_ORDER, OUTPUT_STYLE_CASES, REFUSAL_NOTE, REFUSAL_SCOPE, REPEATED_REQUEST_HISTORY, RULE_MARKERS,
   LESSONS_TOOL_RULE, COMPACTED_IN_HISTORY_RULE, EXPLORER_RULE, LONGEST_HEADER_RULES, WEB_EXTRA_TOOLS,
-  EXPLORER_FIRST_STEP_RULE, EXPLORER_CHANGE_RULE, READ_ONLY_CHANGE_RULE, EXPLORER_LINE_ALL_AGENTS, VERIFIER_STEP_RULE, VERIFIER_SPOT_CHECK_RULE, OWN_CHECK_RULE, EXPLORER_BOUNDARY_RULE, EXPLORER_FIRST_STEP_ORDER, EXPLORER_TRIGGER, EXPLORER_SURVEY_RULE, RETIRED_EXPLORER_THRESHOLDS, READ_ONLY_SEARCH_TOOLS, WRITABLE_SEARCH_TOOLS,
+  EXPLORER_FIRST_STEP_RULE, EXPLORER_CHANGE_RULE, READ_ONLY_CHANGE_RULE, EXPLORER_LINE_ALL_AGENTS, VERIFIER_STEP_RULE, VERIFIER_ALONE_STEP_RULE, UNCONDITIONAL_VERIFIER_RULE, UNCONDITIONAL_CHANGE_RULE, RETIRED_EXPLORER_RULE, VERIFIER_VARIANT_CASES, VERIFIER_SPOT_CHECK_RULE, OWN_CHECK_RULE, EXPLORER_BOUNDARY_RULE, EXPLORER_FIRST_STEP_ORDER, EXPLORER_TRIGGER, EXPLORER_SURVEY_RULE, RETIRED_EXPLORER_THRESHOLDS, READ_ONLY_SEARCH_TOOLS, WRITABLE_SEARCH_TOOLS,
   CHAT_FAMILY, CHAT_PARAGRAPH_MARKERS, CHAT_READ_RULES, CHAT_READS_ONLY, CHAT_REFUSAL_CODES, CHAT_WRITE_RULES,
   WRITER_LINE_ALONE, WRITER_LINE_MARKER, WRITER_LINE_RULES,
   MARKED_WINDOW_CASES, UNCONFIGURED_PREFERENCES_CASES, LESSONS_TOOLS, builtParts, toolTurns, userMessages,
@@ -427,7 +427,42 @@ describe("buildStaticHeader", () => {
     const header = buildStaticHeader(opts);
 
     // Assert
-    assertMentions(header, [VERIFIER_STEP_RULE, VERIFIER_SPOT_CHECK_RULE], "the playbook of a session that reaches the verifier alone");
+    assertMentions(header, [VERIFIER_ALONE_STEP_RULE, VERIFIER_SPOT_CHECK_RULE], "the playbook of a session that reaches the verifier alone");
+  });
+
+  for (const c of VERIFIER_VARIANT_CASES) {
+    it(`never hands every claim to verify_claims without a condition, ${c.name}`, () => {
+      // Arrange
+      const opts = { toolNames: READ_ONLY_SEARCH_TOOLS, explorer: c.explorer, verifier: true };
+
+      // Act
+      const header = buildStaticHeader(opts);
+
+      // Assert
+      assertLacks(header, [UNCONDITIONAL_VERIFIER_RULE], `the playbook of a session that reaches the verifier, ${c.name}`);
+    });
+  }
+
+  it("briefs a change only past a handful of reads, when a spawn can reach the explorer", () => {
+    // Arrange
+    const opts = { toolNames: WRITABLE_SEARCH_TOOLS, explorer: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertLacks(header, [UNCONDITIONAL_CHANGE_RULE], "the playbook of a session that may change the project");
+  });
+
+  it("gives the brief rule to the explorer alone and re-reads only spot-checked lines, when a spawn can reach it", () => {
+    // Arrange
+    const opts = { toolNames: toolsetFor("default"), explorer: true, writer: true, verifier: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertLacks(header, RETIRED_EXPLORER_RULE, "the explorer's line of a turn that reaches every agent");
   });
 
   it("names the verifier among the agents spawn_agent takes, when a spawn reaches it", () => {

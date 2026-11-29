@@ -29,6 +29,7 @@ export const EXPLORE_FIELD_RULES: readonly DescriptionRule[] = [
 /** The rules the verify_claims tool description states (docs/turn.md, The verifier), one marker each. */
 export const VERIFY_CLAIMS_RULES: readonly DescriptionRule[] = [
   { name: "the claims an answer rests on are checked before it is given", marker: /^Check the claims your answer rests on before you give it/ },
+  { name: "only the claims of agents' reports or past a handful of the turn's reads", marker: /when they come from agents' reports or past a handful of your own reads/ },
   { name: "the turn then reads one confirmed line itself, a spot-check", marker: /then read one confirmed path:line yourself, not all of them/ },
   { name: "read-only verifiers read the cited lines", marker: /read-only verifiers read the lines each claim cites/ },
   { name: "one verdict line per claim with its path:line", marker: /one line per claim, confirmed, refuted or unverifiable, with the path:line that decides it/ },

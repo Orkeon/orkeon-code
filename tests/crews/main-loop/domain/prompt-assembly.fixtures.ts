@@ -116,10 +116,15 @@ export const EXPLORER_RULE: readonly string[] = [
   "only its report returns, so your context stays small",
   "spawns a turn, one per brief",
   "one per brief; more are refused",
-  "Its brief is all it sees",
+  "An explorer's brief is all it sees",
   "one question a few dozen reads answer, the paths, what to report",
-  "Its report is a lead: re-read the `path:line` a change rests on",
-  "the answer cites the report's, not re-read",
+  "Its report is a lead: the answer cites its `path:line`, re-reading only spot-checked lines",
+];
+
+/** The explorer's line before the review: a brief rule that read as every agent's, and an answer that never re-read a
+ *  cited line, against the spot-check. */
+export const RETIRED_EXPLORER_RULE: readonly string[] = [
+  "Its brief is all it sees", "the answer cites the report's, not re-read",
 ];
 
 /** The first step of How to search where a spawn can reach the explorer (docs/turn.md, "Searching the code"): the
@@ -141,19 +146,37 @@ export const EXPLORER_FIRST_STEP_RULE: readonly string[] = [
 
 /** Where the verifier can be reached (docs/turn.md, "Searching the code", ADR 0051): the claims an answer rests on go
  *  to it, in place of the turn's own check of a few cited lines. */
-export const VERIFIER_STEP_RULE = "Claims an answer rests on go to `verify_claims`";
+export const VERIFIER_STEP_RULE = "The reports' claims an answer rests on go to `verify_claims`";
+/** Where the verifier can be reached and the explorer cannot: the claims past a handful of the turn's own reads. */
+export const VERIFIER_ALONE_STEP_RULE =
+  "Past a handful of your own reads, the claims an answer rests on go to `verify_claims`";
+/** The unconditional hand-off a model answering from a read or two would have paid a spawn for. */
+export const UNCONDITIONAL_VERIFIER_RULE = "Claims an answer rests on go to `verify_claims`";
+
+/** The variants that reach the verifier: with the explorer, and without it. */
+export const VERIFIER_VARIANT_CASES: readonly { readonly name: string; readonly explorer: boolean }[] = [
+  { name: "when the explorer can be reached", explorer: true },
+  { name: "when the explorer cannot be reached", explorer: false },
+];
 export const OWN_CHECK_RULE = "Check a few `path:line` a conclusion rests on";
 /** The turn's own spot-check of the verifier (docs/turn.md, "Searching the code"): one confirmed line read itself. */
 export const VERIFIER_SPOT_CHECK_RULE = "then read one confirmed `path:line` yourself";
 
-/** What a change past a handful of reads reads and edits itself (docs/turn.md, "Searching the code", ADR 0046). */
-export const EXPLORER_CHANGE_RULE = "A change: brief the search, then read and edit only the cited ranges";
+/** What a change past a handful of reads reads and edits itself (docs/turn.md, "Searching the code", ADR 0046): the
+ *  stop rule briefs the rest first. */
+export const EXPLORER_CHANGE_RULE =
+  "Past a handful of reads or index calls, brief the rest; a change then reads and edits only the cited ranges";
 
 /** The same rule in a mode that cannot edit: the change it plans reads only the cited ranges. */
-export const READ_ONLY_CHANGE_RULE = "A change: brief the search, then read only the cited ranges";
+export const READ_ONLY_CHANGE_RULE =
+  "Past a handful of reads or index calls, brief the rest; a change then reads only the cited ranges";
+
+/** The change rule before the review: with no condition, a small change in a named file needed explorers too. */
+export const UNCONDITIONAL_CHANGE_RULE = "A change: brief the search";
 
 /** The agents the explorer's line names where a spawn reaches the writer and the verifier too. */
-export const EXPLORER_LINE_ALL_AGENTS = "it takes the explorer, writer and verifier; only a report returns";
+export const EXPLORER_LINE_ALL_AGENTS =
+  "it takes the explorer, writer and verifier (claims via `verify_claims`); only a report returns";
 
 /** The thresholds the turn kept a question under before it delegated, retired when delegating became the default
  *  (ADR 0046). */
@@ -167,7 +190,6 @@ export const EXPLORER_BOUNDARY_RULE: readonly string[] = [
   "the fields sent against those read",
   "the SDK version against the service's",
   "any mismatch",
-  "Each brief is a spawn",
 ];
 
 /** Where the first step sits: the playbook's heading, the step, then the routing by file type it comes before. */
