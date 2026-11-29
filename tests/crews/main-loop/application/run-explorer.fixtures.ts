@@ -25,8 +25,12 @@ export const EXPLORER_RULE_MARKERS: Record<string, string> = {
   "the brief alone: nothing else comes with it": "no conversation, no project instructions, no earlier turn",
   "nothing assumed past the brief": "Do not assume what the brief leaves out",
   "changes nothing": "never present a change as made",
-  "searches before it reads": "Search before you read",
-  "asks the index by question": "the code index (by the questions below)",
+  "a question about code goes to the code index first": "a question about code goes to the code index first",
+  "the index rule names the questions": "a symbol, its callers, what a change to it breaks",
+  "the index tools answer them, not grep": "are answered by the index tools below, not by `grep`",
+  "grep is for text, configuration, data and specs": "`grep` is for text, configuration, data and specs",
+  "grep on code once the index came back empty": "or for code once the index came back empty on it",
+  "a range is read once the place is found": "then `file_read` reads a range of what was found",
   "the question-to-tool lines follow": "Ask the index before reading, by question:",
   "a truncated result is a sample": "A result marked `truncated` is a sample",
   "starts at the paths the brief names": "When the brief names the paths, start there, not with `codebase_map`",
@@ -46,12 +50,18 @@ export const EXPLORER_RULE_MARKERS: Record<string, string> = {
   "the brief's language": "Write in the language of the brief",
 };
 
-/** Where the routing sits in the explorer's prompt: its own rules, then the question-to-tool lines, then the rule on
- *  what the index does not hold. */
+/** Where the routing sits in the explorer's prompt: after the framing rules and the index-first rule, then the rule
+ *  on what the index does not hold, then the other rules and the report. */
 export const EXPLORER_PROMPT_ORDER: readonly { readonly first: string; readonly then: string }[] = [
-  { first: "Write in the language of the brief", then: "Ask the index before reading, by question:" },
+  { first: "When the brief names the paths", then: "a question about code goes to the code index first" },
+  { first: "a question about code goes to the code index first", then: "Ask the index before reading, by question:" },
   { first: "A result marked `truncated` is a sample", then: "The code index holds code only" },
+  { first: "The code index holds code only", then: "go out together, in one message" },
+  { first: "Ask the index before reading, by question:", then: "Your final answer is the report" },
 ];
+
+/** The wording that offered the code index and `grep` as equals: the explorer's prompt no longer holds it. */
+export const INDEX_AND_GREP_AS_EQUALS = "the code index (by the questions below) and `grep` find the place";
 
 /** The question-to-tool lines of the analysis tools the explorer's charter offers: its prompt holds each. */
 export const OFFERED_ROUTING: readonly string[] = [

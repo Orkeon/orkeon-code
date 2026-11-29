@@ -424,23 +424,30 @@ les lectures qu'il a faites restent dans son propre contexte.
   - Il ne change rien : il lit et cherche seulement, et ne présente aucun changement comme fait.
   - Quand le brief nomme les chemins, il commence par eux, pas par `codebase_map` : le tour a déjà fait l'unique
     appel d'orientation, et les explorateurs d'un tour, jusqu'à huit, le referaient chacun.
-  - Il cherche avant de lire : l'index du code, selon les questions ci-dessous, et `grep` trouvent l'endroit, puis
-    `file_read` en lit une plage. Les lectures et recherches qui ne dépendent pas l'une de l'autre partent dans un
-    seul message.
-  - Une liste ou une recherche revenue coupée n'est pas le tout : un nom qui en manque n'est pas absent, donc il
-    resserre l'appel avant de dire que quelque chose n'existe pas. Comment resserrer, c'est la règle `truncated` du
-    routage plus bas, dite une seule fois.
-  - Après ses règles viennent les lignes de la question à l'outil de la boucle principale
-    (`describeCodeIntelRouting` de `shared/domain/code-intel-routing.ts`, le même texte), pour les outils que sa
-    charte offre et nul autre : la forme du dépôt, un symbole par son nom, les bases et les appelants d'un type, ce
-    qu'un changement casse, comment les paquets dépendent les uns des autres, une forme de code, un texte à travers
-    les fichiers, puis qu'un résultat marqué `truncated` est un échantillon, resserré par un paquet, un `root_fqn` ou
-    un `glob`. À qui l'on disait seulement « l'index du code et `grep` », l'explorateur d'un tour `plan` réel a fait
-    94 appels `grep` et 56 `file_read` sur six lancements, un seul `codebase_search` et aucune requête du graphe.
+  - Hors des chemins que nomme le brief, une question sur le code va d'abord à l'index du code : un symbole, ses appelants, ce qu'un changement de ce
+    symbole casse, comment les paquets dépendent les uns des autres trouvent leur réponse dans les outils de l'index,
+    pas dans `grep`. `grep` sert au texte, à la configuration, aux données et aux spécifications, ou au code une fois
+    que l'index est revenu vide ; puis `file_read` lit une plage de ce qui a été trouvé. Cette règle et le routage
+    qui la suit viennent juste après les règles de cadrage, avant les règles sur les lectures, les résultats coupés, l'arrêt et le rapport : placés en dernier, après les règles du rapport,
+    avec l'index et `grep` offerts à égalité (« chercher avant de lire : l'index du code et `grep` »), les
+    explorateurs d'un tour `plan` réel ont fait 199 appels `grep` et 147 appels `file_read` à quatre explorateurs et aucun appel à
+    l'index.
+  - Puis les lignes de la question à l'outil de la boucle principale (`describeCodeIntelRouting` de
+    `shared/domain/code-intel-routing.ts`, le même texte), pour les outils que sa charte offre et nul autre : la
+    forme du dépôt, un symbole par son nom, les bases et les appelants d'un type, ce qu'un changement casse, comment
+    les paquets dépendent les uns des autres, une forme de code, un texte à travers les fichiers, puis qu'un résultat
+    marqué `truncated` est un échantillon, resserré par un paquet, un `root_fqn` ou un `glob`. À qui l'on disait
+    seulement « l'index du code et `grep` », l'explorateur d'un tour `plan` réel antérieur avait fait 94 appels
+    `grep` et 56 `file_read` sur six lancements, un seul `codebase_search` et aucune requête du graphe.
   - Puis la règle du type de fichier : l'index du code ne tient que du code, donc la configuration, les données, les
     spécifications d'API et les autres fichiers se cherchent avec `grep`, un `glob` pour resserrer, et une réponse
-    vide de l'index n'y prouve rien. Le routage par type de fichier de la boucle principale n'est pas repris, car il
-    nomme des outils que l'explorateur n'a pas.
+    vide de l'index n'y prouve rien. Elle s'accorde avec la règle de l'index d'abord, qui n'envoie à l'index que le
+    code. Le routage par type de fichier de la boucle principale n'est pas repris, car il nomme des outils que
+    l'explorateur n'a pas.
+  - Les lectures et recherches qui ne dépendent pas l'une de l'autre partent dans un seul message.
+  - Une liste ou une recherche revenue coupée n'est pas le tout : un nom qui en manque n'est pas absent, donc il
+    resserre l'appel avant de dire que quelque chose n'existe pas. Comment resserrer, c'est la règle `truncated` du
+    routage plus haut, dite une seule fois.
   - Il cesse de lire dès que le brief a sa réponse, puisque ses itérations sont comptées : au-delà de la dernière,
     rien de ce qu'il a trouvé ne revient, il rapporte donc ce qu'il tient avant.
   - Sa réponse finale est le rapport, qui entre en entier dans le contexte du tour : il est donc court, quelques

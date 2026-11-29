@@ -383,20 +383,26 @@ it made stay in its own context.
   - It changes nothing: it reads and searches only, and presents no change as made.
   - When the brief names the paths, it starts there, not with `codebase_map`: the turn already made the one
     orienting call, and the explorers of a turn, up to eight, would each repeat it.
-  - It searches before it reads: the code index, by the questions below, and `grep` find the place, then
-    `file_read` reads a range of it. Reads and searches that do not depend on each other go out in one message.
-  - A listing or a search that came back cut is not the whole: a name missing from it is not absent, so it narrows
-    the call before it says that something does not exist. How to narrow is the routing's own `truncated` rule
-    below, said once.
-  - After its rules come the main loop's question-to-tool lines (`describeCodeIntelRouting` of
+  - Past the paths the brief names, a question about code goes to the code index first: a symbol, its callers, what a change to it breaks, how
+    packages depend on each other are answered by the index tools, not by `grep`. `grep` is for text,
+    configuration, data and specs, or for code once the index came back empty on it; then `file_read` reads a range
+    of what was found. This rule and the routing below come right after the framing rules, before the rules on reads, cut results, stopping and the report: placed last, after
+    the report rules, with the index and `grep` offered as equals ("search before you read: the code index and
+    `grep`"), the explorers of a live plan turn made 199 `grep` and 147 `file_read` calls over four explorers and no index call.
+  - Then the main loop's question-to-tool lines (`describeCodeIntelRouting` of
     `shared/domain/code-intel-routing.ts`, the same text), for the tools its charter offers and no other: the
     repository's shape, a symbol by name, a type's bases and callers, what a change breaks, how packages depend on
     each other, a code shape, a text across files, then that a result marked `truncated` is a sample, narrowed by one
-    package, a `root_fqn` or a `glob`. Told only "the code index and `grep`", the explorer of a live plan turn made
-    94 `grep` and 56 `file_read` calls over six spawns, one `codebase_search` and no graph query.
+    package, a `root_fqn` or a `glob`. Told only "the code index and `grep`", the explorer of an earlier live plan
+    turn had made 94 `grep` and 56 `file_read` calls over six spawns, one `codebase_search` and no graph query.
   - Then the file-type rule: the code index holds code only, so configuration, data, API specs and other files are
-    searched with `grep`, a `glob` to narrow, and an empty index answer there proves nothing. The main loop's routing
-    by file type is not reused, since it names tools the explorer is not offered.
+    searched with `grep`, a `glob` to narrow, and an empty index answer there proves nothing. It agrees with the
+    index-first rule, which sends code alone to the index. The main loop's routing by file type is not reused, since
+    it names tools the explorer is not offered.
+  - Reads and searches that do not depend on each other go out in one message.
+  - A listing or a search that came back cut is not the whole: a name missing from it is not absent, so it narrows
+    the call before it says that something does not exist. How to narrow is the routing's own `truncated` rule
+    above, said once.
   - It stops reading once the brief is answered, since its iterations are counted: past the last one nothing it
     found comes back, so it reports what it holds before.
   - Its final answer is the report, and the whole of it enters the turn's context, so it is short, a few hundred

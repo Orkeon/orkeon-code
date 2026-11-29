@@ -12,8 +12,8 @@ import { FakeLogger } from "../../../support/doubles/fake-logger.ts";
 import { assertBefore, assertMentions, assertOmits } from "../../../support/assertions/text.ts";
 import { CODE_INTEL_ROUTING_TEXT } from "../../../../src/shared/domain/prompts.ts";
 import {
-  EXPLORER_PROMPT_ORDER, EXPLORER_RULE_MARKERS, ITERATIONS_NOTICE, NOT_ROUTED, OFFERED_ROUTING, OUT_OF_ITERATIONS, PLAIN_REQUEST,
-  REFUSED_BRIEFS, ROUTED_ACTS, UNOFFERED_ROUTING,
+  EXPLORER_PROMPT_ORDER, EXPLORER_RULE_MARKERS, INDEX_AND_GREP_AS_EQUALS, ITERATIONS_NOTICE, NOT_ROUTED, OFFERED_ROUTING,
+  OUT_OF_ITERATIONS, PLAIN_REQUEST, REFUSED_BRIEFS, ROUTED_ACTS, UNOFFERED_ROUTING,
 } from "./run-explorer.fixtures.ts";
 
 describe("runExplorer", () => {
@@ -142,6 +142,17 @@ describe("EXPLORER_SYSTEM", () => {
       assertBefore(system, first, then);
     });
   }
+
+  it("no longer offers the code index and grep as equals", () => {
+    // Arrange
+    const equals = INDEX_AND_GREP_AS_EQUALS;
+
+    // Act
+    const system = EXPLORER_SYSTEM;
+
+    // Assert
+    assertOmits(system, [equals]);
+  });
 
   for (const tool of OFFERED_ROUTING) {
     it(`holds the main loop's question-to-tool line of an offered tool: ${tool}`, () => {

@@ -28,7 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   carries the main loop's question-to-tool lines for the tools it is offered (the repository's map, symbol search
   and details, impact, the dependency graph, structural search, `grep`) with the rule that a `truncated` result is
   a sample, says that configuration, data and API specs are searched with `grep` since the code index holds code
-  only, and starts at the paths a brief names rather than with `codebase_map`.
+  only, and starts at the paths a brief names rather than with `codebase_map`. It sends a question about code to the
+  code index first and keeps `grep` for text, configuration, data and specs, or for code once the index came back
+  empty.
 
 ### Added — `/analyze` lists the packages several repositories declare, with their versions
 
