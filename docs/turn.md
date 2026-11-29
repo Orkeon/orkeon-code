@@ -105,7 +105,7 @@ prompt as the model reads it, to review a change as a diff.
   permission mode the user chose; a turn ends with one final answer, the only thing the user reads.
 - **The session**: what the turn may deliver, from the catalogue. Read-only: an assessment, or a plan the user can
   approve (files, steps, risks, how it will be checked); where a spawn can reach the explorer and the search section
-  is offered, a survey past a few reads goes to it, as that section says (`plan` is the mode that surveys before it answers, and
+  is offered, a survey past a handful of reads goes to it, as that section says (`plan` is the mode that surveys before it answers, and
   the session block is the first place it reads how to begin). Otherwise the project may change, and a destructive or
   outward-facing action the request does not clearly call for is proposed in the answer, not performed, since some
   modes ask nobody first.
@@ -233,11 +233,11 @@ crew. Where the family is offered, the tools section carries its rules, those of
   otherwise the call the model starts with and carries on from).
   - The turn orchestrates and explorers read ([ADR 0046](adr/0046-main-loop-delegates-by-default.md)): the turn's
     model (`llm.profile`, often dearer than the explorer's `agents.profile`) plans, splits the question into independent briefs, checks the reports and writes the
-    answer. It keeps for itself only what one call or a few reads settle: a file the request names, a symbol one index
+    answer. It keeps for itself only what one call or a handful of reads settle: a file the request names, a symbol one index
     call looks up, files already read in the conversation. Everything else goes to explorers, a question held in one
     repository included: the threshold of about ten files that used to keep such a question in the turn made the
     dearer model do the reading.
-  - A question past those few reads, in one repository or several, gets at most one call
+  - A question past that handful of reads, in one repository or several, gets at most one call
     to orient (`codebase_map`, or `directory_read` of the root, to name the repositories and write the briefs), stated as exactly
     that so that orienting does not slide into reading; then one `explore_parallel` call, never two, that holds every
     independent brief, one per repository or folder instead of the model's own reads, folders grouped when they
@@ -255,12 +255,14 @@ crew. Where the family is offered, the tools section carries its rules, those of
     service.
   - The reports are checked, not taken whole: where a conclusion of the answer rests on them, the turn reads a few
     of the `path:line` they cite itself (the explorer's line adds that a change re-reads the lines it rests on).
-  - A stop rule the model can check during the turn: a question first sized small that grows past a few reads or
+  - A change past a handful of reads goes the same way: the turn briefs the search, then reads and edits only the
+    ranges the reports cite, rather than reading again the files the explorers read.
+  - A stop rule the model can check during the turn: a question first sized small that grows past a handful of reads or
     index calls of the model's own sends the rest to explorers (a wide question gets the one orienting call alone,
     never a run of reads) (index calls count too: the question-to-tool lines that follow could otherwise fill a turn
     with them).
   - What the turn keeps, since each spawn costs a routing pick, an act of up to 30 iterations and wall time: what
-    one call or a few reads settle; then the model searches itself, by the steps that follow.
+    one call or a handful of reads settle; then the model searches itself, by the steps that follow.
   - A session the explorer cannot reach gets none of this: the section opens with the routing by file type.
 - **Search**:
   - Route by file type: code goes to the index (`codebase_search`, whose own description says it matches words and

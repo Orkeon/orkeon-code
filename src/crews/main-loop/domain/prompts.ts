@@ -29,7 +29,7 @@ export function sessionBlock(canChange: boolean, explorer: boolean): string {
 
 /** The read-only session's pointer to the first step of How to search, where the survey is sized. */
 export const EXPLORER_SURVEY_CLAUSE =
-  "A survey past a few reads goes to the explorers (How to search).";
+  "A survey past a handful of reads goes to the explorers (How to search).";
 
 export const REPORTING_BLOCK =
   "## Reporting back\n" +
@@ -173,20 +173,22 @@ export function explorerLine(spawns: string): string {
 }
 
 /** The first step of the search playbook where a spawn can reach the explorer: the question is sized first, the turn
- *  keeps only what one call or a few reads settle and orchestrates the rest (ADR 0046), one call at most orients, every
+ *  keeps only what one call or a handful of reads settle and orchestrates the rest (ADR 0046), a change edits only the
+ *  ranges the reports cite, one call at most orients, every
  *  independent brief goes out in one explore_parallel call, never two (one per boundary between repositories that
  *  call each other), spawn_agent for a lone brief or a follow-up, a few cited lines checked, and the stop rule. */
 export const EXPLORER_FIRST_STEP =
-  "Size the question first: do yourself only what one call or a few reads settle (a named file, a symbol to look " +
-  "up, files already read); all else, one repository or several, goes to explorers: you split, check and answer. " +
+  "Size the question first: do yourself only what one call or a handful of reads settle (a named file, a symbol, " +
+  "files already read); all else, one repository or several, goes to explorers: you split and answer. " +
+  "A change: brief the search, then read and edit only the cited ranges. " +
   "One orienting call at most (`codebase_map` or `directory_read` of the root), then one `explore_parallel` call, " +
-  "never two, holding every independent brief, one per repository or folder, grouped when they outnumber the " +
-  "spawns; `spawn_agent` " +
-  `with \`agent: "${EXPLORER_CHARTER.name}"\` for a lone brief or a follow-up on a report. ` +
+  "never two, holding every independent brief, one per repository or folder, grouped past the spawns; " +
+  "`spawn_agent` " +
+  `with \`agent: "${EXPLORER_CHARTER.name}"\` for a lone brief or a follow-up. ` +
   "Repositories that call each other get one brief per boundary, consumer and service named: the calls, the fields " +
-  "the service sends against those the client reads, the client or SDK version against the service's, any " +
-  "mismatch. Every brief counts toward the spawns. Check a few cited `path:line` a conclusion rests on. Past a few " +
-  "reads or index calls, brief the rest.";
+  "sent against those read, the SDK version against the service's, any " +
+  "mismatch. Every brief counts toward the spawns. Check a few `path:line` a conclusion rests on. Past a " +
+  "handful of reads or index calls, brief the rest.";
 
 /** What the offered tools can and cannot do, one line each:a read-only mode is not told how to write, and the line
  *  about the shell appears only where the shell is offered. */

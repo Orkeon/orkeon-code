@@ -122,7 +122,7 @@ un changement comme un diff.
   l'utilisateur lit.
 - **La session** : ce que le tour peut livrer, d'après le catalogue. En lecture seule : une évaluation, ou un plan que
   l'utilisateur peut approuver (fichiers, étapes, risques, comment ce sera vérifié) ; là où un lancement peut atteindre
-  l'explorateur et que la section de recherche est offerte, un survol qui dépasse quelques lectures lui revient, comme le
+  l'explorateur et que la section de recherche est offerte, un survol qui dépasse une poignée de lectures lui revient, comme le
   dit cette section
   (`plan` est le mode qui survole avant de répondre, et le bloc de session est le premier endroit où il lit comment
   commencer). Sinon le projet peut changer, et
@@ -266,10 +266,10 @@ est offerte :
   - Le tour orchestre et les explorateurs lisent ([ADR 0046](../adr/0046-main-loop-delegates-by-default.md)) : le
     modèle du tour (`llm.profile`, souvent plus cher que l'`agents.profile` de l'explorateur) planifie, découpe la
     question en briefs indépendants, vérifie les rapports et écrit la réponse. Il ne garde pour lui que ce qu'un appel
-    ou quelques lectures règlent : un fichier que la demande nomme, un symbole qu'un appel d'index trouve, des fichiers
+    ou une poignée de lectures règlent : un fichier que la demande nomme, un symbole qu'un appel d'index trouve, des fichiers
     déjà lus dans la conversation. Tout le reste va aux explorateurs, une question tenue dans un seul dépôt comprise :
     le seuil d'une dizaine de fichiers qui gardait une telle question dans le tour faisait lire le modèle le plus cher.
-  - Une question qui dépasse ces quelques lectures, dans un dépôt ou plusieurs, a droit à un
+  - Une question qui dépasse cette poignée de lectures, dans un dépôt ou plusieurs, a droit à un
     appel au plus pour s'orienter (`codebase_map`, ou `directory_read` de la racine, pour nommer les dépôts et écrire les briefs),
     dit exactement ainsi pour que l'orientation ne glisse pas vers la lecture ; puis un seul appel
     `explore_parallel`, jamais deux, qui tient tous les briefs indépendants, un par dépôt ou par dossier au lieu de ses
@@ -289,12 +289,15 @@ est offerte :
   - Les rapports sont vérifiés, pas pris en bloc : là où une conclusion de la réponse repose sur eux, le tour relit
     lui-même quelques-uns des `path:line` qu'ils citent (la ligne de l'explorateur ajoute qu'un changement relit les
     lignes sur lesquelles il repose).
+  - Un changement qui dépasse une poignée de lectures suit le même chemin : le tour confie la recherche à des briefs,
+    puis ne lit et ne modifie que les plages que les rapports citent, au lieu de relire les fichiers que les
+    explorateurs ont lus.
   - Une règle d'arrêt que le modèle peut vérifier pendant le tour : une question d'abord jugée petite qui grandit
-    au-delà de quelques lectures ou appels d'index du modèle lui-même envoie le reste aux explorateurs (une question
+    au-delà d'une poignée de lectures ou d'appels d'index du modèle lui-même envoie le reste aux explorateurs (une question
     large n'a que l'unique appel d'orientation, jamais une suite de lectures) (les appels d'index comptent aussi : les
     lignes de la question à l'outil qui suivent pourraient sinon en remplir un tour).
   - Ce que le tour garde, puisque chaque lancement coûte un choix de routage, un act de 30 itérations au plus et du
-    temps du tour : ce qu'un appel ou quelques lectures règlent ; le modèle cherche alors lui-même, selon les étapes
+    temps du tour : ce qu'un appel ou une poignée de lectures règlent ; le modèle cherche alors lui-même, selon les étapes
     qui suivent.
   - Une session que l'explorateur ne peut atteindre n'a rien de tout cela : la section s'ouvre sur le routage par type
     de fichier.

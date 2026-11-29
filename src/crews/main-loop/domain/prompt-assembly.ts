@@ -56,8 +56,8 @@ import { MAIN_LOOP_BUDGET } from "./turn-budget.ts";
  *  call), the budget as a word and a brief one question wide, some 110 characters more than the line it replaced, then
  *  from 12 310 for the explorer as the playbook's first step: a live plan turn quoted that trigger from the tools
  *  section yet opened with `codebase_map` and made some 75 reads itself, so the trigger moved to where the model
- *  decides how to start, with the two rules it lacked there (one orienting call at most, a stop after about ten
- *  files read), some 185 characters once the tools line kept only what it must still say, then from 12 500 for what a
+ *  decides how to start, with the two rules it lacked there (one orienting call at most, and what was then a stop
+ *  after about ten files read), some 185 characters once the tools line kept only what it must still say, then from 12 500 for what a
  *  review of that step found open: index calls count toward the stop as reads do, `spawn_agent` is said to be offered
  *  though not listed (the refusal note reads an unlisted tool as not offered), several briefs go out in one message
  *  rather than "in sequence" against the line that sends independent reads together, and briefs are grouped past
@@ -71,7 +71,8 @@ import { MAIN_LOOP_BUDGET } from "./turn-budget.ts";
  *  the same ceiling once the explorer's line dropped what the tool now says (12 949); from 12 950 to 13 000 for the
  *  search step saying that call holds every independent brief, never two, since two calls in one message ran one
  *  after the other (longest header 12 989); the step then delegated by default within its own length, the threshold
- *  of about ten retired (ADR 0046, longest header still 12 989). */
+ *  of about ten retired (ADR 0046, longest header still 12 989); a change then read and edited only the ranges the
+ *  reports cite, paid for by trimming the step (12 987). */
 export const MAX_STATIC_HEADER_CHARS = 13_000;
 
 /** What the session lets the turn deliver — chosen from the catalogue, so stable per mode. A read-only session that

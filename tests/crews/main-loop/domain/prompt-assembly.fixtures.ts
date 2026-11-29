@@ -127,17 +127,20 @@ export const EXPLORER_RULE: readonly string[] = [
  *  the briefs, the check of the reports, the stop rule. */
 export const EXPLORER_FIRST_STEP_RULE: readonly string[] = [
   "Size the question first",
-  "do yourself only what one call or a few reads settle",
-  "(a named file, a symbol to look up, files already read)",
+  "do yourself only what one call or a handful of reads settle",
+  "(a named file, a symbol, files already read)",
   "all else, one repository or several, goes to explorers",
-  "you split, check and answer",
+  "you split and answer",
   "One orienting call at most (`codebase_map` or `directory_read` of the root)",
   "then one `explore_parallel` call, never two, holding every independent brief",
-  "one per repository or folder, grouped when they outnumber the spawns",
-  '`spawn_agent` with `agent: "explorer"` for a lone brief or a follow-up on a report',
-  "Check a few cited `path:line` a conclusion rests on",
-  "Past a few reads or index calls, brief the rest",
+  "one per repository or folder, grouped past the spawns",
+  '`spawn_agent` with `agent: "explorer"` for a lone brief or a follow-up',
+  "Check a few `path:line` a conclusion rests on",
+  "Past a handful of reads or index calls, brief the rest",
 ];
+
+/** What a change past a handful of reads reads and edits itself (docs/turn.md, "Searching the code", ADR 0046). */
+export const EXPLORER_CHANGE_RULE = "A change: brief the search, then read and edit only the cited ranges";
 
 /** The thresholds the turn kept a question under before it delegated, retired when delegating became the default
  *  (ADR 0046). */
@@ -148,8 +151,8 @@ export const RETIRED_EXPLORER_THRESHOLDS: readonly string[] = ["about ten files"
 export const EXPLORER_BOUNDARY_RULE: readonly string[] = [
   "Repositories that call each other get one brief per boundary, consumer and service named",
   "the calls",
-  "the fields the service sends against those the client reads",
-  "the client or SDK version against the service's",
+  "the fields sent against those read",
+  "the SDK version against the service's",
   "any mismatch",
   "Every brief counts toward the spawns",
 ];
@@ -163,7 +166,7 @@ export const EXPLORER_FIRST_STEP_ORDER: readonly string[] = [
 export const EXPLORER_TRIGGER = "all else, one repository or several, goes to explorers";
 
 /** The read-only session's pointer to the explorer for a wide survey (the plan mode's survey). */
-export const EXPLORER_SURVEY_RULE = "A survey past a few reads goes to the explorers (How to search)";
+export const EXPLORER_SURVEY_RULE = "A survey past a handful of reads goes to the explorers (How to search)";
 
 /** The tools a read-only catalogue with the playbook holds, as `plan` offers them in part. */
 export const READ_ONLY_SEARCH_TOOLS: readonly string[] = ["file_read", "codebase_search", "codebase_map"];
