@@ -66,4 +66,5 @@ changes for Orkeon Code: what is adopted, what is set aside, what is removed.
 | [0046](0046-main-loop-delegates-by-default.md) | The main loop delegates by default: it keeps what a handful of reads settle, the explorers read the rest |
 | [0047](0047-profile-per-agent-kind.md) | `agents.<kind>.profile`: a profile per kind of spawned agent, its ceiling under `route.agents` |
 | [0048](0048-nested-fan-out.md) | Nested fan-out: a deadlock guard and a spawn count for the tree, no sub-orchestrator (measured) |
+| [0049](0049-writer-and-verifier-kinds.md) | The writer, a second kind of spawned agent that writes one document; the verifier to come |
 | [0050](0050-brief-and-report-contract.md) | A brief that says what is known and what to report, a report that cites its `path:line` or is marked unsourced |

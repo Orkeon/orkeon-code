@@ -157,7 +157,8 @@ prompt as the model reads it, to review a change as a diff.
 #### Its tools
 
 - **Tool realities**:
-  - A long result is cut, with a note saying how much is missing: ask for less.
+  - A long result is cut before the model sees it, with a note saying how much is missing: ask for less, a
+    narrower call.
   - `file_read` reads a part of a file with `offset` and `limit`, in lines: the model reads by range, a hundred
     lines or so, the next range only when needed, since every call of a turn sends the whole context again and the
     crew budget sums it (the header holds no digit, so the count is said in words).
@@ -199,8 +200,16 @@ prompt as the model reads it, to review a change as a diff.
     reaches its iteration cap returns nothing), the paths, what to report. Its report is a lead: the `path:line` a
     change rests on is read again before the change; a finding of the answer cites the report's own `path:line`,
     without reading it all again.
+  - Where a spawn can reach the writer (its permissions are in [The writer](#the-writer)), a line follows the
+    explorer's: the writer (`agent: "writer"`) drafts a long document; its brief opens with `Target: <path>`, then the
+    outline and the material (the explorers' reports, `path:line`); it writes that file alone, one writer at a time;
+    the turn reads back only what it checks. With the writer the explorer's line says `spawn_agent` takes the explorer
+    and the writer, and that only a report returns; without the explorer the writer's line names `spawn_agent` itself.
+    The line was paid for by shorter wording elsewhere (the long result, `file_write`, `edit_file`, the shell's
+    refusals, the session block, the routing by file type, `rag_ingest`, the chat's reads), so the longest header
+    stays under its ceiling of 13 000 characters (12 994, writing modes with the chat tools).
   - The lines about writing, editing, the shell and the web appear only in the modes that offer those tools, the
-    line about the explorer only where a spawn can reach it.
+    line about the explorer only where a spawn can reach it, the line about the writer only where a spawn can reach it.
 - **Refusals**: a tool not offered (the script tools are offered without being listed) or a refused call is a
   decision of the mode or the user; change approach instead of repeating the call.
 
@@ -492,6 +501,38 @@ of them at once, below.
   survey to the explorer. The header names the explorer only where a spawn of it can get through: in every mode,
   save where a deny rule matches it (`explorerReachable`). A rule on the brief (`input`) matches some spawns only and
   changes nothing there.
+
+### The writer
+
+The main loop's second kind of spawned agent ([ADR 0049](adr/0049-writer-and-verifier-kinds.md)): a turn hands it
+the writing of one long document, from the material the turn gathered, so that the draft is made in the writer's
+context and only its summary comes back.
+
+- **Its charter** (`writer-charter.ts`): the reads (`file_read`, `node_outline`, `node_read`, `directory_read`,
+  `glob`, `grep`) and the two writes on one file (`file_write`, `edit_file`); no shell, no structural edit, no index
+  build, no ingest. About twenty iterations. It is not declared read-only: it writes.
+- **Its brief**: one line `Target: <path>` (a path relative to the project, or under `/workspace`), then the outline
+  and the material. A brief with no target, or with two, is refused before any act, as is an empty one or one past the
+  brief's ceiling.
+- **The target alone**: the act's callback (`writer-guard.ts`) refuses every write whose `path` is not the target,
+  and every tool outside the charter, with a reason the writer reads; the shared memory's guard holds as it does for
+  the turn. One writer runs at a time: a spawn while another writes is refused.
+- **Its system message** (`WRITER_SYSTEM`):
+  - Write the target alone; every other write is refused.
+  - A long document is written in parts, `file_write` with `append: true`, and a passage fixed with `edit_file`.
+  - Write from the material given; read a cited file only for the passage needed.
+  - Invent no fact, figure, name or citation; keep each `path:line` of the material as given.
+  - Follow the outline; a gap the material does not fill is marked as open, never filled by guess.
+  - Write in the language of the brief.
+  - Its final answer is a short summary: the target, its sections, its size in lines, what was left open.
+- **Permissions**: a spawn of the writer is an edit, since the crew does not declare it read-only: asked in
+  `default`, accepted in `acceptEdits` and `bypassPermissions`, refused in `plan` and `dontAsk`. Its charter's mode is
+  `acceptEdits`, and the runtime runs it under the stricter of that and the turn's, so under `default` its write is
+  still asked. The header names it, and the crew holds it, only where a spawn can get through (`writerReachable`):
+  a mode that edits, no deny rule matching a spawn of it, and one of its writes not denied on every call.
+- **Its profile**: `agents.writer.profile`, else `agents.profile`, else `llm.profile`
+  ([configuration](configuration.md#the-llm)). Under `route.agents` its act is routed under the name `writer`, that
+  profile as its ceiling.
 
 ## Routing a crew to a profile
 

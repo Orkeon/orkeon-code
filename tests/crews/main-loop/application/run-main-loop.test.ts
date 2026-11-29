@@ -20,7 +20,7 @@ import {
   BARE_TURN_CONTEXT, BLOCKED_ANSWER, blockedRequest, DEFAULT_LOADED, DENYING_CHAINS, DICTATION, EXPLICIT_PLAN, EXTRAS, EXTRA_RULES, EXTRA_TOOLS_INPUT, PARSED_RULES,
   REQUEST_WITH_TRANSCRIPT, RULED_CATALOGUE, SCRIPT_TOOLS_CASES, CHAT_TOOLS_INPUT_CASES, SESSION_START, SILENT_GATES, SPEAK, SPEAKER_FAILURE,
   attachSkill, PRUNING, failingPrune, pruneBinding, STORED_RULES, suggestBinding, TRANSCRIPT, TRANSCRIPTION_PRELUDE, turnSetup, PROFILED_INPUT, PROFILE_OVERRIDE_WARNING,
-  EFFORT_LOG_CASES,
+  EFFORT_LOG_CASES, WRITER_LOAD_CASES,
 } from "./run-main-loop.fixtures.ts";
 import {
   assertGateWarningBefore, assertLogged, assertSuggestedApart, assertLoggedLike, assertPromptEndsWith, assertToolTraceMessage,
@@ -397,7 +397,7 @@ describe("runMainLoop — the turn", () => {
 
     // Assert
     strictEqual(llm.acts[0].request.permissionMode, "acceptEdits");
-    strictEqual(llm.acts[0].request.system, buildStaticHeader({ toolNames: toolsetFor("acceptEdits"), scriptTools: scriptToolsFor("acceptEdits", MEMORY_TOOLS), explorer: true }));
+    strictEqual(llm.acts[0].request.system, buildStaticHeader({ toolNames: toolsetFor("acceptEdits"), scriptTools: scriptToolsFor("acceptEdits", MEMORY_TOOLS), explorer: true, writer: true }));
     deepStrictEqual(log.lines, ["info: permission mode 'acceptEdits' — session default via /mode"]);
   });
 
@@ -413,7 +413,7 @@ describe("runMainLoop — the turn", () => {
     // Assert
     strictEqual(llm.acts[0].request.permissionMode, "default");
     deepStrictEqual(loaded.catalogue.tools, toolsetFor("default"));
-    strictEqual(llm.acts[0].request.system, buildStaticHeader({ toolNames: toolsetFor("default"), scriptTools: scriptToolsFor("default", MEMORY_TOOLS), explorer: true }));
+    strictEqual(llm.acts[0].request.system, buildStaticHeader({ toolNames: toolsetFor("default"), scriptTools: scriptToolsFor("default", MEMORY_TOOLS), explorer: true, writer: true }));
     deepStrictEqual(log.lines, ["info: permission mode 'default' — no mode given at launch, built-in 'default'"]);
   });
 
@@ -1038,4 +1038,19 @@ describe("runMainLoop — the skills suggested for the turn (skills.suggest)", (
     // Assert
     deepStrictEqual(asked, []);
   });
+});
+
+describe("loadCatalogue, the writer", () => {
+  for (const c of WRITER_LOAD_CASES) {
+    it(c.name, () => {
+      // Arrange
+      const input = c.input;
+
+      // Act
+      const loaded = loadCatalogue(input);
+
+      // Assert
+      strictEqual(loaded.writer, c.writer);
+    });
+  }
 });

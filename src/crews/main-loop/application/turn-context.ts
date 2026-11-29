@@ -5,6 +5,7 @@
 import { buildActPrompt, shellReadsOnly, toolsetFor } from "../../../shared/domain/agent-policy/permission.ts";
 import type { PermissionRule } from "../../../shared/domain/agent-policy/permission.ts";
 import { explorerReachable } from "../domain/explorer-charter.ts";
+import { writerReachable } from "../domain/writer-charter.ts";
 import { proactiveSuffix } from "../../../shared/domain/agent-policy/behavior-flags.ts";
 import type { BehaviorFlags } from "../../../shared/domain/agent-policy/behavior-flags.ts";
 import {
@@ -99,6 +100,7 @@ export async function buildTurnPrompt(
   return {
     system: buildStaticHeader({
       toolNames: toolsetFor(mode, extras, families), scriptTools, instructions, explorer: explorerReachable(rules),
+      writer: writerReachable(mode, rules),
       shellReadsOnly: shellReadsOnly(mode),
     }),
     context: assembleContext({

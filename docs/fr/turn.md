@@ -180,7 +180,8 @@ un changement comme un diff.
 #### Ses outils
 
 - **Réalités des outils** :
-  - Un résultat long est coupé, avec une note disant combien a été laissé de côté : demander moins.
+  - Un résultat long est coupé avant que le modèle le voie, avec une note disant combien a été laissé de côté :
+    demander moins, un appel plus étroit.
   - `file_read` lit une partie d'un fichier avec `offset` et `limit`, en lignes : le modèle lit par plage, une
     centaine de lignes, la plage suivante seulement au besoin, puisque chaque appel d'un tour renvoie tout le
     contexte et que le budget du crew le somme (l'en-tête ne porte aucun chiffre, le nombre est dit en mots).
@@ -228,8 +229,18 @@ un changement comme un diff.
     ne rend rien), les chemins, ce qu'il faut rapporter. Son rapport est une piste : le `path:line` sur lequel
     repose un changement est relu avant le changement ; un constat de la réponse cite le `path:line` du rapport,
     sans tout relire.
+  - Là où un lancement peut atteindre le rédacteur (ses permissions sont dans [Le rédacteur](#le-rédacteur)), une
+    ligne suit celle de l'explorateur : le rédacteur (`agent: "writer"`) rédige un long document ; son brief s'ouvre
+    sur `Target: <path>`, puis le plan et la matière (les rapports des explorateurs, `path:line`) ; il écrit ce seul
+    fichier, un rédacteur à la fois ; le tour ne relit que ce qu'il vérifie. Avec le rédacteur, la ligne de
+    l'explorateur dit que `spawn_agent` prend l'explorateur et le rédacteur, et que seul un rapport revient ; sans
+    l'explorateur, la ligne du rédacteur nomme `spawn_agent` elle-même. La ligne a été payée par une formulation plus
+    courte ailleurs (le résultat long, `file_write`, `edit_file`, les refus du shell, le bloc de session, l'aiguillage
+    par type de fichier, `rag_ingest`, les lectures de discussion), si bien que l'en-tête le plus long reste sous son
+    plafond de 13 000 caractères (12 994, modes qui écrivent avec les outils de discussion).
   - Les lignes sur l'écriture, l'édition, le shell et le web n'apparaissent que dans les modes qui offrent ces
-    outils, celle sur l'explorateur que là où un lancement peut l'atteindre.
+    outils, celle sur l'explorateur que là où un lancement peut l'atteindre, celle sur le rédacteur que là où un
+    lancement peut l'atteindre.
 - **Refus** : un outil non offert (les outils de script sont offerts sans être listés) ou un appel refusé est une
   décision du mode ou de l'utilisateur ; changer d'approche au lieu de répéter l'appel.
 
@@ -553,6 +564,40 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
   peut donc confier son relevé à l'explorateur. L'en-tête ne nomme l'explorateur que là où un lancement peut passer :
   dans tous les modes, sauf là où une règle deny le couvre (`explorerReachable`). Une règle sur le brief (`input`) ne
   couvre que certains lancements et n'y change rien.
+
+### Le rédacteur
+
+La deuxième sorte d'agent que lance la boucle principale ([ADR 0049](../adr/0049-writer-and-verifier-kinds.md)) : un
+tour lui confie la rédaction d'un long document, à partir de la matière qu'il a réunie, pour que le brouillon se fasse
+dans le contexte du rédacteur et que seul son résumé revienne.
+
+- **Sa charte** (`writer-charter.ts`) : les lectures (`file_read`, `node_outline`, `node_read`, `directory_read`,
+  `glob`, `grep`) et les deux écritures sur un fichier (`file_write`, `edit_file`) ; ni shell, ni édition
+  structurelle, ni construction d'index, ni ingestion. Une vingtaine d'itérations. Il n'est pas déclaré en lecture
+  seule : il écrit.
+- **Son brief** : une ligne `Target: <path>` (un chemin relatif au projet, ou sous `/workspace`), puis le plan et la
+  matière. Un brief sans cible, ou avec deux, est refusé avant tout act, comme un brief vide ou un brief au-delà du
+  plafond des briefs.
+- **La cible seule** : le callback de l'act (`writer-guard.ts`) refuse toute écriture dont le `path` n'est pas la
+  cible, et tout outil hors de la charte, avec une raison que le rédacteur lit ; la garde de la mémoire partagée tient
+  comme pour le tour. Un seul rédacteur tourne à la fois : un lancement pendant qu'un autre écrit est refusé.
+- **Son message système** (`WRITER_SYSTEM`) :
+  - N'écrire que la cible ; toute autre écriture est refusée.
+  - Un long document s'écrit par parties, `file_write` avec `append: true`, et un passage se corrige avec `edit_file`.
+  - Écrire à partir de la matière donnée ; ne lire un fichier cité que pour le passage nécessaire.
+  - N'inventer aucun fait, chiffre, nom ni citation ; garder chaque `path:line` de la matière tel quel.
+  - Suivre le plan ; un manque que la matière ne comble pas est marqué comme ouvert, jamais comblé au jugé.
+  - Écrire dans la langue du brief.
+  - Sa réponse finale est un court résumé : la cible, ses sections, sa taille en lignes, ce qui reste ouvert.
+- **Permissions** : un lancement du rédacteur est une modification, puisque le crew ne le déclare pas en lecture
+  seule : demandé en `default`, accepté en `acceptEdits` et `bypassPermissions`, refusé en `plan` et en `dontAsk`. Le
+  mode de sa charte est `acceptEdits`, et le runtime le fait tourner sous le plus strict de celui-ci et de celui du
+  tour : en `default`, son écriture est donc encore demandée. L'en-tête ne le nomme, et le crew ne le tient, que là
+  où un lancement peut passer (`writerReachable`) : un mode qui modifie, aucune règle deny couvrant un lancement de
+  lui, et l'une de ses écritures non refusée sur tous ses appels.
+- **Son profil** : `agents.writer.profile`, sinon `agents.profile`, sinon `llm.profile`
+  ([configuration](configuration.md#le-llm)). Sous `route.agents`, son act est routé sous le nom `writer`, ce profil
+  pour plafond.
 
 ## Router un crew vers un profil
 

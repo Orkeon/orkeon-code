@@ -9,6 +9,7 @@ import {
   EXPLORE_PARALLEL_TOOL, MEMORY_TOOLS, catalogueFor, parseStoredRule, resolvePermissionMode, scriptToolsFor,
 } from "../../../shared/domain/agent-policy/permission.ts";
 import { explorerReachable } from "../domain/explorer-charter.ts";
+import { writerReachable } from "../domain/writer-charter.ts";
 import type { CatalogueDecision, ExtraTool, PermissionRule, ToolFamilies } from "../../../shared/domain/agent-policy/permission.ts";
 import { parseExtraTools } from "../../../shared/domain/agent-policy/extra-tools.ts";
 import {
@@ -106,6 +107,8 @@ export interface LoadedCatalogue {
   scriptTools: string[];
   /** The session's rules, as read: the header names the explorer only when they let a spawn reach it. */
   rules: PermissionRule[];
+  /** A spawn reaches the writer (writerReachable of the mode and the rules): the crew holds it and the header names it. */
+  writer: boolean;
 }
 
 /**
@@ -135,6 +138,7 @@ export function loadCatalogue(input: MainLoopInputs): LoadedCatalogue {
     mode, extras, families, catalogue: catalogueFor(mode, rules, extras, families),
     // explore_parallel runs explorers: offered where a spawn reaches the explorer, as the header names it there.
     scriptTools: scriptToolsFor(mode, explorerReachable(rules) ? [...MEMORY_TOOLS, EXPLORE_PARALLEL_TOOL] : MEMORY_TOOLS, rules), rules,
+    writer: writerReachable(mode, rules),
   };
 }
 

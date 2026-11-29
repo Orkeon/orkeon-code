@@ -133,3 +133,17 @@ export const KIND_ACT_PROFILE_INPUTS: readonly { readonly name: string; readonly
     input: { llmProfile: "small", agentsLlmProfile: "small", agentKindProfiles: { explorer: "large" } }, profiles: { session: "large", crew: "large" },
   },
 ];
+
+/** The profile a spawned writer runs on: its kind's, else the agents', else the turn's own, never the explorer's. */
+export const WRITER_PROFILE_CHAIN: readonly { readonly name: string; readonly input: Record<string, unknown>; readonly profile: string | null }[] = [
+  {
+    name: "runs the writer on its kind's profile over the agents' and the turn's",
+    input: { llmProfile: "small", agentsLlmProfile: "medium", agentKindProfiles: { writer: "large" } }, profile: "large",
+  },
+  {
+    name: "runs the writer on the agents' profile when only the explorer's kind names one",
+    input: { llmProfile: "small", agentsLlmProfile: "medium", agentKindProfiles: { explorer: "haiku" } }, profile: "medium",
+  },
+  { name: "runs the writer on the turn's profile when neither its kind nor the agents name one", input: { llmProfile: "large" }, profile: "large" },
+  { name: "runs the writer on the host's default model when nothing names a profile", input: { prompt: "hi" }, profile: null },
+];

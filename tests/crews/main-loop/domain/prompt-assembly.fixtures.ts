@@ -405,3 +405,19 @@ export const WITHOUT_FILE_WRITE = (tools: readonly string[]): string[] => tools.
 export const WRITING_SHELL_MARKERS: readonly string[] = [
   "runs one allowed command", "The shell is for builds, tests, git and the project's scripts",
 ];
+
+/** What only the writer's line says: absent from a header that cannot reach it. */
+export const WRITER_LINE_MARKER = "`agent: \"writer\"`";
+
+/** The writer's line where the explorer is out of reach: it names `spawn_agent` itself. */
+export const WRITER_LINE_ALONE = "`spawn_agent` (offered without being listed) with `agent: \"writer\"`";
+
+/** The rules of the writer's line, one marker each (docs/turn.md, "Its tools"). */
+export const WRITER_LINE_RULES: ReadonlyArray<{ rule: string; marker: string }> = [
+  { rule: "spawn_agent takes the explorer and the writer", marker: "it takes the explorer and the writer; only a report returns" },
+  { rule: "the writer drafts a long document", marker: "drafts a long document" },
+  { rule: "its brief opens with the target", marker: "its brief opens with `Target: <path>`" },
+  { rule: "the outline and the material follow", marker: "then the outline and the material (reports, `path:line`)" },
+  { rule: "it writes that file alone, one writer at a time", marker: "It writes that file alone, one at a time" },
+  { rule: "the turn reads back only what it checks", marker: "read back only what you check" },
+];

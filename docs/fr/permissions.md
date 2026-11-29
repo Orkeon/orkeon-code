@@ -166,7 +166,7 @@ appel.
 | `browser` | `navigate`, `back`, `snapshot`, `read`, `find`, `search`, `tabs`, `new_tab`, `switch_tab` | `screenshot` | `click`, `type`, `press`, `evaluate`, `close_tab`, `close` |
 | `chat_accounts`, `chat_list`, `chat_read`, `chat_search`, `chat_members`, `chat_meetings` | tout appel | | |
 | `chat_send`, `chat_edit`, `chat_delete`, `chat_react` | | | tout appel |
-| `spawn_agent` | un lancement d'un agent déclaré en lecture seule (l'explorateur) | tout autre appel | |
+| `spawn_agent` | un lancement d'un agent déclaré en lecture seule (l'explorateur) | tout autre appel (le rédacteur) | |
 | `explore_parallel` | tout appel | | |
 | `memory_recall` | tout appel | | |
 | `memory_push` | | tout appel | |
@@ -188,10 +188,15 @@ Ce que le tableau ne dit pas, outil par outil :
   question. Le lancement de tout autre agent est une modification : demandé en `default`, refusé en `plan` et en
   `dontAsk`. Une règle peut le nommer, et une règle allow sur lui vaut aussi en `dontAsk` (`/permissions` avertit
   quand vous en ajoutez une) ; une règle deny le refuse dans tous les modes. L'enfant qu'il lance tourne sous le plus
-  strict de son propre mode et de celui de son parent. L'explorateur de la boucle principale, le seul type d'agent
-  qu'un tour peut lancer (jusqu'à 8 par tour), est déclaré en lecture seule : un tour l'atteint dans tous les modes,
-  et le runtime tient ses acts à `plan`, il ne change donc jamais rien ([tour](turn.md#lexplorateur)). Les autres
-  enfants d'Orkeon Code ne nomment aucun mode : ils prennent celui du parent.
+  strict de son propre mode et de celui de son parent. L'explorateur de la boucle principale, l'un des deux types
+  d'agent qu'un tour peut lancer (jusqu'à 8 par tour), est déclaré en lecture seule : un tour l'atteint dans tous les modes,
+  et le runtime tient ses acts à `plan`, il ne change donc jamais rien ([tour](turn.md#lexplorateur)). Le rédacteur
+  de la boucle principale ne l'est pas : un lancement de lui est une modification, si bien que `plan` et `dontAsk` ne
+  l'offrent jamais et que leur en-tête ne le nomme jamais. Ses outils sont les lectures et `file_write` et `edit_file`
+  sur la seule cible que nomme son brief ; sa charte tourne en `acceptEdits`, ramenée au mode du tour quand celui-ci
+  est plus strict, si bien qu'en `default` son écriture est demandée ([tour](turn.md#le-rédacteur)). Une règle
+  `deny spawn_agent agent=writer` le retire de tous les modes. Les autres enfants d'Orkeon Code ne nomment aucun
+  mode : ils prennent celui du parent.
 - **`explore_parallel`.** L'outil propre à la boucle principale : un explorateur en lecture seule par brief, lancés
   ensemble ([tour](turn.md#lexplorateur)). C'est une lecture, offerte partout où un lancement atteint l'explorateur,
   `plan` et `dontAsk` compris. Ses briefs partent par le lancement en arrière-plan du runtime, que la garde ne voit

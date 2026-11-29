@@ -72,7 +72,8 @@ import { MAIN_LOOP_BUDGET } from "./turn-budget.ts";
  *  search step saying that call holds every independent brief, never two, since two calls in one message ran one
  *  after the other (longest header 12 989); the step then delegated by default within its own length, the threshold
  *  of about ten retired (ADR 0046, longest header still 12 989); a change then read and edited only the ranges the
- *  reports cite, paid for by trimming the step (12 987). */
+ *  reports cite, paid for by trimming the step (12 987); the writer's line, offered only where a spawn reaches it, paid for
+ *  by shorter wording in other lines (ADR 0049, 12 994). */
 export const MAX_STATIC_HEADER_CHARS = 13_000;
 
 /** What the session lets the turn deliver — chosen from the catalogue, so stable per mode. A read-only session that
@@ -97,7 +98,7 @@ const WEB_TOOLS: readonly string[] = ["web_search", ...NETWORK_READ_TOOLS];
  * shell appears only where the shell is offered, naming its reads where the mode offers it for them alone
  * (`shellReadsOnly`, the caller's). Stable per mode, so the cache holds.
  */
-function describeToolRealities(tools: readonly string[], explorer: boolean, shellReadsOnly: boolean): string {
+function describeToolRealities(tools: readonly string[], explorer: boolean, writer: boolean, shellReadsOnly: boolean): string {
   return toolRealities({
     fileRead: tools.includes("file_read"),
     editFile: tools.includes("edit_file"),
@@ -107,6 +108,8 @@ function describeToolRealities(tools: readonly string[], explorer: boolean, shel
     web: WEB_TOOLS.some((tool) => tools.includes(tool)),
     // spawn_agent is never in the catalogue: whether a spawn can reach the explorer is the caller's (explorerReachable).
     explorer,
+    // The writer's, where a spawn reaches it (writerReachable): only in a mode that edits.
+    writer,
     spawns: numberWord(MAIN_LOOP_BUDGET.spawnedAgents),
     // The chat family is in the catalogue only when an account is declared (permission.ts ToolFamilies).
     chat: CHAT_TOOLS.some((tool) => tools.includes(tool)),
@@ -155,12 +158,16 @@ export function buildStaticHeader(opts: {
   /** The explorer can be spawned (explorerReachable of the session's rules): the header names it. Stable per
    *  session, as the rules are. */
   explorer?: boolean;
+  /** The writer can be spawned (writerReachable of the mode and the session's rules): the header names it. Stable per
+   *  mode, as the rules are. */
+  writer?: boolean;
   /** The mode offers `shell_command` for the calls it declares a read alone (permission.ts shellReadsOnly): the
    *  shell's lines name those reads. Stable per mode. */
   shellReadsOnly?: boolean;
 }): string {
   const shellReadsOnly = opts.shellReadsOnly === true;
   const explorer = opts.explorer === true;
+  const writer = opts.writer === true;
   // Sorted so a differently-ordered catalogue still yields the same bytes.
   const tools = [...opts.toolNames].sort();
   const parts = [
@@ -168,7 +175,7 @@ export function buildStaticHeader(opts: {
     FINISHING_BLOCK, ASKING_BLOCK, VERIFICATION_BLOCK, CARE_BLOCK, describeTrust([...tools, ...(opts.scriptTools ?? [])]),
   ];
   if (tools.length > 0) {
-    parts.push(toolsBlock(tools, describeToolRealities(tools, explorer, shellReadsOnly)));
+    parts.push(toolsBlock(tools, describeToolRealities(tools, explorer, writer, shellReadsOnly)));
   }
   // The playbook only makes sense when the search tools are actually granted
   // (plan/dontAsk keep them; a hypothetical catalogue without codebase_search

@@ -24,6 +24,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   crew's concurrency is a permit per slot and one for the turn (5). A slot runs only the keys the turn issued: a `spawn_agent`
   that names one, whatever its input, is refused, so the session's rules on the explorer still hold.
 
+### Added — a writer the main loop spawns for a long document
+
+- The main loop can hand the writing of one long document to a second kind of spawned agent, the writer
+  (`spawn_agent` with `agent: "writer"`). Its brief opens with `Target: <path>`, then the outline and the material;
+  it writes that file alone (every other write is refused), from the material given, keeping each `path:line` as
+  given and inventing nothing, and returns a short summary. One writer runs at a time. A spawn of it is an edit:
+  asked in `default`, never offered in `plan` nor `dontAsk`, and a deny rule on `spawn_agent agent=writer` takes it
+  out. It runs on `agents.writer.profile`, else `agents.profile`, else `llm.profile`
+  ([ADR 0049](docs/adr/0049-writer-and-verifier-kinds.md)).
+
 ### Changed — the main loop hands the reading to explorers by default
 
 - The main loop no longer reads up to about ten files itself before it delegates. It keeps only what one call or a

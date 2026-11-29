@@ -27,6 +27,7 @@ import {
 import { CHAT_TOOLS, MEMORY_TOOLS, scriptToolsFor, shellReadsOnly, toolsetFor } from "../../../../src/shared/domain/agent-policy/permission.ts";
 import { PERMISSION_MODES } from "../../../../src/shared/domain/permission-modes.ts";
 import { explorerReachable } from "../../../../src/crews/main-loop/domain/explorer-charter.ts";
+import { writerReachable } from "../../../../src/crews/main-loop/domain/writer-charter.ts";
 import { MEMORY_CATEGORIES } from "../../../../src/shared/domain/agent-policy/memory-categories.ts";
 import { OUTPUT_STYLES, isOutputStyle } from "../../../../src/shared/domain/agent-policy/output-styles.ts";
 import {
@@ -36,6 +37,7 @@ import {
   LESSONS_TOOL_RULE, COMPACTED_IN_HISTORY_RULE, EXPLORER_RULE, LONGEST_HEADER_RULES, WEB_EXTRA_TOOLS,
   EXPLORER_FIRST_STEP_RULE, EXPLORER_CHANGE_RULE, EXPLORER_BOUNDARY_RULE, EXPLORER_FIRST_STEP_ORDER, EXPLORER_TRIGGER, EXPLORER_SURVEY_RULE, RETIRED_EXPLORER_THRESHOLDS, READ_ONLY_SEARCH_TOOLS, WRITABLE_SEARCH_TOOLS,
   CHAT_FAMILY, CHAT_PARAGRAPH_MARKERS, CHAT_READ_RULES, CHAT_READS_ONLY, CHAT_REFUSAL_CODES, CHAT_WRITE_RULES,
+  WRITER_LINE_ALONE, WRITER_LINE_MARKER, WRITER_LINE_RULES,
   MARKED_WINDOW_CASES, UNCONFIGURED_PREFERENCES_CASES, LESSONS_TOOLS, builtParts, toolTurns, userMessages,
   NOT_SHELL_READS_MODES, SHELL_READS_RULES, WITHOUT_FILE_WRITE, WRITING_SHELL_MARKERS, spawnBudgetMarker,
 } from "./prompt-assembly.fixtures.ts";
@@ -229,7 +231,7 @@ describe("buildStaticHeader", () => {
     const header = buildStaticHeader(opts);
 
     // Assert
-    ok(header.includes("Never rewrite a file whose read came back cut"), header);
+    ok(header.includes("never of a file whose read came back cut"), header);
   });
 
   it("describes what the offered writing tools and shell can do", () => {
@@ -301,7 +303,7 @@ describe("buildStaticHeader", () => {
     const header = buildStaticHeader(opts);
 
     // Assert
-    assertMentions(header, ["for a new file or a content rewritten whole"]);
+    assertMentions(header, ["for a new file or a full rewrite"]);
     assertLacks(header, ["read the whole file first"]);
   });
 
@@ -523,7 +525,7 @@ describe("buildStaticHeader", () => {
     const header = buildStaticHeader(opts);
 
     // Assert
-    assertMentions(header, ["re-run `rag_ingest` after editing a document"]);
+    assertMentions(header, ["re-run `rag_ingest` after editing one you search again"]);
   });
 
   it("names code files without listing their extensions nor the match origin of a hit", () => {
@@ -571,12 +573,13 @@ describe("buildStaticHeader", () => {
   });
 
   for (const mode of PERMISSION_MODES) {
-    it(`keeps the authored header under its ceiling in the ${mode} mode, with the web tools and the explorer`, () => {
+    it(`keeps the authored header under its ceiling in the ${mode} mode, with the web tools, the explorer and the writer`, () => {
       // Arrange
       const opts = {
         toolNames: toolsetFor(mode, WEB_EXTRA_TOOLS),
         scriptTools: scriptToolsFor(mode, MEMORY_TOOLS),
         explorer: explorerReachable(LONGEST_HEADER_RULES),
+        writer: writerReachable(mode, LONGEST_HEADER_RULES),
         shellReadsOnly: shellReadsOnly(mode),
       };
 
@@ -1207,12 +1210,13 @@ describe("buildStaticHeader, the chat family", () => {
   }
 
   for (const mode of PERMISSION_MODES) {
-    it(`keeps the authored header under its ceiling in the ${mode} mode, with a chat account, the web tools and the explorer`, () => {
+    it(`keeps the authored header under its ceiling in the ${mode} mode, with a chat account, the web tools, the explorer and the writer`, () => {
       // Arrange
       const opts = {
         toolNames: toolsetFor(mode, WEB_EXTRA_TOOLS, CHAT_FAMILY),
         scriptTools: scriptToolsFor(mode, MEMORY_TOOLS),
         explorer: explorerReachable(LONGEST_HEADER_RULES),
+        writer: writerReachable(mode, LONGEST_HEADER_RULES),
         shellReadsOnly: shellReadsOnly(mode),
       };
 
@@ -1272,5 +1276,69 @@ describe("buildStaticHeader, the shell offered for its reads alone", () => {
 
     // Assert
     assertMentions(header, WRITING_SHELL_MARKERS, "the header of default without file_write");
+  });
+});
+
+describe("buildStaticHeader, the writer", () => {
+  for (const mode of PERMISSION_MODES) {
+    it(`names the writer in the ${mode} mode only where a spawn reaches it`, () => {
+      // Arrange
+      const opts = {
+        toolNames: toolsetFor(mode), explorer: explorerReachable([]), writer: writerReachable(mode, []),
+        shellReadsOnly: shellReadsOnly(mode),
+      };
+
+      // Act
+      const header = buildStaticHeader(opts);
+
+      // Assert
+      strictEqual(header.includes(WRITER_LINE_MARKER), writerReachable(mode, []), `${mode}: ${header}`);
+    });
+  }
+
+  for (const c of WRITER_LINE_RULES) {
+    it(`tells the turn that ${c.rule}`, () => {
+      // Arrange
+      const opts = { toolNames: toolsetFor("default"), explorer: true, writer: true };
+
+      // Act
+      const header = buildStaticHeader(opts);
+
+      // Assert
+      assertMentions(header, [c.marker], "the header of a turn that reaches the writer");
+    });
+  }
+
+  it("says spawn_agent takes the explorer and the writer, no longer the explorer alone", () => {
+    // Arrange
+    const opts = { toolNames: toolsetFor("default"), explorer: true, writer: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertLacks(header, ["the explorer is the only agent it takes"], "the header of a turn that reaches the writer");
+  });
+
+  it("names spawn_agent in the writer's line when the explorer is out of reach", () => {
+    // Arrange
+    const opts = { toolNames: toolsetFor("default"), explorer: false, writer: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertMentions(header, [WRITER_LINE_ALONE], "the header of a turn that reaches the writer alone");
+  });
+
+  it("says nothing of the writer when no spawn reaches it", () => {
+    // Arrange
+    const opts = { toolNames: toolsetFor("default"), explorer: true, writer: false };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertLacks(header, [WRITER_LINE_MARKER], "the header of a turn that cannot reach the writer");
   });
 });

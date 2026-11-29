@@ -17,8 +17,8 @@ export const LLM_PROFILE_INPUT_KEY = "llmProfile";
 /** The field of the main loop's input that carries `agents.profile`: the profile of the agents its turn spawns. */
 export const AGENTS_PROFILE_INPUT_KEY = "agentsLlmProfile";
 /** The kinds of agent the main turn spawns, each of which may run on a profile of its own (`agents.<kind>.profile`).
- *  The explorer for now; a writer, a verifier or a sub-orchestrator is one more name here. */
-export const SPAWNED_AGENT_KINDS = ["explorer"] as const;
+ *  The explorer and the writer; a verifier or a sub-orchestrator is one more name here. */
+export const SPAWNED_AGENT_KINDS = ["explorer", "writer"] as const;
 export type SpawnedAgentKind = (typeof SPAWNED_AGENT_KINDS)[number];
 /** The session key naming the profile of one kind of spawned agent: `agents.explorer.profile`. */
 export const agentKindProfileConfigKey = (kind: SpawnedAgentKind): string => `agents.${kind}.profile`;

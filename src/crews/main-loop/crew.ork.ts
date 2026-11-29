@@ -66,10 +66,12 @@ import { CODER_GOAL, CODER_ROLE } from "./application/prompts.ts";
 import { isIssuedKey } from "../../shared/infrastructure/orkeon/child-agents.ts";
 import { runExplorerChild } from "./application/run-explorer.ts";
 import { EXPLORER_SLOTS, MAIN_LOOP_CONCURRENCY } from "./domain/explore-parallel.ts";
+import { createWriterSlot, runWriter, writerCallbacks } from "./application/run-writer.ts";
 import { routeRun } from "../../shared/application/agents/route-agent.ts";
 import type { RouteRun } from "../../shared/application/agents/route-agent.ts";
 import { MAIN_LOOP_BUDGET } from "./domain/turn-budget.ts";
 import { EXPLORER_CHARTER } from "./domain/explorer-charter.ts";
+import { WRITER_CHARTER } from "./domain/writer-charter.ts";
 import { charterCatalogue } from "../../shared/domain/agents/charter.ts";
 import { BREAKER_RUN_FIELD, turnCompaction } from "./application/auto-compact.ts";
 
@@ -102,6 +104,23 @@ const explorer = (routes: RouteRun, name: string) => orkeonSpawnedAgent("explore
     slot: name !== EXPLORER_CHARTER.name, issued: isIssuedKey,
   }));
 
+/** The one writer that runs at a time in this crew run (run-writer.ts WriterSlot). */
+const writerSlot = createWriterSlot();
+
+/** The writer `spawn_agent` reaches by name where the mode edits (docs/turn.md, "The writer"), added by the coder's
+ *  turn when writerReachable says a spawn gets through. Not read-only: it writes its brief's target, and its act's
+ *  callback refuses every other write (writerCallbacks). */
+const writer = (routes: RouteRun) => orkeonSpawnedAgent("writer")
+  .name(WRITER_CHARTER.name)
+  .role(WRITER_CHARTER.role)
+  .goal(WRITER_CHARTER.goal)
+  .tools(charterCatalogue(WRITER_CHARTER))
+  .maxIterations(WRITER_CHARTER.maxIterations)
+  .body(async (input: unknown, ctx: any) => await runWriter(input, {
+    llmFor: (target: string) => agentLlm(ctx, writerCallbacks(target, memoryDirOf(ports.config))),
+    log: ctx.log, slot: writerSlot, route: orkeonSpawnedActRoute(ctx, routes, "writer"),
+  }));
+
 /** What explore_parallel calls, bound by the coder's body for its run: the runtime hands a script tool no context. */
 const exploreSlot = exploreParallelSlot();
 
@@ -126,6 +145,7 @@ const coder = orkeonAgent()
     // instances of one agent one at a time, so a slot is an agent of its own, built alike.
     const routes = routeRun();
     for (const name of [EXPLORER_CHARTER.name, ...EXPLORER_SLOTS]) if (!ctx.crew.has(name)) ctx.spawn(explorer(routes, name));
+    if (loaded.writer && !ctx.crew.has(WRITER_CHARTER.name)) ctx.spawn(writer(routes));
     const trace = createToolTrace();
     const llm = agentLlm(ctx, tracedCallbacks(memoryGuardCallbacks(memoryDirOf(ports.config)), trace));
     const log = ctx.log;

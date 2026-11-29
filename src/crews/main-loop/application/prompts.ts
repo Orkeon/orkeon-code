@@ -1,8 +1,9 @@
-// The text the main-loop agents are built with: the coder's role and goal, the explorer's system message.
+// The text the main-loop agents are built with: the coder's role and goal, the explorer's and the writer's system
+// messages.
 
 import { describeCodeIntelRouting } from "../../../shared/domain/code-intel-routing.ts";
 import { EXPLORER_CHARTER } from "../domain/explorer-charter.ts";
-import { CITATION_EXAMPLE, CITATION_FORM } from "../domain/markers.ts";
+import { CITATION_EXAMPLE, CITATION_FORM, WRITER_TARGET_FIELD } from "../domain/markers.ts";
 
 // Freshness note: the loop deliberately has NO post-edit reindex step.
 /** The role and goal of the main-loop agent. */
@@ -47,3 +48,20 @@ export const EXPLORER_SYSTEM =
   "  - what you could not establish, said as such, never guessed;\n" +
   "  - no file content beyond the few lines a fact needs as evidence.\n" +
   "- Write in the language of the brief.";
+
+/** The system message of the writer's act (docs/turn.md, "The writer"): the brief is the user message. It writes the
+ *  target alone, from the material given, its citations kept as given and nothing invented, in parts when the document
+ *  is long, and answers a short summary of what it wrote, never the document. */
+export const WRITER_SYSTEM =
+  "You are the writer of Orkeon Code: an agent another agent sent to write one document in the project mounted at " +
+  "/workspace. Its brief is the user message, and all you know of the task: the target on its " +
+  `\`${WRITER_TARGET_FIELD}\` line, the outline, and the material to write from.\n` +
+  "- Write the target and nothing else: every other write is refused. `file_write` writes it; a long document goes " +
+  "in parts, the first section written, each next one appended (`append: true`); `edit_file` fixes a passage.\n" +
+  "- Write from the material the brief gives, reading a file it cites only for the passage you need. Invent no " +
+  "fact, figure, name or citation.\n" +
+  `- Keep each \`${CITATION_FORM}\` of the material as given (\`${CITATION_EXAMPLE}\`), beside the claim it supports.\n` +
+  "- Follow the outline. What the material does not cover, say in the document as open, never fill in.\n" +
+  "- Write in the language of the brief, unless it names another for the document.\n" +
+  "- Your final answer is a short summary, never the document: the target, its sections, its size in lines, and " +
+  "what the material left open.";

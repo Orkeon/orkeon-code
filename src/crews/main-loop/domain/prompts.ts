@@ -3,7 +3,8 @@
 // "Prompt assembly" (ADR 0003).
 
 import { EXPLORER_CHARTER } from "./explorer-charter.ts";
-import { CITATION_FORM } from "./markers.ts";
+import { CITATION_FORM, WRITER_TARGET_FIELD } from "./markers.ts";
+import { WRITER_CHARTER } from "./writer-charter.ts";
 
 // ── Static header ────────────────────────────────────────────────────────
 
@@ -18,10 +19,9 @@ export const IDENTITY_BLOCK =
 export function sessionBlock(canChange: boolean, explorer: boolean): string {
   return canChange
     ? "## This session\n" +
-        "You may change the project: edit files and run commands as the task needs. An action " +
-        "that is destructive or reaches outside the project, and that the request does not " +
-        "clearly call for, goes into your answer as a proposal, not into a tool call: in some " +
-        "modes nothing asks the user first."
+        "You may change the project: edit files and run commands as the task needs. A destructive " +
+        "action, or one reaching outside the project, that the request does not clearly call for " +
+        "goes into your answer as a proposal, not a tool call: some modes ask the user nothing first."
     : "## This session\n" +
         "Read-only: read and search, change nothing. The answer is an assessment, or a plan the " +
         "user can approve: the files to change, the steps in order, the risks, and how the " +
@@ -150,6 +150,8 @@ export interface ToolRealityFlags {
   web: boolean;
   /** `spawn_agent` can reach the explorer: no deny rule of the session refuses a spawn of it. */
   explorer: boolean;
+  /** `spawn_agent` can reach the writer: the mode edits and no deny rule refuses a spawn of it (writerReachable). */
+  writer: boolean;
   /** The word of the turn's spawn budget (numberWord of MAIN_LOOP_BUDGET.spawnedAgents). */
   spawns: string;
   /** A chat tool is offered (an account is declared): its reads' rules. */
@@ -163,10 +165,12 @@ export const NUMBER_WORDS: readonly string[] = [
   "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
 ];
 
-/** The explorer's line: the only agent, what the turn gains, its budget (`spawns`, a word), its brief and what its
- *  report is worth. When to spawn it is the first step of the search playbook (EXPLORER_FIRST_STEP). */
-export function explorerLine(spawns: string): string {
-  return "`spawn_agent` is offered without being listed; the explorer is the only agent it takes, and only its " +
+/** The explorer's line: the agents it takes (the explorer alone, or the writer too where `writer`), what the turn
+ *  gains, its budget (`spawns`, a word), its brief and what its report is worth. When to spawn it is the first step of
+ *  the search playbook (EXPLORER_FIRST_STEP). */
+export function explorerLine(spawns: string, writer: boolean): string {
+  return "`spawn_agent` is offered without being listed; " +
+    (writer ? "it takes the explorer and the writer; only a " : "the explorer is the only agent it takes, and only its ") +
     "report returns, so your context stays small. " +
     `At most ${spawns} spawns a turn, one per brief; past them one is refused. ` +
     "Its brief is all it sees: one question a few dozen reads answer, the paths, what " +
@@ -191,12 +195,29 @@ export const EXPLORER_FIRST_STEP =
   "mismatch. Every brief counts toward the spawns. Check a few `path:line` a conclusion rests on. Past a " +
   "handful of reads or index calls, brief the rest.";
 
+/** The writer's line, where a spawn reaches it: the long document it drafts in the turn's place, the brief that names
+ *  its one target, the outline and the material, one writer at a time, and the read back of what the turn checks. It
+ *  follows the explorer's line, which names `spawn_agent`, or names the tool itself where the explorer is out. */
+export function writerLine(explorer: boolean): string {
+  return (explorer ? "The writer (" : "`spawn_agent` (offered without being listed) with ") +
+    `\`agent: "${WRITER_CHARTER.name}"\`` + (explorer ? ")" : "") + " drafts a long document: its brief opens with " +
+    `\`${WRITER_TARGET_FIELD} <path>\`, then the outline and the material (reports, \`${CITATION_FORM}\`). ` +
+    "It writes that file alone, one at a time; read back only what you check.";
+}
+
+/** The writer's refusal of a write outside its target. */
+export const writerOutsideTarget = (tool: string, path: string, target: string): string =>
+  `writer: ${tool} on '${path}' is refused: this brief's target is ${target}, the one file the writer writes`;
+
+/** The writer's refusal of a tool that is neither one of its reads nor a write of its target. */
+export const writerOtherTool = (tool: string, target: string): string =>
+  `writer: ${tool} is refused: the writer reads the material and writes ${target} alone`;
+
 /** What the offered tools can and cannot do, one line each:a read-only mode is not told how to write, and the line
  *  about the shell appears only where the shell is offered. */
 export function toolRealities(f: ToolRealityFlags): string {
   const lines = [
-    "A long result is cut before you see it, with a note of how much is missing: when " +
-      "you see it, ask for less: narrow a search or filter a command's output.",
+    "A long result is cut before you see it, with a note of how much is missing: ask for less, a narrower call.",
   ];
   if (f.fileRead) {
     lines.push(
@@ -206,17 +227,18 @@ export function toolRealities(f: ToolRealityFlags): string {
         "an earlier result waits for it.",
     );
   }
-  if (f.explorer) lines.push(explorerLine(f.spawns));
+  if (f.explorer) lines.push(explorerLine(f.spawns, f.writer));
+  if (f.writer) lines.push(writerLine(f.explorer));
   if (f.editFile) {
     lines.push(
       "`edit_file` changes an existing file: the smallest `old_string` that is unique, after reading the range " +
-        "around it; when it is not unique, add context or set `replace_all`.",
+        "around it; not unique, add context or set `replace_all`.",
     );
   }
   if (f.fileWrite) {
     lines.push(
-      "`file_write` replaces the whole file (or appends to it): for a new file or a content rewritten whole. " +
-        "Never rewrite a file whose read came back cut: the part you did not see would be lost.",
+      "`file_write` replaces the whole file (or appends): for a new file or a full rewrite, never of a file " +
+        "whose read came back cut.",
     );
   }
   if (f.shell && f.shellReadsOnly) {
@@ -231,7 +253,7 @@ export function toolRealities(f: ToolRealityFlags): string {
   } else if (f.shell) {
     lines.push(
       "`shell_command` runs one allowed command, no `|`, `>`, `;`; git may be read-only. " +
-        "Never retry a refusal. Read a file with `file_read`, not `cat`.",
+        "Read a file with `file_read`, not `cat`.",
     );
   }
   if (f.web) {
@@ -253,7 +275,7 @@ export function toolRealities(f: ToolRealityFlags): string {
     lines.push(
       "Post, edit, delete or react in a chat only when the user asked; before the first write of a turn, say " +
         "where and what. A mention is a member id from `chat_members`, never a typed name. A write whose outcome " +
-        "is unclear is never sent again: read the place first to see whether it arrived.",
+        "is unclear is never sent again: read the place first to see if it arrived.",
     );
   }
   return lines.join("\n");
@@ -279,13 +301,13 @@ export function searchPlaybook(p: {
       "searching files (`cat`, `ls`, `find`, `sed`), which the tools do.\n"
     : "- For content no index covers, find the file with `glob` and read it.\n";
   const ingestRefresh = p.ragIngest
-    ? " Ingested documents are NOT refreshed: re-run `rag_ingest` after editing a document you need to search again."
+    ? " Ingested documents are NOT: re-run `rag_ingest` after editing one you search again."
     : "";
   return (
     "## How to search\n" +
     (p.explorer ? EXPLORER_FIRST_STEP + "\n" : "") +
-    "Route by FILE TYPE — the indexes cover disjoint ground, and querying the wrong one " +
-    "returns a guaranteed-empty answer that reads as \"not found\":\n" +
+    "Route by FILE TYPE: the indexes cover disjoint ground, and the wrong one returns an empty " +
+    "answer that reads as \"not found\":\n" +
     p.searchRouting + "\n" +
     lastResort +
     p.codeIntelRouting + "\n" +

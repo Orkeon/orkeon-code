@@ -153,7 +153,7 @@ write. Where the access depends on the arguments, the gate reads it per call.
 | `browser` | `navigate`, `back`, `snapshot`, `read`, `find`, `search`, `tabs`, `new_tab`, `switch_tab` | `screenshot` | `click`, `type`, `press`, `evaluate`, `close_tab`, `close` |
 | `chat_accounts`, `chat_list`, `chat_read`, `chat_search`, `chat_members`, `chat_meetings` | every call | | |
 | `chat_send`, `chat_edit`, `chat_delete`, `chat_react` | | | every call |
-| `spawn_agent` | a spawn of an agent declared read-only (the explorer) | every other call | |
+| `spawn_agent` | a spawn of an agent declared read-only (the explorer) | every other call (the writer) | |
 | `explore_parallel` | every call | | |
 | `memory_recall` | every call | | |
 | `memory_push` | | every call | |
@@ -173,9 +173,13 @@ What the table does not say, tool by tool:
   declares read-only is a read: it runs in every mode, `plan` and `dontAsk` included, without a question. A spawn of
   any other agent is an edit: asked about in `default`, refused in `plan` and `dontAsk`. A rule may name it, and an
   allow rule on it holds in `dontAsk` too (`/permissions` warns when you add one); a deny rule refuses it in every
-  mode. The child it spawns runs under the stricter of its own mode and its spawner's. The main loop's explorer, the
-  only kind of agent a turn can spawn (up to 8 per turn), is declared read-only: a turn reaches it in every mode, and
-  the runtime holds its acts to `plan`, so it never changes anything ([turn](turn.md#the-explorer)). Orkeon Code's
+  mode. The child it spawns runs under the stricter of its own mode and its spawner's. The main loop's explorer, one
+  of the two kinds of agent a turn can spawn (up to 8 per turn), is declared read-only: a turn reaches it in every mode, and
+  the runtime holds its acts to `plan`, so it never changes anything ([turn](turn.md#the-explorer)). The main loop's
+  writer is not: a spawn of it is an edit, so `plan` and `dontAsk` never offer it, and their header never names it.
+  Its tools are the reads and `file_write` and `edit_file` on the one target its brief names; its charter runs in
+  `acceptEdits`, held to the turn's mode when that is stricter, so under `default` its write is asked
+  ([turn](turn.md#the-writer)). A deny rule `deny spawn_agent agent=writer` takes it out of every mode. Orkeon Code's
   other children name no mode, so they take the spawner's.
 - **`explore_parallel`.** The main loop's own tool: one read-only explorer per brief, run together
   ([turn](turn.md#the-explorer)). It is a read, offered wherever a spawn reaches the explorer, `plan` and `dontAsk`

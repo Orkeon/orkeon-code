@@ -108,3 +108,35 @@ export function explorerOutOfIterations(iterations: number): string {
 export function explorerRunning(length: number, mode: string): string {
   return `explorer: a brief of ${length} characters, in ${mode}`;
 }
+
+// ── The writer (a spawn_agent call reads its refusal as the call's result) ──
+
+export const WRITER_EMPTY_BRIEF = "writer: the brief is empty; spawn_agent's input is the brief the writer acts on";
+
+/** The refusal of a brief over the size the writer takes. */
+export function writerBriefTooLong(length: number, max: number): string {
+  return `writer: the brief is ${length} characters, over ${max}; hand the material as paths to read rather than inline`;
+}
+
+/** The refusal of a brief that names no target, or more than one. */
+export function writerNoTarget(field: string): string {
+  return `writer: the brief names no target; open it with one line '${field} <path>', the one file the writer writes`;
+}
+
+/** The refusal of a spawn while another writer runs: one writer at a time. */
+export const WRITER_BUSY = "writer: another writer is running; spawn the next one once its summary is back";
+
+/** The line above the summary of a writer whose token budget ran out: its wrap-up, made without tools. */
+export const WRITER_CUT_SHORT =
+  "writer: its token budget ran out, so this summary is its wrap-up, cut short: read the target to see what it holds";
+
+/** The refusal of a writer stopped at its cap of iterations: the target may hold part of the document. */
+export function writerOutOfIterations(iterations: number, target: string): string {
+  return `writer: it used its ${iterations} tool-call turns without a summary; ${target} may hold part of the ` +
+    "document: read it, then finish it yourself or send a brief for the rest";
+}
+
+/** The log line of the writer about to act. */
+export function writerRunning(target: string, length: number, mode: string): string {
+  return `writer: ${target}, from a brief of ${length} characters, in ${mode}`;
+}

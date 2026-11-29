@@ -20,3 +20,9 @@ export const CITATION_PATTERN = new RegExp(
     "((?:[\\w@~+.-]+(?:/[\\w@~+.-]+)+|[\\w@~+-]+\\.[A-Za-z][\\w-]*|" + CITED_PLAIN_FILES + "))`?" +
     "(:\\d+(?:-\\d+)?|#L\\d+(?:-L?\\d+)?)",
 );
+
+// ── The writer's brief ──────────────────────────────────────────────────
+
+/** The field of a writer's brief that names its target: the header tells the turn to open the brief with it, and the
+ *  writer's guard reads the path after it (writer-charter.ts writerTargetOf). */
+export const WRITER_TARGET_FIELD = "Target:";

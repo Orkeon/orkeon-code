@@ -19,4 +19,15 @@ describe("read-only agents", () => {
     // Assert
     ok(methods.includes("readOnly"), `the explorer's builder calls no .readOnly(): ${methods.join(", ")}`);
   });
+
+  it("never declares the main loop's writer read-only, which would hold its acts to plan and its target unwritten", () => {
+    // Arrange
+    const src = readFileSync(new URL("../../src/crews/main-loop/crew.ork.ts", import.meta.url), "utf-8");
+
+    // Act
+    const methods = chainedMethods("crew.ork.ts", src, "writer");
+
+    // Assert
+    ok(methods.length > 0 && !methods.includes("readOnly"), `the writer's builder: ${methods.join(", ")}`);
+  });
 });
