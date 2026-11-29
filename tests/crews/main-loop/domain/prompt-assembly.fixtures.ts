@@ -127,11 +127,22 @@ export const EXPLORER_RULE: readonly string[] = [
 export const EXPLORER_FIRST_STEP_RULE: readonly string[] = [
   "Size the question first",
   "Several repositories, or more than about ten files to read",
-  "one call at most to orient (`codebase_map`, or `directory_read` of the root)",
-  'then `spawn_agent` with `agent: "explorer"`, one brief per repository or folder, grouped past the spawns',
+  "one orienting call at most (`codebase_map` or `directory_read` of the root)",
+  'then `spawn_agent` with `agent: "explorer"`, one brief per repository or folder, grouped when they outnumber the spawns',
   "read only what the reports point to",
-  "Once you have made about ten reads or index calls yourself on one question, the rest goes to the explorer",
-  "Not for fewer files, files already in this conversation, or a question one index call answers whole",
+  "Past about ten reads or index calls of your own on one question, the rest goes to the explorer",
+  "Not for fewer files, files already read, or a question one index call answers whole",
+];
+
+/** The briefs on the boundaries between repositories that call each other (docs/turn.md, "Searching the code"):
+ *  what each covers, which no brief bound to one repository sees, and that they count toward the spawns. */
+export const EXPLORER_BOUNDARY_RULE: readonly string[] = [
+  "Repositories that call each other get one brief per boundary, consumer and service named",
+  "the calls",
+  "the fields the service sends against those the client reads",
+  "the client or SDK version against the service's",
+  "any mismatch",
+  "Every brief counts toward the spawns",
 ];
 
 /** Where the first step sits: the playbook's heading, the step, then the routing by file type it comes before. */

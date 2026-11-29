@@ -61,8 +61,13 @@ import { MAIN_LOOP_BUDGET } from "./turn-budget.ts";
  *  review of that step found open: index calls count toward the stop as reads do, `spawn_agent` is said to be offered
  *  though not listed (the refusal note reads an unlisted tool as not offered), several briefs go out in one message
  *  rather than "in sequence" against the line that sends independent reads together, and briefs are grouped past
- *  the budget, some 165 characters. */
-export const MAX_STATIC_HEADER_CHARS = 12_700;
+ *  the budget, some 165 characters, then from 12 700 for the briefs on the boundaries between repositories: a live
+ *  plan turn comparing four repositories sent one brief per repository, none saw the client of one still reading
+ *  fields the other's service had renamed, and the comparison missed its most serious finding; the step now asks,
+ *  where repositories call each other, for one brief per boundary with the consumer and the service named and what
+ *  it compares, and says every brief counts toward the spawns, some 235 characters once the rest of the step was
+ *  tightened (longest header 12 895). */
+export const MAX_STATIC_HEADER_CHARS = 12_950;
 
 /** What the session lets the turn deliver — chosen from the catalogue, so stable per mode. A read-only session that
  *  can spawn the explorer is pointed to the first step of the playbook, where a wide survey goes to it. */

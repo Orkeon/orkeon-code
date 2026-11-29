@@ -26,6 +26,13 @@ export const EXPLORER_RULE_MARKERS: Record<string, string> = {
   "nothing assumed past the brief": "Do not assume what the brief leaves out",
   "changes nothing": "never present a change as made",
   "searches before it reads": "Search before you read",
+  "asks the index by question": "the code index (by the questions below)",
+  "the question-to-tool lines follow": "Ask the index before reading, by question:",
+  "a truncated result is a sample": "A result marked `truncated` is a sample",
+  "starts at the paths the brief names": "When the brief names the paths, start there, not with `codebase_map`",
+  "the code index holds code only": "The code index holds code only",
+  "other files go to grep": "configuration, data, API specs and other files are searched with `grep`",
+  "an empty index answer there proves nothing": "an empty index answer there proves nothing",
   "independent reads go out together": "go out together, in one message",
   "a cut result is not the whole": "a name missing from it is not absent",
   "narrows before saying something does not exist": "before you say something does not exist",
@@ -38,6 +45,23 @@ export const EXPLORER_RULE_MARKERS: Record<string, string> = {
   "no file dump": "no file content beyond the few lines a fact needs",
   "the brief's language": "Write in the language of the brief",
 };
+
+/** Where the routing sits in the explorer's prompt: its own rules, then the question-to-tool lines, then the rule on
+ *  what the index does not hold. */
+export const EXPLORER_PROMPT_ORDER: readonly { readonly first: string; readonly then: string }[] = [
+  { first: "Write in the language of the brief", then: "Ask the index before reading, by question:" },
+  { first: "A result marked `truncated` is a sample", then: "The code index holds code only" },
+];
+
+/** The question-to-tool lines of the analysis tools the explorer's charter offers: its prompt holds each. */
+export const OFFERED_ROUTING: readonly string[] = [
+  "codebase_map", "codebase_search", "symbol_detail", "impact_analysis", "dependency_graph", "structural_search", "grep",
+];
+
+/** The lines of the analysis tools it is not offered: its prompt names none of them. */
+export const UNOFFERED_ROUTING: readonly string[] = [
+  "package_summary", "sub_graph", "edge_list", "flow_trace", "affected_tests", "count_pattern",
+];
 
 /** What the runtime resolves an act stopped at its cap with: its notice, never the model's words. */
 export const ITERATIONS_NOTICE = "(max tool-call iterations reached without a final answer)";

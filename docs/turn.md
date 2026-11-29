@@ -238,11 +238,18 @@ crew. Where the family is offered, the tools section carries its rules, those of
     the same in every mode that offers the explorer; in `plan` it is how the survey before a plan is made. The turn
     is not told how many repositories the folder holds (the environment gives the folder and its git status
     alone): the trigger reads the request.
+  - Repositories that call each other get, besides those briefs, one brief per boundary, with the consumer and the
+    service named: the calls from one to the other, the fields the service sends against those the client reads,
+    the client or SDK version consumed against the service's, and any mismatch. Every brief, a boundary's included,
+    counts toward the spawns. An explorer bound to one repository cannot see a boundary: on a live plan turn
+    comparing four repositories, the briefs went one per repository or theme, and the comparison missed its most
+    serious finding, a client still reading fields the other service had renamed, through an SDK older than the
+    service.
   - A stop rule the model can check during the turn: once it has made about ten reads or index calls itself on one
     question, the rest goes to the explorer (index calls count too: the question-to-tool lines that follow could
     otherwise fill a turn with them).
   - When not to spawn, since each spawn costs a routing pick, an act of up to 30 iterations and wall time: fewer
-    files, files already in the conversation, or a question one index call answers whole; then the model searches itself, by
+    files, files already read in the conversation, or a question one index call answers whole; then the model searches itself, by
     the steps that follow.
   - A session the explorer cannot reach gets none of this: the section opens with the routing by file type.
 - **Search**:
@@ -374,10 +381,22 @@ it made stay in its own context.
   - It sees the brief alone: no conversation, no project instructions, no earlier turn. It does not assume what the
     brief leaves out, and says how it read the brief.
   - It changes nothing: it reads and searches only, and presents no change as made.
-  - It searches before it reads: the code index and `grep` find the place, then `file_read` reads a range of it.
-    Reads and searches that do not depend on each other go out in one message.
-  - A listing or a search that came back cut is not the whole: a name missing from it is not absent. It narrows the
-    call (a folder below, a `glob` pattern) before it says that something does not exist.
+  - When the brief names the paths, it starts there, not with `codebase_map`: the turn already made the one
+    orienting call, and the explorers of a turn, up to eight, would each repeat it.
+  - It searches before it reads: the code index, by the questions below, and `grep` find the place, then
+    `file_read` reads a range of it. Reads and searches that do not depend on each other go out in one message.
+  - A listing or a search that came back cut is not the whole: a name missing from it is not absent, so it narrows
+    the call before it says that something does not exist. How to narrow is the routing's own `truncated` rule
+    below, said once.
+  - After its rules come the main loop's question-to-tool lines (`describeCodeIntelRouting` of
+    `shared/domain/code-intel-routing.ts`, the same text), for the tools its charter offers and no other: the
+    repository's shape, a symbol by name, a type's bases and callers, what a change breaks, how packages depend on
+    each other, a code shape, a text across files, then that a result marked `truncated` is a sample, narrowed by one
+    package, a `root_fqn` or a `glob`. Told only "the code index and `grep`", the explorer of a live plan turn made
+    94 `grep` and 56 `file_read` calls over six spawns, one `codebase_search` and no graph query.
+  - Then the file-type rule: the code index holds code only, so configuration, data, API specs and other files are
+    searched with `grep`, a `glob` to narrow, and an empty index answer there proves nothing. The main loop's routing
+    by file type is not reused, since it names tools the explorer is not offered.
   - It stops reading once the brief is answered, since its iterations are counted: past the last one nothing it
     found comes back, so it reports what it holds before.
   - Its final answer is the report, and the whole of it enters the turn's context, so it is short, a few hundred

@@ -269,11 +269,18 @@ est offerte :
     rapports désignent est lu. La règle est la même dans tous les modes qui offrent l'explorateur ; en `plan`, c'est
     ainsi que se fait le survol qui précède un plan. Le tour n'apprend pas combien de dépôts le dossier contient
     (l'environnement ne donne que le dossier et son état git) : le déclencheur lit la demande.
+  - Des dépôts qui s'appellent l'un l'autre reçoivent, en plus de ces briefs, un brief par frontière, le
+    consommateur et le service nommés : les appels de l'un à l'autre, les champs que le service envoie face à ceux
+    que le client lit, la version du client ou du SDK consommée face à celle du service, et tout écart. Chaque
+    brief, celui d'une frontière compris, compte dans les lancements. Un explorateur tenu à un seul dépôt ne peut
+    pas voir une frontière : sur un tour `plan` réel qui comparait quatre dépôts, les briefs sont partis un par dépôt
+    ou par thème, et la comparaison a manqué sa constatation la plus grave, un client qui lisait encore des champs
+    que l'autre service avait renommés, par un SDK plus ancien que le service.
   - Une règle d'arrêt que le modèle peut vérifier pendant le tour : dès qu'il a fait lui-même une dizaine de lectures
     ou d'appels d'index sur une question, le reste revient à l'explorateur (les appels d'index comptent aussi : les
     lignes de la question à l'outil qui suivent pourraient sinon en remplir un tour).
   - Quand ne pas lancer, puisque chaque lancement coûte un choix de routage, un act de 30 itérations au plus et du
-    temps du tour : moins de fichiers, des fichiers déjà dans la conversation, ou une question à laquelle un seul
+    temps du tour : moins de fichiers, des fichiers déjà lus dans la conversation, ou une question à laquelle un seul
     appel d'index répond en entier ; le modèle cherche alors lui-même, selon les étapes qui suivent.
   - Une session que l'explorateur ne peut atteindre n'a rien de tout cela : la section s'ouvre sur le routage par type
     de fichier.
@@ -415,10 +422,25 @@ les lectures qu'il a faites restent dans son propre contexte.
   - Il ne voit que le brief : ni conversation, ni instructions du projet, ni tour précédent. Il ne suppose pas ce que
     le brief tait, et dit comment il l'a compris.
   - Il ne change rien : il lit et cherche seulement, et ne présente aucun changement comme fait.
-  - Il cherche avant de lire : l'index du code et `grep` trouvent l'endroit, puis `file_read` en lit une plage. Les
-    lectures et recherches qui ne dépendent pas l'une de l'autre partent dans un seul message.
-  - Une liste ou une recherche revenue coupée n'est pas le tout : un nom qui en manque n'est pas absent. Il resserre
-    l'appel (un dossier plus bas, un motif `glob`) avant de dire que quelque chose n'existe pas.
+  - Quand le brief nomme les chemins, il commence par eux, pas par `codebase_map` : le tour a déjà fait l'unique
+    appel d'orientation, et les explorateurs d'un tour, jusqu'à huit, le referaient chacun.
+  - Il cherche avant de lire : l'index du code, selon les questions ci-dessous, et `grep` trouvent l'endroit, puis
+    `file_read` en lit une plage. Les lectures et recherches qui ne dépendent pas l'une de l'autre partent dans un
+    seul message.
+  - Une liste ou une recherche revenue coupée n'est pas le tout : un nom qui en manque n'est pas absent, donc il
+    resserre l'appel avant de dire que quelque chose n'existe pas. Comment resserrer, c'est la règle `truncated` du
+    routage plus bas, dite une seule fois.
+  - Après ses règles viennent les lignes de la question à l'outil de la boucle principale
+    (`describeCodeIntelRouting` de `shared/domain/code-intel-routing.ts`, le même texte), pour les outils que sa
+    charte offre et nul autre : la forme du dépôt, un symbole par son nom, les bases et les appelants d'un type, ce
+    qu'un changement casse, comment les paquets dépendent les uns des autres, une forme de code, un texte à travers
+    les fichiers, puis qu'un résultat marqué `truncated` est un échantillon, resserré par un paquet, un `root_fqn` ou
+    un `glob`. À qui l'on disait seulement « l'index du code et `grep` », l'explorateur d'un tour `plan` réel a fait
+    94 appels `grep` et 56 `file_read` sur six lancements, un seul `codebase_search` et aucune requête du graphe.
+  - Puis la règle du type de fichier : l'index du code ne tient que du code, donc la configuration, les données, les
+    spécifications d'API et les autres fichiers se cherchent avec `grep`, un `glob` pour resserrer, et une réponse
+    vide de l'index n'y prouve rien. Le routage par type de fichier de la boucle principale n'est pas repris, car il
+    nomme des outils que l'explorateur n'a pas.
   - Il cesse de lire dès que le brief a sa réponse, puisque ses itérations sont comptées : au-delà de la dernière,
     rien de ce qu'il a trouvé ne revient, il rapporte donc ce qu'il tient avant.
   - Sa réponse finale est le rapport, qui entre en entier dans le contexte du tour : il est donc court, quelques

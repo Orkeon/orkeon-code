@@ -173,14 +173,17 @@ export function explorerLine(spawns: string): string {
 }
 
 /** The first step of the search playbook where a spawn can reach the explorer: the question is sized first, one call
- *  at most orients, the briefs go out, the stop rule, and what stays the turn's own reads. */
+ *  at most orients, the briefs go out (one per boundary between repositories that call each other), the stop rule,
+ *  and what stays the turn's own reads. */
 export const EXPLORER_FIRST_STEP =
-  "Size the question first. Several repositories, or more than about ten files to read: one call at most to orient " +
-  "(`codebase_map`, or `directory_read` of the root), then `spawn_agent` " +
-  `with \`agent: "${EXPLORER_CHARTER.name}"\`, one brief per repository or folder, grouped past the spawns; read ` +
-  "only what the reports point to. Once you have made about ten reads or index calls yourself on one question, the " +
-  "rest goes to the explorer. Not for fewer files, files already in this conversation, or a question one index call " +
-  "answers whole.";
+  "Size the question first. Several repositories, or more than about ten files to read: one orienting call at most " +
+  "(`codebase_map` or `directory_read` of the root), then `spawn_agent` " +
+  `with \`agent: "${EXPLORER_CHARTER.name}"\`, one brief per repository or folder, grouped when they outnumber the spawns. ` +
+  "Repositories that call each other get one brief per boundary, consumer and service named: the calls, the fields " +
+  "the service sends against those the client reads, the client or SDK version against the service's, any " +
+  "mismatch. Every brief counts toward the spawns; read only what the reports point to. Past about ten reads or " +
+  "index calls of your own on one question, the rest goes to the explorer. Not for fewer files, files already read, " +
+  "or a question one index call answers whole.";
 
 /** What the offered tools can and cannot do, one line each:a read-only mode is not told how to write, and the line
  *  about the shell appears only where the shell is offered. */

@@ -9,8 +9,11 @@ import { EXPLORER_CUT_SHORT } from "../../../../src/crews/main-loop/application/
 import { budgetExhaustedAnswer, iterationsExhausted } from "../../../../src/shared/domain/llm-failure.ts";
 import { FakeLlm } from "../../../support/doubles/fake-llm.ts";
 import { FakeLogger } from "../../../support/doubles/fake-logger.ts";
+import { assertBefore, assertMentions, assertOmits } from "../../../support/assertions/text.ts";
+import { CODE_INTEL_ROUTING_TEXT } from "../../../../src/shared/domain/prompts.ts";
 import {
-  EXPLORER_RULE_MARKERS, ITERATIONS_NOTICE, NOT_ROUTED, OUT_OF_ITERATIONS, PLAIN_REQUEST, REFUSED_BRIEFS, ROUTED_ACTS,
+  EXPLORER_PROMPT_ORDER, EXPLORER_RULE_MARKERS, ITERATIONS_NOTICE, NOT_ROUTED, OFFERED_ROUTING, OUT_OF_ITERATIONS, PLAIN_REQUEST,
+  REFUSED_BRIEFS, ROUTED_ACTS, UNOFFERED_ROUTING,
 } from "./run-explorer.fixtures.ts";
 
 describe("runExplorer", () => {
@@ -124,6 +127,45 @@ describe("EXPLORER_SYSTEM", () => {
 
       // Assert
       ok(found, `the explorer's system message is missing ${JSON.stringify(expected)}: ${EXPLORER_SYSTEM}`);
+    });
+  }
+
+  for (const c of EXPLORER_PROMPT_ORDER) {
+    it(`puts ${JSON.stringify(c.first)} before ${JSON.stringify(c.then)}`, () => {
+      // Arrange
+      const { first, then } = c;
+
+      // Act
+      const system = EXPLORER_SYSTEM;
+
+      // Assert
+      assertBefore(system, first, then);
+    });
+  }
+
+  for (const tool of OFFERED_ROUTING) {
+    it(`holds the main loop's question-to-tool line of an offered tool: ${tool}`, () => {
+      // Arrange
+      const line = `- ${CODE_INTEL_ROUTING_TEXT[tool as keyof typeof CODE_INTEL_ROUTING_TEXT]}.`;
+
+      // Act
+      const system = EXPLORER_SYSTEM;
+
+      // Assert
+      assertMentions(system, [line]);
+    });
+  }
+
+  for (const tool of UNOFFERED_ROUTING) {
+    it(`holds no question-to-tool line of a tool its charter does not offer: ${tool}`, () => {
+      // Arrange
+      const line = CODE_INTEL_ROUTING_TEXT[tool as keyof typeof CODE_INTEL_ROUTING_TEXT];
+
+      // Act
+      const system = EXPLORER_SYSTEM;
+
+      // Assert
+      assertOmits(system, [line]);
     });
   }
 });

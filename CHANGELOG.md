@@ -17,12 +17,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A turn asked a question across several repositories, or one that needs more than about ten files read, now hands
   the survey to the explorer instead of making every read itself, so its context stays small. The header's search
   section opens with that decision: size the question first, at most one call to orient (`codebase_map`, or
-  `directory_read` of the root), then one brief per repository or folder, sent together in one message, then read
-  only what the reports point to; once about ten reads or index calls have been made on one question, the rest goes
-  to the explorer. Fewer files, files already in the conversation and a question one index call answers whole stay
-  the turn's own. A read-only session, `plan` among them, is pointed to that step. The header says `spawn_agent` is
-  offered though not listed, gives the spawn budget of a turn (eight, run one after another) and asks each brief for
-  one question a few dozen reads can answer.
+  `directory_read` of the root), then one brief per repository or folder, sent together in one message, and where
+  repositories call each other one brief per boundary, consumer and service named (the calls, the fields the
+  service sends against those the client reads, the client or SDK version against the service's, any mismatch),
+  every brief counted toward the spawns; then read only what the reports point to; once about ten reads or index
+  calls have been made on one question, the rest goes to the explorer. Fewer files, files already read and a
+  question one index call answers whole stay the turn's own. A read-only session, `plan` among them, is pointed to
+  that step. The header says `spawn_agent` is offered though not listed, gives the spawn budget of a turn (eight, run
+  one after another) and asks each brief for one question a few dozen reads can answer. The explorer's prompt
+  carries the main loop's question-to-tool lines for the tools it is offered (the repository's map, symbol search
+  and details, impact, the dependency graph, structural search, `grep`) with the rule that a `truncated` result is
+  a sample, says that configuration, data and API specs are searched with `grep` since the code index holds code
+  only, and starts at the paths a brief names rather than with `codebase_map`.
 
 ### Added — `/analyze` lists the packages several repositories declare, with their versions
 

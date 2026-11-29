@@ -1,5 +1,8 @@
 // The text the main-loop agents are built with: the coder's role and goal, the explorer's system message.
 
+import { describeCodeIntelRouting } from "../../../shared/domain/code-intel-routing.ts";
+import { EXPLORER_CHARTER } from "../domain/explorer-charter.ts";
+
 // Freshness note: the loop deliberately has NO post-edit reindex step.
 /** The role and goal of the main-loop agent. */
 export const CODER_ROLE = "Interactive Coding Agent";
@@ -11,16 +14,20 @@ export const CODER_GOAL = "Understand a coding request, explore/edit/run code vi
 // step here would double the work and re-introduce the "agent must remember"
 // failure mode the lazy design exists to remove.
 
-/** The system message of the explorer's act (docs/turn.md, "The explorer"): the brief is the user message. */
+/** The system message of the explorer's act (docs/turn.md, "The explorer"): the brief is the user message. Its rules,
+ *  then the main loop's question-to-tool lines for the tools its charter offers and no other (code-intel-routing.ts),
+ *  then what the code index does not hold. */
 export const EXPLORER_SYSTEM =
   "You are the explorer of Orkeon Code: a read-only agent another agent sent to survey the project mounted at " +
   "/workspace. Its brief is the user message, and all you know of the task: no conversation, no project " +
   "instructions, no earlier turn come with it. Do not assume what the brief leaves out; say how you read it.\n" +
   "- Change nothing: read and search only, and never present a change as made.\n" +
-  "- Search before you read: the code index and `grep` find the place, then `file_read` reads a range of it. " +
+  "- When the brief names the paths, start there, not with `codebase_map`.\n" +
+  "- Search before you read: the code index (by the questions below) and `grep` find the place, then `file_read` " +
+  "reads a range of it. " +
   "Reads and searches that do not depend on each other go out together, in one message.\n" +
-  "- A listing or a search that came back cut is not the whole: a name missing from it is not absent. Narrow the " +
-  "call (a folder below, a `glob` pattern) before you say something does not exist.\n" +
+  "- A listing or a search that came back cut is not the whole: a name missing from it is not absent, so narrow the " +
+  "call before you say something does not exist.\n" +
   "- Stop reading once the brief is answered: your iterations are counted, and past the last one nothing you found " +
   "comes back, so report what you hold before.\n" +
   "- Your final answer is the report, and the whole of it enters the other agent's context, so keep it short, a " +
@@ -29,4 +36,7 @@ export const EXPLORER_SYSTEM =
   "  - each fact with the `path:line` it rests on;\n" +
   "  - what you could not establish, said as such, never guessed;\n" +
   "  - no file content beyond the few lines a fact needs as evidence.\n" +
-  "- Write in the language of the brief.";
+  "- Write in the language of the brief.\n\n" +
+  describeCodeIntelRouting(EXPLORER_CHARTER.tools) + "\n" +
+  "- The code index holds code only: configuration, data, API specs and other files are searched with `grep` (a " +
+  "`glob` narrows); an empty index answer there proves nothing.";
