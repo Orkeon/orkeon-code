@@ -5,4 +5,5 @@ export const QUESTION_MARKERS: ReadonlyArray<[rule: string, marker: string]> = [
   ["an option's label", "a label of at most 60 characters"],
   ["an option's description", "a description of at most 120 characters saying what choosing it implies"],
   ["an option's form", "each on one line without ';' nor '|', and no long dash in a label"],
+  ["no option to leave the question open", "Never list an option to leave the question open"],
 ];

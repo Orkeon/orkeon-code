@@ -1,5 +1,8 @@
 // The human-input port: a question to the person at the terminal.
-// Types only, re-exported by ../ports.ts.
+// Types only, re-exported by ../ports.ts; the form's types are the domain's, re-exported under their names.
+import type { FormAnswer, FormQuestion } from "../../domain/human-form.ts";
+
+export type { FormAnswer, FormOption, FormQuestion } from "../../domain/human-form.ts";
 
 /** A question to the person at the terminal (`human_input`). Each call says whether a person answered: an
  *  unattended host answers on nobody's behalf, and that answer is never taken (`answered: false`). */
@@ -11,27 +14,10 @@ export interface HumanInput {
   /** Several of `options`, none recommended: the options picked, in the order given. */
   multi(prompt: string, options: readonly string[]): Promise<{ answered: true; values: string[] } | { answered: false }>;
   /** The `questions` asked together under `title`, one tab each. `answers` follow the order of the questions: null
-   *  is a question the person left without an answer. `answered: false` is nobody answering the form at all. */
-  form(title: string, questions: readonly FormQuestion[]): Promise<{ answered: true; answers: (FormAnswer | null)[] } | { answered: false }>;
+   *  is a question the person left without an answer. `answered: false` is nobody answering the form at all;
+   *  `reason` says why when the form could not be shown (the runtime failed, or the host has no human_input). */
+  form(title: string, questions: readonly FormQuestion[]): Promise<{ answered: true; answers: (FormAnswer | null)[] } | { answered: false; reason?: string }>;
 }
-
-/** One option of a form question: its label, which an answer returns, and a line saying what it implies. */
-export interface FormOption { label: string; description?: string }
-
-/** One question of a form: `header` labels its tab, `detail` is shown under the prompt, `options` are picked by
- *  label (several when `multi`), `recommended` indexes the option put first. A free answer is always offered. */
-export interface FormQuestion {
-  id: string;
-  header: string;
-  prompt: string;
-  detail?: string;
-  options: readonly FormOption[];
-  multi?: boolean;
-  recommended?: number;
-}
-
-/** A question answered: the labels picked among its options, or the person's own text. */
-export type FormAnswer = { values: string[] } | { text: string };
 
 /** One option of a `Chooser` question. */
 export interface ChoiceOption {

@@ -15,6 +15,16 @@ export const Q3: Question = {
 /** Five Major questions Q11 to Q15, each a yes or a no. */
 export const FIVE: readonly Question[] = [11, 12, 13, 14, 15].map((n) => ({ ...Q1, id: `Q${n}`, question: `Q${n}?` }));
 
+/** `count` Major questions Q1 to Q<count>, each taking a free answer. */
+export const questions = (count: number): Question[] =>
+  Array.from({ length: count }, (_, k) => ({ ...Q2, id: `Q${k + 1}`, severity: "Major", question: `Q${k + 1}?` }));
+
+/** How many questions are open and how many forms of at most four tabs ask them. */
+export const FORM_COUNTS: ReadonlyArray<{ questions: number; forms: number }> = [
+  { questions: 0, forms: 0 }, { questions: 1, forms: 1 }, { questions: 4, forms: 1 },
+  { questions: 5, forms: 2 }, { questions: 8, forms: 2 }, { questions: 9, forms: 3 },
+];
+
 /**
  * A person answering from `script`, one answer per tab of each form (LEFT_OPEN leaves it unanswered; null, or the
  * script run out: nobody answers the form), each tab logged in `log` as "ask <id>".
@@ -30,6 +40,20 @@ export function person(script: Array<string | string[] | null>, log: string[]): 
 export const loggingSave = (log: string[]) => async (open: Question[], ds: Array<{ id: string }>): Promise<void> => {
   log.push(`save ${open.map((q) => q.id).join(",")} / ${ds.map((d) => d.id).join(",")}`);
 };
+
+/** A person who answers every tab of every form "ok". */
+export function answeringAll(): FakeHumanInput {
+  const human = new FakeHumanInput();
+  human.pick = () => "ok";
+  return human;
+}
+
+/** A form the runtime could not show, for `reason`. */
+export function failingForm(reason: string): FakeHumanInput {
+  const human = new FakeHumanInput();
+  human.formFailure = reason;
+  return human;
+}
 
 /** A file holding Q1 open and no decision yet. */
 export function roundStart(): RoundState {

@@ -50,6 +50,8 @@ export const descriptionOneLine = (k: number, max: number): string =>
   `question ${k}: an option's description is one line of at most ${max} characters, no ';' nor '|'`;
 export const topicOneLine = (k: number, max: number): string => `question ${k}: the topic is one line of at most ${max} characters, no '|'`;
 export const twoOptionsSame = (k: number): string => `question ${k}: two options read the same`;
+export const notAnOptionToList = (k: number, option: string): string =>
+  `question ${k}: '${option}' is not an option to list (a tab left unanswered keeps the question open)`;
 /** The prompt of a question's tab in the form a person answers. */
 export const formQuestionPrompt = (id: string, severity: string, question: string): string => `${id} (${severity}): ${question}`;
 

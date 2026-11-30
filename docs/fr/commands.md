@@ -80,7 +80,7 @@ Les descriptions sont celles que le REPL affiche, lues dans `src/commands/*/*.cm
 | `/dev-batches` | async | Run a plan's batches in dependency order (implement, audit, commit each), --concurrency n at once in worktrees, then one PR per repository; <code> F<n>: one batch; F<n> --audit: its audit. Aussi `/dev-implement`, `/dev-verify`. |
 | `/dev-learn` | async | Turn gaps that recur across dev batches into proposals (--list: the backlog; --accept/--refuse: decide). |
 | `/dev-plan` | async | Plan a settled spec or change brief as batches: plan, one sheet per batch, a read-only review (--replace: plan again). |
-| `/dev-spec` | async | Write or revise a business spec, or with a kind (bug, refactor, perf) a change brief proven by running; its open questions one at a time, then a read-only review. Aussi `/dev-change`. |
+| `/dev-spec` | async | Write or revise a business spec, or with a kind (bug, refactor, perf) a change brief proven by running; its open questions asked together in a tabbed form, then a read-only review. Aussi `/dev-change`. |
 | `/dev-status` | sync | Show where a piece of dev work stands: batches, TDD ticks and last verdict (read-only). |
 
 ## Mémoire

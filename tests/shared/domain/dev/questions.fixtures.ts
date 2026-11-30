@@ -1,6 +1,7 @@
 // Questions, decisions and texts the question helpers are tested on.
 import { decide, withQuestionSections } from "../../../../src/shared/domain/dev/questions.ts";
-import type { DraftQuestion, Question, QuestionOption, QuestionTab } from "../../../../src/shared/domain/dev/questions.ts";
+import type { DraftQuestion, Question, QuestionOption } from "../../../../src/shared/domain/dev/questions.ts";
+import type { FormQuestion } from "../../../../src/shared/domain/human-form.ts";
 
 /** An option, its description "" unless given. */
 export const option = (label: string, description = ""): QuestionOption => ({ label, description });
@@ -12,12 +13,13 @@ export const Q1: Question = {
 export const Q2: Question = { id: "Q2", severity: "Blocking", topic: "", question: "Prune a pinned entry?", impact: "", options: [] };
 
 /** The tabs of Q1 and Q2. */
-export const Q1_Q2_TABS: readonly QuestionTab[] = [
+export const Q1_Q2_TABS: readonly FormQuestion[] = [
   {
     id: "Q1", header: "Cut-off", prompt: "Q1 (Major): Refuse without a cut-off?", detail: "the command",
-    options: [{ label: "Refuse", description: "the command stops and names the flag" }, { label: "90 days" }], recommended: 0,
+    options: [{ label: "Refuse", description: "the command stops and names the flag" }, { label: "90 days" }], multi: false,
+    recommended: 0,
   },
-  { id: "Q2", header: "Q2", prompt: "Q2 (Blocking): Prune a pinned entry?", options: [] },
+  { id: "Q2", header: "Q2", prompt: "Q2 (Blocking): Prune a pinned entry?", options: [], multi: false },
 ];
 
 /** The headings of the two sections. */
@@ -40,6 +42,22 @@ export function rewrittenSections(): string {
 
 /** A section with a row numbered Q3 and a hand-written one numbered 1, its severity in lower case. */
 export const HAND_WRITTEN_ROWS = "## 12. Open questions\n\n| # | Severity | Question | Impact | Options |\n|---|---|---|---|---|\n| Q3 | Major | A? | — | — |\n| 1 | blocking | B? | x | y |\n";
+
+/** Hand-written sections whose rows repeat an id, the decisions' ids taken, and the ids read. */
+export const REPEATED_IDS: ReadonlyArray<{ name: string; text: string; taken: readonly string[]; expected: readonly string[] }> = [
+  {
+    name: "renumbers a row whose id an earlier row holds",
+    text: "## 12. Open questions\n\n| # | Severity | Question | Impact | Options |\n|---|---|---|---|---|\n" +
+      "| Q3 | Major | A? | — | — |\n| Q3 | Major | B? | — | — |\n",
+    taken: [], expected: ["Q3", "Q4"],
+  },
+  {
+    name: "renumbers a row whose id a decision holds",
+    text: "## 12. Open questions\n\n| # | Severity | Question | Impact | Options |\n|---|---|---|---|---|\n" +
+      "| Q2 | Major | A? | — | — |\n| Q4 | Major | B? | — | — |\n",
+    taken: ["Q2"], expected: ["Q5", "Q4"],
+  },
+];
 
 /** A section written before the Topic column and descriptions: options are labels alone. */
 export const OLDER_ROWS = "## 12. Open questions\n\n| # | Severity | Question | Impact | Options |\n|---|---|---|---|---|\n" +
@@ -64,6 +82,7 @@ export const ONE_PROBLEM_DRAFTS: ReadonlyArray<{ name: string; draft: DraftQuest
   { name: "finds one problem in a label over 60 characters", draft: draft({ options: [option("a".repeat(61)), option("C")] }) },
   { name: "finds one problem in a description over 120 characters", draft: draft({ options: [option("A", "d".repeat(121)), option("C")] }) },
   { name: "finds one problem in a description with a semicolon", draft: draft({ options: [option("A", "x; y"), option("C")] }) },
+  { name: "finds one problem in an option to leave the question open", draft: draft({ options: [option("A"), option("Leave it open")] }) },
 ];
 
 /** Two review rows, one on a use case, one on the whole spec. */
@@ -91,6 +110,11 @@ export const TIDY_OPTIONS: ReadonlyArray<{ name: string; options: readonly unkno
   },
   { name: "drops an empty option and a repeat", options: ["No", " ", "no", { label: "" }, 7, "Yes"], expected: [option("No"), option("Yes")] },
   { name: "keeps four options at most", options: ["a", "b", "c", "d", "e"], expected: ["a", "b", "c", "d"].map((l) => option(l)) },
+  {
+    name: "keeps the four first options when only a fifth label is over 60 characters", options: ["a", "b", "c", "d", "y".repeat(61)],
+    expected: ["a", "b", "c", "d"].map((l) => option(l)),
+  },
+  { name: "drops an option to leave the question open", options: ["No", "leave it open", "Yes"], expected: [option("No"), option("Yes")] },
   { name: "leaves a question with a single option without options", options: ["Yes"], expected: [] },
   { name: "leaves a question with a label over 60 characters without options", options: ["No", "y".repeat(61)], expected: [] },
 ];

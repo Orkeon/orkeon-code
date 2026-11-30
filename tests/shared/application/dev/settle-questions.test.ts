@@ -11,7 +11,9 @@ import type { SettleDeps } from "../../../../src/shared/application/dev/settle-q
 import { questionRound } from "../../../../src/shared/application/dev/question-round.ts";
 import type { RoundDeps } from "../../../../src/shared/application/dev/question-round.ts";
 import { LEFT_OPEN } from "../../../support/doubles/fake-human-input.ts";
-import { FIVE, loggingSave, person, Q1, Q2, Q3, ROUND_HEADINGS, roundStart } from "./settle-questions.fixtures.ts";
+import {
+  FIVE, FORM_COUNTS, answeringAll, failingForm, loggingSave, person, Q1, Q2, Q3, questions, ROUND_HEADINGS, roundStart,
+} from "./settle-questions.fixtures.ts";
 
 describe("settleQuestions", () => {
   it("asks Blocking first in one form, saves once after it, keeps a tab left open", async () => {
@@ -55,7 +57,7 @@ describe("settleQuestions", () => {
     ]);
   });
 
-  it("records the first label picked as the answer", async () => {
+  it("records every label picked, joined by commas", async () => {
     // Arrange
     const deps: SettleDeps = { human: person([["Y", "X"]], []), today: "d", save: async () => {} };
 
@@ -63,7 +65,56 @@ describe("settleQuestions", () => {
     const out = await settleQuestions("x", [Q3], [], deps);
 
     // Assert
-    deepStrictEqual(out.made.map((d) => d.answer), ["Y"]);
+    deepStrictEqual(out.made.map((d) => d.answer), ["Y, X"]);
+  });
+
+  it("records a picked option with its description", async () => {
+    // Arrange
+    const deps: SettleDeps = { human: person(["Yes"], []), today: "d", save: async () => {} };
+
+    // Act
+    const out = await settleQuestions("x", [Q1], [], deps);
+
+    // Assert
+    deepStrictEqual(out.made.map((d) => d.answer), ["Yes — keep it"]);
+  });
+
+  for (const c of FORM_COUNTS) {
+    it(`asks ${c.questions} questions in ${c.forms} forms`, async () => {
+      // Arrange
+      const human = answeringAll();
+      const deps: SettleDeps = { human, today: "d", save: async () => {} };
+
+      // Act
+      await settleQuestions("x", questions(c.questions), [], deps);
+
+      // Assert
+      strictEqual(human.forms.length, c.forms);
+    });
+  }
+
+  it("keeps the first form's decisions saved when nobody answers the second", async () => {
+    // Arrange
+    const log: string[] = [];
+    const deps: SettleDeps = { human: person(["Yes", "No", "Yes", "No", null], log), today: "d", save: loggingSave(log) };
+
+    // Act
+    const out = await settleQuestions("x", FIVE, [], deps);
+
+    // Assert
+    deepStrictEqual(log.filter((l) => l.startsWith("save")), ["save Q15 / Q11,Q12,Q13,Q14"]);
+    deepStrictEqual([out.blocked, out.decisions.map((d) => d.id), out.open.map((q) => q.id)], [true, ["Q11", "Q12", "Q13", "Q14"], ["Q15"]]);
+  });
+
+  it("says why a form could not be shown", async () => {
+    // Arrange
+    const deps: SettleDeps = { human: failingForm("no tty"), today: "d", save: async () => {} };
+
+    // Act
+    const out = await settleQuestions("x", [Q1], [], deps);
+
+    // Assert
+    deepStrictEqual([out.blocked, out.reason], [true, "no tty"]);
   });
 
   it("saves nothing after a form whose tabs were all left open, the questions kept", async () => {
@@ -109,7 +160,7 @@ describe("questionRound", () => {
 
     // Assert
     strictEqual(writes.length, 2);
-    deepStrictEqual(parseDecisions(writes[0]).map((d) => d.answer), ["Yes"]);
+    deepStrictEqual(parseDecisions(writes[0]).map((d) => d.answer), ["Yes — keep it"]);
     ok(writes[1].endsWith("folded 1\n"), writes[1]);
     strictEqual(out.state.text, writes[1]);
   });
@@ -130,5 +181,19 @@ describe("questionRound", () => {
     strictEqual(writes.length, 1);
     ok(out.warnings[0].includes("they are recorded under Decisions"), out.warnings[0]);
     deepStrictEqual(out.state.decisions.map((d) => d.answer), ["No"]);
+  });
+
+  it("warns that the form could not be shown, with the reason", async () => {
+    // Arrange
+    const deps: RoundDeps = {
+      human: failingForm("no tty"), today: "d", label: "x", headings: ROUND_HEADINGS, write: async () => {},
+      fold: async () => ({ ok: false, problems: ["refused"] }),
+    };
+
+    // Act
+    const out = await questionRound(roundStart(), deps);
+
+    // Assert
+    deepStrictEqual([out.blocked, out.warnings], [true, ["the form could not be shown: no tty"]]);
   });
 });

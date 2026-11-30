@@ -3,12 +3,12 @@
 // was decided and the caller gave a fold - one fold: the caller's model call rewrites the body with the decisions,
 // and the folded file is written (foldDecisions). A caller that gives none folds itself, once, when its rounds are
 // over. A fold that fails leaves the decisions recorded in their section and says so in a warning: an answer a
-// person gave is never lost.
+// person gave is never lost. A form the runtime could not show is a warning too, beside the BLOCKED it leads to.
 import type { HumanInput } from "../ports.ts";
 import { withQuestionSections } from "../../domain/dev/questions.ts";
 import type { Decision, Question } from "../../domain/dev/questions.ts";
 import { settleQuestions } from "./settle-questions.ts";
-import { REWRITE_REFUSED, decisionsNotFolded } from "./messages.ts";
+import { REWRITE_REFUSED, decisionsNotFolded, formNotShown } from "./messages.ts";
 
 export interface RoundState { text: string; open: Question[]; decisions: Decision[] }
 export type Folded = { ok: true; text: string; open: Question[] } | { ok: false; problems: string[] };
@@ -42,9 +42,10 @@ export async function questionRound(
     },
   }, which);
   const next: RoundState = { text, open: settled.open, decisions: settled.decisions };
-  if (deps.fold === undefined) return { state: next, made: settled.made, blocked: settled.blocked, warnings: [] };
+  const shown = settled.reason === undefined ? [] : [formNotShown(settled.reason)];
+  if (deps.fold === undefined) return { state: next, made: settled.made, blocked: settled.blocked, warnings: shown };
   const folded = await foldDecisions(next, settled.made, deps.fold, deps.write);
-  return { state: folded.state, made: settled.made, blocked: settled.blocked, warnings: folded.warnings };
+  return { state: folded.state, made: settled.made, blocked: settled.blocked, warnings: [...shown, ...folded.warnings] };
 }
 
 /** One fold of `made` into the body of `state`, the folded file written: nothing to do when nothing was decided, a

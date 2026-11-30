@@ -213,6 +213,8 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
   qu'implique ce choix, l'option recommandée en tête. Le code change `;` et `|` en virgules, retire un tiret long
   d'un libellé, coupe une description trop longue, et pose en texte libre une question dont les libellés ne
   tiennent toujours pas. Rien de cela ne coûte un second appel.
+- Aucune option ne propose de laisser la question ouverte : un onglet laissé sans réponse le fait déjà. Le code
+  retire une telle option sans second appel.
 - Ses questions ouvertes sont posées ensemble, dans des formulaires de quatre onglets au plus, Blocking d'abord,
   l'option recommandée en tête de chaque onglet, et chaque onglet accepte aussi une réponse libre. Un onglet laissé
   sans réponse laisse sa question ouverte ; les réponses de chaque formulaire sont écrites sous `## 13. Decisions`

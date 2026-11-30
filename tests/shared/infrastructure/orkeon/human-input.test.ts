@@ -5,7 +5,7 @@ import { deepStrictEqual } from "node:assert";
 
 import { DECIDE_LATER, NO_ANSWER } from "../../../../src/shared/infrastructure/orkeon/markers.ts";
 import {
-  CHOICE_NOBODY, FORM_ANSWERS, FORM_INPUT, FORM_NOBODY, FORM_QUESTIONS, FORM_REPLY, MULTI_NOBODY, TEXT_NOBODY, stub,
+  CHOICE_NOBODY, FORM_ANSWERS, FORM_FAILED, FORM_INPUT, FORM_NOBODY, FORM_QUESTIONS, FORM_REPLY, MULTI_NOBODY, TEXT_NOBODY, stub,
 } from "./human-input.fixtures.ts";
 
 describe("createHumanInput — choice", () => {
@@ -132,6 +132,19 @@ describe("createHumanInput — form", () => {
 
       // Assert
       deepStrictEqual(answer, { answered: false });
+    });
+  }
+
+  for (const c of FORM_FAILED) {
+    it(c.name, async () => {
+      // Arrange
+      const human = c.human();
+
+      // Act
+      const answer = await human.form("t", FORM_QUESTIONS);
+
+      // Assert
+      deepStrictEqual(answer, { answered: false, reason: c.reason });
     });
   }
 });

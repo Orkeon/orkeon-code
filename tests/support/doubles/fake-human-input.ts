@@ -6,7 +6,8 @@
 // A form lands in `forms` (its title and questions) and asks each of its questions in turn, as a question of kind
 // "form" with its option labels and its tab's header: a string that is one of its labels picks it, another string is
 // a free answer, a string array picks those labels, LEFT_OPEN leaves the tab unanswered (null), and nobody answering
-// one question is nobody answering the whole form (`answered: false`, the questions after it not asked).
+// one question is nobody answering the whole form (`answered: false`, the questions after it not asked). A
+// `formFailure` set is a form that could not be shown: none of its questions asked, `answered: false` with that reason.
 import type { FormAnswer, FormQuestion, HumanInput } from "../../../src/shared/application/ports.ts";
 
 export type HumanQuestion = { kind: "choice" | "text" | "multi" | "form"; prompt: string; options: readonly string[]; header?: string };
@@ -20,6 +21,7 @@ export class FakeHumanInput implements HumanInput {
   onAsk: ((question: HumanQuestion) => void) | null = null;
   asked: HumanQuestion[] = [];
   forms: Array<{ title: string; questions: readonly FormQuestion[] }> = [];
+  formFailure: string | null = null;
 
   answer(question: HumanQuestion): HumanAnswer {
     this.asked.push(question);
@@ -48,8 +50,9 @@ export class FakeHumanInput implements HumanInput {
     return { answered: true, values: Array.isArray(a) ? a : [a] };
   }
 
-  async form(title: string, questions: readonly FormQuestion[]): Promise<{ answered: true; answers: (FormAnswer | null)[] } | { answered: false }> {
+  async form(title: string, questions: readonly FormQuestion[]): Promise<{ answered: true; answers: (FormAnswer | null)[] } | { answered: false; reason?: string }> {
     this.forms.push({ title, questions });
+    if (this.formFailure !== null) return { answered: false, reason: this.formFailure };
     const answers: (FormAnswer | null)[] = [];
     for (const q of questions) {
       const labels = q.options.map((o) => o.label);

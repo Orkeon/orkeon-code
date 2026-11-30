@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   before the next form opens.
 - "Leave it open" is gone: a tab left without an answer keeps its question open. Nobody answering still leaves every
   question in the file and the step reads `BLOCKED`.
+- A form the runtime could not show (an error, or a host without `human_input`) now says why in a warning of the
+  end message, beside `BLOCKED`, instead of reading as nobody answering in silence.
+- A decision records the option picked with its description (`Label — description`), every pick when several are.
 - The open-questions table gains a Topic column and writes each option as `Label — description`; a file written before
   still reads, its questions without topic and their options without description.
 

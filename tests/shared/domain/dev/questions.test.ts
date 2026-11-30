@@ -11,8 +11,8 @@ import {
 } from "../../../../src/shared/domain/dev/questions.ts";
 import { blockingRows } from "../../../../src/shared/domain/dev/spec-format.ts";
 import {
-  CONTEXT_ONLY, DRAFTS, H, HAND_WRITTEN_ROWS, OLDER_ROWS, ONE_PROBLEM_DRAFTS, Q1, Q1_Q2_TABS, Q2, REVIEW_ROWS, TIDY_OPTIONS,
-  TIDY_TOPIC, draft, option, rewrittenSections, writtenSections,
+  CONTEXT_ONLY, DRAFTS, H, HAND_WRITTEN_ROWS, OLDER_ROWS, ONE_PROBLEM_DRAFTS, Q1, Q1_Q2_TABS, Q2, REPEATED_IDS, REVIEW_ROWS,
+  TIDY_OPTIONS, TIDY_TOPIC, draft, option, rewrittenSections, writtenSections,
 } from "./questions.fixtures.ts";
 import { assertRewrittenInPlace } from "./questions.assertions.ts";
 
@@ -42,6 +42,17 @@ describe("questions — rows", () => {
   it("reads an options cell written before descriptions as labels alone", () => {
     // Arrange
     const cell = "1. Refuse (recommended); 2. 90 days";
+
+    // Act
+    const options = parseOptionsCell(cell);
+
+    // Assert
+    deepStrictEqual(options, [option("Refuse"), option("90 days")]);
+  });
+
+  it("drops an option to leave the question open from a hand-edited cell", () => {
+    // Arrange
+    const cell = "1. Refuse (recommended); 2. 90 days; 3. Leave it open";
 
     // Act
     const options = parseOptionsCell(cell);
@@ -148,6 +159,19 @@ describe("questions — rows", () => {
     // Assert
     deepStrictEqual(questions.map((q) => [q.id, q.severity]), [["Q3", "Major"], ["Q6", "Blocking"]]);
   });
+
+  for (const c of REPEATED_IDS) {
+    it(c.name, () => {
+      // Arrange
+      const { text, taken } = c;
+
+      // Act
+      const questions = parseOpenQuestions(text, taken);
+
+      // Assert
+      deepStrictEqual(questions.map((q) => q.id), c.expected);
+    });
+  }
 });
 
 describe("questions — drafts", () => {

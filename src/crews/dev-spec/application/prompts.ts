@@ -42,6 +42,7 @@ const SPEC_INSTRUCTIONS: string = [
   "- options are none, or two to four with the one you recommend first; each has a label of at most 60 characters " +
     "and a description of at most 120 characters saying what choosing it implies, each on one line without ';' nor " +
     "'|', and no long dash in a label.",
+  "- Never list an option to leave the question open: a tab left unanswered keeps it open.",
   "- A TBD in the body needs its question.",
 ].join("\n");
 

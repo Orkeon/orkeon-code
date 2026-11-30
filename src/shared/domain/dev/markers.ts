@@ -7,6 +7,9 @@ export const OPEN_QUESTIONS_HEADER = ["| # | Severity | Topic | Question | Impac
 
 export const DECISIONS_HEADER = ["| # | Question | Answer | Date |", "|---|---|---|---|"];
 
+/** What a model may offer to keep a question open; never an option: a tab left unanswered keeps it open. */
+export const LEAVE_OPEN = "Leave it open";
+
 export const RECOMMENDED_MARK = " (recommended)";
 
 /** Between an option's label and its description in the Options cell (`1. Label — description`): a label never

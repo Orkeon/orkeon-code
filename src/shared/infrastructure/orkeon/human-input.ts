@@ -3,13 +3,16 @@
 // auto-approver returns the default, the observed runner returns it when nobody replies) is read as "nobody
 // answered", `was_default` or not; a `multi` gets no recommended option and a first option meaning "decide later",
 // which the auto-approver picks and nobody else needs to. A host without the tool, or a call that throws, is
-// nobody answering too. In the REPL an empty answer to a `choice` takes the recommended option (the person pressed
-// Enter); an empty `text` is no answer. A `form` carries the same default: the auto-approver answers it with nothing
-// and `was_default`, a form left (`cancelled`) or a reply without answers is nobody answering; a question its tab
-// left unanswered comes back null, a free answer equal to the default is none, and only labels of its options count.
+// nobody answering too; a form says why (the error's message, or that the host has no tool). In the REPL an empty
+// answer to a `choice` takes the recommended option (the person pressed Enter); an empty `text` is no answer. A
+// `form` carries the same default: the auto-approver answers it with nothing and `was_default`, a form left
+// (`cancelled`) or a reply without answers is nobody answering; a question its tab left unanswered comes back null,
+// a free answer equal to the default is none, and only labels of its options count.
 import type { FormAnswer, FormQuestion, HumanInput } from "../../application/ports.ts";
 import { pick } from "./tool-results.ts";
 import { DECIDE_LATER, NO_ANSWER } from "./markers.ts";
+import { NO_HUMAN_INPUT_TOOL } from "./messages.ts";
+import { errorText } from "../../domain/error-text.ts";
 
 type HumanInputTools = Partial<Pick<OrkeonTools, "humanInput">>;
 const NOBODY = { answered: false } as const;
@@ -45,13 +48,18 @@ function formAnswer(entry: unknown, q: FormQuestion): FormAnswer | null {
 }
 
 export function createHumanInput(tools: HumanInputTools): HumanInput {
-  const ask = async (input: Parameters<OrkeonTools["humanInput"]>[0]): Promise<unknown> => {
-    if (typeof tools.humanInput !== "function") return null;
+  /** The reply, or why there is none: the host has no tool, or the call threw. */
+  const call = async (input: Parameters<OrkeonTools["humanInput"]>[0]): Promise<{ reply: unknown } | { failed: string }> => {
+    if (typeof tools.humanInput !== "function") return { failed: NO_HUMAN_INPUT_TOOL };
     try {
-      return await tools.humanInput(input);
-    } catch {
-      return null;
+      return { reply: await tools.humanInput(input) };
+    } catch (e) {
+      return { failed: errorText(e) };
     }
+  };
+  const ask = async (input: Parameters<OrkeonTools["humanInput"]>[0]): Promise<unknown> => {
+    const r = await call(input);
+    return "failed" in r ? null : r.reply;
   };
   return {
     async choice(prompt, options) {
@@ -76,8 +84,10 @@ export function createHumanInput(tools: HumanInputTools): HumanInput {
       return { answered: true, values: options.filter((o) => picked.includes(o)) };
     },
     async form(title, questions) {
-      const r = await ask({ prompt: title, input_type: "form", questions: questions.map(formQuestion), default_value: NO_ANSWER });
-      if (r === null) return NOBODY;
+      const called = await call({ prompt: title, input_type: "form", questions: questions.map(formQuestion), default_value: NO_ANSWER });
+      if ("failed" in called) return { answered: false, reason: called.failed };
+      const r = called.reply;
+      if (r === null || r === undefined) return NOBODY;
       if (pick(r, "cancelled", "Cancelled") === true || pick(r, "was_default", "WasDefault") === true) return NOBODY;
       const entries = pick(r, "answers", "Answers");
       if (!Array.isArray(entries)) return NOBODY;

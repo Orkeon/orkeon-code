@@ -1,6 +1,7 @@
 // The stand-in of tools.humanInput the createHumanInput tests drive, and the replies read as nobody answering.
 import { createHumanInput } from "../../../../src/shared/infrastructure/orkeon/human-input.ts";
 import { DECIDE_LATER, NO_ANSWER } from "../../../../src/shared/infrastructure/orkeon/markers.ts";
+import { NO_HUMAN_INPUT_TOOL } from "../../../../src/shared/infrastructure/orkeon/messages.ts";
 
 type HumanInput = ReturnType<typeof createHumanInput>;
 
@@ -87,6 +88,11 @@ export const FORM_ANSWERS: ReadonlyArray<{ name: string; reply: unknown; expecte
     reply: { answers: [{ id: "Q1", answered: true, values: ["C", "A"] }, { id: "Q2", answered: true, values: ["Z"] }] },
     expected: [{ values: ["A"] }, null],
   },
+  {
+    name: "reads a reply in PascalCase",
+    reply: { Cancelled: false, WasDefault: false, Answers: [{ Id: "Q1", Answered: true, Values: ["A"] }, { Id: "Q2", Answered: true, Values: [], Other: "x" }] },
+    expected: [{ values: ["A"] }, { text: "x" }],
+  },
 ];
 
 /** A form that nobody answered. */
@@ -94,6 +100,10 @@ export const FORM_NOBODY: readonly NobodyCase[] = [
   { name: "reads the auto-approver's empty form as nobody", human: () => stub({ answers: [], was_default: true, cancelled: false }).human },
   { name: "reads a form left as nobody", human: () => stub({ answers: [{ id: "Q1", answered: true, values: ["A"] }], cancelled: true }).human },
   { name: "reads a reply without answers as nobody", human: () => stub({ response: "" }).human },
-  { name: "reads a throw on a form as nobody", human: () => stub(new Error("no tty")).human },
-  { name: "reads a host without the tool, asked a form, as nobody", human: () => createHumanInput({}) },
+];
+
+/** A form that could not be shown, and the reason the adapter gives. */
+export const FORM_FAILED: ReadonlyArray<NobodyCase & { reason: string }> = [
+  { name: "reads a throw on a form as nobody, with its message", human: () => stub(new Error("no\ntty")).human, reason: "no tty" },
+  { name: "reads a host without the tool, asked a form, as nobody, and says so", human: () => createHumanInput({}), reason: NO_HUMAN_INPUT_TOOL },
 ];

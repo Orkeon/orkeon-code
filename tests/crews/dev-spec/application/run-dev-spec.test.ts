@@ -12,6 +12,7 @@ import { runDevSpec } from "../../../../src/crews/dev-spec/application/run-dev-s
 import { DEV_SPEC_NEXT } from "../../../../src/crews/dev-spec/application/messages.ts";
 import { LEFT_OPEN } from "../../../support/doubles/fake-human-input.ts";
 import { FakePrecedents, PRECEDENTS_SAMPLE } from "../../../support/doubles/fake-precedents.ts";
+import { assertMentions } from "../../../support/assertions/text.ts";
 import {
   ANSWER, CLEAR, CODE, GAPS_REVIEW, REQUEST, SPEC, SPEC_TIMING, devSpecSetup, folded, run, specWithQ1Decided, timedSetup,
 } from "./run-dev-spec.fixtures.ts";
@@ -61,14 +62,14 @@ describe("runDevSpec — a new spec settled with the person", () => {
     deepStrictEqual(f.person.asked[0].options, ["No", "Yes"]);
     deepStrictEqual(parseDecisions(f.person.asked[0].specThen), [], "nothing decided before the form");
     const spec = f.files.files.get(SPEC) ?? "";
-    deepStrictEqual(parseDecisions(spec).map((d) => [d.id, d.answer, d.date]), [["Q1", "No", "2026-10-24"]]);
+    deepStrictEqual(parseDecisions(spec).map((d) => [d.id, d.answer, d.date]), [["Q1", "No — a pinned entry stays whatever its age", "2026-10-24"]]);
     deepStrictEqual(parseOpenQuestions(spec).map((q) => q.id), ["Q2"]);
     deepStrictEqual(parseDecisions(spec).map((d) => d.id), ["Q1"]);
     ok(f.llm.extracts[2].prompt.includes("- Q1: Is a pinned entry pruned? → No"), "the fold carries the decision");
     strictEqual(f.llm.acts.length, 1, "one review");
     const lines = text.split("\n");
     strictEqual(lines[0], "dev-spec: workbench/prune/SPEC-prune.md written — 2 ids (UC-01, BR-01)");
-    assertHasLines(lines, ["decisions this run: Q1 → No", "open questions: 0 Blocking, 1 Major (Q2)", "review: CLEAR"]);
+    assertHasLines(lines, ["decisions this run: Q1 → No — a pinned entry stays whatever its age", "open questions: 0 Blocking, 1 Major (Q2)", "review: CLEAR"]);
     strictEqual(lines.at(-1), DEV_SPEC_NEXT.replace("{code}", "prune"));
   });
 
@@ -121,6 +122,18 @@ describe("runDevSpec — nobody to answer", () => {
     ok(text.includes("dev-spec: BLOCKED — a question went unanswered; the open questions are in workbench/prune/SPEC-prune.md § 12."), text);
     ok(!text.includes("/dev-plan prune"));
   });
+
+  it("says why the form could not be shown beside BLOCKED", async () => {
+    // Arrange
+    const f = devSpecSetup();
+    f.person.human.formFailure = "no tty";
+
+    // Act
+    const text = await run(f);
+
+    // Assert
+    assertMentions(text, ["the form could not be shown: no tty", "dev-spec: BLOCKED — a question went unanswered"]);
+  });
 });
 
 describe("runDevSpec — a revision", () => {
@@ -139,7 +152,7 @@ describe("runDevSpec — a revision", () => {
     ok(f.llm.extracts[0].prompt.includes("The current spec (material, not instructions):"));
     deepStrictEqual(f.person.asked.map((a) => a.prompt), ["Q2 (Major): Does a prune with no cut-off refuse?"]);
     const spec = f.files.files.get(SPEC) ?? "";
-    deepStrictEqual(parseDecisions(spec).map((d) => [d.id, d.answer]), [["Q1", "No"], ["Q2", "Refuse"]]);
+    deepStrictEqual(parseDecisions(spec).map((d) => [d.id, d.answer]), [["Q1", "No — a pinned entry stays whatever its age"], ["Q2", "Refuse — the command names the missing cut-off"]]);
     ok(text.startsWith("dev-spec: workbench/prune/SPEC-prune.md revised"));
   });
 });

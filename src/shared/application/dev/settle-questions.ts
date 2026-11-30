@@ -3,8 +3,10 @@
 // answer. Each answered tab becomes a decision and its row leaves the open questions; a tab left unanswered keeps
 // its question open. The file is written (`save`) after each form that decided something, before the next form.
 // When nobody answers (an unattended run) the asking stops at once: nothing is decided on anyone's behalf, the
-// questions stay in the file and the step reads BLOCKED.
+// questions stay in the file and the step reads BLOCKED; a form that could not be shown says why (`reason`).
+// A decision records the option picked with its description (`label — description`), every pick of a multi.
 import type { FormAnswer, HumanInput } from "../ports.ts";
+import { OPTION_SEPARATOR } from "../../domain/dev/markers.ts";
 import { askingOrder, decide, formQuestions } from "../../domain/dev/questions.ts";
 import type { Decision, Question } from "../../domain/dev/questions.ts";
 
@@ -26,12 +28,19 @@ export interface Settled {
   made: Decision[];
   /** True when nobody answered a form that was asked. */
   blocked: boolean;
+  /** Why the form could not be shown, when the runtime said. */
+  reason?: string;
 }
 
-/** The answer a decision records: the option picked, or the person's own text; null when there is none. */
-function answerText(a: FormAnswer | null | undefined): string | null {
+/** The answer a decision records: each option picked with its description (`label — description`), joined by
+ *  ", ", or the person's own text; null when there is none. */
+function answerText(q: Question, a: FormAnswer | null | undefined): string | null {
   if (a === null || a === undefined) return null;
-  const text = ("values" in a ? a.values[0] ?? "" : a.text).trim();
+  const described = (label: string): string => {
+    const option = q.options.find((o) => o.label === label);
+    return option === undefined || option.description === "" ? label : `${label}${OPTION_SEPARATOR}${option.description}`;
+  };
+  const text = ("values" in a ? a.values.map((v) => v.trim()).filter((v) => v !== "").map(described).join(", ") : a.text).trim();
   return text === "" ? null : text;
 }
 
@@ -47,10 +56,12 @@ export async function settleQuestions(
   for (let at = 0; at < asked.length; at += MAX_FORM_TABS) {
     const batch = asked.slice(at, at + MAX_FORM_TABS);
     const r = await deps.human.form(label, formQuestions(batch));
-    if (!r.answered) return { open: left, decisions: all, made, blocked: true };
+    if (!r.answered) {
+      return { open: left, decisions: all, made, blocked: true, ...(r.reason === undefined ? {} : { reason: r.reason }) };
+    }
     const fresh: Decision[] = [];
     for (const [k, q] of batch.entries()) {
-      const answer = answerText(r.answers[k]);
+      const answer = answerText(q, r.answers[k]);
       if (answer !== null) fresh.push(decide(q, answer, deps.today));
     }
     if (fresh.length === 0) continue;

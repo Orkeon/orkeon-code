@@ -5,12 +5,14 @@
 // before; a decision row (`| # | Question | Answer | Date |`) records what was settled, in a section of its own.
 // Pure, no IO.
 import {
-  DECISIONS_HEADER, DECISIONS_HEADING, OPEN_QUESTIONS_HEADER, OPEN_QUESTIONS_HEADING, OPTION_SEPARATOR, RECOMMENDED_MARK,
+  DECISIONS_HEADER, DECISIONS_HEADING, LEAVE_OPEN, OPEN_QUESTIONS_HEADER, OPEN_QUESTIONS_HEADING, OPTION_SEPARATOR,
+  RECOMMENDED_MARK,
 } from "./markers.ts";
 import {
-  descriptionOneLine, formQuestionPrompt, impactOneLine, optionCount, optionOneLine, questionOneLine, severityMustBe,
-  topicOneLine, twoOptionsSame,
+  descriptionOneLine, formQuestionPrompt, impactOneLine, notAnOptionToList, optionCount, optionOneLine, questionOneLine,
+  severityMustBe, topicOneLine, twoOptionsSame,
 } from "./messages.ts";
+import type { FormQuestion } from "../human-form.ts";
 
 export type QuestionSeverity = "Blocking" | "Major";
 export const QUESTION_SEVERITIES: readonly QuestionSeverity[] = ["Blocking", "Major"];
@@ -51,8 +53,8 @@ export function optionsCell(options: readonly QuestionOption[]): string {
     .join("; ");
 }
 
-/** The options of a cell written by optionsCell (or before descriptions, labels alone), or [] when the cell does not
- *  read as such a list. */
+/** The options of a cell written by optionsCell (or before descriptions, labels alone), LEAVE_OPEN dropped as a
+ *  hand edit may add it, or [] when the cell does not read as such a list. */
 export function parseOptionsCell(cell: string): QuestionOption[] {
   const text = cell.trim();
   if (text === "" || text === "—" || text === "-") return [];
@@ -63,9 +65,9 @@ export function parseOptionsCell(cell: string): QuestionOption[] {
     if (m === null || Number(m[1]) !== i + 1) return [];
     const option = m[2].replace(/\s*\(recommended\)\s*$/i, "").trim();
     const at = option.indexOf(OPTION_SEPARATOR);
-    out.push(at < 0
-      ? { label: option, description: "" }
-      : { label: option.slice(0, at).trim(), description: option.slice(at + OPTION_SEPARATOR.length).trim() });
+    const label = at < 0 ? option : option.slice(0, at).trim();
+    if (label.toLowerCase() === LEAVE_OPEN.toLowerCase()) continue;
+    out.push({ label, description: at < 0 ? "" : option.slice(at + OPTION_SEPARATOR.length).trim() });
   }
   return out.length >= 2 ? out : [];
 }
@@ -122,17 +124,20 @@ function highest(ids: Iterable<string>): number {
   return max;
 }
 
-/** The open questions of a file, as written by questionRow or by hand: a row without a Q<n> id gets the next free
- *  one, a severity other than Blocking reads Major, a row without a question is skipped. */
-export function parseOpenQuestions(text: string, taken: Iterable<string> = []): Question[] {
+/** The open questions of a file, as written by questionRow or by hand: a row without a Q<n> id, or with one an
+ *  earlier row or `taken` (the decisions' ids) already holds, gets the next free one; a severity other than Blocking
+ *  reads Major, a row without a question is skipped. */
+export function parseOpenQuestions(text: string, taken: readonly string[] = []): Question[] {
   const rows = rowsUnder(text, OPEN_QUESTIONS_HEADING);
   let next = Math.max(highest(taken), highest(rows.map((r) => cell(r, "#")))) + 1;
+  const used = new Set(taken);
   const out: Question[] = [];
   for (const r of rows) {
     const question = cell(r, "Question");
     if (question === "") continue;
     const own = cell(r, "#");
-    const id = QUESTION_ID.test(own) ? own : `Q${next++}`;
+    const id = QUESTION_ID.test(own) && !used.has(own) ? own : `Q${next++}`;
+    used.add(id);
     const severity: QuestionSeverity = cell(r, "Severity").replace(/[*_`]/g, "").trim().toLowerCase() === "blocking"
       ? "Blocking" : "Major";
     const impact = cell(r, "Impact");
@@ -188,8 +193,9 @@ export function tidyTopic(raw: string): string {
  * The options of a question as a model gave them, made to fit a row without a second call: an option is
  * `{ label, description }` or a plain string (a label without description); each part on one line, its ';' and '|'
  * (the separators of the row) turned into commas, a label's OPTION_SEPARATOR turned into a comma, a description
- * longer than a row holds cut; the empty labels and the repeats dropped, MAX_OPTIONS kept. A question left with one
- * option, or with a label longer than a tab shows, has none: it is asked as free text.
+ * longer than a row holds cut; the empty labels, the repeats and LEAVE_OPEN (a tab left unanswered keeps its question
+ * open) dropped, MAX_OPTIONS kept. A question left with one option, or with a kept label longer than a tab shows, has
+ * none: it is asked as free text.
  */
 export function tidyOptions(options: readonly unknown[]): QuestionOption[] {
   const seen = new Set<string>();
@@ -200,15 +206,16 @@ export function tidyOptions(options: readonly unknown[]): QuestionOption[] {
       .split(OPTION_SEPARATOR.trim()).map((p) => p.trim()).filter((p) => p !== "").join(", ");
     const description = oneRowLine(textOf(fields.description));
     const key = label.toLowerCase();
-    if (label === "" || seen.has(key)) continue;
+    if (label === "" || key === LEAVE_OPEN.toLowerCase() || seen.has(key)) continue;
     seen.add(key);
     kept.push({
       label,
       description: description.length > MAX_DESCRIPTION_CHARS ? `${description.slice(0, MAX_DESCRIPTION_CHARS - 1).trimEnd()}…` : description,
     });
   }
-  if (kept.length < 2 || kept.some((o) => o.label.length > MAX_LABEL_CHARS)) return [];
-  return kept.slice(0, MAX_OPTIONS);
+  const shown = kept.slice(0, MAX_OPTIONS);
+  if (shown.length < 2 || shown.some((o) => o.label.length > MAX_LABEL_CHARS)) return [];
+  return shown;
 }
 
 /** What is wrong with question `k` of an answer: [] when it is one closed question fitting a row. */
@@ -227,6 +234,7 @@ export function draftQuestionProblems(q: DraftQuestion, k: number): string[] {
   const seen = new Set<string>();
   for (const o of q.options) {
     const t = o.label.trim();
+    if (t.toLowerCase() === LEAVE_OPEN.toLowerCase()) { problems.push(notAnOptionToList(k, LEAVE_OPEN)); break; }
     if (t === "" || breaksCell(t) || t.includes(";") || t.includes(OPTION_SEPARATOR.trim()) || t.length > MAX_LABEL_CHARS) {
       problems.push(optionOneLine(k, MAX_LABEL_CHARS, OPTION_SEPARATOR));
       break;
@@ -276,25 +284,16 @@ export function decide(q: Question, answer: string, date: string): Decision {
   return { id: q.id, question: q.question, answer: flat.length > MAX_CELL_CHARS ? `${flat.slice(0, MAX_CELL_CHARS)}…` : flat, date };
 }
 
-/** One tab of the form a person answers questions in: the shape of the HumanInput port's FormQuestion. */
-export interface QuestionTab {
-  id: string;
-  header: string;
-  prompt: string;
-  detail?: string;
-  options: Array<{ label: string; description?: string }>;
-  recommended?: number;
-}
-
 /** The tabs of `questions`, in their order: each labelled by its topic (its id when it has none), its impact under
- *  the prompt, its options described, the first one recommended. A question without options takes a free answer. */
-export function formQuestions(questions: readonly Question[]): QuestionTab[] {
+ *  the prompt, its options described, the first one recommended, one pick each. A question without options takes a free answer. */
+export function formQuestions(questions: readonly Question[]): FormQuestion[] {
   return questions.map((q) => ({
     id: q.id,
     header: q.topic === "" ? q.id : q.topic,
     prompt: formQuestionPrompt(q.id, q.severity, q.question),
     ...(q.impact === "" ? {} : { detail: q.impact }),
     options: q.options.map((o) => (o.description === "" ? { label: o.label } : { label: o.label, description: o.description })),
+    multi: false,
     ...(q.options.length === 0 ? {} : { recommended: 0 }),
   }));
 }

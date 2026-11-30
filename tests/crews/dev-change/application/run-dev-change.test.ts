@@ -55,7 +55,7 @@ describe("runDevChange — a bug", () => {
     deepStrictEqual(parsed.ids.map((i) => i.id), ["CH-01"]);
     assertMentions(brief, [`- **Reproduction**: \`${CMD}\` — exit 1`, "> The symbol map is read from disk on every call."]);
     deepStrictEqual(parseDecisions(f.asked[0].briefThen), []);
-    deepStrictEqual(parseDecisions(brief).map((d) => [d.id, d.answer]), [["Q1", "Yes"]]);
+    deepStrictEqual(parseDecisions(brief).map((d) => [d.id, d.answer]), [["Q1", "Yes — the map follows the file"]]);
     deepStrictEqual(parseOpenQuestions(brief), []);
     ok(text.includes("warning: 'loads an absent map' is no test the code index shows: its row reads unpinned"), text);
     strictEqual(parsed.mustNotChange[0].pinnedBy, null);
@@ -130,6 +130,18 @@ describe("runDevChange — a bug", () => {
     ok(text.includes("dev-change: BLOCKED — a question went unanswered"), text);
     deepStrictEqual(parseOpenQuestions(f.files.files.get(BRIEF) ?? "").map((q) => q.id), ["Q1"]);
     strictEqual(f.llm.acts.length, 0, "no review on a blocked run");
+  });
+
+  it("says why the form could not be shown beside BLOCKED", async () => {
+    // Arrange
+    const f = devChangeSetup();
+    f.deps.human.formFailure = "no tty";
+
+    // Act
+    const text = await run(f);
+
+    // Assert
+    assertMentions(text, ["the form could not be shown: no tty", "dev-change: BLOCKED — a question went unanswered"]);
   });
 });
 

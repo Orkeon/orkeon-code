@@ -87,6 +87,7 @@ export const REWRITE_REFUSED = "the rewrite was refused";
 export const decisionsNotFolded = (problem: string): string =>
   `the body does not say the decisions yet (${problem}); ` +
   "they are recorded under Decisions";
+export const formNotShown = (reason: string): string => `the form could not be shown: ${reason}`;
 
 // resolve-work-folder.ts
 export const notARelativeFolderFallback = (source: string, value: string, reason: string, fallback: string): string =>
