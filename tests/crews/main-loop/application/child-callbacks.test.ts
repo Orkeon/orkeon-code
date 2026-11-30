@@ -1,10 +1,12 @@
-// The callbacks of every child act of the turn: no key spelling escapes a session rule or a path list, and the writer
-// keeps to its target. Run:
+// The callbacks of every child act of the turn, and of the turn itself: no key spelling escapes a session rule or a
+// path list, the writer keeps to its target, and the turn spawns no slot of a fan-out tool. Run:
 //   node --test tests/crews/main-loop/application/child-callbacks.test.ts
 import { describe, it } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert";
 
-import { childCallbacks } from "../../../../src/crews/main-loop/application/child-callbacks.ts";
+import { childCallbacks, turnCallbacks } from "../../../../src/crews/main-loop/application/child-callbacks.ts";
+import { slotSpawnRefused } from "../../../../src/crews/main-loop/application/messages.ts";
+import { EXPLORER_SLOTS } from "../../../../src/crews/main-loop/domain/explore-parallel.ts";
 import { ambiguousArgument } from "../../../../src/shared/domain/agent-policy/prompts.ts";
 import { assertDenied } from "./child-callbacks.assertions.ts";
 import { CHILD_KINDS, CRAFTED_KEY_CALLS, MEMORY_DIR, PLAIN_READ, SECRETS_RULES, WRITER_TARGET } from "./child-callbacks.fixtures.ts";
@@ -68,5 +70,40 @@ describe("childCallbacks", () => {
 
     // Assert
     assertDenied(verdict, []);
+  });
+});
+
+describe("turnCallbacks", () => {
+  it("refuses the turn's spawn_agent of a slot of a fan-out tool before the runtime spawns it", async () => {
+    // Arrange
+    const act = turnCallbacks(async () => MEMORY_DIR, []).forAct("default", true);
+
+    // Act
+    const verdict = await act.onToolCall({ name: "spawn_agent", input: { agent: EXPLORER_SLOTS[0], input: "survey" } });
+
+    // Assert
+    deepStrictEqual(verdict, { deny: slotSpawnRefused(EXPLORER_SLOTS[0]) });
+  });
+
+  it("lets the turn's spawn_agent of the explorer itself through", async () => {
+    // Arrange
+    const act = turnCallbacks(async () => MEMORY_DIR, []).forAct("default", true);
+
+    // Act
+    const verdict = await act.onToolCall({ name: "spawn_agent", input: { agent: "explorer", input: "survey" } });
+
+    // Assert
+    strictEqual(verdict, "allow");
+  });
+
+  it("refuses, as a child act does, a file_read whose Path a session rule would miss", async () => {
+    // Arrange
+    const act = turnCallbacks(async () => MEMORY_DIR, SECRETS_RULES).forAct("default", true);
+
+    // Act
+    const verdict = await act.onToolCall({ name: "file_read", input: { Path: "/workspace/secrets/k" } });
+
+    // Assert
+    deepStrictEqual(verdict, { deny: ambiguousArgument("file_read", "Path") });
   });
 });

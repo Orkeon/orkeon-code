@@ -90,6 +90,13 @@ export function slotRetired(key: string): string {
   return `slot: the fan-out settled without ${key}; its outcome is dropped`;
 }
 
+/** The refusal of the turn's spawn_agent that names a slot: the turn's callback refuses it before the runtime spawns,
+ *  so it costs none of the turn's spawns. */
+export function slotSpawnRefused(slot: string): string {
+  return `spawn_agent: \`${slot}\` is a slot of explore_parallel or verify_claims and runs their inputs only; ` +
+    "call that tool, or spawn_agent the agent `explorer` or `verifier`";
+}
+
 // ── The explorer (a spawn_agent call reads its refusal as the call's result) ──
 
 /** The refusal of a spawn_agent that names a slot of explore_parallel: a slot runs that tool's briefs alone, so no

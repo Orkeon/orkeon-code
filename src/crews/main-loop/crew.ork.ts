@@ -54,7 +54,6 @@ import { memoryTools } from "../../shared/infrastructure/orkeon/memory-tools.ts"
 import { exploreParallelDeps, exploreParallelSlot, exploreParallelTools, verifyClaimsTools } from "../../shared/infrastructure/orkeon/explore-parallel-tool.ts";
 import { createCrewMemory } from "../../shared/infrastructure/orkeon/crew-memory.ts";
 import { agentLlm } from "../../shared/infrastructure/orkeon/llm.ts";
-import { memoryGuardCallbacks } from "../../shared/application/dev/tool-callbacks.ts";
 import { createToolTrace, tracedCallbacks } from "../../shared/application/dev/tool-trace-recorder.ts";
 import { memoryDirOf } from "../../shared/application/shared-memory/memory-settings.ts";
 import { createRunState } from "../../shared/infrastructure/orkeon/run-state.ts";
@@ -68,7 +67,7 @@ import { runExplorerChild } from "./application/run-explorer.ts";
 import { runVerifierChild } from "./application/run-verifier.ts";
 import { EXPLORER_SLOTS, MAIN_LOOP_CONCURRENCY } from "./domain/explore-parallel.ts";
 import { runWriter } from "./application/run-writer.ts";
-import { childCallbacks } from "./application/child-callbacks.ts";
+import { childCallbacks, turnCallbacks } from "./application/child-callbacks.ts";
 import { VERIFIER_SLOTS } from "./domain/verify-claims.ts";
 import { VERIFIER_CHARTER } from "./domain/verifier-charter.ts";
 import { routeRun } from "../../shared/application/agents/route-agent.ts";
@@ -170,7 +169,8 @@ const coder = orkeonAgent()
     if (loaded.verifier) for (const name of [VERIFIER_CHARTER.name, ...VERIFIER_SLOTS]) if (!ctx.crew.has(name)) ctx.spawn(verifier(routes, name));
     const trace = createToolTrace();
     // The session's rules too: a call whose keys the host's gate would read otherwise than the tool is refused.
-    const llm = agentLlm(ctx, tracedCallbacks(memoryGuardCallbacks(memoryDirOf(ports.config), loaded.rules), trace));
+    // A spawn_agent naming a slot of explore_parallel or verify_claims is refused before it costs a spawn.
+    const llm = agentLlm(ctx, tracedCallbacks(turnCallbacks(memoryDirOf(ports.config), loaded.rules), trace));
     const log = ctx.log;
     // The spawns the turn starts from here on, spawn_agent's, explore_parallel's and verify_claims', count toward
     // the room of both tools.
