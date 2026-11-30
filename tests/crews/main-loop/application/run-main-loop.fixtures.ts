@@ -77,18 +77,38 @@ export const CHAT_TOOLS_INPUT_CASES: readonly { name: string; chatTools: unknown
 
 /** The shared memory's tools each launch input offers the script. */
 export const SCRIPT_TOOLS_CASES = [
-  { name: "offers plan the recall alone", input: { permissionMode: "plan" }, expected: ["memory_recall"] },
-  { name: "offers dontAsk the recall alone", input: { permissionMode: "dontAsk" }, expected: ["memory_recall"] },
-  { name: "offers the default mode the recall and the push", input: {}, expected: ["memory_recall", "memory_push"] },
+  { name: "offers plan the recall alone of the shared memory, and explore_parallel", input: { permissionMode: "plan" }, expected: ["memory_recall", "explore_parallel", "verify_claims"] },
+  { name: "offers dontAsk the recall alone of the shared memory, and explore_parallel", input: { permissionMode: "dontAsk" }, expected: ["memory_recall", "explore_parallel", "verify_claims"] },
+  { name: "offers the default mode the recall and the push of the shared memory, and explore_parallel", input: {}, expected: ["memory_recall", "memory_push", "explore_parallel", "verify_claims"] },
   {
     name: "withholds the push a whole deny names",
     input: { permissionMode: "acceptEdits", permissionRules: ["deny memory_push"] },
-    expected: ["memory_recall"],
+    expected: ["memory_recall", "explore_parallel", "verify_claims"],
   },
   {
     name: "keeps the push a deny on one argument names",
     input: { permissionRules: ["deny memory_push topic=secret*"] },
-    expected: ["memory_recall", "memory_push"],
+    expected: ["memory_recall", "memory_push", "explore_parallel", "verify_claims"],
+  },
+  {
+    name: "withholds explore_parallel where a deny rule refuses a spawn of the explorer",
+    input: { permissionRules: ["deny spawn_agent agent=explorer"] },
+    expected: ["memory_recall", "memory_push", "verify_claims"],
+  },
+  {
+    name: "withholds explore_parallel under a deny rule on every call of it",
+    input: { permissionRules: ["deny explore_parallel"] },
+    expected: ["memory_recall", "memory_push", "verify_claims"],
+  },
+  {
+    name: "withholds verify_claims where a deny rule refuses a spawn of the verifier, explore_parallel kept",
+    input: { permissionRules: ["deny spawn_agent agent=verifier"] },
+    expected: ["memory_recall", "memory_push", "explore_parallel"],
+  },
+  {
+    name: "withholds verify_claims under a deny rule on every call of it",
+    input: { permissionRules: ["deny verify_claims"] },
+    expected: ["memory_recall", "memory_push", "explore_parallel"],
   },
 ];
 
@@ -141,6 +161,9 @@ export const RULED_CATALOGUE = {
   },
   scriptTools: ["memory_recall"],
   rules: [{ effect: "deny" as const, tool: "file_read" }, { effect: "allow" as const, tool: "file_write" }],
+  explorer: true,
+  writer: false,
+  verifier: true,
 };
 
 /** Gates the host does not warn about: on, unknown, and off in bypassPermissions. */
@@ -244,5 +267,34 @@ export const EFFORT_LOG_CASES: readonly EffortLogCase[] = [
   {
     name: "logs what the host's level is sent as when none is stored and the model does not take it",
     report: MEDIUM_LOWERED, line: "info: act — effort: none stored, the host asks for medium (sent as 'low' to glm-5.3), maxIterations: 40",
+  },
+];
+
+/** The launches loadCatalogue holds the writer for: a mode that edits, no deny rule on a spawn of it. */
+export const WRITER_LOAD_CASES: ReadonlyArray<{ name: string; input: { prompt: string; permissionMode?: string; permissionRules?: string[] }; writer: boolean }> = [
+  { name: "holds the writer in default", input: { prompt: "write it" }, writer: true },
+  { name: "holds the writer in acceptEdits", input: { prompt: "write it", permissionMode: "acceptEdits" }, writer: true },
+  { name: "leaves the writer out of plan", input: { prompt: "write it", permissionMode: "plan" }, writer: false },
+  { name: "leaves the writer out of dontAsk", input: { prompt: "write it", permissionMode: "dontAsk" }, writer: false },
+  {
+    name: "leaves the writer out under a deny rule on its spawn",
+    input: { prompt: "write it", permissionRules: ["deny spawn_agent agent=writer"] },
+    writer: false,
+  },
+];
+
+/** The launches loadCatalogue holds the explorer and the verifier for (with their slots): no deny rule on a spawn of
+ *  the kind. */
+export const READER_LOAD_CASES: ReadonlyArray<{ name: string; input: { prompt: string; permissionRules?: string[] }; explorer: boolean; verifier: boolean }> = [
+  { name: "holds the explorer and the verifier without a rule", input: { prompt: "look" }, explorer: true, verifier: true },
+  {
+    name: "leaves the explorer out under a deny rule on its spawn",
+    input: { prompt: "look", permissionRules: ["deny spawn_agent agent=explorer"] },
+    explorer: false, verifier: true,
+  },
+  {
+    name: "leaves the verifier out under a deny rule on its spawn",
+    input: { prompt: "look", permissionRules: ["deny spawn_agent agent=verifier"] },
+    explorer: true, verifier: false,
   },
 ];

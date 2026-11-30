@@ -4,7 +4,7 @@
 // role's roots and its rewrite rule, the whole input of the folder readers, each operation of an edit_batch as the
 // editor it stands for, and the act's mode when the host has no gate. The callbacks
 // themselves, and the hooks' shell commands, are shared/application/dev/tool-callbacks.ts's.
-import { ACT_TOOLS, READ_TOOLS, formatRule, matchesRule, sameToolName, shellCommandForms } from "../agent-policy/permission.ts";
+import { ACT_TOOLS, READ_TOOLS, formatRule, matchesRule, sameArgument, sameToolName, shellCommandForms } from "../agent-policy/permission.ts";
 import type { PermissionRule } from "../agent-policy/permission.ts";
 import { declaredAccess } from "../agent-policy/tool-access.ts";
 import {
@@ -279,7 +279,7 @@ export function checkToolCall(
   const reached = reachedPaths(tool, args).flatMap(pathForms);
   for (const joined of reached) {
     for (const entry of guard.rules) {
-      if (entry.rule.argument !== "path" || leftWritable(guard, entry, joined)) continue;
+      if (!sameArgument(entry.rule.argument, "path") || leftWritable(guard, entry, joined)) continue;
       if (matchesRule(entry.rule, tool, { ...args, path: joined })) {
         return ruleVerdict(guard, entry, whichPathReaches(joined));
       }
@@ -332,7 +332,7 @@ function checkOperations(guard: CallGuard, args: Readonly<Record<string, unknown
 /** A role's own write deny does not hold on a path its guard leaves writable. */
 function leftWritable(guard: CallGuard, entry: GuardRule, path: string | undefined): boolean {
   return path !== undefined && entry.origin.kind === "role" && entry.origin.access === "write"
-    && entry.rule.argument === "path"
+    && sameArgument(entry.rule.argument, "path")
     && (matchesAny(path, guard.writable) || guard.stubs.includes(relativePath(path)));
 }
 

@@ -8,10 +8,11 @@ import { HOOK_TIMEOUT_SECONDS, devToolCallbacks, hookInputs, isNewFile, rootedCa
 import { FakeShell } from "../../../support/doubles/fake-shell.ts";
 import {
   FAILED_HOOK_DENY, LAYOUT, MOUNT_DENIAL, MOUNT_DENY, NEW_FILES, PILOT_WARNINGS, POST, PRE, PRE_HOOK_CALLS, ROOT,
-  SHELL_WRITE_INTO_MEMORY, WHOLE_HOOK_INPUTS, implementer, mainLoopGuard, readerOfAll, setup,
+  CRAFTED_KEY_CALLS, SHELL_WRITE_INTO_MEMORY, WHOLE_HOOK_INPUTS, implementer, mainLoopGuard, readerOfAll, ruledMainLoopGuard, setup,
 } from "./tool-callbacks.fixtures.ts";
 import { assertDenied, assertDeniedWith } from "./tool-callbacks.assertions.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
+import { ambiguousArgument } from "../../../../src/shared/domain/agent-policy/prompts.ts";
 
 describe("onToolCall", () => {
   it("allows a call no rule covers, after its pre-tool hooks ran in order with the call's words", async () => {
@@ -300,5 +301,31 @@ describe("the shared memory's guard in the callbacks", () => {
 
     // Assert
     strictEqual(out, undefined);
+  });
+});
+
+describe("the session rules' keys in the main loop's callbacks", () => {
+  for (const c of CRAFTED_KEY_CALLS) {
+    it(c.name, async () => {
+      // Arrange
+      const act = ruledMainLoopGuard();
+
+      // Act
+      const verdict = await act.onToolCall(c.call);
+
+      // Assert
+      deepStrictEqual(verdict, { deny: ambiguousArgument(c.call.name, c.key) });
+    });
+  }
+
+  it("lets a spawn_agent spelled as the tool names its arguments through", async () => {
+    // Arrange
+    const act = ruledMainLoopGuard();
+
+    // Act
+    const verdict = await act.onToolCall({ name: "spawn_agent", input: { agent: "explorer", input: "where?" } });
+
+    // Assert
+    strictEqual(verdict, "allow");
   });
 });

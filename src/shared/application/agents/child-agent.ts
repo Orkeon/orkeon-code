@@ -6,12 +6,13 @@
 // during its wait, so nothing could answer /tasks. The runtime's instance rows name the agent by
 // its id, not its name: the child says its instance id (`ctx.instanceId`) under instanceKey first.
 
-import type { ActRequest, ChildRuntime, Logger, SessionStore } from "../ports.ts";
+import type { ActRequest, ChildRuntime, CrewMemory, Logger, SessionStore } from "../ports.ts";
 import { INSTANCE_STATES, SNAPSHOT_HEARTBEAT_MS, parseRequest, requestKey, snapshotKey } from "../../domain/agents/instances.ts";
-import type { InstanceRecord, InstanceState, RunSnapshot } from "../../domain/agents/instances.ts";
+import type { ChildSettled, InstanceRecord, InstanceState, RunSnapshot } from "../../domain/agents/instances.ts";
+import { assignSlots } from "../../domain/agents/fan-out.ts";
 import {
   CHILD_ENDED_WITHOUT_REPLY, CHILD_FAILED, STOPPED_BY_TASKS_STOP, instancesNotWritten, startedInBackground, tasksStopLine,
-  waitReturnedAtOnce,
+  NO_FAN_OUT_ROOM, fanOutSettled, fanOutTimedOut, waitReturnedAtOnce,
 } from "./messages.ts";
 
 type StateBag = Pick<SessionStore, "readState" | "writeState">;
@@ -57,6 +58,40 @@ export function readChildOutcome(raw: unknown): ChildOutcome | undefined {
 }
 
 const firstLine = (error: unknown): string => String((error as Error)?.message ?? error).split("\n")[0];
+
+/**
+ * The child's side of the protocol: it says its instance id under instanceKey(key) when it knows it, runs `work`, and
+ * leaves the outcome under `key` before it returns: the reply, or the first line of the failure, which it then
+ * throws. A failed write of the id is let go (the parent finds the child by its row too); a failed write of the reply
+ * is the child's failure. Each write is made only while `live()` says the key still is: a body stopped late, whose
+ * parent already settled and forgot the key, leaves nothing behind it. `written` hears what became of the outcome's
+ * write once it is decided: "stored", or "retired" when the key was no longer live (a write the memory refused is
+ * neither, and is heard as the failure it throws). The caller decides from it, never from `live()` read again after
+ * the write: the parent may retire the key once it has read the outcome.
+ */
+export async function leaveChildOutcome(
+  memory: Pick<CrewMemory, "store">, key: string, instanceId: string | undefined, work: () => Promise<string>,
+  live: () => boolean = () => true, written: (write: OutcomeWrite) => void = () => undefined,
+): Promise<string> {
+  const store = async (k: string, value: unknown): Promise<OutcomeWrite> => {
+    if (!live()) return "retired";
+    await memory.store(k, value);
+    return "stored";
+  };
+  if (instanceId !== undefined) await store(instanceKey(key), instanceId).catch(() => undefined);
+  try {
+    const reply = await work();
+    written(await store(key, { ok: true, reply }));
+    return reply;
+  } catch (error) {
+    const write = await store(key, { ok: false, error: firstLine(error) }).catch(() => undefined);
+    if (write !== undefined) written(write);
+    throw error;
+  }
+}
+
+/** What became of the write of a child's outcome (leaveChildOutcome). */
+export type OutcomeWrite = "stored" | "retired";
 
 /** The run's board: its children, the snapshot /tasks reads, and the requests it serves. */
 export interface ChildBoard {
@@ -256,4 +291,133 @@ export async function runChildAct(deps: ChildDeps, call: ChildCall): Promise<str
   log.info(`${call.agent} ${record.id || "?"} ${record.state}${record.error ? `: ${record.error}` : ""}`);
   if (record.state === "completed" && record.reply !== undefined) return record.reply;
   throw new Error(`${call.agent} ${record.id || "?"} ${record.state}: ${record.error ?? "no reply"}`);
+}
+
+/** One child of a fan-out: the kind of agent it is (`explorer`, for its messages), the key of the crew's memory its
+ *  outcome goes under, and its input, which carries that key. */
+export interface FanOutCall {
+  agent: string;
+  key: string;
+  input: string;
+}
+
+/** The instance the runtime registered for the spawn just made: the newest row `before` did not hold; "" when none. */
+function spawnedRow(rows: ReadonlyArray<{ id: string }>, before: ReadonlySet<string>): string {
+  const fresh = rows.filter((r) => !before.has(r.id));
+  return fresh.length > 0 ? fresh[fresh.length - 1].id : "";
+}
+
+/**
+ * Several children run at once (explore_parallel), on `slots`: crew agents of distinct names built alike, since the
+ * runtime runs the instances of one agent one at a time. A call starts on a free slot (assignSlots), at most one child
+ * on a slot at once; a call past the free slots waits until a child settles and frees one. Each child is known by the
+ * row the runtime registers, running, as the spawn returns (AgentInstanceRegistry.Register runs inside it): a row that
+ * ended without an outcome under the child's key settles it as failed, whatever the child's body did before it could
+ * write one. A spawn the host refuses settles that call as refused, its slot free for the next; a child that fails
+ * settles alone; a spawn that throws once the run is cancelled is the cancel, never a refusal. Past `ceilingMs` of waiting, or after MAX_EARLY_WAKES pauses in a row that return at once, every
+ * child still out is stopped and every call still out, started or waiting, settled as failed. A wait that throws (the
+ * run was cancelled) stops every child still running and settles every call still out as cancelled: what had settled
+ * is kept, unless the run itself was cancelled (`cancelled()`): the children are stopped and the keys forgotten as
+ * well, then the error is thrown again so the body that waited stops too. Each key is retired (runtime.retire) when its
+ * spawn is refused and once the wait is over, whatever ended it, then forgotten: a body that starts or ends late can
+ * neither take it nor write under it. The board of /tasks is not kept: the children are the turn's,
+ * which waits for them in one tool call. With no slot (a caller that sized them with orchestratorRoom
+ * and found no permit left; the main loop's own never do) every call is refused at once rather than left waiting, its key
+ * retired. Resolves in the order of `calls`.
+ */
+export async function runChildFanOut(
+  deps: { runtime: ChildRuntime; clock: () => Date; log: Logger; cancelled?: () => boolean },
+  calls: readonly FanOutCall[],
+  ceilingMs: number,
+  slots: readonly string[],
+): Promise<ChildSettled[]> {
+  const { runtime, clock, log } = deps;
+  if (slots.length === 0) {
+    // The keys the caller issued for these calls are retired all the same: none of them may be taken later.
+    for (const call of calls) runtime.retire(call.key);
+    return calls.map(() => ({ status: "refused", error: NO_FAN_OUT_ROOM }));
+  }
+  const settled: Array<ChildSettled | undefined> = calls.map(() => undefined);
+  const ids: string[] = calls.map(() => "");
+  const slotOf: Array<string | undefined> = calls.map(() => undefined);
+  const pending = () => calls.flatMap((_, i) => (settled[i] === undefined ? [i] : []));
+  const startFree = () => {
+    for (;;) {
+      const out = pending();
+      const waiting = out.filter((i) => slotOf[i] === undefined);
+      const busy = new Set(out.flatMap((i) => (slotOf[i] === undefined ? [] : [slotOf[i] as string])));
+      const started = assignSlots(waiting, slots, busy);
+      if (started.length === 0) return;
+      for (const { call: i, slot } of started) {
+        slotOf[i] = slot;
+        const before = new Set(runtime.instances().map((r) => r.id));
+        try {
+          runtime.spawn(slot, calls[i].input);
+          ids[i] = spawnedRow(runtime.instances(), before);
+        } catch (error) {
+          // A spawn refused because the run was cancelled (BackgroundAgents.Spawn checks the token first) is the
+          // cancel itself: thrown to the wait's catch, which settles every call still out as cancelled.
+          if (deps.cancelled?.() === true) throw error;
+          settled[i] = { status: "refused", error: firstLine(error) };
+          runtime.retire(calls[i].key);
+        }
+      }
+    }
+  };
+  const stopPending = () => {
+    for (const i of pending()) if (ids[i] !== "") runtime.stop(ids[i]);
+  };
+  const outcomeOf = async (i: number): Promise<ChildSettled | undefined> => {
+    const outcome = readChildOutcome(await runtime.read(calls[i].key));
+    if (outcome === undefined) return undefined;
+    return outcome.ok ? { status: "ok", reply: outcome.reply } : { status: "failed", error: outcome.error };
+  };
+  const startedAt = clock().getTime();
+  let early = 0;
+  let failure: unknown;
+  try {
+    startFree();
+    for (;;) {
+      for (const i of pending()) {
+        if (slotOf[i] === undefined) continue;
+        settled[i] = await outcomeOf(i);
+        if (settled[i] !== undefined || ids[i] === "") continue;
+        const row = runtime.instances().find((r) => r.id === ids[i]);
+        if (row !== undefined && row.state === "running") continue;
+        // Ended, or gone from the kept rows: the outcome it may have left meanwhile, else none.
+        settled[i] = (await outcomeOf(i)) ?? { status: "failed", error: CHILD_ENDED_WITHOUT_REPLY };
+      }
+      startFree();
+      if (pending().length === 0) break;
+      if (clock().getTime() - startedAt >= ceilingMs) {
+        stopPending();
+        for (const i of pending()) settled[i] = { status: "failed", error: fanOutTimedOut(calls[i].agent, Math.round(ceilingMs / 1000)) };
+        break;
+      }
+      const before = clock().getTime();
+      await runtime.pause(CHILD_POLL_MS);
+      if (clock().getTime() - before >= CHILD_POLL_MS / 4) {
+        early = 0;
+        continue;
+      }
+      early += 1;
+      if (early >= MAX_EARLY_WAKES) {
+        stopPending();
+        for (const i of pending()) settled[i] = { status: "failed", error: waitReturnedAtOnce(calls[i].agent, early) };
+        break;
+      }
+    }
+  } catch (error) {
+    // The wait itself failed (the run was cancelled, the host refused a read): every child still out goes with it.
+    stopPending();
+    const why = firstLine(error);
+    for (const i of pending()) settled[i] = { status: "cancelled", error: why };
+    failure = error;
+  }
+  for (const call of calls) runtime.retire(call.key);
+  for (const call of calls) await runtime.delete(call.key).catch(() => undefined);
+  if (failure !== undefined && deps.cancelled?.() === true) throw failure;
+  const done = settled.map((s) => s ?? { status: "failed" as const, error: CHILD_ENDED_WITHOUT_REPLY });
+  log.info(fanOutSettled(done.map((s) => s.status)));
+  return done;
 }

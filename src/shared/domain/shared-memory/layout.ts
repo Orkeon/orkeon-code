@@ -7,6 +7,8 @@ import { OPERATIONS_TOOL, PATH_WRITE_TOOLS, UNSCOPED_WRITE_TOOLS } from "../agen
 import { sameToolName, shellCommandForms } from "../agent-policy/permission.ts";
 import type { PermissionRule } from "../agent-policy/permission.ts";
 import { normalisePath } from "../dev/call-guard.ts";
+import { ambiguousInputKey } from "../agent-policy/tool-input.ts";
+import { ambiguousArgument } from "../agent-policy/prompts.ts";
 import { MAX_TOPIC_CHARS, MEMORY_DIR, TOPIC_PATTERN } from "./refused.ts";
 import type { EntryType } from "./entry.ts";
 import { WORKSPACE } from "../vfs.ts";
@@ -131,7 +133,9 @@ const literalHead = (glob: string): string => {
  * (memoryWriteRules) cannot see - a path in another letter case, each operation of an edit_batch, the paths and the
  * glob of a structural_rewrite that writes (never its dry run: its default), a shell command naming the folder's
  * segments then a leaf, each a whole segment, in any case and through any steps (`cd .orkeon/memory && … > entries/x`,
- * `.orkeon//memory/entries`); a glob standing for a segment (`mem*` for `memory`) is not read. Pure; the
+ * `.orkeon//memory/entries`); a glob standing for a segment (`mem*` for `memory`) is not read. A key the runtime would
+ * read as one of those arguments though spelled otherwise (`Path`, `path` beside `PATH`) is refused, since it reads
+ * the last of them (ambiguousInputKey). Pure; the
  * callbacks of the main loop and of the dev crews deny with it.
  */
 export function memoryWriteRefusal(dir: string, tool: string, input: unknown): string | null {
@@ -140,13 +144,27 @@ export function memoryWriteRefusal(dir: string, tool: string, input: unknown): s
   const said = (what: string): string => writesUnderMemory(what, dir);
   const under = (path: unknown): boolean => typeof path === "string" && path.trim() !== ""
     && folders.some((f) => inside(resolvedLower(path.trim()), f));
-  if (PATH_WRITE_TOOLS.some((t) => sameToolName(t, tool))) return under(args.path) ? said(`${tool} on '${String(args.path)}'`) : null;
+  // The arguments read below, as the runtime would read them: a key it would take for one of them is refused.
+  const ambiguous = (names: readonly string[]): string | null => {
+    const key = ambiguousInputKey(args, names);
+    return key === null ? null : ambiguousArgument(tool, key);
+  };
+  if (PATH_WRITE_TOOLS.some((t) => sameToolName(t, tool))) {
+    return ambiguous(["path"]) ?? (under(args.path) ? said(`${tool} on '${String(args.path)}'`) : null);
+  }
   if (sameToolName(tool, OPERATIONS_TOOL)) {
+    const top = ambiguous(["operations"]);
+    if (top !== null) return top;
     const ops = Array.isArray(args.operations) ? args.operations : [];
+    const twofold = ops.find((op) => op !== null && typeof op === "object" && !Array.isArray(op)
+      && ambiguousInputKey(op as Readonly<Record<string, unknown>>, ["path"]) !== null);
+    if (twofold !== undefined) return ambiguousArgument(tool, String(ambiguousInputKey(twofold as Readonly<Record<string, unknown>>, ["path"])));
     const at = ops.findIndex((op) => op !== null && typeof op === "object" && under((op as { path?: unknown }).path));
     return at < 0 ? null : said(`edit_batch operation ${at + 1} on '${String((ops[at] as { path: unknown }).path)}'`);
   }
   if (UNSCOPED_WRITE_TOOLS.some((t) => sameToolName(t, tool))) {
+    const twofold = ambiguous(["dry_run", "paths", "glob"]);
+    if (twofold !== null) return twofold;
     if (args.dry_run !== false) return null;
     const given = Array.isArray(args.paths) ? args.paths.filter((p): p is string => typeof p === "string" && p.trim() !== "") : [];
     const bases = given.length > 0 ? given : [WORKSPACE];
@@ -163,6 +181,8 @@ export function memoryWriteRefusal(dir: string, tool: string, input: unknown): s
     }
     return null;
   }
+  const shellTwofold = sameToolName(tool, "shell_command") ? ambiguous(["command"]) : null;
+  if (shellTwofold !== null) return shellTwofold;
   if (sameToolName(tool, "shell_command") && typeof args.command === "string") {
     const steps = [...dir.toLowerCase().split("/").filter((s) => s !== "")];
     // Each step a whole path segment: bounded by anything but a name's characters (`/`, a blank, a quote, `;`).

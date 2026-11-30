@@ -189,6 +189,11 @@ export const theProfile = (name: string): string => `the profile '${name}'`;
 export const effortWarningDevSteps = (note: string, on: string): string => `⚠ effort, dev steps and sub-agents (${on}): ${note}.`;
 /** Under the thinking line of `show`, the same. */
 export const thinkingDevSteps = (note: string, on: string): string => `\n  dev steps and sub-agents (${on}): ${note}`;
+/** The same line for a kind of spawned agent that runs on a profile of its own (`agents.<kind>.profile`). */
+export const effortWarningAgentKind = (kind: string, note: string, on: string): string => `⚠ effort, ${kind} agents (${on}): ${note}.`;
+/** Under the thinking line of `show`, the same, for each kind that names a profile. */
+export const thinkingAgentKind = (kind: string, note: string, on: string): string => `\n  ${kind} agents (${on}): ${note}`;
+export const goesAsAsked = "the level goes as asked";
 export const sentAs = (sent: string): string => `, sent as '${sent}'`;
 export const NONE_SENT = ", none sent";
 export const unknownEffort = (level: string, levels: readonly string[]): string =>
@@ -317,13 +322,19 @@ export const NO_MODEL_REPORTED =
   "session-metadata fix. Turns will no-op: check that the settings file has an `Llm` section.";
 export const declaredCatalogue = (catalogue: string): string => `declared models (* = effective):\n${catalogue}`;
 export const modelShown = (
-  effective: string, boot: string, override: string, catalogue: string, noCatalogue: string,
+  effective: string, boot: string, override: string, catalogue: string, noCatalogue: string, agents = "",
 ): string =>
   `effective model for the next turn: ${effective}\n` +
   `  boot model      : ${boot || NO_MODEL_REPORTED}\n` +
   `  session override: ${override}\n` +
+  agents +
   (catalogue ? `declared models (* = effective):\n${catalogue}\n` : `declared models: ${noCatalogue}\n`) +
   "usage: /model <name> | /model list | /model reset | /model show";
+/** Under the override line of `show`: the profile the other crews' agents run on, when `agents.profile` names one. */
+export const agentsProfileShown = (profile: string): string => `  agents          : ${theProfile(profile)} (agents.profile)\n`;
+/** The same, for a kind of spawned agent whose `agents.<kind>.profile` names one. */
+export const agentKindProfileShown = (kind: string, profile: string): string =>
+  `  ${kind} agents: ${theProfile(profile)} (agents.${kind}.profile)\n`;
 export const overrideNotSent = (model: string): string => `${model} (not sent while llm.profile is set)`;
 export const overrideCleared = (boot: string): string => `model override cleared — turns go back to ${boot}.`;
 export const OVERRIDE_CLEARED_NO_BOOT = `model override cleared. Boot model: ${NO_MODEL_REPORTED}`;
@@ -437,6 +448,8 @@ export const routeSet = (on: boolean, model: boolean): string =>
 /** Under the status: what a rung's model takes, or what the stored effort becomes on it. */
 export const routeOutsideLadder = (profile: string, key: string): string =>
   `  ⚠ ${key} is '${profile}', which is not on the ladder: nothing is routed. Set it to a rung, or unset it.`;
+/** Under the status: a line a launch warns with when an `agents.<kind>.profile` holds no profile name. */
+export const routeProfileWarning = (warning: string): string => `  ⚠ ${warning}`;
 /** Under the status: the level /effort stored, refused by the runtime for the test pick, with its message. */
 export const routeLevelRefusedLine = (message: string): string =>
   `  ⚠ route.effort is on and the runtime refuses the level /effort stored: route.effort picks no level, a launch asks ` +

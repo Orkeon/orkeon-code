@@ -175,6 +175,8 @@ export const SCRIPT_TOOLS_DECLARED = [
   { name: "run_build", access: "execute" },
   { name: "memory_recall", access: "read" },
   { name: "memory_push", access: "edit" },
+  { name: "explore_parallel", access: "read" },
+  { name: "verify_claims", access: "read" },
 ];
 
 export const SCRIPT_TOOL_ACCESS_CASES: readonly { name: string; tool: string; access: string | undefined }[] = [
@@ -320,6 +322,7 @@ export const FORMAT_CASES: readonly { rule: PermissionRule; text: string }[] = [
 export const SAME_CALLS_CASES: readonly { name: string; a: PermissionRule; b: PermissionRule; same: boolean }[] = [
   { name: "an allow and a deny on the same pattern cover the same calls", a: NPM_TEST, b: { ...NPM_TEST, effect: "deny" }, same: true },
   { name: "tool names compare case aside", a: NPM_TEST, b: { ...NPM_TEST, tool: "Shell_Command" }, same: true },
+  { name: "argument names compare as the gate folds them", a: NPM_TEST, b: { ...NPM_TEST, argument: "Command" }, same: true },
   { name: "two patterns cover other calls", a: NPM_TEST, b: GIT_PUSH, same: false },
   { name: "a whole-tool rule and a scoped one cover other calls", a: { effect: "deny", tool: "shell_command" }, b: GIT_PUSH, same: false },
 ];
@@ -472,8 +475,24 @@ export const MATCHES_RULE_CASES: readonly { name: string; rule: string; tool: st
     tool: "Shell_Command", args: { command: "git push" }, matches: true,
   },
   {
-    name: "covers a call by the argument named exactly", rule: "deny shell_command command=git push*",
-    tool: "shell_command", args: { Command: "git push" }, matches: false,
+    name: "covers a call by an argument the gate folds alike", rule: "deny shell_command command=git push*",
+    tool: "shell_command", args: { Command: "git push" }, matches: true,
+  },
+  {
+    name: "covers a call by the argument a stored rule spells in another case", rule: "deny spawn_agent Agent=explorer",
+    tool: "spawn_agent", args: { agent: "explorer" }, matches: true,
+  },
+  {
+    name: "covers a call by the snake_case key of a camelCase argument", rule: "deny mytool filePath=x",
+    tool: "mytool", args: { file_path: "x" }, matches: true,
+  },
+  {
+    name: "covers, under a deny rule, a call naming its argument twice", rule: "deny shell_command command=git push*",
+    tool: "shell_command", args: { command: "ls", Command: "rm -rf x" }, matches: true,
+  },
+  {
+    name: "covers not, under an allow rule, a call naming its argument twice", rule: "allow shell_command command=ls",
+    tool: "shell_command", args: { command: "ls", Command: "ls" }, matches: false,
   },
   {
     name: "covers no call of another tool", rule: "deny shell_command command=git push*",
@@ -498,4 +517,16 @@ export const DECISION_CASES: readonly { name: string; command: string; decision:
   { name: "lets a deny win over an allow on the same call", command: "git push", decision: "deny" },
   { name: "lets an allow decide a call no deny covers", command: "git status", decision: "allow" },
   { name: "leaves a call no rule covers to the mode", command: "npm test", decision: undefined },
+];
+
+/** Argument keys as the gate reads them (gateFoldedKey, .NET's snake_case_lower without regard to case). */
+export const GATE_FOLD_CASES: ReadonlyArray<{ key: string; folded: string }> = [
+  { key: "file_path", folded: "file_path" },
+  { key: "filePath", folded: "file_path" },
+  { key: "FilePath", folded: "file_path" },
+  { key: "FILE_PATH", folded: "file_path" },
+  { key: "HTTPServer", folded: "http_server" },
+  { key: "path2Read", folded: "path2_read" },
+  { key: "filepath", folded: "filepath" },
+  { key: "file-path", folded: "file-path" },
 ];

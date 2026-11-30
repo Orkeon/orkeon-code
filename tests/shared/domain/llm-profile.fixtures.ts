@@ -87,3 +87,80 @@ export const SPAWNED_ACT_PROFILE_INPUTS: readonly { readonly name: string; reado
   },
   { name: "routes a spawned agent's act under the turn's profile when the input names no agents' profile", input: { llmProfile: "large" }, profiles: { session: "large", crew: "large" } },
 ];
+
+/** The profile the main loop's input names for the spawned agents of one kind, as it carries `agents.<kind>.profile`. */
+export const AGENT_KIND_PROFILES: readonly { readonly name: string; readonly input: Record<string, unknown>; readonly profile: string | null }[] = [
+  { name: "names the explorer's profile the input carries", input: { agentKindProfiles: { explorer: " subscription " } }, profile: "subscription" },
+  { name: "names no explorer's profile on an input without the field", input: { agentsLlmProfile: "large" }, profile: null },
+  { name: "names no explorer's profile when the field names other kinds only", input: { agentKindProfiles: { writer: "large" } }, profile: null },
+  { name: "names no explorer's profile on a field that is not a map", input: { agentKindProfiles: ["large"] }, profile: null },
+  { name: "names no explorer's profile on a value that is not a profile name", input: { agentKindProfiles: { explorer: "a b" } }, profile: null },
+];
+
+/** The profile a spawned explorer runs on: its kind's, else the agents', else the turn's own. */
+export const AGENT_PROFILE_CHAIN: readonly { readonly name: string; readonly input: Record<string, unknown>; readonly profile: string | null }[] = [
+  {
+    name: "runs the explorer on its kind's profile over the agents' and the turn's",
+    input: { llmProfile: "large", agentsLlmProfile: "medium", agentKindProfiles: { explorer: "small" } }, profile: "small",
+  },
+  { name: "runs the explorer on the agents' profile when its kind names none", input: { llmProfile: "large", agentsLlmProfile: "medium" }, profile: "medium" },
+  { name: "runs the explorer on the turn's profile when neither its kind nor the agents name one", input: { llmProfile: "large" }, profile: "large" },
+  { name: "runs the explorer on the host's default model when nothing names a profile", input: { prompt: "hi" }, profile: null },
+];
+
+/** The input a spawned explorer is built from, under a profile of its kind. */
+export const KIND_SPAWNED_INPUTS: readonly { readonly name: string; readonly input: Record<string, unknown>; readonly spawned: Record<string, unknown> }[] = [
+  {
+    name: "puts a spawned explorer on its kind's profile, over the agents' one",
+    input: { llmProfile: "large", agentsLlmProfile: "medium", agentKindProfiles: { explorer: "small" } },
+    spawned: { llmProfile: "small", agentsLlmProfile: "medium", agentKindProfiles: { explorer: "small" } },
+  },
+  {
+    name: "puts a spawned explorer on its kind's profile when the session names no agents' profile",
+    input: { llmProfile: "small", llmProfileFallback: "large", agentKindProfiles: { explorer: "subscription" } },
+    spawned: { llmProfile: "subscription", agentKindProfiles: { explorer: "subscription" } },
+  },
+];
+
+/** The profiles a spawned explorer's act is routed between under a profile of its kind: its kind's is the ceiling. */
+export const KIND_ACT_PROFILE_INPUTS: readonly { readonly name: string; readonly input: Record<string, unknown>; readonly profiles: { session: string | null; crew: string | null } }[] = [
+  {
+    name: "routes a spawned explorer's act under its kind's profile, never the agents' one",
+    input: { llmProfile: "large", agentsLlmProfile: "large", agentKindProfiles: { explorer: "medium" } }, profiles: { session: "medium", crew: "medium" },
+  },
+  {
+    name: "routes a spawned explorer's act under its kind's profile when it lies above the agents' one",
+    input: { llmProfile: "small", agentsLlmProfile: "small", agentKindProfiles: { explorer: "large" } }, profiles: { session: "large", crew: "large" },
+  },
+];
+
+/** The profile a spawned writer runs on: its kind's, else the agents', else the turn's own, never the explorer's. */
+export const WRITER_PROFILE_CHAIN: readonly { readonly name: string; readonly input: Record<string, unknown>; readonly profile: string | null }[] = [
+  {
+    name: "runs the writer on its kind's profile over the agents' and the turn's",
+    input: { llmProfile: "small", agentsLlmProfile: "medium", agentKindProfiles: { writer: "large" } }, profile: "large",
+  },
+  {
+    name: "runs the writer on the agents' profile when only the explorer's kind names one",
+    input: { llmProfile: "small", agentsLlmProfile: "medium", agentKindProfiles: { explorer: "haiku" } }, profile: "medium",
+  },
+  { name: "runs the writer on the turn's profile when neither its kind nor the agents name one", input: { llmProfile: "large" }, profile: "large" },
+  { name: "runs the writer on the host's default model when nothing names a profile", input: { prompt: "hi" }, profile: null },
+];
+
+/** The profiles the act of each kind of spawned agent is routed between: its own kind's is the ceiling, never another
+ *  kind's. */
+export const KIND_CEILINGS: readonly { readonly name: string; readonly kind: "explorer" | "writer" | "verifier"; readonly input: Record<string, unknown>; readonly profiles: { session: string | null; crew: string | null } }[] = [
+  {
+    name: "routes a spawned writer's act under the writer's profile, never the explorer's",
+    kind: "writer", input: { llmProfile: "large", agentKindProfiles: { explorer: "small", writer: "medium" } }, profiles: { session: "medium", crew: "medium" },
+  },
+  {
+    name: "routes a spawned verifier's act under the verifier's profile, never the explorer's",
+    kind: "verifier", input: { llmProfile: "large", agentKindProfiles: { explorer: "medium", verifier: "small" } }, profiles: { session: "small", crew: "small" },
+  },
+  {
+    name: "routes a spawned verifier's act under the agents' profile when only the explorer's kind names one",
+    kind: "verifier", input: { llmProfile: "large", agentsLlmProfile: "medium", agentKindProfiles: { explorer: "small" } }, profiles: { session: "medium", crew: "medium" },
+  },
+];

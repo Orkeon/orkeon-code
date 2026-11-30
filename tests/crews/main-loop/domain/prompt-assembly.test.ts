@@ -24,9 +24,11 @@ import {
   MAX_STATIC_HEADER_CHARS,
   withoutCurrentRequest,
 } from "../../../../src/crews/main-loop/domain/prompt-assembly.ts";
+import { verifierReachable } from "../../../../src/crews/main-loop/domain/verifier-charter.ts";
 import { CHAT_TOOLS, MEMORY_TOOLS, scriptToolsFor, shellReadsOnly, toolsetFor } from "../../../../src/shared/domain/agent-policy/permission.ts";
 import { PERMISSION_MODES } from "../../../../src/shared/domain/permission-modes.ts";
 import { explorerReachable } from "../../../../src/crews/main-loop/domain/explorer-charter.ts";
+import { writerReachable } from "../../../../src/crews/main-loop/domain/writer-charter.ts";
 import { MEMORY_CATEGORIES } from "../../../../src/shared/domain/agent-policy/memory-categories.ts";
 import { OUTPUT_STYLES, isOutputStyle } from "../../../../src/shared/domain/agent-policy/output-styles.ts";
 import {
@@ -34,10 +36,14 @@ import {
   EMPTY_SKILLS_CASES, GAUGE_TIER_CASES, HOOK_STEPS, INSTRUCTIONS_FILE_CASES, KEPT_BUFFER_CASES, LEGACY_PARTS,
   MARKED_PARTS, MARKED_PARTS_IN_ORDER, OUTPUT_STYLE_CASES, REFUSAL_NOTE, REFUSAL_SCOPE, REPEATED_REQUEST_HISTORY, RULE_MARKERS,
   LESSONS_TOOL_RULE, COMPACTED_IN_HISTORY_RULE, EXPLORER_RULE, LONGEST_HEADER_RULES, WEB_EXTRA_TOOLS,
+  EXPLORER_FIRST_STEP_RULE, EXPLORER_CHANGE_RULE, RETIRED_CHANGE_RULE, CHANGE_RULE_CASES, EXPLORER_LINE_ALL_AGENTS, VERIFIER_STEP_RULE, VERIFIER_ALONE_STEP_RULE, UNCONDITIONAL_VERIFIER_RULE, UNCONDITIONAL_CHANGE_RULE, RETIRED_EXPLORER_RULE, VERIFIER_VARIANT_CASES, VERIFIER_SPOT_CHECK_RULE, OWN_CHECK_RULE, EXPLORER_BOUNDARY_RULE, EXPLORER_FIRST_STEP_ORDER, EXPLORER_TRIGGER, EXPLORER_SURVEY_RULE, RETIRED_EXPLORER_THRESHOLDS, READ_ONLY_SEARCH_TOOLS, WRITABLE_SEARCH_TOOLS,
   CHAT_FAMILY, CHAT_PARAGRAPH_MARKERS, CHAT_READ_RULES, CHAT_READS_ONLY, CHAT_REFUSAL_CODES, CHAT_WRITE_RULES,
+  WRITER_LINE_ALONE, WRITER_ALONE_MATERIAL, WRITER_REPORTS_MATERIAL, WRITER_LINE_MARKER, WRITER_LINE_RULES,
   MARKED_WINDOW_CASES, UNCONFIGURED_PREFERENCES_CASES, LESSONS_TOOLS, builtParts, toolTurns, userMessages,
-  NOT_SHELL_READS_MODES, SHELL_READS_RULES, WITHOUT_FILE_WRITE, WRITING_SHELL_MARKERS,
+  NOT_SHELL_READS_MODES, SHELL_READS_RULES, WITHOUT_FILE_WRITE, WRITING_SHELL_MARKERS, spawnBudgetMarker,
 } from "./prompt-assembly.fixtures.ts";
+import { NUMBER_WORDS } from "../../../../src/crews/main-loop/domain/prompts.ts";
+import { MAIN_LOOP_BUDGET } from "../../../../src/crews/main-loop/domain/turn-budget.ts";
 import {
   assertInOrder, assertLacks, assertMentions, assertSaysInsteadOf, assertSectionLacks, assertSystemReminder,
 } from "./prompt-assembly.assertions.ts";
@@ -226,7 +232,7 @@ describe("buildStaticHeader", () => {
     const header = buildStaticHeader(opts);
 
     // Assert
-    ok(header.includes("Never rewrite a file whose read came back cut"), header);
+    ok(header.includes("never of a file whose read came back cut"), header);
   });
 
   it("describes what the offered writing tools and shell can do", () => {
@@ -298,7 +304,7 @@ describe("buildStaticHeader", () => {
     const header = buildStaticHeader(opts);
 
     // Assert
-    assertMentions(header, ["for a new file or a content rewritten whole"]);
+    assertMentions(header, ["for a new file or a full rewrite"]);
     assertLacks(header, ["read the whole file first"]);
   });
 
@@ -324,6 +330,18 @@ describe("buildStaticHeader", () => {
     assertMentions(header, EXPLORER_RULE, "the header of a session that can spawn the explorer");
   });
 
+  it("states the spawn budget of the turn budget, in words, when a spawn can reach the explorer", () => {
+    // Arrange
+    const opts = { toolNames: ["file_read"], explorer: true };
+    const expected = spawnBudgetMarker(NUMBER_WORDS[MAIN_LOOP_BUDGET.spawnedAgents]);
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertMentions(header, [expected], "the header of a session that can spawn the explorer");
+  });
+
   it("says nothing of the explorer when no spawn can reach it, even where the catalogue writes", () => {
     // Arrange
     const opts = { toolNames: ["file_read", "file_write"], explorer: false };
@@ -333,6 +351,208 @@ describe("buildStaticHeader", () => {
 
     // Assert
     assertLacks(header, ["spawn_agent"], "the header of a session that cannot spawn the explorer");
+  });
+
+  it("opens the search playbook with sizing the question and briefing the explorer, when a spawn can reach it", () => {
+    // Arrange
+    const opts = { toolNames: READ_ONLY_SEARCH_TOOLS, explorer: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertMentions(header, EXPLORER_FIRST_STEP_RULE, "the playbook of a session that can spawn the explorer");
+  });
+
+  it("hands the claims an answer rests on to verify_claims, when the verifier can be reached", () => {
+    // Arrange
+    const opts = { toolNames: READ_ONLY_SEARCH_TOOLS, explorer: true, verifier: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertSaysInsteadOf(header, VERIFIER_STEP_RULE, OWN_CHECK_RULE);
+  });
+
+  it("reads one confirmed line itself after verify_claims, when the verifier can be reached", () => {
+    // Arrange
+    const opts = { toolNames: READ_ONLY_SEARCH_TOOLS, explorer: true, verifier: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertMentions(header, [VERIFIER_SPOT_CHECK_RULE], "the search step of a session that can reach the verifier");
+  });
+
+  it("checks a few cited lines itself, when the verifier cannot be reached", () => {
+    // Arrange
+    const opts = { toolNames: READ_ONLY_SEARCH_TOOLS, explorer: true, verifier: false };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertSaysInsteadOf(header, OWN_CHECK_RULE, VERIFIER_STEP_RULE);
+  });
+
+  for (const c of CHANGE_RULE_CASES) {
+    it(`starts a change at the cited ranges without confining it to them, ${c.name}`, () => {
+      // Arrange
+      const opts = { toolNames: c.toolNames, explorer: true };
+
+      // Act
+      const header = buildStaticHeader(opts);
+
+      // Assert
+      assertSaysInsteadOf(header, EXPLORER_CHANGE_RULE, RETIRED_CHANGE_RULE);
+    });
+  }
+
+  it("names verify_claims when the verifier can be reached and the explorer cannot", () => {
+    // Arrange
+    const opts = { toolNames: READ_ONLY_SEARCH_TOOLS, explorer: false, verifier: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertMentions(header, [VERIFIER_ALONE_STEP_RULE, VERIFIER_SPOT_CHECK_RULE], "the playbook of a session that reaches the verifier alone");
+  });
+
+  for (const c of VERIFIER_VARIANT_CASES) {
+    it(`never hands every claim to verify_claims without a condition, ${c.name}`, () => {
+      // Arrange
+      const opts = { toolNames: READ_ONLY_SEARCH_TOOLS, explorer: c.explorer, verifier: true };
+
+      // Act
+      const header = buildStaticHeader(opts);
+
+      // Assert
+      assertLacks(header, [UNCONDITIONAL_VERIFIER_RULE], `the playbook of a session that reaches the verifier, ${c.name}`);
+    });
+  }
+
+  it("briefs a change only past a handful of reads, when a spawn can reach the explorer", () => {
+    // Arrange
+    const opts = { toolNames: WRITABLE_SEARCH_TOOLS, explorer: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertLacks(header, [UNCONDITIONAL_CHANGE_RULE], "the playbook of a session that may change the project");
+  });
+
+  it("gives the brief rule to the explorer alone and re-reads only what the turn checks or changes, when a spawn can reach it", () => {
+    // Arrange
+    const opts = { toolNames: toolsetFor("default"), explorer: true, writer: true, verifier: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertLacks(header, RETIRED_EXPLORER_RULE, "the explorer's line of a turn that reaches every agent");
+  });
+
+  it("names the verifier among the agents spawn_agent takes, when a spawn reaches it", () => {
+    // Arrange
+    const opts = { toolNames: toolsetFor("default"), explorer: true, writer: true, verifier: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertMentions(header, [EXPLORER_LINE_ALL_AGENTS], "the header of a turn that reaches the writer and the verifier");
+  });
+
+  it("drops the threshold of about ten files and reads when a spawn can reach the explorer", () => {
+    // Arrange
+    const opts = { toolNames: READ_ONLY_SEARCH_TOOLS, explorer: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertLacks(header, RETIRED_EXPLORER_THRESHOLDS, "the header of a session that can spawn the explorer");
+  });
+
+  it("asks for one brief on the boundary when repositories are compared, when a spawn can reach the explorer", () => {
+    // Arrange
+    const opts = { toolNames: READ_ONLY_SEARCH_TOOLS, explorer: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertMentions(header, EXPLORER_BOUNDARY_RULE, "the first step of a session that can spawn the explorer");
+  });
+
+  it("puts the sizing of the question before the routing by file type, when a spawn can reach the explorer", () => {
+    // Arrange
+    const opts = { toolNames: READ_ONLY_SEARCH_TOOLS, explorer: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertInOrder(header, EXPLORER_FIRST_STEP_ORDER);
+  });
+
+  it("says when to spawn the explorer in the playbook alone, not in the tools section", () => {
+    // Arrange
+    const opts = { toolNames: READ_ONLY_SEARCH_TOOLS, explorer: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertSectionLacks(header, "## Tools", [EXPLORER_TRIGGER]);
+  });
+
+  it("points a read-only session's wide survey to the explorer, when a spawn can reach it", () => {
+    // Arrange
+    const opts = { toolNames: READ_ONLY_SEARCH_TOOLS, explorer: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertMentions(header, [EXPLORER_SURVEY_RULE], "the read-only header of a session that can spawn the explorer");
+  });
+
+  it("leaves the survey pointer out of a session that may change the project, though a spawn can reach the explorer", () => {
+    // Arrange
+    const opts = { toolNames: WRITABLE_SEARCH_TOOLS, explorer: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertLacks(header, [EXPLORER_SURVEY_RULE], "the header of a session that may change the project");
+  });
+
+  it("leaves the survey pointer out of a read-only session offered no search section, though a spawn can reach the explorer", () => {
+    // Arrange
+    const opts = { toolNames: READ_ONLY_SEARCH_TOOLS.filter((tool) => tool !== "codebase_search"), explorer: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertLacks(header, [EXPLORER_SURVEY_RULE], "the read-only header of a session offered no codebase_search");
+  });
+
+  it("neither sizes the question nor points the survey to the explorer when no spawn can reach it", () => {
+    // Arrange
+    const opts = { toolNames: READ_ONLY_SEARCH_TOOLS, explorer: false };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertLacks(header, [EXPLORER_FIRST_STEP_RULE[0], EXPLORER_SURVEY_RULE], "the header of a session that cannot spawn the explorer");
   });
 
   it("asks for the independent reads and searches of a turn in one message", () => {
@@ -398,7 +618,7 @@ describe("buildStaticHeader", () => {
     const header = buildStaticHeader(opts);
 
     // Assert
-    assertMentions(header, ["re-run `rag_ingest` after editing a document"]);
+    assertMentions(header, ["Re-run `rag_ingest` on a document you edited before searching it again"]);
   });
 
   it("names code files without listing their extensions nor the match origin of a hit", () => {
@@ -446,12 +666,14 @@ describe("buildStaticHeader", () => {
   });
 
   for (const mode of PERMISSION_MODES) {
-    it(`keeps the authored header under its ceiling in the ${mode} mode, with the web tools and the explorer`, () => {
+    it(`keeps the authored header under its ceiling in the ${mode} mode, with the web tools, the explorer, the writer and the verifier`, () => {
       // Arrange
       const opts = {
         toolNames: toolsetFor(mode, WEB_EXTRA_TOOLS),
         scriptTools: scriptToolsFor(mode, MEMORY_TOOLS),
         explorer: explorerReachable(LONGEST_HEADER_RULES),
+        writer: writerReachable(mode, LONGEST_HEADER_RULES),
+        verifier: verifierReachable(LONGEST_HEADER_RULES),
         shellReadsOnly: shellReadsOnly(mode),
       };
 
@@ -1082,12 +1304,14 @@ describe("buildStaticHeader, the chat family", () => {
   }
 
   for (const mode of PERMISSION_MODES) {
-    it(`keeps the authored header under its ceiling in the ${mode} mode, with a chat account, the web tools and the explorer`, () => {
+    it(`keeps the authored header under its ceiling in the ${mode} mode, with a chat account, the web tools, the explorer, the writer and the verifier`, () => {
       // Arrange
       const opts = {
         toolNames: toolsetFor(mode, WEB_EXTRA_TOOLS, CHAT_FAMILY),
         scriptTools: scriptToolsFor(mode, MEMORY_TOOLS),
         explorer: explorerReachable(LONGEST_HEADER_RULES),
+        writer: writerReachable(mode, LONGEST_HEADER_RULES),
+        verifier: verifierReachable(LONGEST_HEADER_RULES),
         shellReadsOnly: shellReadsOnly(mode),
       };
 
@@ -1147,5 +1371,80 @@ describe("buildStaticHeader, the shell offered for its reads alone", () => {
 
     // Assert
     assertMentions(header, WRITING_SHELL_MARKERS, "the header of default without file_write");
+  });
+});
+
+describe("buildStaticHeader, the writer", () => {
+  for (const mode of PERMISSION_MODES) {
+    it(`names the writer in the ${mode} mode only where a spawn reaches it`, () => {
+      // Arrange
+      const opts = {
+        toolNames: toolsetFor(mode), explorer: explorerReachable([]), writer: writerReachable(mode, []),
+        shellReadsOnly: shellReadsOnly(mode),
+      };
+
+      // Act
+      const header = buildStaticHeader(opts);
+
+      // Assert
+      strictEqual(header.includes(WRITER_LINE_MARKER), writerReachable(mode, []), `${mode}: ${header}`);
+    });
+  }
+
+  for (const c of WRITER_LINE_RULES) {
+    it(`tells the turn that ${c.rule}`, () => {
+      // Arrange
+      const opts = { toolNames: toolsetFor("default"), explorer: true, writer: true };
+
+      // Act
+      const header = buildStaticHeader(opts);
+
+      // Assert
+      assertMentions(header, [c.marker], "the header of a turn that reaches the writer");
+    });
+  }
+
+  it("says spawn_agent takes the explorer and the writer, no longer the explorer alone", () => {
+    // Arrange
+    const opts = { toolNames: toolsetFor("default"), explorer: true, writer: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertLacks(header, ["the explorer is the only agent it takes"], "the header of a turn that reaches the writer");
+  });
+
+  it("names spawn_agent in the writer's line when the explorer is out of reach", () => {
+    // Arrange
+    const opts = { toolNames: toolsetFor("default"), explorer: false, writer: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertMentions(header, [WRITER_LINE_ALONE], "the header of a turn that reaches the writer alone");
+  });
+
+  it("hands the writer the turn's findings, not reports, when the explorer is out of reach", () => {
+    // Arrange
+    const opts = { toolNames: toolsetFor("default"), explorer: false, writer: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertSaysInsteadOf(header, WRITER_ALONE_MATERIAL, WRITER_REPORTS_MATERIAL);
+  });
+
+  it("says nothing of the writer when no spawn reaches it", () => {
+    // Arrange
+    const opts = { toolNames: toolsetFor("default"), explorer: true, writer: false };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertLacks(header, [WRITER_LINE_MARKER], "the header of a turn that cannot reach the writer");
   });
 });

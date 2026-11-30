@@ -7,6 +7,207 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — the pin moves to Orkeon `3673423` (#513)
+
+- The pin is Orkeon `main` after Orkeon #513, fifteen commits past `1.4.0`
+  ([ADR 0053](docs/adr/0053-orkeon-after-505.md), note on #512). A `spawn_agent` is judged against its caller's own
+  chain of spawns: a second spawn of the explorer in one message is no longer refused as a recursion, it waits for
+  the first one. The turn's callback still refuses it, naming `explore_parallel`, where the briefs run at once.
+
+### Changed — the pin moves to Orkeon `ea60fe0` (#505)
+
+- The pin is Orkeon `main` after Orkeon #505, twelve commits past `1.4.0`
+  ([ADR 0053](docs/adr/0053-orkeon-after-505.md)). The read-only `spawn_agent` calls of one message run together
+  (#504): an explorer and a verifier spawned in one message overlap, a second spawn of the explorer in the
+  same message waits for the first (#513, above). An explorer stopped at the fan-out's ceiling or on a cancel no longer adds an `agent … failed` line to
+  the turn's next model call (#507). The host's gate reads a session rule's argument under any spelling the tool
+  binds (#506); the main loop and its children still refuse an argument spelled otherwise or twice before the gate,
+  which goes further than the gate under an allow rule and covers the path lists, the writer's target and the shared
+  memory.
+
+### Fixed — what the live trial of the fan-out showed
+
+- The turn that carries out an approved plan no longer checks again every `path:line` the plan cites: its request
+  says they were checked when the plan was made, that only the lines a change touches are read, that a document the
+  plan outlines is written from the plan's material (a long one by the writer), and asks the report to name what
+  was not checked again.
+- The main loop sends one `spawn_agent` of an agent a message: the runtime runs one instance of an agent at a time
+  and refused a second spawn of the explorer in the same message as a recursion (Orkeon #512, fixed by #513). The turn's callback now refuses
+  that spawn first, naming `explore_parallel` for independent briefs, and lets it through again once the first one
+  returned; the header says one a message.
+- The result of the main loop's eighth read of its own in one act carries a reminder, once: brief what is left to
+  `explore_parallel` and send independent reads in one message. A second trial made one model call per tool call,
+  some thirty reads in a turn, though the header already said both.
+- The `[tools]` trace reads a result inside the envelope the runtime wraps it in: a read is `ok`, a grep its matches,
+  a refused `explore_parallel` or `verify_claims` `refused: …`, where every call read `3 lines`. The console also
+  warns with the reason when either tool starts no agent.
+
+### Fixed — the fan-out after review
+
+- The main loop puts the follow-ups that the reports raise in a second `explore_parallel` call, one call per
+  message, rather than one `spawn_agent` after another; `spawn_agent` stays for a lone brief or one that waits on a
+  report. A change
+  starts at the ranges the reports cite instead of being confined to them, the `verify_claims` description no
+  longer states a condition that was wrong with the explorer reached, and the writer is handed the turn's findings
+  when no explorer runs.
+- A slot of `explore_parallel` or `verify_claims` stopped by its ceiling or a cancel ends silently instead of
+  posting a completion line to the turn, and the keys of a fan-out that found no slot are retired. A slot whose
+  outcome was stored answers even when its fan-out settles on that outcome and retires its key at once, so the
+  runtime no longer reports it failed.
+- A verifier's confirmation counts only when it cites the claim's own file, not a file whose path merely ends the
+  same way.
+- Permission rules read an argument name as the runtime does, in any case or spelling (`Agent`, `filePath`): a
+  stored `deny spawn_agent Agent=explorer` removes the explorer, and calls are no longer refused as ambiguous
+  because a rule spelled the argument otherwise. On a tool whose arguments are not known here (an MCP or plugin
+  tool), a call whose key folds like the rule's argument but that the gate reads as another one (`filepath` under a
+  rule on `file_path`) is still refused.
+- A `spawn_agent` that names a slot (`explorer-1`, `verifier-2`, …) is refused before it costs one of the turn's
+  spawns.
+- The writer refuses a target under `.git` spelled with a trailing dot or space (`.git.`, `.git `), as it already
+  refused `.GIT`.
+
+### Added — the decision model judges what the fan-out brings back
+
+- With `compaction.prune` on, the joined reports of `explore_parallel` past 32 000 characters (one `file_read`'s cut)
+  lose their sections least relevant to their brief's question, judged by the host's decision model: each report
+  keeps one section at least, a kept section stays whole with its citations, and a mark names how many sections
+  were cut and what they cited.
+- The new session key `verify.rank` (off by default): with it on and two confirmed claims or more, the decision
+  model chooses the confirmed claim the answer rests on most, and the result of `verify_claims` names it first, with
+  the `path:line` to read, as the turn's spot-check. Both fail open; the spawned writer and verifier were already
+  routed within their own kind's ceiling under `route.agents`, now tested
+  ([ADR 0052](docs/adr/0052-decision-model-in-fan-out.md)).
+
+### Added — a read-only verifier checks the claims an answer rests on
+
+- `verify_claims` hands the claims an answer or a change rests on, each with the `path:line` it cites, to read-only
+  verifiers (a few claims each, on slots `verifier-1` to `verifier-4`, counted with the turn's spawns): each claim
+  comes back `confirmed`, `refuted` or `unverifiable`, with the `path:line` that decides it, so the turn re-reads
+  one confirmed line itself as a spot-check rather than every cited line. A confirmation that cites no file of the
+  claim's `refs` comes back `unverifiable`; the verdicts are read through a full stop or a comma after the verdict,
+  brackets around it and markdown table rows. A key of an explorer or a verifier slot runs one body: a
+  `spawn_agent` that copies a used key is refused. It runs in `plan` and `dontAsk`; a deny rule on `spawn_agent agent=verifier` or on
+  `verify_claims` takes it away. The new session key `agents.verifier.profile` names the verifier's profile
+  ([ADR 0051](docs/adr/0051-verifier-kind.md)).
+- A turn may spawn 12 agents instead of 8, explorers, verifiers and the writer together, so the widest fan-out, a
+  full verification and the writer fit in one turn; the wait of one `explore_parallel` call stays 20 minutes.
+
+### Added — a fan-out is sized by the permits the waiting bodies leave it
+
+- A fan-out runs no more explorers at once than the permits the waiting bodies leave it, computed from the crew's
+  constants (it does not see background children holding a permit); the spawns of `explore_parallel` are counted across
+  every agent the turn started, the runtime's own budget counting per spawner, and `spawn_agent` stays capped per
+  spawner by the runtime. A cancelled run now stops the wait instead of returning cancelled briefs. A sub-orchestrator that fans out in turn was measured and not built:
+  it would run fewer explorers at once than the turn's own fan-out, after two more model calls
+  ([ADR 0048](docs/adr/0048-nested-fan-out.md)).
+
+### Added — a writer the main loop spawns for a long document
+
+- The main loop can hand the writing of one long document to a second kind of spawned agent, the writer
+  (`spawn_agent` with `agent: "writer"`). Its brief opens with `Target: <path>`, then the outline and the material;
+  it writes that file alone (every other write is refused), from the material given, keeping each `path:line` as
+  given and inventing nothing, and returns a short summary. A target that leaves `/workspace` once its `..` are
+  resolved is refused, one in the host's spelling is read as its virtual path, and a write that spells `path`
+  otherwise (`Path`, or two keys the runtime reads as one) is refused; a symbolic link is not followed. The runtime
+  runs one writer at a time, a second spawn waiting for the first; the tool calls of one message run one after
+  another, so a writer never overlaps a fan-out or a verification. A spawn of it is an edit: asked in `default` (then each write is asked, so the writer writes
+  its document in one call when it fits), never offered in `plan` nor `dontAsk`, and a deny rule on
+  `spawn_agent agent=writer` takes it out. It runs on `agents.writer.profile`, else `agents.profile`, else
+  `llm.profile` ([ADR 0049](docs/adr/0049-writer-and-verifier-kinds.md)).
+
+### Fixed — a citation under the mount counts as one
+
+- An explorer's report, a verdict's evidence or a claim's ref that cites `/workspace/src/a.ts:40` is read as
+  `src/a.ts:40`: such a report is no longer marked unsourced, nor such a confirmation unverifiable, and
+  `verify_claims` no longer refuses such a ref. Any other absolute path is still no citation. The explorer and the
+  verifier are told to cite paths relative to `/workspace`.
+- One `explore_parallel` call takes eight briefs at most, the two waves its wait is sized for; a brief object
+  without a `question` text, the older `{ brief }` shape included, is refused.
+
+### Fixed — a spawn_agent spelled otherwise no longer escapes a session rule
+
+- At the previous pin, the host's gate read a rule's argument under the key as spelled, the runtime's spawn in any case:
+  `{"Agent": "explorer"}` passed `deny spawn_agent agent=explorer`, and `{"Input": …}` a rule on the writer's input.
+  The main loop now refuses a call that spells a `spawn_agent`'s `agent` or `input`, or an argument a session rule
+  reads (a `file_write`'s `path`), otherwise than the tool names it, and holds the explorer and the verifier, with
+  their slots, only where no rule denies a spawn of them. The writer also refuses `create_backup` and a target under
+  `.git/`; the keys of a fan-out are retired once it settles and no longer guessable.
+
+### Fixed — the turn's children read a key as the gate does
+
+- The explorer, the verifier, the writer and the slots of `explore_parallel` and `verify_claims` ran without the main
+  loop's callback: `file_read {"Path": "/workspace/secrets/k"}` passed `deny file_read path=/workspace/secrets*`. Every
+  child act now refuses an argument a session rule or the path lists read when it is spelled otherwise or twice, the
+  path lists refuse such a path argument in every crew, and the writer refuses it on its reads too.
+- The writer reads its target on the first line of its brief alone: a later `Target:` line, in a quoted report, is
+  material, and a brief that does not open with one is refused.
+- A fan-out whose spawn fails because the turn was cancelled stops and throws the cancel, rather than reporting the
+  brief refused.
+
+### Fixed — /permissions and /model show the fan-out's tools and profiles
+
+- `/permissions` lists `explore_parallel` and `verify_claims` among the session's tools, and as removed by a deny rule
+  on them or on a spawn of the explorer or the verifier; `/model show` names `agents.profile` and each
+  `agents.<kind>.profile` that is set.
+- A bare `/route` with the routing on reads `agents.<kind>.profile` as a launch does, and shows the warning a launch
+  gives for one that holds no profile name or cannot be read.
+
+### Fixed — the shared memory's guard reads an argument as the runtime does
+
+- The runtime snake-cases the keys of a tool's input and matches them in any case, keeping the last: a call that
+  named `path` and `Path` was checked on the first and wrote the second. The shared memory's guard now refuses a call
+  whose `path`, `operations`, `paths`, `glob`, `dry_run` or `command` is spelled otherwise or twice, and the writer's
+  guard does the same for its `path`.
+
+### Changed — the main loop hands the reading to explorers by default
+
+- The main loop no longer reads up to about ten files itself before it delegates. It keeps only what one call or a
+  handful of reads settle (a file named, a symbol to look up, files already read); every other question, one held in a single
+  repository included, goes to explorers in one `explore_parallel` call, and the turn splits the question, checks the
+  reports and writes the answer: their claims go to `verify_claims` and the turn reads one confirmed line itself
+  (the verifier, above), or, where the verifier cannot be reached, it reads a few of the lines the reports cite. The turn's model, often the dearest, no longer does most of
+  the reading; a change is searched the same way, and it starts at the ranges the reports cite
+  ([ADR 0046](docs/adr/0046-main-loop-delegates-by-default.md)).
+
+### Added — a profile per kind of spawned agent
+
+- A new session key, `agents.<kind>.profile`, names the host profile of one kind of agent the main turn spawns:
+  `agents.explorer.profile`, `agents.writer.profile` and `agents.verifier.profile` for the explorer, the writer and
+  the verifier. A spawned agent runs on its kind's profile, else `agents.profile`, else `llm.profile`. Under
+  `route.agents` it is that kind's ceiling: a `crews` rule of `route-rules.json` never raises an agent above it. The
+  writer or the verifier can run on a higher rung while the explorer stays lower
+  ([ADR 0047](docs/adr/0047-profile-per-agent-kind.md)).
+
+### Removed — the charter's unused model
+
+- A sub-agent's charter no longer carries a `model` field: nothing set it, and a profile per kind replaces it.
+
+### Added — explorer briefs that carry what is known, reports that cite their sources
+
+- A brief of `explore_parallel` can now say, beside its question and paths, what the turn already knows or ruled out
+  (`excluded`) and the shape of the report it wants (`expect`); the explorer is handed them as labelled lines and does
+  not establish again what was excluded.
+- The explorer cites a `path:line` for every finding, and a report that cites none comes back with its header marked
+  `unsourced`, kept beside the others, so the turn reads it as a lead to check ([ADR
+  0050](docs/adr/0050-brief-and-report-contract.md)).
+
+### Added — the explorers of a wide survey run at once
+
+- A new main-loop tool, `explore_parallel`, takes several independent briefs and runs one explorer per brief at the
+  same time, returning every report in one result, one header per brief. The instances of one agent run one after
+  another, two `spawn_agent` calls of the explorer in one message included (read-only spawns of distinct agents run
+  together since the pin of #504, above), so the briefs run on four slots, `explorer-1` to
+  `explorer-4`, built as the explorer (its charter, its profile, read-only): a brief starts on a free slot, the others
+  wait for one. The crew's concurrency is a permit per slot and one for the turn (5). A slot runs only the keys the
+  turn issued: a `spawn_agent` that names one, whatever its input, is refused, and the plain `explorer` never takes a
+  key, so the session's rules on the explorer still hold. A brief that fails, or one past the turn's spawn
+  budget (12, explorers, verifiers and the writer together, above), says so under its own header without hiding the other reports; a cancelled turn stops every explorer still
+  running. The header's search section now sends a wide survey's briefs in one `explore_parallel` call, and keeps
+  `spawn_agent` for a lone brief or a follow-up on a report. Each brief obeys the session's `spawn_agent` rules
+  as the spawn of the explorer it stands for: a brief a deny rule covers comes back refused, the others run. A deny
+  rule on every call of `explore_parallel` takes it out, and the explorer out of the header. A call waits 20 minutes
+  at most: an explorer still out then is stopped and reported failed.
+
 ### Changed — a turn in plan mode can spawn the explorer
 
 - The main loop's explorer is declared read-only (`.readOnly()`, Orkeon #500): the runtime holds its acts to `plan`
@@ -14,6 +215,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rule, can now hand a survey to the explorer, and the header names it there; in `default` the spawn no longer asks.
   A deny rule that matches a spawn of it still refuses it in every mode. The explorer's routed profile is logged but
   no longer listed by `/route why`, since a read-only agent cannot write the session's state.
+- The header's search section opens with the decision to delegate: size the question first, at most one call to
+  orient (`codebase_map`, or `directory_read` of the root), then one brief per repository or folder (grouped when
+  they outnumber the spawns), sent together in one `explore_parallel` call, and where repositories call each other
+  one brief per boundary, consumer and service named (the calls, the fields the service sends against those the
+  client reads, the client or SDK version against the service's, any mismatch), every brief counted toward the
+  turn's 12 spawns; then read only what the reports point to. What one call or a handful of reads settle stays the
+  turn's own. A read-only session, `plan` among them, is pointed to that step. The header says `spawn_agent` is
+  offered though not listed and asks each brief for one question a few dozen reads can answer. The explorer's prompt
+  carries the main loop's question-to-tool lines for the tools it is offered (the repository's map, symbol search
+  and details, impact, the dependency graph, structural search, `grep`) with the rule that a `truncated` result is
+  a sample, and starts at the paths a brief names rather than with `codebase_map`. It sends a question about code
+  to the code index first, at those paths too, and keeps `grep` for configuration, data, API specs and other files
+  the code index does not hold, or for code once the index came back empty.
 
 ### Added — `/analyze` lists the packages several repositories declare, with their versions
 
@@ -167,8 +381,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A bare `/route` warns when the routing is on and the crews are launched on a profile outside the ladder
   (`agents.profile`, else `llm.profile`): nothing is routed then, and until now only the log said so.
 - The explorer a turn spawns is routed like a reviewer's act: with `route.agents` on, its profile, and with
-  `route.effort` its level, are picked from its brief, under `agents.profile` (else the turn's profile) as the
-  ceiling.
+  `route.effort` its level, are picked from its brief, under its kind's `agents.<kind>.profile`, else
+  `agents.profile`, else the turn's profile, as the ceiling; so are the writer and the verifier.
 - `config/appsettings.anthropic.example.json` declares four profiles, `haiku`, `sonnet`, `opus` and `fable`:
   `/config set route.ladder haiku,sonnet,opus` gives the routing three Claude models to pick among. Ladders of two,
   three and four rungs are measured in [the decision models](docs/decision-models.md): a fourth rung decides fewer
@@ -191,7 +405,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The session key `agents.profile` names the host profile of every agent but the main turn's: the crews the commands
   launch (the dev steps and their child agents, `/review`, `/commit`, `/advisor`, `/compact` and the others) and the
-  explorer the main turn spawns. The turns of `/assistant` stay on `llm.profile`, else on the host's default model
+  agents the main turn spawns (the explorer, the writer, the verifier, unless `agents.<kind>.profile` pins a kind). The turns of `/assistant` stay on `llm.profile`, else on the host's default model
   ([ADR 0038](docs/adr/0038-agents-profile.md)). With the `agent-cli` example, `/config set agents.profile
   subscription` keeps the conversation on the API key and sends the agents to the Claude subscription. Without the
   key nothing changes: the agents follow `llm.profile`.

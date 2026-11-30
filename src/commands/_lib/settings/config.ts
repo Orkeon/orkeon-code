@@ -15,7 +15,7 @@ import {
 } from "../../../shared/domain/config-schema.ts";
 import { CONFIG_FILE_PATH, USER_CONFIG_FILE_PATH } from "../../../shared/application/config-store.ts";
 import type { ConfigStore } from "../../../shared/application/config-store.ts";
-import { readCrewProfile, readLlmProfile } from "../../../shared/application/llm-profile.ts";
+import { readAgentKindProfiles, readCrewProfile, readLlmProfile } from "../../../shared/application/llm-profile.ts";
 import type { ReasoningReader } from "../../../shared/application/ports.ts";
 import type { SessionIo } from "../../../shared/application/session-io.ts";
 import { storedEffortWarning } from "./effort.ts";
@@ -38,7 +38,7 @@ function takeSessionFlag(tokens: string[]): { session: boolean; rest: string[] }
 }
 
 /** `/config [list|keys|get|set|unset] …`, from the command's raw tokens. A set or an unset that changes the
- *  session's `llm.profile` moves its turns onto another model, and one that changes `agents.profile` its dev steps
+ *  session's `llm.profile` moves its turns onto another model, and one that changes `agents.profile` or an `agents.<kind>.profile` its dev steps
  *  and sub-agents: the answer then warns, as /model does, when the effort /effort stored does not go as asked there. */
 export async function runConfig(tokens: string[], deps: ConfigDeps): Promise<CommandView> {
   const { session, reasoning, config } = deps;
@@ -52,7 +52,9 @@ export async function runConfig(tokens: string[], deps: ConfigDeps): Promise<Com
 
 /** The profiles the turns and the other agents run on, as one value to compare. */
 async function profilesOf(config: ConfigStore): Promise<string> {
-  return JSON.stringify([(await readLlmProfile(config)).profile, (await readCrewProfile(config)).profile]);
+  return JSON.stringify([
+    (await readLlmProfile(config)).profile, (await readCrewProfile(config)).profile, (await readAgentKindProfiles(config)).profiles,
+  ]);
 }
 
 async function applyConfig(tokens: string[], deps: ConfigDeps): Promise<CommandView> {

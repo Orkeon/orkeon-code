@@ -238,7 +238,21 @@ export const SCRIPT_TOOLS: ReadonlyArray<{ name: string; access: ScriptToolAcces
   // The shared memory's (M-5): the recall reads, the push writes a candidate file (an edit).
   { name: "memory_recall", access: "read" },
   { name: "memory_push", access: "edit" },
+  // The main loop's: several read-only explorers at once, so a read, offered in plan and dontAsk as a spawn of the
+  // explorer is. A read's result is one the runtime's pruning may cut (Orkeon JsLlmFacade: only `ToolAccess.Read`
+  // results are offered), where spawn_agent, a static edit read per call, never is; a script tool declares one static
+  // access, so an edit would keep the reports whole but refuse the tool in plan and dontAsk: kept a read
+  // (docs/permissions.md, "What each tool declares").
+  { name: "explore_parallel", access: "read" },
+  // The main loop's: read-only verifiers on the claims of the explorers' reports, a read for the same reasons.
+  { name: "verify_claims", access: "read" },
 ];
+
+/** The main loop's tool that runs several explorers at once (docs/turn.md, "The explorer"). */
+export const EXPLORE_PARALLEL_TOOL = "explore_parallel";
+
+/** The main loop's tool that hands claims to read-only verifiers (docs/turn.md, "The verifier"). */
+export const VERIFY_CLAIMS_TOOL = "verify_claims";
 
 /** The shared memory's tools, offered to the main loop by mode (scriptToolsFor). */
 export const MEMORY_TOOLS: readonly string[] = ["memory_recall", "memory_push"];
@@ -278,8 +292,9 @@ export const RULEABLE_TOOLS: readonly string[] = [
  * The arguments each built-in tool takes, as Orkeon binds them: the properties of
  * its request record in snake_case (ShellCommandRequest.WorkingDirectory →
  * `working_directory`), or the parameters it declares (rag_search, rag_ingest). The
- * gate reads a rule's argument by that exact name, so a rule on any other never
- * matches a call: /permissions refuses it.
+ * gate folds a rule's argument and a call's keys alike (Orkeon #506), so a rule on a
+ * name that folds to none of them never matches a call: /permissions refuses it, and
+ * takes an argument in the tool's own spelling only.
  */
 export const TOOL_ARGUMENTS: Readonly<Record<string, readonly string[]>> = {
   file_read: ["path", "encoding", "max_length", "use_raggable_cache", "offset", "limit"],
@@ -372,6 +387,8 @@ export const TOOL_ARGUMENTS: Readonly<Record<string, readonly string[]>> = {
   run_tests: ["command"],
   run_build: ["project"],
   memory_recall: ["query", "types", "top_k"],
+  explore_parallel: ["briefs"],
+  verify_claims: ["claims"],
   memory_push: [
     "type", "title", "topic", "applies_when", "rationale", "correction", "detection_signal", "evidence", "tags",
   ],
@@ -578,9 +595,42 @@ export function gateLine(rule: PermissionRule): string {
   return coversEveryCall(rule) ? head : `${head} ${rule.argument}=${rule.pattern}`;
 }
 
-/** Whether two rules cover the same calls (same tool, same argument and pattern), whatever their effect. */
+/** A key folded as far as the runtime could read two keys as one: its case, `_` and `-` dropped. Looser than the
+ *  runtime's own folding (the gate snake-cases a rule's argument and a call's key alike, IToolPermissionRules.FoldKey),
+ *  so a key it reads as an argument always folds to that argument's fold. */
+export function foldedInputKey(key: string): string {
+  return key.toLowerCase().replace(/[_-]/g, "");
+}
+
+/** A key as the gate reads it (IToolPermissionRules.FoldKey: .NET's snake_case_lower, compared without regard to
+ *  case): a `_` put between a lowercase letter or a digit and the capital after it, and before the last capital of a
+ *  run followed by a lowercase letter (`filePath`, `FilePath`, `FILE_PATH` → `file_path`, `HTTPServer` →
+ *  `http_server`); every other character kept, so `filepath` and `file-path` stay apart from `file_path`. Read for
+ *  ASCII names, as tools name their arguments. */
+export function gateFoldedKey(key: string): string {
+  return key
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .replace(/([A-Z])([A-Z][a-z])/g, "$1_$2")
+    .toLowerCase();
+}
+
+/** Whether two argument names read as one argument, as the gate folds them (`Agent` and `agent`, `filePath` and
+ *  `file_path`); two absent arguments are one too. */
+export function sameArgument(a: string | undefined, b: string | undefined): boolean {
+  return a === undefined || b === undefined ? a === b : foldedInputKey(a) === foldedInputKey(b);
+}
+
+/** The name `tool` declares for a rule's `argument` (TOOL_ARGUMENTS), the one folding alike; undefined for a tool whose
+ *  arguments are not known here, or an argument it does not take. */
+export function declaredArgument(tool: string, argument: string): string | undefined {
+  const known = Object.entries(TOOL_ARGUMENTS).find(([name]) => sameToolName(name, tool))?.[1] ?? [];
+  return known.find((name) => sameArgument(name, argument));
+}
+
+/** Whether two rules cover the same calls (same tool, same argument as the gate folds it, same pattern), whatever
+ *  their effect. */
 export function sameCalls(a: PermissionRule, b: PermissionRule): boolean {
-  return sameToolName(a.tool, b.tool) && a.argument === b.argument && a.pattern === b.pattern;
+  return sameToolName(a.tool, b.tool) && sameArgument(a.argument, b.argument) && a.pattern === b.pattern;
 }
 
 /**
@@ -608,10 +658,11 @@ export function globMatches(pattern: string, text: string): boolean {
 
 /**
  * Whether `rule` covers this call, by the gate's own reading (docs/permissions.md, "Rules"): the tool by
- * sameToolName; a rule without argument covers every call; otherwise the argument named exactly
- * `rule.argument` (own property of `args`) must be present and its text match `rule.pattern` whole.
- * A string argument is its text; a number or a boolean its String(); anything else (absent, null, object,
- * array) matches nothing. The effect is not read: this says "covered", not "refused".
+ * sameToolName; a rule without argument covers every call; otherwise the one key of `args` (own property)
+ * that folds like `rule.argument` (sameArgument, as the gate folds both since Orkeon #506) must be present and its
+ * text match `rule.pattern` whole. Two keys that fold alike meet a deny rule and never an allow, as the gate reads
+ * them. A string argument is its text; a number or a boolean its String(); anything else (absent, null, object,
+ * array) matches nothing. The effect is read for two keys alone: this says "covered", not "refused".
  * It mirrors the gate and is NOT the gate: the gate enforces the session's rules on the model's calls;
  * this function serves the tests and the tools Orkeon Code wraps around built-ins (W1), whose own
  * calls the gate does not see.
@@ -619,9 +670,10 @@ export function globMatches(pattern: string, text: string): boolean {
 export function matchesRule(rule: PermissionRule, tool: string, args: Readonly<Record<string, unknown>>): boolean {
   if (!sameToolName(rule.tool, tool)) return false;
   if (coversEveryCall(rule)) return true;
-  const name = rule.argument as string;
-  if (!Object.prototype.hasOwnProperty.call(args, name)) return false;
-  const value = args[name];
+  const keys = Object.keys(args).filter((key) => sameArgument(key, rule.argument));
+  if (keys.length > 1) return rule.effect === "deny";
+  if (keys.length === 0) return false;
+  const value = args[keys[0]];
   const text = typeof value === "string"
     ? value
     : typeof value === "number" || typeof value === "boolean" ? String(value) : undefined;

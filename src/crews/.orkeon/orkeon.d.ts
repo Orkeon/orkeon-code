@@ -58,7 +58,7 @@ declare global {
         readonly clr?: unknown;
     }
 
-    /** Thrown when an agent runs itself (`crew.runAgent`, `ctx.delegate`) or spawns its own name. */
+    /** Thrown when an agent runs itself (`crew.runAgent`, `crew.send` to one of its instances) or spawns its own name (`ctx.spawn`), and when `spawn_agent`, `ctx.spawnBackground` or `ctx.delegate` target the caller or an agent that spawned or delegated to it. */
     class RecursiveAgentInvocationError extends Error implements HostError {
         readonly agentName: string;
         readonly clrType?: string;
@@ -277,7 +277,8 @@ declare global {
          * the global `tools` refuses such a call while any read-only agent runs. Its run never starts or
          * adds an agent that is not read-only too (`spawn_agent`, `ctx.spawnBackground`,
          * `ctx.delegate`, `ctx.spawn` refuse it). `spawn_agent` of this agent declares a read, so an act
-         * in `plan` can spawn it. Procedural shape only: a declarative crew (`globalThis.crew = crew`)
+         * in `plan` can spawn it, and the read-only spawns of one model response run together; one agent
+         * still runs one instance at a time, so spawns that should overlap name distinct agents. Procedural shape only: a declarative crew (`globalThis.crew = crew`)
          * holding a read-only agent is refused at load.
          */
         readOnly(): this;
@@ -568,7 +569,9 @@ declare global {
         /**
          * The host's permission gate, read-only. `enabled` is false when the host registered none
          * (`Orkeon:Security:PermissionGate:Enabled` is not `true`): every tool call of `act()` then
-         * runs unchecked, and a `permissionMode` passed to it only logs a warning.
+         * runs unchecked, and a `permissionMode` passed to it only logs a warning — except in the run
+         * of an agent declared `readOnly()`, whose act loop denies a call its tool does not declare a
+         * read for, gate or no gate.
          */
         readonly permissionGate: PermissionGateState;
     }
@@ -674,7 +677,8 @@ declare global {
         /**
          * `"children"`: when the model answers while background children (`ctx.spawnBackground`) are
          * out, wait for their completions and take another turn, until every child has settled or
-         * `maxIterations` is reached. The end of the call cancels the children still running.
+         * `maxIterations` is reached. The end of the call cancels the children started while it was the
+         * innermost act that are still running; a cancelled child posts nothing to a later call.
          */
         waitFor?: "children";
         /**
@@ -696,7 +700,8 @@ declare global {
          * Permission mode gating each autonomous tool call (when the host registered a
          * permission gate: `ctx.llm.permissionGate.enabled`). Default: "default" (ask; denied in
          * non-interactive sessions). Without a gate the mode checks nothing, and the call logs one
-         * warning saying so.
+         * warning saying so. In the run of an agent declared `readOnly()` the act is held to `"plan"`
+         * whatever this says, and its loop denies a call that is not a read even without a gate.
          */
         permissionMode?: "default" | "acceptEdits" | "bypassPermissions" | "plan" | "dontAsk";
         /**
@@ -888,7 +893,8 @@ declare global {
         /**
          * Runs another agent of the crew, by object or by name, exactly as `crew.runAgent` does:
          * under its own context, its semaphore and its `onError` policy. An unknown name throws
-         * `AgentNotInThisCrewError`; the calling agent itself, `RecursiveAgentInvocationError`.
+         * `AgentNotInThisCrewError`; the calling agent or an agent that spawned or delegated to it (A → B → A),
+         * `RecursiveAgentInvocationError`. Another run of the target elsewhere in the crew is waited for.
          * `opts.budget` bounds the run; `opts.charge: "crew"` also charges it to this context's budget.
          */
         delegate<T = unknown>(agent: string | Agent<unknown, T>, input: unknown, opts?: DelegateOptions): Promise<T>;
@@ -943,9 +949,34 @@ declare global {
         /**
          * Starts a crew agent as a child in the background and returns its ticket at once. Its
          * completion reaches the next `ctx.llm.act` turn as a user message, `agent <name> completed: <text>`
-         * (`agent <name> failed: <reason>` when it fails). At most `crew.concurrency(n)` children run at once.
+         * (`agent <name> failed: <reason>` when it fails). A child the runtime cancelled (the end of the act
+         * that was the innermost one when it started, or `crew.stop`) posts nothing. At most `crew.concurrency(n)` children run at once.
+         * The ticket's `id` counts this context's tickets; the instance id (`crew.instances()`) is the crew's.
+         *
+         * One agent runs one instance at a time: two children of the same agent run one after the other,
+         * so a parallel fan-out needs distinct agents.
+         *
+         * Each spawn charges this run's own spawn allowance (`spawnedAgents`, default 3 when no budget is
+         * named): a fan-out of 4 from one body throws `BudgetExhaustedError` at the 4th spawn unless a
+         * `budget({ spawnedAgents })` raises it. A child's allowance is what its spawner had left when it
+         * started; a crew `budget({...})` makes the crew run's top-level bodies share one count.
+         *
+         * Cancellation: the end of the act that was the innermost one when the child started cancels it.
+         * A child started outside any act has no owner: it runs on after the body returns, until it finishes
+         * or the crew run is cancelled (the run's token reaches every child).
          */
         spawnBackground(agent: string, input: string): { readonly id: number; readonly agent: string };
+        /**
+         * Resolves once no background child of this context (`spawnBackground`) is running; at once when
+         * none is. While it waits, the context hands its crew permit back, so an orchestrator awaiting its
+         * own children outside any act never holds a slot they need (two of them under
+         * `crew.concurrency(2)` both finish); the permit is taken again before it resolves. The children's
+         * completion messages stay in the inbox: the next `ctx.llm.act` reads them. Rejects when the run
+         * is cancelled. It never overlaps an act of this context: called while an act runs it rejects, and
+         * an act started while it waits throws; await one before the other. Any other wait (polling
+         * `crew.instances()`, a timer) keeps the permit.
+         */
+        waitForChildren(): Promise<void>;
         /** The id (`a1`…) of the agent instance this body runs as (`crew.instances()`); `undefined` outside one. */
         readonly instanceId: string | undefined;
         /**
@@ -1084,11 +1115,18 @@ declare global {
         instances(): { readonly id: string; readonly agent: string; readonly state: "running" | "completed" | "failed" | "stopped" }[];
         /**
          * One more bare act on the instance's agent, seeded with its kept transcript; resolves to the reply
-         * text. Refused for an unknown or evicted id, a running instance, and a spawn past the budget
-         * (`BudgetExhaustedError`, `dimension: "spawnedAgents"`).
+         * text. Refused for an unknown or evicted id, a running instance, a spawn past the budget
+         * (`BudgetExhaustedError`, `dimension: "spawnedAgents"`), and a send from a running body of the
+         * same agent (`RecursiveAgentInvocationError`, refused before the instance changes state or spends
+         * a send).
          */
         send(id: string, message: string): Promise<string>;
-        /** Cancels a running instance at once; `false` when none runs under `id`. */
+        /**
+         * Cancels a running instance at once; `false` when none runs under `id`. A background child
+         * (`ctx.spawnBackground`) it stops posts nothing to the next act. A `send` to the stopped instance
+         * may follow at once: it runs once the stopped run has let go of the agent, and the stopped run's
+         * end never changes the new run's state.
+         */
         stop(id: string): boolean;
     }
 
@@ -1222,6 +1260,9 @@ declare global {
          * is refused. `spawn_agent` returns a tool error the model reads, and the act goes on with the
          * reports it holds; `ctx.spawnBackground` throws, and `crew.send` rejects with,
          * `BudgetExhaustedError` (`dimension: "spawnedAgents"`), which ends the run only if uncaught.
+         * Counted per spawner: without a budget each agent run may spawn 3; with a `crewBuilder().budget(...)`,
+         * the crew run's top-level bodies share this count (a `ctx.delegate`/`runAgent` budget is that run's
+         * own), and a child's allowance is what its spawner had left.
          */
         readonly spawnedAgents?: number;
     }

@@ -12,7 +12,7 @@ import type { CrewHost, CrewLaunchOptions, PermissionRules, ToolCatalogue } from
 import type { ConfigStore } from "../../shared/application/config-store.ts";
 import type { SessionIo } from "../../shared/application/session-io.ts";
 import { configuredNames, resolveExtraTools } from "../../shared/application/extra-tools.ts";
-import { readAgentsProfile, readCrewProfile, readLlmProfile } from "../../shared/application/llm-profile.ts";
+import { readAgentKindProfiles, readAgentsProfile, readCrewProfile, readLlmProfile } from "../../shared/application/llm-profile.ts";
 import { readToolFamilies } from "../../shared/application/tool-families.ts";
 import { builtInRules, syncPermissionRules } from "../../shared/application/permission-rules.ts";
 import { readMemoryDir } from "../../shared/application/shared-memory/memory-settings.ts";
@@ -23,7 +23,9 @@ import { formatRule } from "../../shared/domain/agent-policy/permission.ts";
 import { chainDepthLine, chainDepthRefusal } from "../../shared/domain/agents/chain.ts";
 import { exclusiveLine, exclusiveRefusal } from "../../shared/domain/agents/exclusive.ts";
 import { sameProfile } from "../../shared/domain/agents/model-route.ts";
-import { AGENTS_PROFILE_INPUT_KEY, LLM_PROFILE_FALLBACK_INPUT_KEY, LLM_PROFILE_INPUT_KEY } from "../../shared/domain/llm-profile.ts";
+import {
+  AGENT_KIND_PROFILES_INPUT_KEY, AGENTS_PROFILE_INPUT_KEY, LLM_PROFILE_FALLBACK_INPUT_KEY, LLM_PROFILE_INPUT_KEY,
+} from "../../shared/domain/llm-profile.ts";
 import { errorText } from "../../shared/domain/prelude.ts";
 import type { EpilogueCall, PreludeCall } from "../../shared/domain/prelude.ts";
 import type { StartOutput } from "../../shared/domain/session-start.ts";
@@ -183,7 +185,8 @@ export interface MainLoopLaunchDeps extends LaunchDeps {
  *  - the chat family, offered when the host's `chat_accounts` lists one account
  *    at least (`chatTools: true`, absent otherwise; a failed call is no account).
  * The turn runs on the session's `llm.profile`; `agents.profile`, when the session names one, rides along as
- * `agentsLlmProfile`: the agents the turn spawns run on it.
+ * `agentsLlmProfile`: the agents the turn spawns run on it; each `agents.<kind>.profile` it names rides along in
+ * `agentKindProfiles`, by kind: the spawned agents of that kind run on it instead.
  * A `prelude` (a tool call the crew makes before the turn: /transcribe --then,
  * /voice --go) rides along as it is. With voice.reply on, an epilogue has the crew read the
  * answer aloud with the speech server's speak, when the host registers it. The start
@@ -228,6 +231,9 @@ export async function launchMainLoop(
   const profiled = deps.llmProfile === undefined ? await withTurnProfile(deps, deps.config) : deps;
   const agents = await readAgentsProfile(deps.config);
   if (agents.warning !== undefined) log.warn(agents.warning);
+  const kinds = await readAgentKindProfiles(deps.config);
+  for (const warning of kinds.warnings) log.warn(warning);
+  const kindProfiles = Object.keys(kinds.profiles).length > 0 ? { [AGENT_KIND_PROFILES_INPUT_KEY]: kinds.profiles } : {};
   return launchCrew(
     profiled,
     "main-loop",
@@ -239,6 +245,7 @@ export async function launchMainLoop(
       extraTools: extras.present.map(formatExtraTool),
       ...(families.chat ? { chatTools: true } : {}),
       ...(agents.profile !== null ? { [AGENTS_PROFILE_INPUT_KEY]: agents.profile } : {}),
+      ...kindProfiles,
       ...(input.prelude ? { prelude: input.prelude } : {}),
       ...(epilogue ? { epilogue } : {}),
       ...(input.sessionStart ? { sessionStart: input.sessionStart } : {}),
@@ -249,6 +256,7 @@ export async function launchMainLoop(
       ...(input.planApproval === true ? { planApproval: true } : {}),
       ...(families.chat ? { chatTools: true } : {}),
       ...(agents.profile !== null ? { [AGENTS_PROFILE_INPUT_KEY]: agents.profile } : {}),
+      ...kindProfiles,
       ...(input.prelude ? { prelude: input.prelude.tool } : {}),
       ...(epilogue ? { epilogue: epilogue.tool } : {}),
       ...(input.sessionStart ? { sessionStartLines: input.sessionStart.lines.length } : {}),

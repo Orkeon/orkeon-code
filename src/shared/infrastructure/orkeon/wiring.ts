@@ -37,6 +37,7 @@ import { contextPruning } from "../../application/compaction/prune-context.ts";
 import { prunedLlm } from "../../application/compaction/pruned-llm.ts";
 import type { ActProfiles, ActRoute, RouteRun } from "../../application/agents/route-agent.ts";
 import { actProfilesOf, spawnedActProfilesOf, spawnedAgentInput } from "../../domain/llm-profile.ts";
+import type { SpawnedAgentKind } from "../../domain/llm-profile.ts";
 import type { AgentFactories } from "./llm-profile.ts";
 import { createAnchorIndex, createCodeIndex, createCostIndex } from "./code-index.ts";
 import { createFiles } from "./files.ts";
@@ -148,9 +149,11 @@ export const orkeonAgentFactories = (): AgentFactories => agentFactories(AgentBu
  *  one: where every composition root starts an agent (orkeon/llm-profile.ts). */
 export const orkeonAgent = (): any => profiledAgent(inputs(), orkeonAgentFactories());
 
-/** An agent builder for an agent the main turn spawns (its explorer): on the profile `agents.profile` names
- *  (`agentsLlmProfile` of the input), else on the turn's own, as orkeonAgent. */
-export const orkeonSpawnedAgent = (): any => profiledAgent(spawnedAgentInput(inputs()), orkeonAgentFactories());
+/** An agent builder for an agent of `kind` the main turn spawns (its explorer): on the profile `agents.<kind>.profile`
+ *  names, else `agents.profile` (`agentKindProfiles`, `agentsLlmProfile` of the input), else on the turn's own, as
+ *  orkeonAgent. */
+export const orkeonSpawnedAgent = (kind: SpawnedAgentKind): any =>
+  profiledAgent(spawnedAgentInput(inputs(), kind), orkeonAgentFactories());
 
 /** The route of a crew's sub-agent acts (a reviewer's, the auditor's): the runtime's pick (`ctx.llm.pick`) under the
  *  session's profile, an act moved only off the crew's own profile and only to a profile the host declares. `ctx` is
@@ -177,12 +180,12 @@ const actRouteBetween = (
   orkeonAgentFactories(),
 );
 
-/** The route of the act of an agent the main turn spawns (its explorer): orkeonActRoute between the profiles such an
- *  agent is built on (`agents.profile`, else the turn's own), so the pick never answers a rung above it; `run` the
- *  one the explorers of one crew run share. */
+/** The route of the act of an agent of `kind` the main turn spawns (its explorer): orkeonActRoute between the
+ *  profiles such an agent is built on (`agents.<kind>.profile`, else `agents.profile`, else the turn's own), so the
+ *  pick never answers a rung above it; `run` the one the agents of one crew run share. */
 export const orkeonSpawnedActRoute = (
-  ctx: { llm: Partial<Pick<LlmFacade, "pick">>; log: Pick<Logger, "info" | "warn"> }, run: RouteRun,
-): ActRoute => actRouteBetween(ctx, Tools, undefined, spawnedActProfilesOf(inputs()), run);
+  ctx: { llm: Partial<Pick<LlmFacade, "pick">>; log: Pick<Logger, "info" | "warn"> }, run: RouteRun, kind: SpawnedAgentKind,
+): ActRoute => actRouteBetween(ctx, Tools, undefined, spawnedActProfilesOf(inputs(), kind), run);
 
 /** `llm` with the pruning of its acts' tool loops (`compaction.prune`, shared/application/compaction/pruned-llm.ts):
  *  the acts of the dev crews' sub-agents and roles. `log`, `tools` and `root` are the body's, as for orkeonActRoute.

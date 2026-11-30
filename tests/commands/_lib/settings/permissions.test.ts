@@ -37,6 +37,8 @@ import {
   USAGE_TEXT,
   dormant,
   dormantRuleSession,
+  LOOP_READERS,
+  LOOP_REMOVAL_CASES,
   extraRulesSession,
   leftToolsExtraSession,
   permissionsHarness,
@@ -56,7 +58,7 @@ describe("/permissions show", () => {
     strictEqual(lines[0], "session default mode : default ");
     strictEqual(lines[1], `  ↳ source           : ${resolveFallbackMode(undefined).explanation}`);
     // The shared memory's tools follow the catalogue: both in default.
-    strictEqual(lines[3], `tool catalogue       : ${[...toolsetFor("default"), ...MEMORY_TOOLS].join(", ")}`);
+    strictEqual(lines[3], `tool catalogue       : ${[...toolsetFor("default"), ...MEMORY_TOOLS, ...LOOP_READERS].join(", ")}`);
     // spawn_agent is in no catalogue, yet no mode withholds it: the script host appends it to every act.
     strictEqual(lines[4], "  ↳ withheld by mode : (none)");
     strictEqual(lines[5], "  ↳ removed by rule  : (none)");
@@ -91,9 +93,26 @@ describe("/permissions show", () => {
     const lines = (await run("show")).text!.split("\n");
 
     // Assert
-    strictEqual(lines[3], `tool catalogue       : ${[...toolsetFor("default"), "memory_recall"].join(", ")}`);
+    strictEqual(lines[3], `tool catalogue       : ${[...toolsetFor("default"), "memory_recall", ...LOOP_READERS].join(", ")}`);
     strictEqual(lines[5], "  ↳ removed by rule  : memory_push");
   });
+
+  for (const c of LOOP_REMOVAL_CASES) {
+    it(c.name, async () => {
+      // Arrange
+      const { run, seedRules } = permissionsHarness();
+      seedRules(c.rule);
+
+      // Act
+      const lines = (await run("show")).text!.split("\n");
+
+      // Assert
+      deepStrictEqual([lines[3], lines[5]], [
+        `tool catalogue       : ${[...toolsetFor("default"), ...c.catalogue].join(", ")}`,
+        `  ↳ removed by rule  : ${c.removed}`,
+      ]);
+    });
+  }
 
   it("lists the chat tools in the catalogue of a host that declares a chat account", async () => {
     // Arrange
@@ -104,7 +123,7 @@ describe("/permissions show", () => {
     const lines = (await run("show")).text!.split("\n");
 
     // Assert
-    strictEqual(lines[3], `tool catalogue       : ${[...toolsetFor("default", [], { chat: true }), "memory_recall", "memory_push"].join(", ")}`);
+    strictEqual(lines[3], `tool catalogue       : ${[...toolsetFor("default", [], { chat: true }), "memory_recall", "memory_push", ...LOOP_READERS].join(", ")}`);
   });
 
   it("lists the chat writes as withheld by plan on a host that declares a chat account", async () => {
@@ -163,7 +182,7 @@ describe("/permissions show", () => {
     strictEqual(lines[0], "session default mode : plan (read-only)");
     strictEqual(lines[1], "  ↳ source           : set by /mode (session state)");
     // Orkeon Code's own tools belong to the dev crews that attach them: never listed for the session, except the
-    // shared memory's, which plan offers memory_recall of and withholds memory_push; nor the chat tools, which no
+    // main loop's, which plan offers but memory_push of; nor the chat tools, which no
     // mode offers on a host without a chat account.
     const withheld = RULEABLE_TOOLS.filter((t) => !toolsetFor("plan").includes(t) && !CHAT_TOOLS.includes(t) && !ACT_TOOLS.includes(t)
       && (scriptToolAccess(t) === undefined || t === "memory_push"));
@@ -514,7 +533,7 @@ describe("/permissions — the extra tools of tools.extra", () => {
     const lines = (await run("show")).text!.split("\n");
 
     // Assert
-    strictEqual(lines[3], `tool catalogue       : ${[...toolsetFor("default", EXTRAS), ...MEMORY_TOOLS].join(", ")}`);
+    strictEqual(lines[3], `tool catalogue       : ${[...toolsetFor("default", EXTRAS), ...MEMORY_TOOLS, ...LOOP_READERS].join(", ")}`);
     // spawn_agent is in no catalogue, yet no mode withholds it: the script host appends it to every act.
     strictEqual(lines[4], "  ↳ withheld by mode : (none)");
     strictEqual(lines[6],
@@ -532,7 +551,7 @@ describe("/permissions — the extra tools of tools.extra", () => {
     const lines = (await run("show")).text!.split("\n");
 
     // Assert
-    strictEqual(lines[3], `tool catalogue       : ${[...toolsetFor("dontAsk", EXTRAS), "memory_recall"].join(", ")}`);
+    strictEqual(lines[3], `tool catalogue       : ${[...toolsetFor("dontAsk", EXTRAS), "memory_recall", ...LOOP_READERS].join(", ")}`);
     ok(lines[3].includes("transcribe_audio") && !lines[3].includes("search_issues"), lines[3]);
     ok(lines[4].endsWith(", search_issues"), lines[4]);
   });

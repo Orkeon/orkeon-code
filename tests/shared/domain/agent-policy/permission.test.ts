@@ -9,14 +9,14 @@ import {
   resolvePermissionMode, isReadOnly,
   toolsetFor, permissionNote, buildActPrompt, shellReadsOnly,
   catalogueFor, coversEveryCall, readRule, checkRule, formatRule, gateLine, parseStoredRule, sameCalls,
-  ruleableTool, TOOL_ARGUMENTS, globMatches, matchesRule, ruleDecision, shellCommandForms, shellWords,
+  ruleableTool, TOOL_ARGUMENTS, gateFoldedKey, globMatches, matchesRule, ruleDecision, shellCommandForms, shellWords,
 } from "../../../../src/shared/domain/agent-policy/permission.ts";
 import type { PermissionRule } from "../../../../src/shared/domain/agent-policy/permission.ts";
 import { PERMISSION_MODES } from "../../../../src/shared/domain/permission-modes.ts";
 import {
   A2A_TOOLS, ALL_MODES, builtInToolInputs, CHAT_CATALOGUE_CASES, CHAT_RULE_TEXTS, CHAT_TOOL_ARGUMENT_CASES, chatToolInputs,
   CHECK_RULE_CASES, CHECK_RULE_OK_CASES, DECISION_CASES, DENY_FILE_WRITE,
-  EXTRA_RULES, FORMAT_CASES, GIT_PUSH, GIT_RULE_TEXTS, GLOB_CASES, HOST_OPT_IN_TOOLS, MATCHES_RULE_CASES, NETWORK_MATRIX,
+  EXTRA_RULES, FORMAT_CASES, GATE_FOLD_CASES, GIT_PUSH, GIT_RULE_TEXTS, GLOB_CASES, HOST_OPT_IN_TOOLS, MATCHES_RULE_CASES, NETWORK_MATRIX,
   NOTE_NETWORK_CASES, NPM_TEST, ORKEON_180_EDITS, ORKEON_180_READS, ORKEON_280_READS, PARSE_STORED_CASES, PLAN_RULES,
   QUOTED_PATTERNS, READ_ONLY_CASES, READ_ONLY_MODES, READ_ONLY_TOOLSET_CASES, SHELL_READS_ONLY_CASES, READ_PATTERN_CASES, READ_RULE_CASES,
   READER, RESOLVE_MODE_CASES, ROUND_TRIP_RULES, RULEABLE_TOOL_CASES, SAME_CALLS_CASES, SCRIPT_TOOL_ACCESS_CASES,
@@ -236,7 +236,7 @@ describe("the tool lists", () => {
     deepStrictEqual([...offered].sort(), RULEABLE_TOOLS.filter((t) => !attached(t)).sort());
   });
 
-  it("declare the access of Orkeon Code's own tools: the validation reads, the test run and the build execute", () => {
+  it("declare the access of Orkeon Code's own tools: the validation, explore_parallel and verify_claims read, the test run and the build execute", () => {
     // Arrange
     const expected = SCRIPT_TOOLS_DECLARED;
 
@@ -892,7 +892,7 @@ describe("rules to add (checkRule)", () => {
     // Assert
     assertAcceptedWithWarning(
       check, { effect: "deny", tool: "search_issues", argument: "query", pattern: "secret*" },
-      "the arguments of 'search_issues' are not known here", "named exactly 'query'",
+      "the arguments of 'search_issues' are not known here", "matches a call's 'query' in its snake_case or camelCase spelling",
     );
   });
 });
@@ -1155,6 +1155,21 @@ describe("the chat family", () => {
 
       // Assert
       strictEqual(check.ok, true, JSON.stringify(check));
+    });
+  }
+});
+
+describe("gateFoldedKey", () => {
+  for (const c of GATE_FOLD_CASES) {
+    it(`reads ${c.key} as ${c.folded}`, () => {
+      // Arrange
+      const { key } = c;
+
+      // Act
+      const folded = gateFoldedKey(key);
+
+      // Assert
+      strictEqual(folded, c.folded);
     });
   }
 });

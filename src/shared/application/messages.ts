@@ -10,6 +10,10 @@ export const agentsProfileRejected = (key: string, problem: string): string =>
   `${key}: ${problem}; the agents follow llm.profile this launch`;
 export const agentsProfileUnreadable = (key: string, why: string): string =>
   `${key} could not be read (${why}): the agents follow llm.profile this launch`;
+export const agentKindProfileRejected = (key: string, problem: string): string =>
+  `${key}: ${problem}; these agents follow agents.profile, else llm.profile, this launch`;
+export const agentKindProfileUnreadable = (key: string, why: string): string =>
+  `${key} could not be read (${why}): these agents follow agents.profile, else llm.profile, this launch`;
 export const SESSION_DEFAULT_VIA_MODE = "session default via /mode";
 
 // Shared by several application folders

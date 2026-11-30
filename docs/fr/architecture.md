@@ -57,7 +57,8 @@ Le runtime exécute les sources sous des règles qui façonnent tout ce qui suit
   admis par le mode de l'act. Le callback voit donc des appels que la garde refuse ensuite ; ceux-là reviennent au
   modèle, et à `onToolResult`, comme un résultat `DENIED:`.
 - **Les appels de lecture d'un tour tournent ensemble.** `Orkeon:Tools:ResultLimits:MaxParallelToolCalls` (4) appels
-  de lecture d'un même tour du modèle tournent en même temps ; tout autre appel tourne seul, l'un après l'autre.
+  de lecture d'un même tour du modèle tournent en même temps, un `spawn_agent` d'un agent déclaré `readOnly()` parmi
+  eux (Orkeon #504) ; tout autre appel tourne seul, l'un après l'autre.
 - **`spawn_agent` appartient au runtime.** L'hôte de scripts l'offre à chaque act ; le nommer dans `.tools([...])`, ou
   dans `act({ tools })`, lève `UnknownToolError`. Il lance un agent que le crew contient, par son nom, jamais l'agent
   qui l'appelle : la boucle principale ajoute donc son `explorer` au crew à chaque tour ([tour](turn.md#lexplorateur)).
@@ -509,7 +510,7 @@ publishCrew(CrewBuilder().name("analyze").process("sequential").withAgent(analys
 
 | Crew | Processus | Lancé par | Ce qu'il fait |
 |---|---|---|---|
-| `main-loop` | autonome, budget 200 appels d'outils / 1800 s / 700k tokens de contexte (le contexte compté une fois) / 8 agents lancés ; un `explorer` en lecture seule (`plan`, 30 itérations) que `spawn_agent` atteint | `/assistant`, le texte libre, `/summary`, `/verify`, `/transcribe --then`, `/voice send` et `--go` | La boucle interactive |
+| `main-loop` | autonome, budget 200 appels d'outils / 1800 s / 700k tokens de contexte (le contexte compté une fois) / 12 agents lancés ; un `explorer` en lecture seule (`plan`, 30 itérations) que `spawn_agent` atteint, un à la fois, et `explore_parallel` à plusieurs ensemble, sur quatre emplacements `explorer-1` à `explorer-4` (concurrence du crew 5, le permis du tour et quatre que ses enfants partagent) ; un `writer` (20 itérations, là où le mode modifie) que `spawn_agent` atteint pour un long document ; un `verifier` en lecture seule (`plan`, 20 itérations) que `verify_claims` lance sur les affirmations des rapports, sur quatre emplacements `verifier-1` à `verifier-4` | `/assistant`, le texte libre, `/summary`, `/verify`, `/transcribe --then`, `/voice send` et `--go` | La boucle interactive |
 | `project-init` | séquentiel, sans outil (l'index lu par le port `CodeIndex`) | `/init` | Parcourt l'arborescence, détecte les conventions, lit la carte des paquets quand un index existe, écrit le fichier d'instructions (une proposition à côté quand un fichier existant a été coupé) |
 | `git-commit` | séquentiel | `/commit` | Rédige un commit conventionnel à partir du diff, commite après confirmation |
 | `code-review` | séquentiel | `/review` (`--lens` pour un seul angle, `--passes` pour les tours de ce lancement ; les alias `/security-review` et `/passes`) | Revue multi-angles des changements indexés, constats classés |

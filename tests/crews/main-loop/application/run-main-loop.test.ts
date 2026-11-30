@@ -20,7 +20,7 @@ import {
   BARE_TURN_CONTEXT, BLOCKED_ANSWER, blockedRequest, DEFAULT_LOADED, DENYING_CHAINS, DICTATION, EXPLICIT_PLAN, EXTRAS, EXTRA_RULES, EXTRA_TOOLS_INPUT, PARSED_RULES,
   REQUEST_WITH_TRANSCRIPT, RULED_CATALOGUE, SCRIPT_TOOLS_CASES, CHAT_TOOLS_INPUT_CASES, SESSION_START, SILENT_GATES, SPEAK, SPEAKER_FAILURE,
   attachSkill, PRUNING, failingPrune, pruneBinding, STORED_RULES, suggestBinding, TRANSCRIPT, TRANSCRIPTION_PRELUDE, turnSetup, PROFILED_INPUT, PROFILE_OVERRIDE_WARNING,
-  EFFORT_LOG_CASES,
+  EFFORT_LOG_CASES, READER_LOAD_CASES, WRITER_LOAD_CASES,
 } from "./run-main-loop.fixtures.ts";
 import {
   assertGateWarningBefore, assertLogged, assertSuggestedApart, assertLoggedLike, assertPromptEndsWith, assertToolTraceMessage,
@@ -57,7 +57,7 @@ describe("loadCatalogue", () => {
   }
 
   for (const c of SCRIPT_TOOLS_CASES) {
-    it(`${c.name} of the shared memory`, () => {
+    it(c.name, () => {
       // Arrange
       const { input } = c;
 
@@ -380,7 +380,7 @@ describe("runMainLoop — the turn", () => {
     deepStrictEqual(llm.acts.map((a) => a.request), [{
       maxIterations: maxIterationsFor(DEFAULT_BEHAVIOR_FLAGS.effort),
       permissionMode: "plan",
-      system: buildStaticHeader({ toolNames: toolsetFor("plan"), explorer: true, shellReadsOnly: true }),
+      system: buildStaticHeader({ toolNames: toolsetFor("plan"), explorer: true, verifier: true, shellReadsOnly: true }),
       context: BARE_TURN_CONTEXT,
       model: "",
     }]);
@@ -397,7 +397,7 @@ describe("runMainLoop — the turn", () => {
 
     // Assert
     strictEqual(llm.acts[0].request.permissionMode, "acceptEdits");
-    strictEqual(llm.acts[0].request.system, buildStaticHeader({ toolNames: toolsetFor("acceptEdits"), scriptTools: scriptToolsFor("acceptEdits", MEMORY_TOOLS), explorer: true }));
+    strictEqual(llm.acts[0].request.system, buildStaticHeader({ toolNames: toolsetFor("acceptEdits"), scriptTools: scriptToolsFor("acceptEdits", MEMORY_TOOLS), explorer: true, writer: true, verifier: true }));
     deepStrictEqual(log.lines, ["info: permission mode 'acceptEdits' — session default via /mode"]);
   });
 
@@ -413,7 +413,7 @@ describe("runMainLoop — the turn", () => {
     // Assert
     strictEqual(llm.acts[0].request.permissionMode, "default");
     deepStrictEqual(loaded.catalogue.tools, toolsetFor("default"));
-    strictEqual(llm.acts[0].request.system, buildStaticHeader({ toolNames: toolsetFor("default"), scriptTools: scriptToolsFor("default", MEMORY_TOOLS), explorer: true }));
+    strictEqual(llm.acts[0].request.system, buildStaticHeader({ toolNames: toolsetFor("default"), scriptTools: scriptToolsFor("default", MEMORY_TOOLS), explorer: true, writer: true, verifier: true }));
     deepStrictEqual(log.lines, ["info: permission mode 'default' — no mode given at launch, built-in 'default'"]);
   });
 
@@ -428,7 +428,7 @@ describe("runMainLoop — the turn", () => {
     // Assert
     strictEqual(
       llm.acts[0].request.system,
-      buildStaticHeader({ toolNames: toolsetFor("dontAsk"), scriptTools: scriptToolsFor("dontAsk", MEMORY_TOOLS), explorer: true }),
+      buildStaticHeader({ toolNames: toolsetFor("dontAsk"), scriptTools: scriptToolsFor("dontAsk", MEMORY_TOOLS), explorer: true, verifier: true }),
     );
   });
 
@@ -443,7 +443,7 @@ describe("runMainLoop — the turn", () => {
     // Assert
     strictEqual(
       llm.acts[0].request.system,
-      buildStaticHeader({ toolNames: toolsetFor("dontAsk"), scriptTools: scriptToolsFor("dontAsk", MEMORY_TOOLS), explorer: true }),
+      buildStaticHeader({ toolNames: toolsetFor("dontAsk"), scriptTools: scriptToolsFor("dontAsk", MEMORY_TOOLS), explorer: true, verifier: true }),
     );
   });
 
@@ -468,7 +468,7 @@ describe("runMainLoop — the turn", () => {
     await runMainLoop(input, loadCatalogue(input), deps);
 
     // Assert
-    strictEqual(llm.acts[0].request.system, buildStaticHeader({ toolNames: [...toolsetFor("plan"), "transcribe_audio"], explorer: true, shellReadsOnly: true }));
+    strictEqual(llm.acts[0].request.system, buildStaticHeader({ toolNames: [...toolsetFor("plan"), "transcribe_audio"], explorer: true, verifier: true, shellReadsOnly: true }));
   });
 
   it("announces what the rules changed in the catalogue, and the rules without effect", async () => {
@@ -1038,4 +1038,34 @@ describe("runMainLoop — the skills suggested for the turn (skills.suggest)", (
     // Assert
     deepStrictEqual(asked, []);
   });
+});
+
+describe("loadCatalogue, the writer", () => {
+  for (const c of WRITER_LOAD_CASES) {
+    it(c.name, () => {
+      // Arrange
+      const input = c.input;
+
+      // Act
+      const loaded = loadCatalogue(input);
+
+      // Assert
+      strictEqual(loaded.writer, c.writer);
+    });
+  }
+});
+
+describe("loadCatalogue, the explorer and the verifier", () => {
+  for (const c of READER_LOAD_CASES) {
+    it(c.name, () => {
+      // Arrange
+      const input = c.input;
+
+      // Act
+      const loaded = loadCatalogue(input);
+
+      // Assert
+      deepStrictEqual({ explorer: loaded.explorer, verifier: loaded.verifier }, { explorer: c.explorer, verifier: c.verifier });
+    });
+  }
 });

@@ -3,14 +3,23 @@
 import { describe, it } from "node:test";
 import { deepStrictEqual, ok, rejects, strictEqual } from "node:assert";
 
-import { runExplorer } from "../../../../src/crews/main-loop/application/run-explorer.ts";
+import { runExplorer, runExplorerChild } from "../../../../src/crews/main-loop/application/run-explorer.ts";
+import { fanOutInput } from "../../../../src/crews/main-loop/domain/explore-parallel.ts";
+import { EXPLORE_PARALLEL_ACK } from "../../../../src/crews/main-loop/domain/prompts.ts";
+import { FakeCrewMemory } from "../../../support/doubles/fake-crew-memory.ts";
+import { FakeIssuedKeys } from "../../../support/doubles/fake-issued-keys.ts";
+import { assertFailureLeftInMemory } from "./run-explorer.assertions.ts";
 import { EXPLORER_SYSTEM } from "../../../../src/crews/main-loop/application/prompts.ts";
 import { EXPLORER_CUT_SHORT } from "../../../../src/crews/main-loop/application/messages.ts";
 import { budgetExhaustedAnswer, iterationsExhausted } from "../../../../src/shared/domain/llm-failure.ts";
 import { FakeLlm } from "../../../support/doubles/fake-llm.ts";
 import { FakeLogger } from "../../../support/doubles/fake-logger.ts";
+import { FakeActRoute } from "../../../support/doubles/fake-act-route.ts";
+import { assertBefore, assertMentions, assertOmits } from "../../../support/assertions/text.ts";
+import { CODE_INTEL_ROUTING_TEXT } from "../../../../src/shared/domain/prompts.ts";
 import {
-  EXPLORER_RULE_MARKERS, ITERATIONS_NOTICE, NOT_ROUTED, OUT_OF_ITERATIONS, PLAIN_REQUEST, REFUSED_BRIEFS, ROUTED_ACTS,
+  EXPLORER_PROMPT_ORDER, EXPLORER_RULE_MARKERS, INDEX_AND_GREP_AS_EQUALS, ITERATIONS_NOTICE, OFFERED_ROUTING,
+  KEY, OUT_OF_ITERATIONS, PLAIN_REQUEST, REFUSED_BRIEFS, ROUTED_ACTS, UNOFFERED_ROUTING,
 } from "./run-explorer.fixtures.ts";
 
 describe("runExplorer", () => {
@@ -50,13 +59,13 @@ describe("runExplorer, a routed act", () => {
     // Arrange
     const llm = new FakeLlm();
     llm.answers = ["the report"];
-    const asked: unknown[] = [];
+    const route = new FakeActRoute();
 
     // Act
-    await runExplorer(" where is the shell built? ", { llm, log: new FakeLogger(), route: async (task) => { asked.push(task); return NOT_ROUTED; } });
+    await runExplorer(" where is the shell built? ", { llm, log: new FakeLogger(), route: route.route });
 
     // Assert
-    deepStrictEqual(asked, [{ crew: "explorer", brief: "where is the shell built?" }]);
+    deepStrictEqual(route.asked, [{ crew: "explorer", brief: "where is the shell built?" }]);
   });
 
   for (const c of ROUTED_ACTS) {
@@ -126,4 +135,110 @@ describe("EXPLORER_SYSTEM", () => {
       ok(found, `the explorer's system message is missing ${JSON.stringify(expected)}: ${EXPLORER_SYSTEM}`);
     });
   }
+
+  for (const c of EXPLORER_PROMPT_ORDER) {
+    it(`puts ${JSON.stringify(c.first)} before ${JSON.stringify(c.then)}`, () => {
+      // Arrange
+      const { first, then } = c;
+
+      // Act
+      const system = EXPLORER_SYSTEM;
+
+      // Assert
+      assertBefore(system, first, then);
+    });
+  }
+
+  it("no longer offers the code index and grep as equals", () => {
+    // Arrange
+    const equals = INDEX_AND_GREP_AS_EQUALS;
+
+    // Act
+    const system = EXPLORER_SYSTEM;
+
+    // Assert
+    assertOmits(system, [equals]);
+  });
+
+  for (const tool of OFFERED_ROUTING) {
+    it(`holds the main loop's question-to-tool line of an offered tool: ${tool}`, () => {
+      // Arrange
+      const line = `- ${CODE_INTEL_ROUTING_TEXT[tool]}.`;
+
+      // Act
+      const system = EXPLORER_SYSTEM;
+
+      // Assert
+      assertMentions(system, [line]);
+    });
+  }
+
+  for (const tool of UNOFFERED_ROUTING) {
+    it(`holds no question-to-tool line of a tool its charter does not offer: ${tool}`, () => {
+      // Arrange
+      const line = CODE_INTEL_ROUTING_TEXT[tool];
+
+      // Act
+      const system = EXPLORER_SYSTEM;
+
+      // Assert
+      assertOmits(system, [line]);
+    });
+  }
+});
+
+describe("runExplorerChild", () => {
+  it("stores the report of an explore_parallel brief under its key and answers the short line", async () => {
+    // Arrange
+    const llm = new FakeLlm();
+    llm.answers = ["the report"];
+    const memory = new FakeCrewMemory();
+
+    // Act
+    const answer = await runExplorerChild(fanOutInput(KEY, "survey the crews"), { llm, log: new FakeLogger(), memory, slot: true, issued: new FakeIssuedKeys(KEY).issued });
+
+    // Assert
+    deepStrictEqual([answer, [...memory.stored]], [EXPLORE_PARALLEL_ACK, [[KEY, { ok: true, reply: "the report" }]]]);
+  });
+
+  it("stores the failure of an explore_parallel brief under its key and still answers the short line", async () => {
+    // Arrange
+    const llm = new FakeLlm();
+    llm.answers = [new Error("provider unreachable")];
+    const memory = new FakeCrewMemory();
+
+    // Act
+    const answer = await runExplorerChild(fanOutInput(KEY, "survey the crews"), { llm, log: new FakeLogger(), memory, slot: true, issued: new FakeIssuedKeys(KEY).issued });
+
+    // Assert
+    assertFailureLeftInMemory(answer, memory, KEY, "provider unreachable");
+  });
+
+  it("answers a spawn_agent brief with its report, storing nothing", async () => {
+    // Arrange
+    const llm = new FakeLlm();
+    llm.answers = ["the report"];
+    const memory = new FakeCrewMemory();
+
+    // Act
+    const answer = await runExplorerChild("survey the crews", { llm, log: new FakeLogger(), memory, issued: new FakeIssuedKeys(KEY).issued });
+
+    // Assert
+    deepStrictEqual([answer, memory.stored.size], ["the report", 0]);
+  });
+
+  it("runs, on a slot, a fan-out input whose key the turn issued", async () => {
+    // Arrange
+    const llm = new FakeLlm();
+    llm.answers = ["the report"];
+    const memory = new FakeCrewMemory();
+
+    // Act
+    const answer = await runExplorerChild(fanOutInput(KEY, "survey the crews"), {
+      llm, log: new FakeLogger(), memory, slot: true, issued: new FakeIssuedKeys(KEY).issued,
+    });
+
+    // Assert
+    deepStrictEqual([answer, [...memory.stored]], [EXPLORE_PARALLEL_ACK, [[KEY, { ok: true, reply: "the report" }]]]);
+  });
 });

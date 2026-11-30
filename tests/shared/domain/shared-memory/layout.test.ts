@@ -7,7 +7,7 @@ import { candidatePath, checkMemoryDir, entryPath, memoryCollection, memoryLayou
 import { ruleDecision } from "../../../../src/shared/domain/agent-policy/permission.ts";
 import { PATH_WRITE_TOOLS } from "../../../../src/shared/domain/agent-policy/rule-sets.ts";
 import {
-  AGENT_MEMORY_DIRS, EDIT_BATCH_REFUSALS, FREE_PATHS, HARNESS_DIRS, MEMORY_DIR, ORKEON_MEMORY_LAYOUT, PATH_REFUSALS,
+  AGENT_MEMORY_DIRS, AMBIGUOUS_KEY_REFUSALS, EDIT_BATCH_REFUSALS, FREE_PATHS, HARNESS_DIRS, MEMORY_DIR, ORKEON_MEMORY_LAYOUT, PATH_REFUSALS,
   PROTECTED_SPELLINGS, REWRITE_REFUSALS, SHELL_REFUSALS, SHELL_RULES, SHELL_WORDS_ELSEWHERE,
 } from "./layout.fixtures.ts";
 import type { RefusalCase } from "./layout.fixtures.ts";
@@ -204,6 +204,7 @@ describe("memoryWriteRefusal (the callbacks' check: what the gate cannot read)",
     ["reads the path of every operation of an edit_batch", EDIT_BATCH_REFUSALS],
     ["reads structural_rewrite's paths and glob when it writes, never a dry run", REWRITE_REFUSALS],
     ["refuses a shell command reaching the folder, in steps or in another letter case", SHELL_REFUSALS],
+    ["refuses an argument the runtime would read otherwise", AMBIGUOUS_KEY_REFUSALS],
   ];
   for (const [behaviour, cases] of groups) {
     for (const c of cases) {

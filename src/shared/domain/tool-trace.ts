@@ -2,7 +2,7 @@
 // (docs/turn.md, One turn of the loop, step 7). A call is its tool, its main arguments cut short and a
 // one-line outcome; never a file's content nor a command's output.
 import { secretPatternsIn } from "./secret-patterns.ts";
-import { TOOL_TRACE_MARKER } from "./markers.ts";
+import { RESULT_ENVELOPE_CLOSE, RESULT_ENVELOPE_OPEN, TOOL_TRACE_MARKER } from "./markers.ts";
 import { matchesInFiles, TOOL_TRACE_HEADING } from "./prompts.ts";
 /** The lines of one message, the line that counts the calls left out included. */
 export const MAX_TRACE_LINES = 20;
@@ -26,7 +26,7 @@ export interface ToolCallTrace {
 
 /** One call as the trace keeps it. */
 export function traceCall(tool: string, input: unknown, result: unknown): ToolCallTrace {
-  return { tool, args: argsOf(input), outcome: outcomeOf(result) };
+  return { tool, args: argsOf(input), outcome: outcomeOf(unwrapped(result)) };
 }
 
 /** The message of a turn's calls, oldest first, the same call folded as `×n`; null when the turn called no tool. */
@@ -79,6 +79,22 @@ function cut(text: string): string {
   return flat.length > MAX_ARG_CHARS ? flat.slice(0, MAX_ARG_CHARS - 1) + "…" : flat;
 }
 
+/** A result as the tool gave it: the runtime's envelope taken off, its content read as JSON where it is, else as text.
+ *  Without the envelope a result is left as it came. */
+function unwrapped(result: unknown): unknown {
+  if (typeof result !== "string") return result;
+  const lines = result.trim().split("\n");
+  if (lines.length < 2 || !lines[0].startsWith(RESULT_ENVELOPE_OPEN) || !lines.at(-1)!.startsWith(RESULT_ENVELOPE_CLOSE)) {
+    return result;
+  }
+  const inner = lines.slice(1, -1).join("\n");
+  try {
+    return JSON.parse(inner);
+  } catch {
+    return inner;
+  }
+}
+
 function outcomeOf(result: unknown): string {
   if (result === null || result === undefined) return "no result";
   if (typeof result === "string") return textOutcome(result);
@@ -86,6 +102,7 @@ function outcomeOf(result: unknown): string {
   if (Array.isArray(result)) return `${result.length} results`;
   const r = result as Record<string, unknown>;
   if (typeof r.error === "string" && r.error.trim().length > 0) return `error: ${cut(firstLine(r.error))}`;
+  if (r.ok === false && typeof r.refused === "string") return `refused: ${cut(firstLine(r.refused))}`;
   const parts = [mainOutcome(r)];
   if (r.scan_complete === false) parts.push("incomplete scan");
   if (r.truncated === true) parts.push("truncated");
@@ -110,6 +127,7 @@ function mainOutcome(r: Record<string, unknown>): string {
 function textOutcome(text: string): string {
   const line = firstLine(text);
   if (/^error\b/i.test(line)) return `error: ${cut(line.replace(/^error:?\s*/i, ""))}`;
+  if (/^denied\b/i.test(line)) return `denied: ${cut(line.replace(/^denied:?\s*/i, ""))}`;
   if (text.trim().length === 0) return "empty";
   const count = text.split("\n").filter((l) => l.trim().length > 0).length;
   return count === 1 ? "1 line" : `${count} lines`;

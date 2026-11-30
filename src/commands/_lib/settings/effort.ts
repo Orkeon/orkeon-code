@@ -4,20 +4,22 @@
 // level stored stays the one asked, since the ladder follows it and the model may change.
 import type { Chooser, ReasoningReader } from "../../../shared/application/ports.ts";
 import type { ConfigStore } from "../../../shared/application/config-store.ts";
-import { readCrewProfile, readLlmProfile } from "../../../shared/application/llm-profile.ts";
+import { readAgentKindProfiles, readCrewProfile, readLlmProfile } from "../../../shared/application/llm-profile.ts";
 import type { SessionIo } from "../../../shared/application/session-io.ts";
 import {
   DEFAULT_EFFORT, EFFORT_LEVELS as LEVELS, EFFORT_MAX_ITERATIONS, providerEffort,
 } from "../../../shared/domain/agent-policy/behavior-flags.ts";
 import type { EffortLevel } from "../../../shared/domain/agent-policy/behavior-flags.ts";
 import type { EffortReport, ReasoningCapabilities, ReasoningTarget } from "../../../shared/domain/agent-policy/reasoning.ts";
+import { SPAWNED_AGENT_KINDS } from "../../../shared/domain/llm-profile.ts";
+import type { SpawnedAgentKind } from "../../../shared/domain/llm-profile.ts";
 import { EFFORT_STATE_KEY, MODEL_PREFERENCE_STATE_KEY } from "../../../shared/domain/session-keys.ts";
 import type { CommandView } from "../view.ts";
 import { optionsOf } from "./choices.ts";
 import {
   EFFORT_CHOICE, EFFORT_UNCHANGED, NONE_SENT, THINKING_NOT_REQUESTED, actIterations, effortDropped, effortLowered,
-  effortSet, effortShown, effortUnchangedNoneStored, effortUnchecked, effortWarning, effortWarningDevSteps, hostAsks, itTakes, modelTakes, sentAs,
-  THE_HOSTS_MODEL, theProfile, thinkingAt, thinkingDevSteps, unknownEffort,
+  effortSet, effortShown, effortUnchangedNoneStored, effortUnchecked, effortWarning, effortWarningAgentKind, effortWarningDevSteps, goesAsAsked, hostAsks, itTakes, modelTakes, sentAs,
+  THE_HOSTS_MODEL, theProfile, thinkingAgentKind, thinkingAt, thinkingDevSteps, unknownEffort,
 } from "./messages.ts";
 import { markedDefault as defaultLevel } from "../messages.ts";
 
@@ -47,6 +49,17 @@ async function sessionTarget(deps: TargetDeps): Promise<ReasoningTarget> {
 async function agentsTarget(deps: TargetDeps): Promise<ReasoningTarget> {
   const profile = deps.config === undefined ? null : (await readCrewProfile(deps.config)).profile;
   return { profile, model: "" };
+}
+
+/** What a kind of spawned agent runs on, for each kind whose `agents.<kind>.profile` names a profile: that profile is
+ *  the ceiling of its acts, so the effort stored is judged on it too. */
+async function kindTargets(deps: TargetDeps): Promise<{ kind: SpawnedAgentKind; target: ReasoningTarget }[]> {
+  if (deps.config === undefined) return [];
+  const { profiles } = await readAgentKindProfiles(deps.config);
+  return SPAWNED_AGENT_KINDS.flatMap((kind) => {
+    const profile = profiles[kind];
+    return profile === undefined ? [] : [{ kind, target: { profile, model: "" } }];
+  });
 }
 
 /** Whether the dev steps and the sub-agents run on something else than the turns: another profile, or the host's
@@ -90,6 +103,10 @@ export async function storedEffortWarning(deps: TargetDeps & Pick<EffortDeps, "r
   const [turns, devSteps] = targets.map((each) => effortWarningNote(reasoning.effort(each, level), reasoning.capabilities(each)));
   const lines = [turns === "" ? "" : effortWarning(turns)];
   if (devSteps !== undefined && devSteps !== "" && devSteps !== turns) lines.push(effortWarningDevSteps(devSteps, named(agents)));
+  for (const { kind, target: own } of await kindTargets(deps)) {
+    const note = effortWarningNote(reasoning.effort(own, level), reasoning.capabilities(own));
+    if (note !== "" && note !== turns) lines.push(effortWarningAgentKind(kind, note, theProfile(own.profile!)));
+  }
   return lines.filter((line) => line !== "").join("\n");
 }
 
@@ -99,6 +116,7 @@ export async function storedEffortWarning(deps: TargetDeps & Pick<EffortDeps, "r
  *  go as asked there and not the way the first says. */
 function thinkingShown(
   stored: EffortLevel | undefined, reasoning: ReasoningReader | undefined, target: ReasoningTarget, agents: ReasoningTarget,
+  kinds: { kind: SpawnedAgentKind; target: ReasoningTarget }[] = [],
 ): string {
   const capabilities = reasoning?.capabilities(target) ?? null;
   const takes = capabilities !== null && capabilities.known ? `; ${modelTakes(capabilities.model, capabilities.efforts)}` : "";
@@ -107,9 +125,15 @@ function thinkingShown(
   const note = effortNote(report, capabilities);
   const asked = stored !== undefined ? thinkingAt(stored) : report === null ? THINKING_NOT_REQUESTED : hostAsks(report.asked);
   const line = asked + (note === "" ? takes : ` — ${note}`);
-  if (reasoning === undefined || !apart(target, agents)) return line;
-  const agentsNote = effortNote(reasoning.effort(agents, stored ?? null), reasoning.capabilities(agents));
-  return agentsNote === "" || agentsNote === note ? line : line + thinkingDevSteps(agentsNote, named(agents));
+  if (reasoning === undefined) return line;
+  const agentsNote = apart(target, agents) ? effortNote(reasoning.effort(agents, stored ?? null), reasoning.capabilities(agents)) : "";
+  const devSteps = agentsNote === "" || agentsNote === note ? "" : thinkingDevSteps(agentsNote, named(agents));
+  // A kind that names a profile has its own ceiling: one line each, whether or not the level goes as asked there.
+  const perKind = kinds.map(({ kind, target: own }) => {
+    const kindNote = effortNote(reasoning.effort(own, stored ?? null), reasoning.capabilities(own));
+    return thinkingAgentKind(kind, kindNote === "" ? goesAsAsked : kindNote, named(own));
+  });
+  return line + devSteps + perKind.join("");
 }
 
 /** What a level of the panel becomes on the session's model, after its iterations; empty when it goes as asked. */
@@ -144,7 +168,7 @@ export async function runEffort(tokens: string[], deps: EffortDeps): Promise<Com
     }
     const level = stored ?? defaultLevel(DEFAULT_EFFORT);
     const ladder = LEVELS.map((l) => `${l}=${EFFORT_MAX_ITERATIONS[l]}`).join(", ");
-    const thinking = thinkingShown(providerEffort(stored), deps.reasoning, target, await agentsTarget(deps));
+    const thinking = thinkingShown(providerEffort(stored), deps.reasoning, target, await agentsTarget(deps), await kindTargets(deps));
     return { text: effortShown(level, ladder, thinking, LEVELS) };
   }
   if (!LEVELS.includes(requested as (typeof LEVELS)[number])) {

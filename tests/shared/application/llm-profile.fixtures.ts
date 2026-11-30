@@ -48,3 +48,23 @@ export const CREW_PROFILE_CASES: readonly CrewProfileCase[] = [
     settings: { "llm.profile": "a b", "agents.profile": "a b" }, read: { profile: null, warnings: [AGENTS_NOT_A_NAME_WARNING, NOT_A_NAME_WARNING] },
   },
 ];
+
+/** The `agents.<kind>.profile` the settings name, read by kind, and the lines warned on the way. */
+export const KIND_PROFILE_CASES: readonly {
+  readonly name: string; readonly settings: Record<string, string>;
+  readonly read: { profiles: Record<string, string>; warnings: string[] };
+}[] = [
+  {
+    name: "reads the explorer's profile the settings name",
+    settings: { "agents.profile": "medium", "agents.explorer.profile": " small " }, read: { profiles: { explorer: "small" }, warnings: [] },
+  },
+  { name: "names no kind's profile when the settings hold agents.profile alone", settings: { "agents.profile": "medium" }, read: { profiles: {}, warnings: [] } },
+  {
+    name: "warns that the explorer follows agents.profile when its value is not a profile name",
+    settings: { "agents.explorer.profile": "a b" },
+    read: {
+      profiles: {},
+      warnings: ["agents.explorer.profile: 'a b' holds a space: a profile is one name, as the host's settings spell it; these agents follow agents.profile, else llm.profile, this launch"],
+    },
+  },
+];

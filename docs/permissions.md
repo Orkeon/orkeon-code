@@ -37,15 +37,15 @@ flowchart TD
 
 | Mode | Offered to the model | Local reads | Network reads (`http_api`, web) | File edits (`file_write`, `edit_file`, `node_*`, `edit_batch`, `structural_rewrite`), `rag_ingest` | Shell |
 |---|---|---|---|---|---|
-| `plan` | local reads, the shell for its reads, `read` [extra tools](#extra-tools), a spawn of the [explorer](turn.md#the-explorer) | ✅ | ❌ | ❌ | its [reads](#the-shells-reads) ✅, the rest ❌ |
-| `dontAsk` | local reads, `read` [extra tools](#extra-tools), a spawn of the [explorer](turn.md#the-explorer) | ✅ | ❌ | ❌ | ❌ |
+| `plan` | local reads, the shell for its reads, `read` [extra tools](#extra-tools), a spawn of the [explorer](turn.md#the-explorer) or the [verifier](turn.md#the-verifier), `explore_parallel`, `verify_claims` | ✅ | ❌ | ❌ | its [reads](#the-shells-reads) ✅, the rest ❌ |
+| `dontAsk` | local reads, `read` [extra tools](#extra-tools), a spawn of the [explorer](turn.md#the-explorer) or the [verifier](turn.md#the-verifier), `explore_parallel`, `verify_claims` | ✅ | ❌ | ❌ | ❌ |
 | `default` | every tool | ✅ | plain `http_api` GET ✅, its other methods ask you, web ✅ | asks you | its reads ✅, the rest asks you |
 | `acceptEdits` | every tool | ✅ | plain `http_api` GET ✅, its other methods ask you, web ✅ | ✅ | its reads ✅, the rest asks you |
 | `bypassPermissions` | every tool | ✅ | ✅ | ✅ | ✅ |
 
 `plan` and `dontAsk` promise that the turn changes nothing observable: no write, and no outbound request, since a
 request can carry the repository's content elsewhere. Their catalogue holds the local read tools, and the gate
-refuses anything else without asking, save a spawn of the main loop's explorer: the crew declares it read-only, so
+refuses anything else without asking, save a spawn of the main loop's explorer or verifier (and `explore_parallel`, `verify_claims`): the crew declares them read-only, so
 the spawn is a read and runs without a question ([`spawn_agent`](#what-each-tool-declares)). `plan` also offers the shell: a shell call runs there only when the shell
 declares it a read, and the model is told which commands those are. `dontAsk` offers no shell, since its gate
 honours the session's allow rules and an allow rule on `shell_command` would run a writing command there. The chat
@@ -153,7 +153,9 @@ write. Where the access depends on the arguments, the gate reads it per call.
 | `browser` | `navigate`, `back`, `snapshot`, `read`, `find`, `search`, `tabs`, `new_tab`, `switch_tab` | `screenshot` | `click`, `type`, `press`, `evaluate`, `close_tab`, `close` |
 | `chat_accounts`, `chat_list`, `chat_read`, `chat_search`, `chat_members`, `chat_meetings` | every call | | |
 | `chat_send`, `chat_edit`, `chat_delete`, `chat_react` | | | every call |
-| `spawn_agent` | a spawn of an agent declared read-only (the explorer) | every other call | |
+| `spawn_agent` | a spawn of an agent declared read-only (the explorer, the verifier) | every other call (the writer) | |
+| `explore_parallel` | every call | | |
+| `verify_claims` | every call | | |
 | `memory_recall` | every call | | |
 | `memory_push` | | every call | |
 | an MCP tool | what its annotations say, once its server is trusted ([Extra tools](#extra-tools)) | | |
@@ -172,10 +174,42 @@ What the table does not say, tool by tool:
   declares read-only is a read: it runs in every mode, `plan` and `dontAsk` included, without a question. A spawn of
   any other agent is an edit: asked about in `default`, refused in `plan` and `dontAsk`. A rule may name it, and an
   allow rule on it holds in `dontAsk` too (`/permissions` warns when you add one); a deny rule refuses it in every
-  mode. The child it spawns runs under the stricter of its own mode and its spawner's. The main loop's explorer, the
-  only kind of agent a turn can spawn (up to 8 per turn), is declared read-only: a turn reaches it in every mode, and
-  the runtime holds its acts to `plan`, so it never changes anything ([turn](turn.md#the-explorer)). Orkeon Code's
-  other children name no mode, so they take the spawner's.
+  mode. The child it spawns runs under the stricter of its own mode and its spawner's. The main loop's explorer and
+  verifier, two of the three kinds of agent a turn can spawn (up to 12 per turn), are declared read-only: a turn reaches
+  them in every mode, and the runtime holds their acts to `plan`, so they never change anything
+  ([turn](turn.md#the-explorer), [the verifier](turn.md#the-verifier)). The main loop's
+  writer is not: a spawn of it is an edit, so `plan` and `dontAsk` never offer it, and their header never names it.
+  Its tools are the reads and `file_write` and `edit_file` on the one target its brief names; its charter runs in
+  `acceptEdits`, held to the turn's mode when that is stricter, so under `default` its write is asked
+  ([turn](turn.md#the-writer)): once for the spawn, then once per write, so a document written in one `file_write`
+  asks twice and one written in three parts (`append: true`) four times, which is why the writer writes it in one
+  call when it fits. A deny rule `deny spawn_agent agent=writer` takes it out of every mode. Its guard compares paths
+  as text, after resolving `.` and `..`: a target that leaves `/workspace` or runs through a `.git` folder (in any
+  case, a trailing dot or space ignored: `.GIT`, `.git.`) is refused,
+  a write whose `path` is spelled otherwise (`Path`, `PATH`, or beside one) is refused, since the runtime would read
+  that one, and so is a write that asks for `create_backup`, a second file beside the target; a symbolic link
+  under the project is not followed (no tool tells one apart without a read), so a link named as the target writes
+  where it points. Name a regular file as the target. Orkeon Code's other children name no mode, so they take the
+  spawner's.
+- **`verify_claims`.** The main loop's own tool: read-only verifiers, a few claims each, run together
+  ([turn](turn.md#the-verifier)). It is a read, offered wherever a spawn reaches the verifier, `plan` and `dontAsk`
+  included. As with `explore_parallel`, the tool checks each group of claims against the `spawn_agent` rules, as the
+  spawn of the verifier (`agent=verifier`, `input=` the claims as text): a group a deny rule covers comes back
+  unverifiable, the rule named, and takes no spawn. A deny rule on `agent=verifier`, or on every call of
+  `verify_claims`, takes the tool out of the catalogue, and the header's search step falls back to the turn's own
+  check of a few cited lines.
+- **`explore_parallel`.** The main loop's own tool: one read-only explorer per brief, run together
+  ([turn](turn.md#the-explorer)). It is a read, offered wherever a spawn reaches the explorer, `plan` and `dontAsk`
+  included. Its briefs start through the runtime's background spawn, which the gate does not see, so the tool checks
+  each brief itself against the `spawn_agent` rules, as the spawn of the explorer it stands for
+  (`agent=explorer`, `input=` the brief with its paths): a brief a deny rule covers comes back `refused`, the rule
+  named, and takes no spawn; the other briefs run. A rule never asks about a spawn of the explorer (a rule denies or
+  allows, and the spawn is a read). A rule may also name the tool itself, `deny explore_parallel briefs=*secret*` on
+  some calls; a deny rule on every call takes the tool out of the catalogue and the explorer out of the header, whose
+  lines on it name the tool, so the turn then spawns no explorer of its own accord (`spawn_agent` itself is not
+  refused). Being a read, its result is one the runtime's [pruning](turn.md#pruning-the-tool-loop) may cut when it judges the older
+  read results, where a `spawn_agent` report never is: a tool Orkeon Code defines declares one access for every call,
+  and declaring an edit would refuse it in `plan` and `dontAsk`.
 
 ### Network tools
 
@@ -275,8 +309,11 @@ A rule names a tool, built in or [extra](#extra-tools), and optionally an argume
   `command=npm test*`.
 - The argument is named as Orkeon binds it, in snake_case. For a built-in tool, `/permissions add` refuses an
   argument the tool does not take and lists the ones it does.
-- The arguments of an extra tool are its server's or plugin's. The rule is accepted with a warning, and matches only
-  if the tool takes an argument of exactly that name.
+- The arguments of an extra tool are its server's or plugin's. The rule is accepted with a warning, and matches the
+  argument in its snake_case or camelCase spelling, in any case (`file_path`, `filePath`, `FILE_PATH`), as the gate
+  folds it. Since the tool's own spelling is not known here, the main loop and its children refuse a call whose key
+  folds like the rule's argument but that the gate reads as another one (`filepath` or `file-path` under a rule on
+  `file_path`): the rule would miss it.
 
 | Tool | Arguments a rule may name |
 |---|---|
@@ -294,6 +331,17 @@ The gate reads the rules before the mode, at every call:
 - a **deny** rule refuses a matching call in every mode, `bypassPermissions` included;
 - an **allow** rule runs a matching call without asking, in every mode but `plan`, whose gate reads none;
 - a call no rule matches is decided by the mode.
+
+The gate reads a rule's argument as the tool reads its own: in snake case and in any case, so `{"Agent": "explorer"}`
+meets `deny spawn_agent agent=explorer` and `{"Path": …}` a rule on `path`. A call that names the argument twice
+(`{"command": "npm test", "Command": "rm -rf x"}`) meets a deny rule, never an allow rule, and the mode decides it.
+The callback of the main loop, and that of each child of its turn (the explorer, the verifier, the writer, the slots of
+`explore_parallel` and `verify_claims`), goes further: before the gate, it refuses a call that spells an argument a
+rule reads, a path argument the [path lists](#the-path-lists) read, or a `spawn_agent`'s `agent` or `input`, in
+another way than the tool names it or twice, whatever the mode, since the path lists and the guards of the crew read
+an argument by its name. The crew holds the explorer and the verifier only where no rule denies a spawn of them. The
+main loop's callback also refuses a `spawn_agent` that names a slot (`explorer-1`, `verifier-2`, …) before the
+runtime spawns it, so it costs none of the turn's spawns.
 
 Adding a rule replaces the rule of the opposite effect on the same calls; rules on other calls of the same tool stay.
 
@@ -340,6 +388,7 @@ What the gate cannot see, the callback of the main loop and of every dev crew re
 | each operation of an `edit_batch` | |
 | the paths and the glob of a `structural_rewrite` that writes | `dry_run: false` |
 | a shell command reaching the folder segment by segment, in any case | `cd .orkeon/memory && … > entries/x.md`, `.orkeon//memory/entries` |
+| an argument spelled otherwise than the tool names it, or twice: the runtime snake-cases a key, matches it in any case and keeps the last | `{"path": "src/a.md", "Path": ".orkeon/memory/entries/x.md"}` |
 
 A glob standing for a segment (`cp x .orkeon/mem*/entries/`) is not read: the shell expands it after every check. A
 crew without a callback (`/code-review`, `/advisor`) runs under the gate's rules alone.
@@ -382,7 +431,8 @@ How the lists are read:
 The deny entries become deny rules of the gate, listed by `/permissions` on their own line: "paths.deny: no tool of
 the model reads or writes … (N rules)". In every crew, the ones without callbacks of their own included, the host's
 callbacks also refuse what the lists cover in any spelling: a call, each operation of an `edit_batch`, what a folder
-reader reaches, and the words of a shell command. The refusal names both spellings and the entry:
+reader reaches, and the words of a shell command; a path argument spelled otherwise or twice (`Path`, `rootPath`) is
+refused, since the tool would read a path the lists never saw. The refusal names both spellings and the entry:
 "file_read on 'C:\proj\secrets\k' (/workspace/secrets/k) is refused by paths.deny '/workspace/secrets/*'".
 
 > [!NOTE]

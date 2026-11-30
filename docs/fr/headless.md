@@ -31,9 +31,9 @@ mode :
 
 | Mode | Sous `orkeon run` |
 |---|---|
-| `default` | Lectures seulement, une action de lecture de `github` et un GET simple d'`http_api` compris : tout autre appel est refusé (les modifications, `rag_eval`, un `spawn_agent` de tout agent sauf l'explorateur, le shell hors ses lectures, une écriture de `github` ou d'`http_api`) |
+| `default` | Lectures seulement, une action de lecture de `github` et un GET simple d'`http_api` compris : tout autre appel est refusé (les modifications, `rag_eval`, un `spawn_agent` de tout agent sauf l'explorateur ou le vérificateur, le shell hors ses lectures, une écriture de `github` ou d'`http_api`) |
 | `acceptEdits` | Lectures et modifications (`file_write`, `edit_file`, `node_*`, `edit_batch`, `structural_rewrite`, `rag_ingest`, `rag_eval`, `spawn_agent`), une action de lecture de `github` et un GET simple d'`http_api` ; le shell hors ses lectures et les écritures de `github` et d'`http_api` sont refusés |
-| `plan`, `dontAsk` | Lectures seulement, un `spawn_agent` de l'explorateur compris |
+| `plan`, `dontAsk` | Lectures seulement, un `spawn_agent` de l'explorateur ou du vérificateur, `explore_parallel` et `verify_claims` compris |
 | `bypassPermissions` | Tout |
 
 La garde ne juge que les appels d'outils d'un act : les appels `tools.*` qu'un crew fait depuis son code ne passent pas par elle.
@@ -45,7 +45,7 @@ le mode de l'act, donc refusé ici (les callbacks d'Orkeon Code ne demandent jam
 Ce qui borne un tour, quel que soit le mode :
 
 - le budget du crew `main-loop` : 200 appels d'outils, 30 minutes, 700k tokens de contexte (le contexte compté une
-  fois), 8 explorateurs lancés ([L'explorateur](turn.md#lexplorateur)), 40 itérations de la boucle à l'effort par
+  fois), 12 agents lancés ([L'explorateur](turn.md#lexplorateur)), 40 itérations de la boucle à l'effort par
   défaut (10 à 160 avec `/effort`) ;
 - le délai d'exécution des scripts dans les settings : `Orkeon:Cli:ScriptCommands:Limits` pour le REPL,
   `Orkeon:Scripting:Limits` pour l'`orkeon run` d'une exécution indépendante (30 minutes chacun dans l'exemple) ;

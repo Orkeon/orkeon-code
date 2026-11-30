@@ -17,8 +17,9 @@ Orkeon Code fait ce qu'il fait réglage éteint.
 
 | Quoi | L'allumer | Le modèle de décision décide | Détails |
 |---|---|---|---|
-| Élaguer un long tour | `/config set compaction.prune on` | quels anciens résultats d'outils un tour en cours, ou un act d'un crew dev, n'a plus besoin de garder | [le tour](turn.md#compaction-et-mémoire) |
+| Élaguer un long tour | `/config set compaction.prune on` | quels anciens résultats d'outils un tour en cours, ou un act d'un crew dev, n'a plus besoin de garder ; quelles sections des rapports joints d'`explore_parallel` au-delà de 32 000 caractères servent le moins la question de leur consigne | [le tour](turn.md#compaction-et-mémoire), [l'explorateur](turn.md#lexplorateur) |
 | Router un crew | `/route on` | le profil LLM le moins cher qui convient à la commande | [le tour](turn.md#router-un-crew-vers-un-profil) |
+| Classer les affirmations vérifiées | `/config set verify.rank on` | sur quelle affirmation confirmée de `verify_claims` la réponse repose le plus, nommée d'abord pour la vérification du tour | [le vérificateur](turn.md#le-vérificateur) |
 | Suggérer des skills | `/skills suggest on` | les skills du projet qui conviennent à la demande d'un tour | [le tour](turn.md#suggérer-des-skills-pour-un-tour) |
 
 L'élagage et le routage tournent dans tous les modes : Orkeon `1.4.0`, la release qu'exécutent les modes tool et
@@ -119,8 +120,9 @@ Dans un crew, l'act d'un relecteur (`/dev-spec`, `/dev-change`, `/dev-plan`, le 
 celui de l'auditeur de `/dev-verify` sont routés de la même façon, pour ce seul appel. Quand le choix est incertain
 ou absent, l'act reste là où tourne son crew ; sur le modèle par défaut du runtime il prend plutôt le plancher d'une
 règle : voir
-[Router un crew vers un profil](turn.md#router-un-crew-vers-un-profil). L'explorateur qu'un tour lance est routé
-comme ces acts, sur son brief.
+[Router un crew vers un profil](turn.md#router-un-crew-vers-un-profil). Les agents qu'un tour lance (l'explorateur, le
+rédacteur, le vérificateur) sont routés comme ces acts, chacun sur son brief, sous le `agents.<kind>.profile` de sa
+sorte comme plafond.
 
 Avec `route.effort` sur `on`, le même appel choisit aussi le niveau de réflexion : un des niveaux du runtime, jamais
 au-dessus de celui que `/effort` a enregistré, pour les lancements qui transmettent `/effort` et pour chaque act
