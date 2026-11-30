@@ -64,9 +64,10 @@ export function onceMemoryDir(read: () => Promise<string>): () => Promise<string
 /** The callbacks of an act that runs no dev step (the main loop, and each child of its turn: the explorer, the verifier,
  *  the writer and their slots): the shared memory's guard, no hook. A call whose input spells an argument the session's
  *  `rules` read (a spawn's agent and input, always), or a path argument the host's path lists read
- *  (PATH_LIST_ARGUMENTS), in a way the host's gate would miss is refused first (ruledInputKey): the gate reads the key
- *  as spelled, the tool without regard to case. Then the act's `own` refusal, when it has one (the writer's target),
- *  then the shared memory's guard. */
+ *  (PATH_LIST_ARGUMENTS), otherwise than the tool names it or twice is refused first (ruledInputKey). The gate folds a
+ *  rule's argument as the tool does since Orkeon #506; this refusal goes further: a doubled key under an allow rule
+ *  is refused rather than left to the mode, and the path lists' own check and the act's guards read their arguments
+ *  by name. Then the act's `own` refusal, when it has one (the writer's target), then the shared memory's guard. */
 export function memoryGuardCallbacks(
   memoryDir: () => Promise<string>, rules: readonly PermissionRule[] = [],
   own?: (tool: string, input: unknown) => string | null,

@@ -222,8 +222,9 @@ un changement comme un diff.
     lettres, depuis `MAIN_LOOP_BUDGET.spawnedAgents` (l'en-tête ne contient aucun chiffre, et un test lie le mot au
     compte) : douze lancements par tour au plus, un par brief ; les suivants sont refusés. Comment plusieurs
     briefs partent est la règle de la section de recherche : tous ceux qui sont indépendants en un seul appel
-    `explore_parallel`, dont les explorateurs tournent ensemble ([L'explorateur](#lexplorateur)), puisque plusieurs
-    appels `spawn_agent` d'un même message s'exécutent l'un après l'autre. La règle du
+    `explore_parallel`, dont les explorateurs tournent ensemble ([L'explorateur](#lexplorateur)), puisque le runtime
+    exécute une instance d'un agent à la fois : plusieurs appels `spawn_agent` de l'explorateur dans un même message
+    s'exécutent l'un après l'autre. La règle du
     brief est celle de l'explorateur, nommée ainsi (le vérificateur, nommé avec ses affirmations envoyées par
     `verify_claims`, prend des lignes d'affirmation, pas une question) : le brief d'un explorateur est tout ce qu'il
     voit, une question à laquelle quelques dizaines de lectures répondent (un lancement qui atteint son plafond
@@ -447,8 +448,10 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
   tour. Le treizième `spawn_agent` est refusé par une erreur d'outil que
   le modèle lit, et le tour continue avec les rapports qu'il tient (Orkeon #423 : atteindre le compte mettait fin au
   tour à l'appel au modèle suivant, les rapports déjà reçus perdus). L'en-tête donne au modèle le compte, un lancement
-  par brief, et qu'au-delà du budget un lancement est refusé. Plusieurs appels `spawn_agent` s'exécutent l'un après
-  l'autre ; les explorateurs d'un même appel `explore_parallel` tournent ensemble. Dans les deux cas dans le temps du tour :
+  par brief, et qu'au-delà du budget un lancement est refusé. Plusieurs appels `spawn_agent` d'un même agent
+  s'exécutent l'un après l'autre (une instance par agent ; des lancements en lecture seule d'agents distincts dans un
+  même message se chevauchent depuis Orkeon #504, un lancement du rédacteur fait barrière) ; les explorateurs d'un même
+  appel `explore_parallel` tournent ensemble, sur des emplacements de noms distincts. Dans les deux cas dans le temps du tour :
   chaque explorateur part avec ce qui reste au tour pour plafond, et l'horloge du tour tourne pendant qu'il
   travaille.
 - **Qui attend quoi** : le crew a 5 permis (`MAIN_LOOP_CONCURRENCY`). Le tour en tient un pendant qu'il attend un
@@ -491,7 +494,8 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
   `verifier` qu'un `spawn_agent` atteint par leur nom ne prennent jamais de clé : toute entrée qu'ils reçoivent est leur
   brief, si bien qu'une clé en attente recopiée dans un lancement ne peut pas prendre le brief d'un emplacement. Une répartition ne lance pas plus d'enfants à la fois que les permis que
   lui laissent les corps qui attendent (`orchestratorRoom`, [ADR 0048](../adr/0048-nested-fan-out.md)) : le tour attend
-  ses explorateurs en gardant son permis, si bien que 5 permis laissent les 4 emplacements (la place est calculée à partir de ces constantes : elle ne
+  ses explorateurs en gardant son permis (il interroge depuis un gestionnaire d'outil dans son act, où
+  `ctx.waitForChildren()`, qui rendrait le permis, est refusé), si bien que 5 permis laissent les 4 emplacements (la place est calculée à partir de ces constantes : elle ne
   voit pas les enfants en arrière-plan qui tiennent un permis, et `runChildFanOut` ne refuse tous les briefs aussitôt
   que pour un appelant qui a dimensionné zéro emplacement, ce que la boucle principale ne fait jamais). Une exécution
   annulée relance l'erreur hors de l'attente, une fois les enfants arrêtés. L'appel les attend tous et rend leurs rapports en un seul résultat, un en-tête par
@@ -533,8 +537,9 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
     revenu gardé ; le runtime les arrête aussi quand l'act du tour se termine.
   - **Les rapports** : chaque explorateur laisse son résultat, le rapport ou l'échec, dans la mémoire du crew sous une
     clé à lui, et répond toujours une ligne courte : le runtime remet cette ligne à l'appel suivant du modèle comme fin
-    de l'enfant, si bien que ni le rapport ni un échec n'est envoyé deux fois. Chaque clé est effacée une fois
-    l'attente finie.
+    de l'enfant, si bien que ni le rapport ni un échec n'est envoyé deux fois. Un explorateur que le runtime a arrêté,
+    au plafond, sur une annulation ou à la fin de l'act du tour, ne poste rien à cet appel (Orkeon #507) : le tour lit
+    son `failed` ou son `cancelled` dans le seul résultat de l'outil. Chaque clé est effacée une fois l'attente finie.
   - **Des rapports joints au-delà d'une lecture** ([ADR 0052](../adr/0052-decision-model-in-fan-out.md),
     `crews/main-loop/domain/report-pruning.ts`, `crews/main-loop/application/fan-out-judge.ts`) : avec
     `compaction.prune` à `on` et un modèle de décision sur le runtime, des rapports joints de plus de 32 000 caractères

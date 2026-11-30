@@ -328,13 +328,14 @@ The gate reads the rules before the mode, at every call:
 - an **allow** rule runs a matching call without asking, in every mode but `plan`, whose gate reads none;
 - a call no rule matches is decided by the mode.
 
-The gate reads a rule's argument under the key as the model spelled it, while the tool reads its arguments in any
-case: `{"Agent": "explorer"}` would pass `deny spawn_agent agent=explorer`. The callback of the main loop, and that of
-each child of its turn (the explorer, the verifier, the writer, the slots of `explore_parallel` and `verify_claims`),
-therefore refuses, before the gate, a call that spells an argument a rule reads, a path argument the
-[path lists](#the-path-lists) read, or a `spawn_agent`'s `agent` or `input`, in another way than the tool names it
-(`{"Path": "/workspace/secrets/k"}`), and the crew holds the explorer and the verifier only where no rule denies a
-spawn of them.
+The gate reads a rule's argument as the tool reads its own: in snake case and in any case, so `{"Agent": "explorer"}`
+meets `deny spawn_agent agent=explorer` and `{"Path": …}` a rule on `path`. A call that names the argument twice
+(`{"command": "npm test", "Command": "rm -rf x"}`) meets a deny rule, never an allow rule, and the mode decides it.
+The callback of the main loop, and that of each child of its turn (the explorer, the verifier, the writer, the slots of
+`explore_parallel` and `verify_claims`), goes further: before the gate, it refuses a call that spells an argument a
+rule reads, a path argument the [path lists](#the-path-lists) read, or a `spawn_agent`'s `agent` or `input`, in
+another way than the tool names it or twice, whatever the mode, since the path lists and the guards of the crew read
+an argument by its name. The crew holds the explorer and the verifier only where no rule denies a spawn of them.
 
 Adding a rule replaces the rule of the opposite effect on the same calls; rules on other calls of the same tool stay.
 

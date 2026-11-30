@@ -1,9 +1,11 @@
 // How the runtime reads the keys of a tool's input, for the guards that read one argument of it (the writer's `path`,
 // the shared memory's paths and command). The runtime snake-cases a camelCase or PascalCase key, then matches the
 // tool's arguments without regard to case, the last of two keys that meet winning: `{"path": "a", "Path": "b"}`
-// writes `b`. A guard that reads `args.path` alone would judge `a`. Pure. The host's gate reads a session rule's
-// argument as spelled, from the keys the provider sent: `{"Agent": "writer"}` escapes `deny spawn_agent agent=writer`
-// there while the runtime spawns the writer (ruledInputKey).
+// writes `b`. A guard that reads `args.path` alone would judge `a`. Pure. Since Orkeon #506 the host's gate folds a
+// session rule's argument the same way (`{"Agent": "writer"}` meets `deny spawn_agent agent=writer`), and a key named
+// twice meets a deny rule only, never an allow, which leaves the call to the mode. ruledInputKey stays stricter: it
+// refuses such a key outright, before the gate, whatever the rule's effect and the mode, and over the arguments our own
+// checks read by name (the path lists, a spawn's agent and input), which no rule of the gate reads.
 
 import { ACT_TOOLS, sameToolName } from "./permission.ts";
 import type { PermissionRule } from "./permission.ts";
@@ -34,11 +36,12 @@ export function ambiguousInputKey(input: Readonly<Record<string, unknown>>, name
 }
 
 /**
- * The first key of a call of `tool` on `input` the host's gate could read otherwise than the tool does
- * (ambiguousInputKey), over the arguments the session's `rules` read for that tool, and always over an act tool's agent
- * and input: the gate looks a rule's argument up as spelled, so `Path` would pass a rule on `path` the tool then
- * honours; over the arguments `also` names too (the path arguments the host's path lists read). Null when every key reads
- * one way, or when neither a rule nor `also` names an argument of a tool that is not an act tool. Pure.
+ * The first key of a call of `tool` on `input` spelled otherwise than the tool names it, or twice (ambiguousInputKey),
+ * over the arguments the session's `rules` read for that tool, always over an act tool's agent and input, and over the
+ * arguments `also` names (the path arguments the host's path lists read). The gate folds a rule's argument too (Orkeon
+ * #506), but lets a doubled key under an allow rule fall to the mode: refusing it here holds whatever the mode, and
+ * covers the checks of our own that read an argument by name. Null when every key reads one way, or when neither a rule
+ * nor `also` names an argument of a tool that is not an act tool. Pure.
  */
 export function ruledInputKey(
   rules: readonly PermissionRule[], tool: string, input: unknown, also: readonly string[] = [],

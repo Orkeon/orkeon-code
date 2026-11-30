@@ -352,13 +352,15 @@ La garde lit les règles avant le mode, à chaque appel :
   n'en lit aucune ;
 - un appel qu'aucune règle ne couvre est décidé par le mode.
 
-La garde lit l'argument d'une règle sous la clé telle que le modèle l'a écrite, alors que l'outil lit ses arguments
-sans tenir compte de la casse : `{"Agent": "explorer"}` passerait `deny spawn_agent agent=explorer`. Le callback de la
-boucle principale, et celui de chaque enfant de son tour (l'explorateur, le vérificateur, le rédacteur, les slots
-d'`explore_parallel` et de `verify_claims`), refuse donc, avant la garde, un appel qui écrit autrement que l'outil un
-argument qu'une règle lit, un argument de chemin que lisent les [listes de chemins](#les-listes-de-chemins), ou
-l'`agent` ou l'`input` d'un `spawn_agent` (`{"Path": "/workspace/secrets/k"}`), et l'équipage ne contient
-l'explorateur et le vérificateur que là où aucune règle n'en refuse le lancement.
+La garde lit l'argument d'une règle comme l'outil lit les siens : en snake case et sans tenir compte de la casse, si
+bien que `{"Agent": "explorer"}` rencontre `deny spawn_agent agent=explorer` et `{"Path": …}` une règle sur `path`. Un
+appel qui nomme l'argument deux fois (`{"command": "npm test", "Command": "rm -rf x"}`) rencontre une règle deny,
+jamais une règle allow, et le mode le décide. Le callback de la boucle principale, et celui de chaque enfant de son
+tour (l'explorateur, le vérificateur, le rédacteur, les slots d'`explore_parallel` et de `verify_claims`), va plus
+loin : avant la garde, il refuse un appel qui écrit autrement que l'outil, ou deux fois, un argument qu'une règle lit,
+un argument de chemin que lisent les [listes de chemins](#les-listes-de-chemins), ou l'`agent` ou l'`input` d'un
+`spawn_agent`, quel que soit le mode, puisque les listes de chemins et les gardes de l'équipage lisent un argument
+par son nom. L'équipage ne contient l'explorateur et le vérificateur que là où aucune règle n'en refuse le lancement.
 
 Ajouter une règle remplace la règle d'effet contraire sur les mêmes appels ; les règles portant sur d'autres appels
 du même outil restent.

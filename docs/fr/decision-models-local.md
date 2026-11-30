@@ -21,9 +21,9 @@ réponse.
 
 ## Le runtime : le mode source
 
-L'épingle (`ffb543d`, onze commits du `main` d'Orkeon après `1.4.0`) sert Liquid et Kev, et chaque release depuis `1.0.0` les sert aussi : le mode
+L'épingle (`ea60fe0`, douze commits du `main` d'Orkeon après `1.4.0`) sert Liquid et Kev, et chaque release depuis `1.0.0` les sert aussi : le mode
 tool connaît `Orkeon:Liquid`, `Orkeon:Kev` et `Orkeon:Decision:Provider`. Le mode docker exécute
-l'image de la dernière release, `1.4.0` à ce jour, onze commits derrière l'épingle ; aucun des onze ne change ce qu'on demande à un modèle de décision ni comment il est servi. Cette page a été écrite en mode source, sur
+l'image de la dernière release, `1.4.0` à ce jour, douze commits derrière l'épingle ; aucun des douze ne change ce qu'on demande à un modèle de décision ni comment il est servi. Cette page a été écrite en mode source, sur
 un checkout d'Orkeon à l'épingle ou après ([Premiers pas](getting-started.md#mode-source--un-checkout-dorkeon)) :
 
 ```bash

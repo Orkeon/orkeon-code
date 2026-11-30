@@ -197,7 +197,8 @@ prompt as the model reads it, to review a change as a diff.
     `MAIN_LOOP_BUDGET.spawnedAgents` (the header holds no digit, and a test ties the word to the count): at most
     twelve spawns a turn, one per brief; more are refused. How several briefs go out is the search section's
     rule: all the independent ones in a single `explore_parallel` call, whose explorers run together ([The
-    explorer](#the-explorer)), since several `spawn_agent` calls in one message run one after another. The rule of the
+    explorer](#the-explorer)), since the runtime runs one instance of an agent at a time: several `spawn_agent` calls
+    of the explorer in one message run one after another. The rule of the
     brief is the explorer's, named so (the verifier, named with its claims sent through `verify_claims`, takes claim
     lines, not a question): an explorer's brief is all it sees, one question a few dozen reads can answer (a spawn
     that reaches its iteration cap returns nothing), the paths, what to report. Its report is a lead: the answer
@@ -401,8 +402,9 @@ of them at once, below.
   audit (six), a full `verify_claims` (four), the writer and one follow-up fit in one turn. The thirteenth `spawn_agent` is refused with a tool error the model reads,
   and the turn carries on with the reports it holds (Orkeon #423: reaching the count used to end the turn at the
   next model call, the reports already received lost). The header gives the model the count, one spawn per brief,
-  and that past the budget a spawn is refused. Several `spawn_agent` calls run one after another; the explorers of one
-  `explore_parallel` call run together. Either way inside the turn's wall time: each explorer starts
+  and that past the budget a spawn is refused. Several `spawn_agent` calls of one agent run one after another (one
+  instance per agent; read-only spawns of distinct agents in one message overlap since Orkeon #504, a spawn of the
+  writer is a barrier); the explorers of one `explore_parallel` call run together, on slots of distinct names. Either way inside the turn's wall time: each explorer starts
   with what the turn has left as its ceiling, and the turn's wall clock runs while it works.
 - **What waits for what**: the crew has 5 permits (`MAIN_LOOP_CONCURRENCY`). The turn holds one while it waits on a
   child; the other four are shared by every child running: the explorer slots of `explore_parallel`, the verifier
@@ -437,7 +439,8 @@ of them at once, below.
   refused and once the fan-out settles (done, at its ceiling, cancelled), and a body whose key was retired leaves
   nothing in the crew's memory: a child stopped late writes no stale outcome. The `explorer` and the `verifier` a `spawn_agent` reaches by name never take a key: whatever input
   they get is their brief, so a pending key copied into a spawn cannot take a slot's brief. A fan-out runs no more children at once than the permits the waiting bodies leave it
-  (`orchestratorRoom`, [ADR 0048](adr/0048-nested-fan-out.md)): the turn waits on its explorers holding its permit,
+  (`orchestratorRoom`, [ADR 0048](adr/0048-nested-fan-out.md)): the turn waits on its explorers holding its permit
+  (it polls from a tool handler inside its act, where `ctx.waitForChildren()`, which hands the permit back, rejects),
   so 5 permits leave the 4 slots (the room is computed from those constants: it does not see background children
   holding a permit, and `runChildFanOut` refuses every brief at once only for a caller that sized zero slots, which the
   main loop never does). A cancelled run throws again out of the wait, once the children are stopped. The call waits for every one and returns their reports in one result, one header per brief, in the call's
@@ -475,7 +478,9 @@ of them at once, below.
     ends.
   - **The reports**: each explorer leaves its outcome, the report or the failure, in the crew's memory under a key of
     its own, and always answers a short line: the runtime hands that line to the turn's next model call as the
-    child's completion, so neither the report nor a failure is sent twice. Each key is deleted once the wait is over.
+    child's completion, so neither the report nor a failure is sent twice. An explorer the runtime stopped, at the
+    ceiling, on a cancel or at the end of the turn's act, posts nothing to that call (Orkeon #507): the turn reads its
+    `failed` or `cancelled` in the tool's result alone. Each key is deleted once the wait is over.
   - **Joined reports past one read** ([ADR 0052](adr/0052-decision-model-in-fan-out.md),
     `crews/main-loop/domain/report-pruning.ts`, `crews/main-loop/application/fan-out-judge.ts`): with
     `compaction.prune` on and a decision model on the host, joined reports over 32 000 characters (one `file_read`'s

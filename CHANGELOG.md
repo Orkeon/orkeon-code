@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — the pin moves to Orkeon `ea60fe0` (#505)
+
+- The pin is Orkeon `main` after Orkeon #505, twelve commits past `1.4.0`
+  ([ADR 0053](docs/adr/0053-orkeon-after-505.md)). The read-only `spawn_agent` calls of one message run together
+  (#504): an explorer and a verifier spawned in one message overlap, two spawns of the explorer still run one after
+  the other. An explorer stopped at the fan-out's ceiling or on a cancel no longer adds an `agent … failed` line to
+  the turn's next model call (#507). The host's gate reads a session rule's argument under any spelling the tool
+  binds (#506); the main loop and its children still refuse an argument spelled otherwise or twice before the gate,
+  which goes further than the gate under an allow rule and covers the path lists, the writer's target and the shared
+  memory.
+
 ### Added — the decision model judges what the fan-out brings back
 
 - With `compaction.prune` on, the joined reports of `explore_parallel` past 32 000 characters (one `file_read`'s cut)
@@ -67,7 +78,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed — a spawn_agent spelled otherwise no longer escapes a session rule
 
-- The host's gate reads a rule's argument under the key as spelled, the runtime's spawn reads it in any case:
+- At the previous pin, the host's gate read a rule's argument under the key as spelled, the runtime's spawn in any case:
   `{"Agent": "explorer"}` passed `deny spawn_agent agent=explorer`, and `{"Input": …}` a rule on the writer's input.
   The main loop now refuses a call that spells a `spawn_agent`'s `agent` or `input`, or an argument a session rule
   reads (a `file_write`'s `path`), otherwise than the tool names it, and holds the explorer and the verifier, with
