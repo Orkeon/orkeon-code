@@ -37,6 +37,9 @@ import {
   SCOPE_BLOCK, searchPlaybook, sessionBlock, skillsBlock, suggestedSkillsBlock, TONE_BLOCK, toolRealities, toolsBlock, trustBlock,
   VERIFICATION_BLOCK,
 } from "./prompts.ts";
+import { numberWord } from "./number-words.ts";
+import { MAIN_LOOP_BUDGET } from "./turn-budget.ts";
+import { MAX_BRIEFS } from "./explore-parallel.ts";
 
 /** Ceiling on the authored part of the static header (the instructions file not
  *  counted): every rule costs tokens on every request, so a new rule has to fit or
@@ -48,12 +51,49 @@ import {
  *  reads of a turn in one message, `grep` for an exact text outside the code, then from 10 800 for the explorer's
  *  line: without it the model reaches for `spawn_agent` with an agent name it made up, and every call is refused, then
  *  from 11 200 for the chat family, offered only where an account is declared: its ten names and its rules (data
- *  written by others, writes on request, no resend, refusals told and not worked around) take some 900 characters. */
-export const MAX_STATIC_HEADER_CHARS = 12_200;
+ *  written by others, writes on request, no resend, refusals told and not worked around) take some 900 characters, then
+ *  from 12 200 for the explorer's trigger: a plan-mode turn asked to compare two repositories never spawned it and made
+ *  every read itself, so the line now says when to spawn, when not to (a few files, files already read, one index
+ *  call), the budget as a word and a brief one question wide, some 110 characters more than the line it replaced, then
+ *  from 12 310 for the explorer as the playbook's first step: a live plan turn quoted that trigger from the tools
+ *  section yet opened with `codebase_map` and made some 75 reads itself, so the trigger moved to where the model
+ *  decides how to start, with the two rules it lacked there (one orienting call at most, and what was then a stop
+ *  after about ten files read), some 185 characters once the tools line kept only what it must still say, then from 12 500 for what a
+ *  review of that step found open: index calls count toward the stop as reads do, `spawn_agent` is said to be offered
+ *  though not listed (the refusal note reads an unlisted tool as not offered), several briefs go out in one message
+ *  rather than "in sequence" against the line that sends independent reads together, and briefs are grouped past
+ *  the budget, some 165 characters, then from 12 700 for the briefs on the boundaries between repositories: a live
+ *  plan turn comparing four repositories sent one brief per repository, none saw the client of one still reading
+ *  fields the other's service had renamed, and the comparison missed its most serious finding; the step now asks,
+ *  where repositories call each other, for one brief per boundary with the consumer and the service named and what
+ *  it compares, and says every brief counts toward the spawns, some 235 characters once the rest of the step was
+ *  tightened; the stop rule then said it holds for a question first sized narrow that grows (12 929); the briefs
+ *  then went out in one explore_parallel call, run together, spawn_agent kept for a lone brief or a follow-up, within
+ *  the same ceiling once the explorer's line dropped what the tool now says (12 949); from 12 950 to 13 000 for the
+ *  search step saying that call holds every independent brief, never two, since two calls in one message ran one
+ *  after the other (longest header 12 989); the step then delegated by default within its own length, the threshold
+ *  of about ten retired (ADR 0046, longest header still 12 989); a change then read and edited only the ranges the
+ *  reports cite, paid for by trimming the step (12 987); the writer's line, offered only where a spawn reaches it, paid for
+ *  by shorter wording in other lines (ADR 0049, 12 994); the claims an answer rests on then went to the verifier where it
+ *  can be reached, in place of the turn's check of a few cited lines (ADR 0051), the spawn budget then twelve (12 996);
+ *  the turn's spot-check of one confirmed line, paid for by the long result's, the chat's and the index freshness lines (12 998);
+ *  the reports' claims alone then went to the verifier, the brief rule became the explorer's, the answer re-read only
+ *  spot-checked lines and a change briefed only past a handful of reads, paid for by the boundary's spawn clause the
+ *  explorer's line already states and the change rule folded into the stop rule (12 988); the search step then sent
+ *  the follow-ups the reports raise to a later explore_parallel call, spawn_agent kept for a lone or dependent brief,
+ *  and a change started at the cited ranges rather than being confined to them, the explorer's line re-reading only
+ *  what the turn checks or changes (13 000, writing modes with the chat tools, the explorer, the writer and the
+ *  verifier reachable); the follow-ups then said independent and spawn_agent's brief one awaiting a report, paid for
+ *  by a shorter route-by-file-type line (12 997, the same variants); spawn_agent then took one a message, a second
+ *  spawn of the explorer in one message waiting for the first, paid for by shorter orienting and sizing
+ *  words (12 999, the same variants). */
+export const MAX_STATIC_HEADER_CHARS = 13_000;
 
-/** What the session lets the turn deliver — chosen from the catalogue, so stable per mode. */
-function describeSession(tools: readonly string[]): string {
-  return sessionBlock(tools.includes("file_write"));
+/** What the session lets the turn deliver — chosen from the catalogue, so stable per mode. A read-only session that
+ *  can spawn the explorer and is offered the search section is pointed to the first step of the playbook, where a
+ *  wide survey goes to it. */
+function describeSession(tools: readonly string[], explorer: boolean): string {
+  return sessionBlock(tools.includes("file_write"), explorer && tools.includes("codebase_search"));
 }
 
 /** Where instructions come from, and how a request to remember is kept. The shared lessons tool, when the session
@@ -71,7 +111,9 @@ const WEB_TOOLS: readonly string[] = ["web_search", ...NETWORK_READ_TOOLS];
  * shell appears only where the shell is offered, naming its reads where the mode offers it for them alone
  * (`shellReadsOnly`, the caller's). Stable per mode, so the cache holds.
  */
-function describeToolRealities(tools: readonly string[], explorer: boolean, shellReadsOnly: boolean): string {
+function describeToolRealities(
+  tools: readonly string[], explorer: boolean, writer: boolean, verifier: boolean, shellReadsOnly: boolean,
+): string {
   return toolRealities({
     fileRead: tools.includes("file_read"),
     editFile: tools.includes("edit_file"),
@@ -81,6 +123,11 @@ function describeToolRealities(tools: readonly string[], explorer: boolean, shel
     web: WEB_TOOLS.some((tool) => tools.includes(tool)),
     // spawn_agent is never in the catalogue: whether a spawn can reach the explorer is the caller's (explorerReachable).
     explorer,
+    // The writer's, where a spawn reaches it (writerReachable): only in a mode that edits.
+    writer,
+    // The verifier's, where a spawn reaches it (verifierReachable): the explorer's line names it.
+    verifier,
+    spawns: numberWord(MAIN_LOOP_BUDGET.spawnedAgents),
     // The chat family is in the catalogue only when an account is declared (permission.ts ToolFamilies).
     chat: CHAT_TOOLS.some((tool) => tools.includes(tool)),
     chatWrites: CHAT_WRITE_TOOLS.some((tool) => tools.includes(tool)),
@@ -98,13 +145,20 @@ function describeToolRealities(tools: readonly string[], explorer: boolean, shel
  * index_codebase again "just in case". The last resort depends on the catalogue:
  * the shell where it is offered, a plain read where it is not.
  */
-function describeSearchPlaybook(tools: readonly string[], shellReadsOnly: boolean): string {
+function describeSearchPlaybook(
+  tools: readonly string[], shellReadsOnly: boolean, explorer: boolean, verifier: boolean,
+): string {
   return searchPlaybook({
     searchRouting: describeSearchRouting(tools),
     codeIntelRouting: describeCodeIntelRouting(tools),
     shell: tools.includes("shell_command"),
     shellReadsOnly,
     ragIngest: tools.includes("rag_ingest"),
+    // When to spawn the explorer is the playbook's first step: the model decides there how to start.
+    explorer,
+    // Where the verifier can be reached, the claims an answer rests on go to it rather than to the turn's own reads.
+    verifier,
+    briefs: numberWord(MAX_BRIEFS),
   });
 }
 
@@ -126,25 +180,34 @@ export function buildStaticHeader(opts: {
   /** The explorer can be spawned (explorerReachable of the session's rules): the header names it. Stable per
    *  session, as the rules are. */
   explorer?: boolean;
+  /** The writer can be spawned (writerReachable of the mode and the session's rules): the header names it. Stable per
+   *  mode, as the rules are. */
+  writer?: boolean;
+  /** The verifier can be reached (verifierReachable of the session's rules): the search step hands it the claims an
+   *  answer rests on. Stable per session, as the rules are. */
+  verifier?: boolean;
   /** The mode offers `shell_command` for the calls it declares a read alone (permission.ts shellReadsOnly): the
    *  shell's lines name those reads. Stable per mode. */
   shellReadsOnly?: boolean;
 }): string {
   const shellReadsOnly = opts.shellReadsOnly === true;
+  const explorer = opts.explorer === true;
+  const writer = opts.writer === true;
+  const verifier = opts.verifier === true;
   // Sorted so a differently-ordered catalogue still yields the same bytes.
   const tools = [...opts.toolNames].sort();
   const parts = [
-    IDENTITY_BLOCK, describeSession(tools), REPORTING_BLOCK, TONE_BLOCK, SCOPE_BLOCK,
+    IDENTITY_BLOCK, describeSession(tools, explorer), REPORTING_BLOCK, TONE_BLOCK, SCOPE_BLOCK,
     FINISHING_BLOCK, ASKING_BLOCK, VERIFICATION_BLOCK, CARE_BLOCK, describeTrust([...tools, ...(opts.scriptTools ?? [])]),
   ];
   if (tools.length > 0) {
-    parts.push(toolsBlock(tools, describeToolRealities(tools, opts.explorer === true, shellReadsOnly)));
+    parts.push(toolsBlock(tools, describeToolRealities(tools, explorer, writer, verifier, shellReadsOnly)));
   }
   // The playbook only makes sense when the search tools are actually granted
   // (plan/dontAsk keep them; a hypothetical catalogue without codebase_search
   // must not advertise it).
   if (tools.includes("codebase_search")) {
-    parts.push(describeSearchPlaybook(tools, shellReadsOnly));
+    parts.push(describeSearchPlaybook(tools, shellReadsOnly, explorer, verifier));
   }
   const instructions = opts.instructions;
   if (instructions !== undefined && instructions.content.trim().length > 0) {

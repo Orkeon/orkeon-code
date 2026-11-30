@@ -38,6 +38,5 @@ export async function runAgentRun(input: AgentRunInputs, deps: AgentRunDeps): Pr
     ...(system === "" ? {} : { system }),
     permissionMode: charter.mode,
     maxIterations: charter.maxIterations,
-    ...(charter.model === undefined ? {} : { model: charter.model }),
   });
 }

@@ -151,10 +151,22 @@ prompt système d'un tour fait environ 2 250 tokens avant les schémas d'outils 
 - Sans la clé rien ne change : les agents tournent sur le modèle par défaut du runtime, comme avant.
 - La clé de session `agents.profile` nomme le profil de tous les agents sauf celui du tour principal, `/config set
   agents.profile subscription` : les crews que lancent les commandes (les étapes dev et leurs agents enfants,
-  `/review`, `/commit`, `/advisor`, `/compact` et les autres) et l'explorateur que lance le tour principal. Les tours
+  `/review`, `/commit`, `/advisor`, `/compact` et les autres) et les agents que lance le tour principal (l'explorateur,
+  le rédacteur et le vérificateur, chaque sorte sauf si son `agents.<kind>.profile` la fixe). Les tours
   de `/assistant` restent sur `llm.profile`, sinon sur le modèle par défaut du runtime : la conversation tourne sur un
   modèle, les agents sur un autre. Sans la clé, les agents suivent `llm.profile`. Le journal du lancement d'un tour la
   montre sous `agentsLlmProfile`.
+- La clé de session `agents.<kind>.profile` nomme le profil d'une sorte d'agent que lance le tour principal, par-dessus
+  `agents.profile` : `agents.explorer.profile` pour l'explorateur, `agents.writer.profile` pour le
+  rédacteur, `agents.verifier.profile` pour le vérificateur, `/config set agents.explorer.profile haiku`. Un agent lancé tourne sur le profil de sa sorte, sinon `agents.profile`, sinon
+  `llm.profile`, sinon le modèle par défaut du runtime. Les crews que lancent les commandes ne la lisent jamais. Le
+  journal du lancement d'un tour la montre sous `agentKindProfiles`. Avec `route.agents` sur `on`, le profil de la
+  sorte est le plafond de son choix : une règle `crews` de `route-rules.json` qui nomme un barreau plus haut y est
+  ramenée.
+- `/model show` liste, sous sa ligne de surcharge, `agents.profile` quand il nomme un profil
+  (`agents          : the profile 'subscription' (agents.profile)`), puis une ligne par sorte dont
+  `agents.<kind>.profile` est posé (`explorer agents: the profile 'haiku' (agents.explorer.profile)`). Quand aucune
+  des deux n'est posée, les agents suivent les tours et aucune ligne n'est ajoutée.
 - Un nom que le runtime ne déclare pas fait échouer le chargement du crew, son erreur listant les profils que le runtime
   connaît.
 - Un simple profil LLM marche de la même façon, sans modèle de décision devant.
@@ -197,7 +209,7 @@ celui de la section).
 - Une CLI qui tourne malgré tout sur une clé plutôt que sur sa connexion est refusée avant de répondre, et l'appel
   ne bascule pas (`Llm:AgentCli:RequireLogin`, `true`).
 - Avant le premier lancement : `claude` sur le `PATH`, connecté une fois (`claude /login`).
-- Tout mode sauf docker : Orkeon `1.4.0` porte le fournisseur, et l'épingle aussi, onze commits plus loin, si bien
+- Tout mode sauf docker : Orkeon `1.4.0` porte le fournisseur, et l'épingle aussi, quinze commits plus loin, si bien
   que les modes tool et source l'exécutent. L'image n'a ni `claude` ni sa connexion.
 - Chaque verbe d'`orkeon` accepte ces settings, `orkeon runs list` compris (Orkeon #472).
 - [`config/appsettings.agent-cli.example.json`](../../config/appsettings.agent-cli.example.json) est l'exemple :
@@ -206,7 +218,7 @@ celui de la section).
   lance construit ses agents dessus.
 - Pour garder la conversation sur la clé et n'envoyer que les agents sur l'abonnement, faites plutôt `/config set
   agents.profile subscription` et laissez `llm.profile` absent : les tours de `/assistant` tournent sur le profil par
-  défaut, l'explorateur qu'ils lancent et chaque crew qu'une commande lance sur la CLI.
+  défaut, les agents qu'ils lancent (l'explorateur, le rédacteur, le vérificateur) et chaque crew qu'une commande lance sur la CLI.
 - Pour router sur l'abonnement, l'exemple déclare `subscription-haiku` et `subscription-sonnet`, le même profil sur
   les deux modèles moins chers : `/config set route.ladder subscription-haiku,subscription-sonnet,subscription`, puis
   `/route on`. Le profil de la session est le plafond : sous `agents.profile subscription`, les agents sont choisis
@@ -227,7 +239,10 @@ celui de la section).
   - `Engine` : `claude`, le seul ;
   - `Command` : l'exécutable, `claude` sur le `PATH` ou un chemin complet ;
   - `MaxProcesses` : les processus de CLI vivants à la fois, 4 par défaut ; au-delà, un inactif est fermé, jamais
-    d'attente ;
+    d'attente. Les explorateurs d'un même `explore_parallel` tournent à quatre à la fois sous `agents.explorer.profile`,
+    comme les vérificateurs d'un même `verify_claims` sous `agents.verifier.profile` : avec l'un ou l'autre profil sur la CLI, gardez
+    `MaxProcesses` à 4 ou plus, pour que chacun tienne un processus à
+    lui et qu'aucun ne ferme celui d'un autre entre ses acts ;
   - `MaxToolResultCharacters` : le plus long résultat d'outil remis à la CLI, 100000 par défaut ;
   - `AutocompactTokens` : là où la CLI compacterait d'elle-même, gardé au-dessus de toute fenêtre puisqu'Orkeon
     compacte d'abord ;
@@ -249,7 +264,7 @@ celui de la section).
   celui d'Orkeon.
 
 L'agent appelle des outils à travers chaque fournisseur : la boucle d'outils du runtime (`ctx.llm.act`) lit les appels
-d'outils des formats Anthropic et OpenAI, exécute les appels de lecture d'un tour du modèle jusqu'à
+d'outils des formats Anthropic et OpenAI, exécute les appels de lecture d'un tour du modèle (un lancement d'agent en lecture seule parmi eux) jusqu'à
 `MaxParallelToolCalls` à la fois et les autres l'un après l'autre, chaque appel à travers la garde de permission, et renvoie les résultats dans le protocole d'outils du
 fournisseur. Un résultat d'outil parvient au modèle coupé à 4000 caractères, 32 000 pour `file_read`, 12 000 pour les outils d'analyse.
 
@@ -375,7 +390,7 @@ Ce que le tableau laisse de côté :
 
 - l'`ExecutionTimeout` du moteur de script ci-dessus, qui s'arrête pendant qu'une question vous attend ;
 - Le budget propre du crew de la boucle principale, écrit dans son code
-  (`src/crews/main-loop/domain/turn-budget.ts`) : 200 appels d'outils, 700k tokens de contexte, 8 explorateurs lancés
+  (`src/crews/main-loop/domain/turn-budget.ts`) : 200 appels d'outils, 700k tokens de contexte, 12 agents lancés
   et 30 minutes de temps réel, qui s'arrête pendant qu'un appel d'outil attend votre réponse.
   - Le contexte est compté une fois : chaque appel paie sa complétion plus le plus petit de ce dont son prompt a
     grandi et de la part que le cache du fournisseur n'a pas servie, donc un tour de n appels sur un contexte de c
@@ -403,10 +418,11 @@ Dans le REPL, `/config` liste, lit et écrit les clés de session, rangées dans
 | `voice.reply` | | lit chaque réponse à voix haute ([synthèse vocale](speech.md#synthèse-vocale)) |
 | `answer.language` | | la langue dans laquelle l'assistant répond, sauf si une requête est écrite dans une autre |
 | `compaction.trigger` | la fenêtre moins la place dont un tour a besoin | le nombre de tokens auquel la compaction automatique se déclenche |
-| `compaction.prune` | `off` | le modèle de décision du runtime élague les résultats d'outils périmés d'un tour en cours et des acts des crews dev |
-| `route.agents` | `off` | à chaque lancement d'un crew, le modèle de décision du runtime choisit le profil le moins cher de `route.ladder` qui convient à la commande ; dans un crew, de même pour l'act d'un relecteur ou de l'auditeur, et pour l'explorateur qu'un tour lance |
+| `compaction.prune` | `off` | le modèle de décision du runtime élague les résultats d'outils périmés d'un tour en cours et des acts des crews dev, et les sections les moins pertinentes des rapports joints d'`explore_parallel` au-delà de 32 000 caractères |
+| `route.agents` | `off` | à chaque lancement d'un crew, le modèle de décision du runtime choisit le profil le moins cher de `route.ladder` qui convient à la commande ; dans un crew, de même pour l'act d'un relecteur ou de l'auditeur, et pour les agents qu'un tour lance (l'explorateur, le rédacteur, le vérificateur), chacun sous le `agents.<kind>.profile` de sa sorte |
 | `route.effort` | `off` | le choix de `route.agents` fixe aussi le niveau de réflexion, dans le même appel : un des niveaux du runtime, jamais au-dessus de celui que `/effort` a enregistré, n'importe lequel quand `/effort` n'en a enregistré aucun ; rien n'est demandé pour un lancement ou un act à qui il ne reste qu'un barreau |
 | `route.ladder` | `small,large` | les profils LLM du runtime parmi lesquels le routage choisit, le moins cher d'abord |
+| `verify.rank` | `off` | le modèle de décision du runtime nomme d'abord, parmi les affirmations que `verify_claims` confirme, celle sur laquelle la réponse repose le plus, comme la ligne que le tour lit lui-même |
 | `skills.suggest` | `off` | le modèle de décision du runtime ajoute à un tour les skills du projet qui conviennent à sa requête |
 | `dev.workDir` | le `layout.work` du pack du dépôt, sinon `workbench` | le dossier de travail que les étapes dev lisent et écrivent, relatif au checkout |
 | `dev.prAuto` | `false` | `/commit` et la clôture d'une étape dev préparent la pull request comme le fait `--pr`, sans qu'on le demande |
@@ -416,7 +432,10 @@ Dans le REPL, `/config` liste, lit et écrit les clés de session, rangées dans
 | `paths.deny`, `paths.allow` | | les chemins qu'aucun outil du modèle ne lit ni n'écrit, et les seuls chemins qu'il peut atteindre ([permissions](permissions.md#les-listes-de-chemins)) |
 | `review.lenses` | les trois | les angles de `/review`, séparés par des virgules parmi `correctness`, `security` et `style` |
 | `llm.profile` | le modèle par défaut du runtime | le profil du runtime sur lequel tourne le tour principal, et les agents de chaque crew sauf si `agents.profile` est posé ([le LLM](#le-llm)) |
-| `agents.profile` | `llm.profile` | le profil du runtime de tous les agents sauf celui du tour principal : les crews que lancent les commandes et l'explorateur que lance un tour ([le LLM](#le-llm)) |
+| `agents.profile` | `llm.profile` | le profil du runtime de tous les agents sauf celui du tour principal : les crews que lancent les commandes et les agents que lance un tour (l'explorateur, le rédacteur, le vérificateur), sauf si `agents.<kind>.profile` fixe une sorte ([le LLM](#le-llm)) |
+| `agents.explorer.profile` | `agents.profile` | le profil du runtime de l'explorateur que lance un tour, son plafond sous `route.agents` ([le LLM](#le-llm)) |
+| `agents.writer.profile` | `agents.profile` | le profil du runtime du rédacteur que lance un tour, son plafond sous `route.agents` ([le LLM](#le-llm)) |
+| `agents.verifier.profile` | `agents.profile` | le profil du runtime du vérificateur que lance un tour, son plafond sous `route.agents` ([le LLM](#le-llm)) |
 | `advisor.model` | celui de la session, ce qui en fait une auto-relecture | le modèle du second avis de `/advisor` |
 | `commit.requireConfirm` | `true` | `false` laisse `/commit` s'exécuter sans sa confirmation, comme `--yes` |
 | `spinnerVerbs` | | |
@@ -430,6 +449,7 @@ Comment certaines se règlent :
 /route on
 /config set route.ladder small,large
 /config set route.effort on
+/config set verify.rank on
 /skills suggest on
 /config set dev.workDir backstage/tasks
 /config set memory.dir docs/memory
@@ -443,7 +463,8 @@ Ce que le tableau laisse de côté :
   est décrit dans [Le déroulement d'un tour](turn.md#compaction-et-mémoire).
 - **`route.agents`** se règle aussi par `/route on` ; voir
   [Router un crew vers un profil](turn.md#router-un-crew-vers-un-profil). Le plafond du choix est `agents.profile`
-  quand il est posé, sinon `llm.profile`. Un lancement qui n'a qu'un barreau où choisir (une session sur le plus bas,
+  quand il est posé, sinon `llm.profile` ; pour un agent que lance le tour principal, le `agents.<kind>.profile` de sa
+  sorte d'abord. Un lancement qui n'a qu'un barreau où choisir (une session sur le plus bas,
   ou le plancher d'une règle au barreau de la session ou au-dessus) ne demande rien.
 - **`route.effort`** ne demande rien tant que `route.agents` n'est pas sur `on`, ni pour un lancement ou un act à qui
   il ne reste qu'un barreau. Les niveaux parmi lesquels il choisit sont ceux du runtime
@@ -456,7 +477,8 @@ Ce que le tableau laisse de côté :
     (<message>)`, puis le profil est demandé de nouveau, seul.
   - Les acts d'une exécution de crew avertissent une fois, au premier act, et les acts suivants demandent le profil
     seul. Une exécution de crew est le corps d'un crew, une exécution de `/dev-batches` (son relecteur et chaque audit
-    de lot) ou un tour principal (les explorateurs qu'il lance). Des acts lancés ensemble demandent le niveau une
+    de lot) ou un tour principal (les agents qu'il
+    lance : explorateurs, vérificateurs, le rédacteur). Des acts lancés ensemble demandent le niveau une
     fois : le premier act qui en demande un est le seul à le demander tant que sa réponse n'est pas revenue, les
     autres l'attendent, puis demandent le profil seul s'il a été refusé ; chaque act fait toujours son propre choix.
     Le lancement d'un crew par une commande a le sien : un crew routé avertit à son lancement, puis une fois de plus
@@ -504,6 +526,10 @@ Ce que le tableau laisse de côté :
   demande l'épingle, c'est un tour élagué qui n'échoue pas sur Anthropic (Orkeon #498), et
   le niveau qui atteint le fournisseur `agent-cli`
   ([plus haut](#claude-sur-un-abonnement--le-fournisseur-agent-cli)).
+- **`verify.rank`** ne demande rien pour moins de deux affirmations confirmées, et demande un
+  [fournisseur de décision](decision-models-local.md) sur le runtime ; sans lui chaque appel journalise un
+  avertissement et les verdicts reviennent tels quels. Voir [Le vérificateur](turn.md#le-vérificateur) et
+  l'[ADR 0052](../adr/0052-decision-model-in-fan-out.md).
 - **`skills.suggest`** se règle aussi par `/skills suggest on` ; voir
   [Suggérer des skills pour un tour](turn.md#suggérer-des-skills-pour-un-tour).
 - **`dev.workDir`** sert aussi à `/dev-status` et à `/dev-learn`. `/commit` le lit également, et laisse le dossier de
@@ -517,6 +543,7 @@ Ce que le tableau laisse de côté :
   hôte. Ils sont comparés sur l'écriture virtuelle, un deny l'emportant, et appliqués au prochain démarrage.
 - **`llm.profile`** nomme un profil LLM, ou un profil de décision avec Jev devant.
 - **`agents.profile`** prend les mêmes noms. Il déplace les agents et laisse les tours de `/assistant` où ils sont.
+- **`agents.<kind>.profile`** prend aussi les mêmes noms, et ne déplace que les agents lancés de cette sorte.
 
 ### Les commandes qui changent le déroulement des tours suivants
 
@@ -551,6 +578,11 @@ surcharge `/model`, sinon le modèle de l'hôte.
 - Sous un `agents.profile`, les étapes dev et les sous-agents tournent sur ce profil : la deuxième ligne le juge et le
   nomme, `⚠ effort, dev steps and sub-agents (the profile '<nom>'): …`, dès qu'il n'est pas le profil des tours.
   `/config set agents.profile <nom>` donne l'avertissement comme le fait `/config set llm.profile`.
+- Une sorte dont `agents.<kind>.profile` nomme un profil est jugée sur ce profil. `/effort show` lui donne une ligne
+  à elle sous la ligne de thinking, que le niveau y parte tel quel ou non
+  (`explorer agents (the profile 'haiku'): the level goes as asked`) ; poser un niveau ajoute
+  `⚠ effort, explorer agents (the profile 'haiku'): …` quand il n'y part pas tel quel, et pas de la façon que dit la
+  première ligne.
 - Le panneau d'un `/effort` sans argument marque chaque niveau qui partirait sous un autre, ou pas du tout.
 - `/model` donne les mêmes avertissements après un changement ou une remise à zéro, et `/config unset llm.profile`
   quand les tours reviennent à ce modèle. Quand le panneau de `/model` change le modèle et l'effort ensemble, seul le

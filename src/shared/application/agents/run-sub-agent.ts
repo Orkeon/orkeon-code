@@ -92,7 +92,6 @@ export async function runSubAgent<T>(
       system: call.system,
       permissionMode: charter.mode,
       maxIterations: charter.maxIterations,
-      ...(charter.model === undefined ? {} : { model: charter.model }),
       ...(profile === null ? {} : { profile }),
       ...(effort === null ? {} : { effort }),
       ...(call.tools === undefined ? {} : { tools: [...call.tools] }),

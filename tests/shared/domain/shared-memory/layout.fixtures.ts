@@ -108,3 +108,14 @@ export const SHELL_REFUSALS: readonly RefusalCase[] = [
   shell("cd steps split by semicolons", "cd .orkeon; cd memory; cd entries; printf x > a.md", true),
   shell("a path with a double slash and a dot", "printf x > .orkeon//memory/./entries/a.md", true),
 ];
+
+/** An argument the runtime reads otherwise than the check would (its keys case-folded and snake-cased, the last
+ *  winning): a key spelled otherwise than the argument, or two keys that read as one, is refused whatever the path. */
+export const AMBIGUOUS_KEY_REFUSALS: readonly RefusalCase[] = [
+  { name: "a Path beside a free path", tool: "file_write", input: { path: "src/a.md", Path: ".orkeon/memory/entries/x.md" }, refused: true },
+  { name: "a PATH alone", tool: "edit_file", input: { PATH: ".orkeon/memory/entries/x.md" }, refused: true },
+  { name: "an operation's Path", tool: "edit_batch", input: { operations: [{ path: "src/a.ts", Path: ".orkeon/memory/entries/x.md" }] }, refused: true },
+  { name: "a dryRun beside dry_run", tool: "structural_rewrite", input: { paths: ["src"], dry_run: true, dryRun: false }, refused: true },
+  { name: "a Command beside a command", tool: "shell_command", input: { command: "ls", Command: "printf x > .orkeon/memory/entries/a.md" }, refused: true },
+  { name: "a path spelled as the tool names it", tool: "file_write", input: { path: "src/a.md", content: "x", create_backup: true }, refused: false },
+];

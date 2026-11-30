@@ -6,8 +6,11 @@
 
 import type { ContextPruning } from "../../../shared/application/compaction/prune-context.ts";
 import {
-  MEMORY_TOOLS, catalogueFor, parseStoredRule, resolvePermissionMode, scriptToolsFor,
+  EXPLORE_PARALLEL_TOOL, MEMORY_TOOLS, VERIFY_CLAIMS_TOOL, catalogueFor, parseStoredRule, resolvePermissionMode, scriptToolsFor,
 } from "../../../shared/domain/agent-policy/permission.ts";
+import { explorerReachable } from "../domain/explorer-charter.ts";
+import { writerReachable } from "../domain/writer-charter.ts";
+import { verifierReachable } from "../domain/verifier-charter.ts";
 import type { CatalogueDecision, ExtraTool, PermissionRule, ToolFamilies } from "../../../shared/domain/agent-policy/permission.ts";
 import { parseExtraTools } from "../../../shared/domain/agent-policy/extra-tools.ts";
 import {
@@ -70,6 +73,9 @@ export interface MainLoopInputs {
   /** The session's `agents.profile`, as launchMainLoop hands it: the explorer the turn spawns is built on it
    *  (the crew's entry point); absent, the explorer runs on the turn's own profile. */
   agentsLlmProfile?: unknown;
+  /** The session's `agents.<kind>.profile`, by kind, as launchMainLoop hands it: the spawned agents of a kind are
+   *  built on theirs over `agentsLlmProfile` (the crew's entry point). */
+  agentKindProfiles?: unknown;
   /** A tool call the launching command asks for before the turn ({ tool, args, label, as? }):
    *  /transcribe --then hands over the transcription this way, its result following the
    *  request under its label in the message the model reads and the session keeps;
@@ -102,6 +108,12 @@ export interface LoadedCatalogue {
   scriptTools: string[];
   /** The session's rules, as read: the header names the explorer only when they let a spawn reach it. */
   rules: PermissionRule[];
+  /** A spawn reaches the explorer (explorerReachable of the rules): the crew holds it and its slots, the header names it. */
+  explorer: boolean;
+  /** A spawn reaches the writer (writerReachable of the mode and the rules): the crew holds it and the header names it. */
+  writer: boolean;
+  /** A spawn reaches the verifier (verifierReachable of the rules): the crew holds it and its slots, the header names it. */
+  verifier: boolean;
 }
 
 /**
@@ -127,9 +139,18 @@ export function loadCatalogue(input: MainLoopInputs): LoadedCatalogue {
     .map((raw) => parseStoredRule(raw, extraNames))
     .filter((r): r is NonNullable<typeof r> => r !== null);
   const families: ToolFamilies = { chat: input.chatTools === true };
+  const explorer = explorerReachable(rules);
+  const verifier = verifierReachable(rules);
   return {
     mode, extras, families, catalogue: catalogueFor(mode, rules, extras, families),
-    scriptTools: scriptToolsFor(mode, MEMORY_TOOLS, rules), rules,
+    // explore_parallel runs explorers: offered where a spawn reaches the explorer, as the header names it there;
+    // verify_claims runs verifiers, offered where a spawn reaches the verifier.
+    scriptTools: scriptToolsFor(mode, [
+      ...MEMORY_TOOLS,
+      ...(explorer ? [EXPLORE_PARALLEL_TOOL] : []),
+      ...(verifier ? [VERIFY_CLAIMS_TOOL] : []),
+    ], rules), rules,
+    explorer, writer: writerReachable(mode, rules), verifier,
   };
 }
 
@@ -366,7 +387,7 @@ export async function runMainLoop(input: MainLoopInputs, loaded: LoadedCatalogue
   // Head-of-turn auto-compaction (F3): act() starts from a healthy buffer.
   await autoCompactGuarded(deps);
   const assembled = await buildTurnPrompt(prompt, mode, flags, deps, loaded.extras, loaded.scriptTools, loaded.rules, loaded.families,
-    input.planApproval === true);
+    input.planApproval === true, { explorer: loaded.explorer, writer: loaded.writer, verifier: loaded.verifier });
   // A turn the provider failed throws (LlmFailure), as any failure of act does:
   // no answer is stored, the tail compaction does not run (the breaker counts
   // compactions, not turns), and the run fails with the provider's error, which

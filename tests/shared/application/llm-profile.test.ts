@@ -3,9 +3,9 @@
 //   node --test tests/shared/application/llm-profile.test.ts
 import { describe, it } from "node:test";
 import { deepStrictEqual } from "node:assert";
-import { readAgentsProfile, readCrewProfile, readLlmProfile } from "../../../src/shared/application/llm-profile.ts";
+import { readAgentKindProfiles, readAgentsProfile, readCrewProfile, readLlmProfile } from "../../../src/shared/application/llm-profile.ts";
 import {
-  AGENTS_NOT_A_NAME_WARNING, CREW_PROFILE_CASES, malformedProjectConfig, NOT_A_NAME_WARNING, profileConfig, settingsConfig, UNREADABLE_WARNING,
+  AGENTS_NOT_A_NAME_WARNING, CREW_PROFILE_CASES, KIND_PROFILE_CASES, malformedProjectConfig, NOT_A_NAME_WARNING, profileConfig, settingsConfig, UNREADABLE_WARNING,
 } from "./llm-profile.fixtures.ts";
 
 describe("readLlmProfile", () => {
@@ -97,6 +97,21 @@ describe("readCrewProfile", () => {
 
       // Act
       const read = await readCrewProfile(config);
+
+      // Assert
+      deepStrictEqual(read, c.read);
+    });
+  }
+});
+
+describe("readAgentKindProfiles", () => {
+  for (const c of KIND_PROFILE_CASES) {
+    it(c.name, async () => {
+      // Arrange
+      const config = settingsConfig(c.settings);
+
+      // Act
+      const read = await readAgentKindProfiles(config);
 
       // Assert
       deepStrictEqual(read, c.read);

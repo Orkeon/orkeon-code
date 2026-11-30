@@ -85,7 +85,7 @@ terminal. `/permissions` lists the tools with the rest.
 /permissions add deny chat_delete
 ```
 
-- Only the main agent has the tools: the explorers it spawns and the other crews do not.
+- Only the main agent has the tools: the agents it spawns (explorer, writer, verifier) and the other crews do not.
 - A message read from Teams is text written by someone else. The runtime screens it and the agent is told to treat
   it as data; neither is a guarantee. The boundary is yours: the rights and the two lists of places. Do not give
   `Send` and a wide `Read` to a session you do not watch.

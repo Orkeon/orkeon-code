@@ -22,8 +22,6 @@ export interface Charter {
   tools: readonly string[];
   disallowed: readonly string[];
   maxIterations: number;
-  /** The model to answer with; the host's when absent. */
-  model?: string;
 }
 
 export const CHARTER_NAME: RegExp = /^[a-z][a-z0-9-]{1,39}$/;

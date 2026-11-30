@@ -48,6 +48,27 @@ export interface InstanceRecord {
 }
 
 /**
+ * The number of the newest instance among `rows`: the runtime numbers its instances `a1`, `a2`… in the order it
+ * registers them, one per spawn that started (AgentInstanceRegistry.Register), and evicts only ended ones, so the
+ * newest number less that of an earlier look is how many spawns started since, a refused one never among them. 0 for
+ * no row. Pure.
+ */
+export function newestInstance(rows: ReadonlyArray<{ id: string }>): number {
+  let newest = 0;
+  for (const row of rows) {
+    const m = /^a(\d+)$/.exec(row.id);
+    if (m !== null) newest = Math.max(newest, Number(m[1]));
+  }
+  return newest;
+}
+
+/** How one child of a fan-out ended: its reply, or why it has none: it failed, its wait was cancelled (the run
+ *  stopped it), or it was refused before it started (the host refused the spawn, or the budget had no room). */
+export type ChildSettled =
+  | { status: "ok"; reply: string }
+  | { status: "failed" | "cancelled" | "refused"; error: string };
+
+/**
  * One run of a crew: `serving` while its body answers requests, `open` until the body ends. A run
  * that answers writes it again at least every SNAPSHOT_HEARTBEAT_MS, so a snapshot older than
  * SNAPSHOT_STALE_MS is a run that died (settleSnapshot).

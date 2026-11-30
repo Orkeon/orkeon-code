@@ -63,4 +63,12 @@ changes for Orkeon Code: what is adopted, what is set aside, what is removed.
 | [0043](0043-orkeon-after-496.md) | Orkeon main after #496: the conversation of a tool loop cached, the context budget counted once, the shell's reads in `plan` |
 | [0044](0044-orkeon-after-499.md) | Orkeon main after #499: a shell read stays inside the mounts, a pruned conversation no longer fails Anthropic's thinking check |
 | [0045](0045-orkeon-after-503.md) | Orkeon main after #503: a read-only agent a `plan` turn can spawn, the dependencies a manifest declares, a queue for a busy command |
+| [0046](0046-main-loop-delegates-by-default.md) | The main loop delegates by default: it keeps what a handful of reads settle, the explorers read the rest |
+| [0047](0047-profile-per-agent-kind.md) | `agents.<kind>.profile`: a profile per kind of spawned agent, its ceiling under `route.agents` |
+| [0048](0048-nested-fan-out.md) | Nested fan-out: a deadlock guard and a spawn count for the tree, no sub-orchestrator (measured) |
+| [0049](0049-writer-and-verifier-kinds.md) | The writer, a second kind of spawned agent that writes one document; the verifier in 0051 |
+| [0050](0050-brief-and-report-contract.md) | A brief that says what is known and what to report, a report that cites its `path:line` or is marked unsourced |
+| [0051](0051-verifier-kind.md) | A read-only verifier checks the claims an answer rests on, in place of the turn re-reading their lines |
+| [0052](0052-decision-model-in-fan-out.md) | The decision model in the fan-out: joined reports pruned by section under `compaction.prune`, the confirmed claim to read first under `verify.rank`; the rung per kind was already right |
+| [0053](0053-orkeon-after-505.md) | Orkeon main after #505: read-only spawns of one message run together, a wait that hands the permit back, rule keys folded, cancelled children silent |
 | [0054](0054-repositories-under-the-workspace.md) | The dev chain on a folder whose subfolders are repositories: one repository per batch, worktrees and pushes by repository |

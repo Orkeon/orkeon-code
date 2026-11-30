@@ -39,11 +39,15 @@ import {
   catalogueFor, checkRule, formatRule, gateLine, isReadOnly, readRule, sameCalls, toolsetFor,
   ACT_TOOLS,
   CHAT_TOOLS,
+  EXPLORE_PARALLEL_TOOL,
   MEMORY_TOOLS,
   RULEABLE_TOOLS,
   scriptToolAccess,
   scriptToolsFor,
+  VERIFY_CLAIMS_TOOL,
 } from "../../../shared/domain/agent-policy/permission.ts";
+import { explorerReachable } from "../../../crews/main-loop/domain/explorer-charter.ts";
+import { verifierReachable } from "../../../crews/main-loop/domain/verifier-charter.ts";
 import type { ExtraTool, PermissionRule, ToolFamilies } from "../../../shared/domain/agent-policy/permission.ts";
 import { heldRuleSets } from "../../../shared/domain/agent-policy/rule-sets.ts";
 import { nestedConfigKeys } from "../../../shared/domain/config-schema.ts";
@@ -169,17 +173,23 @@ async function renderShow(deps: PermissionsDeps, extras: ExtraToolsResolution, f
   ];
   const heldParts = plain === null ? [] : [...(plain.length > 0 ? [plain.join(", ")] : []), ...setParts, ...guardParts];
 
-  // The shared memory's tools are the main loop's, offered by mode (memory_recall always, memory_push where the
-  // mode edits) less a deny rule on the whole tool; Orkeon Code's other tools (SCRIPT_TOOLS) belong to the dev
-  // crews that attach them, never to the session.
-  const memoryByMode = scriptToolsFor(mode, MEMORY_TOOLS);
-  const memory = scriptToolsFor(mode, MEMORY_TOOLS, rules);
-  const offered = [...toolsetFor(mode, extras.present, families), ...memoryByMode];
-  // The host offers the ACT_TOOLS to every act, so none is listed as withheld. A spawn of the explorer, the one agent
-  // the crew holds for a turn, is a read since the crew declares it read-only, so it gets through in plan and dontAsk;
-  // a spawn naming any other agent stays an edit for the runtime, refused in those two modes.
+  // The main loop's own tools, as its loadCatalogue offers them: the shared memory's by mode (memory_recall always,
+  // memory_push where the mode edits), explore_parallel and verify_claims where a spawn reaches the explorer and the
+  // verifier; each less a deny rule on the whole tool, or on a spawn of the agent it runs. Orkeon Code's other tools
+  // (SCRIPT_TOOLS) are the dev crews', which attach them, never the session's.
+  const loopTools = [...MEMORY_TOOLS, EXPLORE_PARALLEL_TOOL, VERIFY_CLAIMS_TOOL];
+  const loopByMode = scriptToolsFor(mode, loopTools);
+  const loop = scriptToolsFor(mode, [
+    ...MEMORY_TOOLS,
+    ...(explorerReachable(rules) ? [EXPLORE_PARALLEL_TOOL] : []),
+    ...(verifierReachable(rules) ? [VERIFY_CLAIMS_TOOL] : []),
+  ], rules);
+  const offered = [...toolsetFor(mode, extras.present, families), ...loopByMode];
+  // The host offers the ACT_TOOLS to every act, so none is listed as withheld. A spawn of a read-only agent the crew
+  // holds for a turn (the explorer, the verifier and their slots) is a read, so it gets through in plan and dontAsk;
+  // a spawn naming any other agent, the writer included, stays an edit for the runtime, refused in those two modes.
   // The chat tools are withheld by the mode only where an account is declared: without one, no mode offers them.
-  const withheld = (t: string) => (families.chat || !CHAT_TOOLS.includes(t)) && (MEMORY_TOOLS.includes(t)
+  const withheld = (t: string) => (families.chat || !CHAT_TOOLS.includes(t)) && (loopTools.includes(t)
     || (!ACT_TOOLS.includes(t) && scriptToolAccess(t) === undefined));
   const vocabulary = [...RULEABLE_TOOLS.filter(withheld), ...extras.present.map((t) => t.name)];
   const lines = [
@@ -187,9 +197,9 @@ async function renderShow(deps: PermissionsDeps, extras: ExtraToolsResolution, f
     sourceLine(sessionDefault ? SET_BY_MODE : fallback.explanation),
     ...widened.fallback,
     modesLine(PERMISSION_MODES.join(", ")),
-    toolCatalogueLine([...decision.tools, ...memory].join(", ")),
+    toolCatalogueLine([...decision.tools, ...loop].join(", ")),
     withheldLine(vocabulary.filter((t) => !offered.includes(t)).join(", ")),
-    removedLine([...decision.deniedByRule, ...memoryByMode.filter((t) => !memory.includes(t))].join(", ")),
+    removedLine([...decision.deniedByRule, ...loopByMode.filter((t) => !loop.includes(t))].join(", ")),
     ...(extras.present.length + extras.missing.length + extras.invalid.length > 0
       ? [extraToolsLine(extras.present.map(describeExtra).join(", "), extras.missing.map(describeExtra), extras.invalid)]
       : []),

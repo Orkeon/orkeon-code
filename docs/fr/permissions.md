@@ -39,16 +39,16 @@ flowchart TD
 
 | Mode | Offert au modèle | Lectures locales | Lectures réseau (`http_api`, web) | Modifications de fichiers (`file_write`, `edit_file`, `node_*`, `edit_batch`, `structural_rewrite`), `rag_ingest` | Shell |
 |---|---|---|---|---|---|
-| `plan` | lectures locales, le shell pour ses lectures, [outils supplémentaires](#outils-supplémentaires) `read`, un lancement de l'[explorateur](turn.md#lexplorateur) | ✅ | ❌ | ❌ | ses [lectures](#les-lectures-du-shell) ✅, le reste ❌ |
-| `dontAsk` | lectures locales, [outils supplémentaires](#outils-supplémentaires) `read`, un lancement de l'[explorateur](turn.md#lexplorateur) | ✅ | ❌ | ❌ | ❌ |
+| `plan` | lectures locales, le shell pour ses lectures, [outils supplémentaires](#outils-supplémentaires) `read`, un lancement de l'[explorateur](turn.md#lexplorateur) ou du [vérificateur](turn.md#le-vérificateur), `explore_parallel`, `verify_claims` | ✅ | ❌ | ❌ | ses [lectures](#les-lectures-du-shell) ✅, le reste ❌ |
+| `dontAsk` | lectures locales, [outils supplémentaires](#outils-supplémentaires) `read`, un lancement de l'[explorateur](turn.md#lexplorateur) ou du [vérificateur](turn.md#le-vérificateur), `explore_parallel`, `verify_claims` | ✅ | ❌ | ❌ | ❌ |
 | `default` | tous les outils | ✅ | GET simple de `http_api` ✅, ses autres méthodes vous sont demandées, web ✅ | vous est demandé | ses lectures ✅, le reste vous est demandé |
 | `acceptEdits` | tous les outils | ✅ | GET simple de `http_api` ✅, ses autres méthodes vous sont demandées, web ✅ | ✅ | ses lectures ✅, le reste vous est demandé |
 | `bypassPermissions` | tous les outils | ✅ | ✅ | ✅ | ✅ |
 
 `plan` et `dontAsk` promettent que le tour ne change rien d'observable : aucune écriture, et aucune requête
 sortante, puisqu'une requête peut emporter ailleurs le contenu du dépôt. Leur catalogue contient les outils de
-lecture locale, et la garde refuse tout le reste sans demander, sauf un lancement de l'explorateur de la boucle
-principale : le crew le déclare en lecture seule, le lancement est donc une lecture et passe sans question
+lecture locale, et la garde refuse tout le reste sans demander, sauf un lancement de l'explorateur ou du vérificateur de la boucle
+principale (et `explore_parallel`, `verify_claims`) : le crew les déclare en lecture seule, le lancement est donc une lecture et passe sans question
 ([`spawn_agent`](#ce-que-chaque-outil-déclare)). `plan` offre aussi le shell : un appel du shell n'y
 passe que lorsque le shell le déclare lecture, et le modèle apprend quelles commandes le sont. `dontAsk` n'offre pas
 le shell, puisque sa garde suit les règles allow de la session et qu'une règle allow sur `shell_command` y lancerait
@@ -166,7 +166,9 @@ appel.
 | `browser` | `navigate`, `back`, `snapshot`, `read`, `find`, `search`, `tabs`, `new_tab`, `switch_tab` | `screenshot` | `click`, `type`, `press`, `evaluate`, `close_tab`, `close` |
 | `chat_accounts`, `chat_list`, `chat_read`, `chat_search`, `chat_members`, `chat_meetings` | tout appel | | |
 | `chat_send`, `chat_edit`, `chat_delete`, `chat_react` | | | tout appel |
-| `spawn_agent` | un lancement d'un agent déclaré en lecture seule (l'explorateur) | tout autre appel | |
+| `spawn_agent` | un lancement d'un agent déclaré en lecture seule (l'explorateur, le vérificateur) | tout autre appel (le rédacteur) | |
+| `explore_parallel` | tout appel | | |
+| `verify_claims` | tout appel | | |
 | `memory_recall` | tout appel | | |
 | `memory_push` | | tout appel | |
 | un outil MCP | ce que disent ses annotations, une fois son serveur de confiance ([Outils supplémentaires](#outils-supplémentaires)) | | |
@@ -187,10 +189,44 @@ Ce que le tableau ne dit pas, outil par outil :
   question. Le lancement de tout autre agent est une modification : demandé en `default`, refusé en `plan` et en
   `dontAsk`. Une règle peut le nommer, et une règle allow sur lui vaut aussi en `dontAsk` (`/permissions` avertit
   quand vous en ajoutez une) ; une règle deny le refuse dans tous les modes. L'enfant qu'il lance tourne sous le plus
-  strict de son propre mode et de celui de son parent. L'explorateur de la boucle principale, le seul type d'agent
-  qu'un tour peut lancer (jusqu'à 8 par tour), est déclaré en lecture seule : un tour l'atteint dans tous les modes,
-  et le runtime tient ses acts à `plan`, il ne change donc jamais rien ([tour](turn.md#lexplorateur)). Les autres
-  enfants d'Orkeon Code ne nomment aucun mode : ils prennent celui du parent.
+  strict de son propre mode et de celui de son parent. L'explorateur et le vérificateur de la boucle principale, deux
+  des trois types d'agent qu'un tour peut lancer (jusqu'à 12 par tour), sont déclarés en lecture seule : un tour les
+  atteint dans tous les modes, et le runtime tient leurs acts à `plan`, ils ne changent donc jamais rien
+  ([tour](turn.md#lexplorateur), [le vérificateur](turn.md#le-vérificateur)). Le rédacteur
+  de la boucle principale ne l'est pas : un lancement de lui est une modification, si bien que `plan` et `dontAsk` ne
+  l'offrent jamais et que leur en-tête ne le nomme jamais. Ses outils sont les lectures et `file_write` et `edit_file`
+  sur la seule cible que nomme son brief ; sa charte tourne en `acceptEdits`, ramenée au mode du tour quand celui-ci
+  est plus strict, si bien qu'en `default` son écriture est demandée ([tour](turn.md#le-rédacteur)) : une fois pour
+  le lancement, puis une fois par écriture, si bien qu'un document écrit en un seul `file_write` demande deux fois et
+  un document écrit en trois parties (`append: true`) quatre fois ; c'est pourquoi le rédacteur l'écrit en un seul
+  appel quand il tient. Une règle `deny spawn_agent agent=writer` le retire de tous les modes. Sa garde compare les
+  chemins comme du texte, après avoir résolu `.` et `..` : une cible qui sort de `/workspace` ou passe par un dossier
+  `.git` (sans tenir compte de la casse, ni d'un point ou d'une espace final : `.GIT`, `.git.`) est refusée, une écriture dont le `path` est écrit autrement (`Path`, `PATH`, ou à côté d'un autre) est
+  refusée, puisque le runtime lirait celui-là, et de même une écriture qui demande `create_backup`, un second fichier à
+  côté de la cible ; un lien symbolique du projet n'est pas suivi (aucun outil ne le distingue sans lecture), si bien
+  qu'un lien nommé comme cible écrit là où il pointe. Nommez un fichier ordinaire comme cible. Les autres enfants
+  d'Orkeon Code ne nomment aucun mode : ils prennent celui du parent.
+- **`verify_claims`.** L'outil propre à la boucle principale : des vérificateurs en lecture seule, quelques
+  affirmations chacun, lancés ensemble ([tour](turn.md#le-vérificateur)). C'est une lecture, offerte partout où un
+  lancement atteint le vérificateur, `plan` et `dontAsk` compris. Comme pour `explore_parallel`, l'outil vérifie chaque
+  groupe d'affirmations contre les règles de `spawn_agent`, comme le lancement du vérificateur (`agent=verifier`,
+  `input=` les affirmations en texte) : un groupe qu'une règle deny couvre revient `unverifiable`, la règle nommée,
+  sans prendre de lancement. Une règle deny sur `agent=verifier`, ou sur tous les appels de `verify_claims`, retire
+  l'outil du catalogue, et l'étape de recherche de l'en-tête revient à la vérification par le tour de quelques lignes
+  citées.
+- **`explore_parallel`.** L'outil propre à la boucle principale : un explorateur en lecture seule par brief, lancés
+  ensemble ([tour](turn.md#lexplorateur)). C'est une lecture, offerte partout où un lancement atteint l'explorateur,
+  `plan` et `dontAsk` compris. Ses briefs partent par le lancement en arrière-plan du runtime, que la garde ne voit
+  pas : l'outil vérifie donc lui-même chaque brief contre les règles de `spawn_agent`, comme le lancement de
+  l'explorateur qu'il représente (`agent=explorer`, `input=` le brief avec ses chemins) ; un brief qu'une règle deny
+  couvre revient `refused`, la règle nommée, sans prendre de lancement, et les autres briefs tournent. Aucune règle ne
+  fait demander un lancement de l'explorateur (une règle refuse ou autorise, et le lancement est une lecture). Une
+  règle peut aussi nommer l'outil lui-même, `deny explore_parallel briefs=*secret*` sur certains appels ; une règle
+  deny sur tous ses appels retire l'outil du catalogue et l'explorateur de l'en-tête, dont les lignes sur lui nomment
+  l'outil : le tour ne lance alors plus d'explorateur de lui-même (`spawn_agent` n'est pas refusé pour autant).
+  Lecture, son résultat est de ceux que l'[élagage](turn.md#élagage-de-la-boucle-doutils) du runtime peut couper quand il juge les anciens
+  résultats de lecture, ce qui n'arrive jamais au rapport d'un `spawn_agent` : un outil qu'Orkeon Code définit
+  déclare un seul accès pour tous ses appels, et déclarer une modification le refuserait en `plan` et en `dontAsk`.
 
 ### Outils réseau
 
@@ -296,7 +332,11 @@ Une règle nomme un outil, intégré ou [supplémentaire](#outils-supplémentair
 - L'argument porte le nom sous lequel Orkeon le lie, en snake_case. Pour un outil intégré, `/permissions add` refuse
   un argument que l'outil ne prend pas et liste ceux qu'il prend.
 - Les arguments d'un outil supplémentaire sont ceux de son serveur ou de son plugin. La règle est acceptée avec un
-  avertissement, et ne s'applique que si l'outil prend un argument de ce nom exact.
+  avertissement, et rencontre l'argument écrit en snake_case ou en camelCase, sans tenir compte de la casse
+  (`file_path`, `filePath`, `FILE_PATH`), comme la garde le replie. Puisque l'écriture propre de l'outil n'est pas
+  connue ici, la boucle principale et ses enfants refusent un appel dont la clé se replie comme l'argument de la règle
+  mais que la garde lit comme un autre (`filepath` ou `file-path` sous une règle sur `file_path`) : la règle le
+  manquerait.
 
 | Outil | Arguments qu'une règle peut nommer |
 |---|---|
@@ -315,6 +355,18 @@ La garde lit les règles avant le mode, à chaque appel :
 - une règle **allow** exécute sans demander l'appel qu'elle couvre, dans tous les modes sauf `plan`, dont la garde
   n'en lit aucune ;
 - un appel qu'aucune règle ne couvre est décidé par le mode.
+
+La garde lit l'argument d'une règle comme l'outil lit les siens : en snake case et sans tenir compte de la casse, si
+bien que `{"Agent": "explorer"}` rencontre `deny spawn_agent agent=explorer` et `{"Path": …}` une règle sur `path`. Un
+appel qui nomme l'argument deux fois (`{"command": "npm test", "Command": "rm -rf x"}`) rencontre une règle deny,
+jamais une règle allow, et le mode le décide. Le callback de la boucle principale, et celui de chaque enfant de son
+tour (l'explorateur, le vérificateur, le rédacteur, les slots d'`explore_parallel` et de `verify_claims`), va plus
+loin : avant la garde, il refuse un appel qui écrit autrement que l'outil, ou deux fois, un argument qu'une règle lit,
+un argument de chemin que lisent les [listes de chemins](#les-listes-de-chemins), ou l'`agent` ou l'`input` d'un
+`spawn_agent`, quel que soit le mode, puisque les listes de chemins et les gardes de l'équipage lisent un argument
+par son nom. L'équipage ne contient l'explorateur et le vérificateur que là où aucune règle n'en refuse le lancement.
+Le callback de la boucle principale refuse aussi un `spawn_agent` qui nomme un slot (`explorer-1`, `verifier-2`, …)
+avant que le runtime ne le lance, si bien qu'il ne coûte aucun des lancements du tour.
 
 Ajouter une règle remplace la règle d'effet contraire sur les mêmes appels ; les règles portant sur d'autres appels
 du même outil restent.
@@ -363,6 +415,7 @@ appel, sous `orkeon run` aussi :
 | chaque opération d'un `edit_batch` | |
 | les chemins et le glob d'un `structural_rewrite` qui écrit | `dry_run: false` |
 | une commande shell qui atteint le dossier segment par segment, quelle que soit la casse | `cd .orkeon/memory && … > entries/x.md`, `.orkeon//memory/entries` |
+| un argument écrit autrement que l'outil ne le nomme, ou deux fois : le runtime met une clé en snake_case, la reconnaît quelle que soit la casse et garde la dernière | `{"path": "src/a.md", "Path": ".orkeon/memory/entries/x.md"}` |
 
 Un glob qui tient lieu de segment (`cp x .orkeon/mem*/entries/`) n'est pas lu : le shell le développe après tous les
 contrôles. Un crew sans callback (`/code-review`, `/advisor`) tourne sous les seules règles de la garde.
@@ -407,7 +460,9 @@ Comment les listes sont lues :
 Les entrées deny deviennent des règles deny de la garde, que `/permissions` liste sur une ligne à part : "paths.deny:
 no tool of the model reads or writes … (N rules)". Dans chaque crew, y compris ceux qui n'ont pas de callback
 propre, les callbacks du runtime refusent aussi ce que les listes couvrent, sous toute écriture : un appel, chaque
-opération d'un `edit_batch`, ce qu'un lecteur de dossiers atteint, et les mots d'une commande shell. Le refus nomme
+opération d'un `edit_batch`, ce qu'un lecteur de dossiers atteint, et les mots d'une commande shell ; un argument de
+chemin écrit autrement ou deux fois (`Path`, `rootPath`) est refusé, puisque l'outil lirait un chemin que les listes
+n'ont pas vu. Le refus nomme
 les deux écritures et l'entrée :
 "file_read on 'C:\proj\secrets\k' (/workspace/secrets/k) is refused by paths.deny '/workspace/secrets/*'".
 

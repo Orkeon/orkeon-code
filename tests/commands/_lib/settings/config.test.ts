@@ -18,7 +18,7 @@ import {
   NARROW_USER_SETTINGS,
   NESTED_WARNING,
   NOT_JSON,
-  AGENTS_PROFILE_SET_LOWERED_TEXT, PROFILE_SET_LOWERED_TEXT,
+  AGENTS_PROFILE_SET_LOWERED_TEXT, AGENT_KIND_PROFILE_SET_LOWERED_TEXT, PROFILE_SET_LOWERED_TEXT,
   PROFILE_UNSET_LOWERED_TEXT,
   SET_REFUSAL_CASES,
   UNLISTED_TOOL_NOTE,
@@ -380,6 +380,19 @@ describe("/config and the effort /effort stored", () => {
 
     // Assert
     deepStrictEqual(view, { text: AGENTS_PROFILE_SET_LOWERED_TEXT });
+  });
+
+  it("warns for the explorer agents when the agents.explorer.profile set lowers the stored effort", async () => {
+    // Arrange
+    const { run, store, reasoning } = configHarness();
+    store.state.set(EFFORT_STATE_KEY, "medium");
+    reasoning.byProfile = { large: { capabilities: GLM_TAKES, reports: { medium: MEDIUM_LOWERED } } };
+
+    // Act
+    const view = await run("set", "--session", "agents.explorer.profile", "large");
+
+    // Assert
+    deepStrictEqual(view, { text: AGENT_KIND_PROFILE_SET_LOWERED_TEXT });
   });
 
   it("says nothing of the effort when the profile set takes the stored level", async () => {

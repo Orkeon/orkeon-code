@@ -4,7 +4,7 @@
 // this one at each turn. Plan mode, the code's read and search tools, no shell, no write, no index build, no web.
 
 import type { Charter } from "../../../shared/domain/agents/charter.ts";
-import { matchesRule } from "../../../shared/domain/agent-policy/permission.ts";
+import { EXPLORE_PARALLEL_TOOL, matchesRule, deniesEveryCall } from "../../../shared/domain/agent-policy/permission.ts";
 import type { PermissionRule } from "../../../shared/domain/agent-policy/permission.ts";
 
 export const EXPLORER_TOOLS: readonly string[] = [
@@ -26,9 +26,12 @@ export const EXPLORER_CHARTER: Charter = {
  * Whether a turn under the session's `rules` can spawn the explorer, so whether the header names it. The crew
  * declares the explorer read-only, so a spawn of it is a read: the runtime lets it through in every mode, `plan`
  * and `dontAsk` included, without a question or an allow rule. Only a deny rule that matches a spawn of the explorer
- * refuses it, in every mode; a rule on the brief (`input`) matches only some spawns and changes nothing here. Pure.
+ * refuses it, in every mode; a rule on the brief (`input`) matches only some spawns and changes nothing here. The
+ * header's lines on the explorer name `explore_parallel` beside `spawn_agent`, so a deny rule on every call of that
+ * tool leaves the explorer unnamed too. Pure.
  */
 export function explorerReachable(rules: readonly PermissionRule[]): boolean {
   const spawn = { agent: EXPLORER_CHARTER.name };
-  return !rules.some((rule) => rule.effect === "deny" && matchesRule(rule, "spawn_agent", spawn));
+  return !rules.some((rule) => rule.effect === "deny" && matchesRule(rule, "spawn_agent", spawn)) &&
+    !deniesEveryCall(rules, EXPLORE_PARALLEL_TOOL);
 }

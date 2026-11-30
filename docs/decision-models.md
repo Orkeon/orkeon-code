@@ -16,8 +16,9 @@ setting off.
 
 | What | Turn it on | The decision model decides | Details |
 |---|---|---|---|
-| Pruning a long turn | `/config set compaction.prune on` | which older tool results a turn in progress, or an act of a dev crew, no longer needs | [the turn](turn.md#compaction-and-memory) |
+| Pruning a long turn | `/config set compaction.prune on` | which older tool results a turn in progress, or an act of a dev crew, no longer needs; which sections of the joined reports of `explore_parallel` past 32 000 characters help their brief's question least | [the turn](turn.md#compaction-and-memory), [the explorer](turn.md#the-explorer) |
 | Routing a crew | `/route on` | the cheapest LLM profile that fits the command | [the turn](turn.md#routing-a-crew-to-a-profile) |
+| Ranking verified claims | `/config set verify.rank on` | which confirmed claim of `verify_claims` the answer rests on most, named first for the turn's spot-check | [the verifier](turn.md#the-verifier) |
 | Suggesting skills | `/skills suggest on` | the project's skills that fit the request of a turn | [the turn](turn.md#suggesting-skills-for-a-turn) |
 
 The pruning and the routing run in every mode: Orkeon `1.4.0`, the release the tool and docker modes run, has the
@@ -114,8 +115,8 @@ alone ([ADR 0042](adr/0042-route-review.md)). `/route why` shows the last five c
 Inside a crew, the act of a reviewer (`/dev-spec`, `/dev-change`, `/dev-plan`, the next batch of `/dev-batches`)
 and of the auditor of `/dev-verify` is routed the same way, for that one call. When the pick is unsure or missing
 the act stays where its crew runs; on the host's default model it takes a rule's floor instead: see
-[Routing a crew to a profile](turn.md#routing-a-crew-to-a-profile). The explorer a turn spawns is routed like these
-acts, on its brief.
+[Routing a crew to a profile](turn.md#routing-a-crew-to-a-profile). The agents a turn spawns (the explorer, the writer, the
+verifier) are routed like these acts, each on its brief, under its kind's `agents.<kind>.profile` as the ceiling.
 
 With `route.effort` on, the same call picks the thinking level too: one of the host's levels, never above the one
 `/effort` stored, for the launches that forward `/effort` and for every routed act

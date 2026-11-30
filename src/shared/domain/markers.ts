@@ -20,6 +20,11 @@ export const COMPACTED_HEADER = "[compacted] Summary of the earlier turns, writt
 /** The marker of the stored message holding a turn's context lines; the header names it as material. */
 export const TURN_CONTEXT_MARKER = "[turn-context]";
 
+/** The first and last lines' starts of the envelope the runtime wraps a tool's result in before a callback sees it
+ *  (Orkeon's ToolResultSanitizer under its default policy): the trace reads what lies between. */
+export const RESULT_ENVELOPE_OPEN = "--- BEGIN Tool Result: ";
+export const RESULT_ENVELOPE_CLOSE = "--- END Tool Result: ";
+
 /** The marker of a turn's tool trace; the header names it as material. */
 export const TOOL_TRACE_MARKER = "[tools]";
 

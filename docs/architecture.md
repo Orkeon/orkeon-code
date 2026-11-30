@@ -53,7 +53,8 @@ The runtime runs the sources under rules that shape everything below:
   The callback therefore sees calls the gate then refuses; those come back to the model, and to `onToolResult`, as a
   `DENIED:` result.
 - **The read calls of a turn run together.** `Orkeon:Tools:ResultLimits:MaxParallelToolCalls` (4) read calls of one
-  model turn run at once; every other call runs alone, one after the other.
+  model turn run at once, a `spawn_agent` of an agent declared `readOnly()` among them (Orkeon #504); every other
+  call runs alone, one after the other.
 - **`spawn_agent` is the host's own.** The script host offers it to every act; naming it in `.tools([...])`, or in
   `act({ tools })`, throws `UnknownToolError`. It runs an agent the crew holds, by name, never the agent that
   calls it, so the main loop adds its `explorer` to the crew at each turn ([turn](turn.md#the-explorer)). A child
@@ -486,7 +487,7 @@ publishCrew(CrewBuilder().name("analyze").process("sequential").withAgent(analys
 
 | Crew | Process | Started by | What it does |
 |---|---|---|---|
-| `main-loop` | autonomous, budget 200 tool calls / 1800 s / 700k context tokens (the context counted once) / 8 spawned agents; a read-only `explorer` (`plan`, 30 iterations) that `spawn_agent` reaches | `/assistant`, free text, `/summary`, `/verify`, `/transcribe --then`, `/voice send` and `--go` | The interactive loop |
+| `main-loop` | autonomous, budget 200 tool calls / 1800 s / 700k context tokens (the context counted once) / 12 spawned agents; a read-only `explorer` (`plan`, 30 iterations) that `spawn_agent` reaches, one at a time, and `explore_parallel` several at once, on four slots `explorer-1` to `explorer-4` (crew concurrency 5, the turn's permit and four its children share); a `writer` (20 iterations, where the mode edits) that `spawn_agent` reaches for one long document; a read-only `verifier` (`plan`, 20 iterations) that `verify_claims` runs on the claims of the reports, on four slots `verifier-1` to `verifier-4` | `/assistant`, free text, `/summary`, `/verify`, `/transcribe --then`, `/voice send` and `--go` | The interactive loop |
 | `project-init` | sequential, no tools (the index read through the `CodeIndex` port) | `/init` | Scans the layout, detects conventions, reads the package map when an index exists, writes the instructions file (a proposal beside it when an existing file was cut) |
 | `git-commit` | sequential | `/commit` | Drafts a conventional commit from the diff, commits after confirmation |
 | `code-review` | sequential | `/review` (`--lens` for one lens, `--passes` for this run's rounds; the aliases `/security-review` and `/passes`) | Multi-lens review of the staged changes, ranked findings |

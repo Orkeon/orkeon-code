@@ -104,3 +104,10 @@ export const ROW_RUNS: readonly RunSnapshot[] = [
   snapshot({ crew: "dev-verify", serving: false, open: false, startedAt: "2026-10-24T11:00:00.000Z" }),
   snapshot({ instances: [record({ state: "running", stopRequested: true })] }),
 ];
+
+/** The rows newestInstance reads: the newest number it finds, an evicted row's gap and a foreign id let alone. */
+export const NEWEST_CASES: ReadonlyArray<{ name: string; rows: Array<{ id: string }>; expected: number }> = [
+  { name: "reads 0 from no row", rows: [], expected: 0 },
+  { name: "reads the newest number, whatever the order and the rows evicted before it", rows: [{ id: "a7" }, { id: "a3" }], expected: 7 },
+  { name: "lets alone an id the runtime does not number", rows: [{ id: "a2" }, { id: "x9" }, { id: "a10b" }], expected: 2 },
+];

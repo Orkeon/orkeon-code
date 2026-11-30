@@ -200,6 +200,15 @@ export const AGENTS_PROFILE_CASES: readonly AgentsProfileCase[] = [
     settings: { "llm.profile": "large", "agents.profile": "subscription" }, text: `${setText("medium", 40)}\n${TURNS_LINE}\n${AGENTS_LINE}`,
   },
   {
+    name: "warns apart for the explorer agents, naming their profile, when agents.explorer.profile makes something of the level",
+    settings: { "agents.explorer.profile": "subscription" },
+    text: `${setText("medium", 40)}\n⚠ effort, explorer agents (the profile 'subscription'): ${MEDIUM_DROPPED_NOTE}.`,
+  },
+  {
+    name: "warns once when agents.explorer.profile names the profile the turns run on",
+    settings: { "llm.profile": "large", "agents.explorer.profile": "large" }, text: `${setText("medium", 40)}\n${TURNS_LINE}`,
+  },
+  {
     name: "warns once when agents.profile names the profile the turns run on",
     settings: { "llm.profile": "large", "agents.profile": "large" }, text: `${setText("medium", 40)}\n${TURNS_LINE}`,
   },
@@ -208,3 +217,7 @@ export const AGENTS_PROFILE_CASES: readonly AgentsProfileCase[] = [
 /** `/effort show` with `medium` stored, under `agents.profile subscription` and the turns on the host's own model. */
 export const SHOW_AGENTS_PROFILE_TEXT =
   shown("medium", `at 'medium' (act effort)\n  dev steps and sub-agents (the profile 'subscription'): ${MEDIUM_DROPPED_NOTE}`);
+
+/** `/effort show` with `medium` stored, under `agents.explorer.profile subscription`: a line for the explorer agents. */
+export const SHOW_AGENT_KIND_TEXT =
+  shown("medium", `at 'medium' (act effort)\n  explorer agents (the profile 'subscription'): ${MEDIUM_DROPPED_NOTE}`);

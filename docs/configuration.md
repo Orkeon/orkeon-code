@@ -141,9 +141,20 @@ on the Ollama service, or the model silently loses its instructions and its tool
 - Without the key nothing changes: the agents run on the host's default model, as before.
 - The session key `agents.profile` names the profile of every agent but the main turn's, `/config set agents.profile
   subscription`: the crews the commands launch (the dev steps and their child agents, `/review`, `/commit`,
-  `/advisor`, `/compact` and the others) and the explorer the main turn spawns. The turns of `/assistant` stay on
+  `/advisor`, `/compact` and the others) and the agents the main turn spawns (the explorer, the writer and the
+  verifier, each kind unless its `agents.<kind>.profile` pins it). The turns of `/assistant` stay on
   `llm.profile`, else on the host's default model: the conversation runs on one model, the agents on another.
   Without the key the agents follow `llm.profile`. The launch log of a turn shows it as `agentsLlmProfile`.
+- The session key `agents.<kind>.profile` names the profile of one kind of agent the main turn spawns, over
+  `agents.profile`: `agents.explorer.profile` for the explorer, `agents.writer.profile` for the writer,
+  `agents.verifier.profile` for the verifier, `/config set agents.explorer.profile haiku`. A spawned agent runs on its kind's profile, else `agents.profile`, else
+  `llm.profile`, else the host's default model. The crews the commands launch never read it. The launch log of a
+  turn shows it as `agentKindProfiles`. With `route.agents` on, the kind's profile is the ceiling of its pick: a
+  `crews` rule of `route-rules.json` naming a higher rung is held at it.
+- `/model show` lists, under its override line, `agents.profile` when it names one
+  (`agents          : the profile 'subscription' (agents.profile)`), then a line per kind whose
+  `agents.<kind>.profile` is set (`explorer agents: the profile 'haiku' (agents.explorer.profile)`). With neither set,
+  the agents follow the turns and no line is added.
 - A name the host does not declare fails the crew's load, its error listing the profiles the host knows.
 - A plain LLM profile works the same way, with no decision model in front.
 - The per-call model of `/advisor` (`advisor.model`) still applies on top of the profile.
@@ -183,7 +194,7 @@ the file sets. A key linked to an identity refuses every call that does not name
 - A CLI that still runs on a key rather than its login is refused before it answers, and the call does not fall back
   (`Llm:AgentCli:RequireLogin`, `true`).
 - Before the first run: `claude` on the `PATH`, signed in once (`claude /login`).
-- Any mode but docker: Orkeon `1.4.0` carries the provider, and so does the pin, eleven commits past it, so the tool
+- Any mode but docker: Orkeon `1.4.0` carries the provider, and so does the pin, fifteen commits past it, so the tool
   and source modes run it. The image
   has neither `claude` nor its login.
 - Every verb of `orkeon` takes these settings, `orkeon runs list` among them (Orkeon #472).
@@ -193,7 +204,7 @@ the file sets. A key linked to an identity refuses every call that does not name
   its agents on it.
 - To keep the conversation on the key and send the agents alone to the subscription, set `/config set agents.profile
   subscription` instead and leave `llm.profile` unset: the turns of `/assistant` run on the default profile, the
-  explorer they spawn and every crew a command launches on the CLI.
+  agents they spawn (the explorer, the writer, the verifier) and every crew a command launches on the CLI.
 - To route on the subscription, the example declares `subscription-haiku` and `subscription-sonnet`, the same
   profile on the two cheaper models: `/config set route.ladder subscription-haiku,subscription-sonnet,subscription`,
   then `/route on`. The session's profile is the ceiling: under `agents.profile subscription` the agents are picked
@@ -211,7 +222,10 @@ the file sets. A key linked to an identity refuses every call that does not name
 - `Llm:AgentCli` tells Orkeon how to start the CLI, shared by every profile on the provider:
   - `Engine`: `claude`, the only one;
   - `Command`: the executable, `claude` on the `PATH` or a full path;
-  - `MaxProcesses`: CLI processes alive at once, 4 by default; past it an idle one is closed, never a wait;
+  - `MaxProcesses`: CLI processes alive at once, 4 by default; past it an idle one is closed, never a wait. The
+    explorers of one `explore_parallel` run four at once under `agents.explorer.profile`, and so do the verifiers of
+    one `verify_claims` under `agents.verifier.profile`: with either profile on the CLI, keep `MaxProcesses` at 4 or above, so that each holds a
+    process of its own and none closes another's between its acts;
   - `MaxToolResultCharacters`: the longest tool result handed to the CLI, 100000 by default;
   - `AutocompactTokens`: where the CLI would compact on its own, kept above every window since Orkeon compacts first;
   - `RequireLogin`: above.
@@ -230,7 +244,7 @@ the file sets. A key linked to an identity refuses every call that does not name
 - The answers may differ from the same model behind the API: the CLI's own system prompt surrounds Orkeon's.
 
 The agent calls tools through every provider: the runtime's tool loop (`ctx.llm.act`) reads the tool calls of the
-Anthropic and OpenAI formats, runs the read calls of a model turn up to `MaxParallelToolCalls` at once and the
+Anthropic and OpenAI formats, runs the read calls of a model turn (a spawn of a read-only agent among them) up to `MaxParallelToolCalls` at once and the
 others one after the other, each call through the permission gate, and sends the results back in the provider's tool protocol. A tool result reaches the model cut at
 4000 characters, 32,000 for `file_read`, 12,000 for the analysis tools.
 
@@ -348,7 +362,7 @@ What the table leaves out:
 
 - the script engine's `ExecutionTimeout` above, which stops while a question waits for you;
 - The main-loop crew's own budget, written in its code (`src/crews/main-loop/domain/turn-budget.ts`): 200 tool
-  calls, 700k context tokens, 8 spawned explorers and 30 minutes of wall time, which stops while a tool call waits
+  calls, 700k context tokens, 12 spawned agents and 30 minutes of wall time, which stops while a tool call waits
   for your answer.
   - The context is counted once: each call charges its completion plus the lesser of what its prompt grew by and
     the part of it the provider's cache did not serve, so a turn of n calls on a context of c tokens spends about c
@@ -376,10 +390,11 @@ Inside the REPL, `/config` lists, reads and writes the session keys, stored in t
 | `voice.reply` | | reads each answer aloud ([speech output](speech.md#speech-output)) |
 | `answer.language` | | the language the assistant answers in, unless a request is written in another one |
 | `compaction.trigger` | the window minus the room one turn needs | the token count at which the automatic compaction runs |
-| `compaction.prune` | `off` | the host's decision model prunes the stale tool results of a turn in progress and of the acts of the dev crews |
-| `route.agents` | `off` | at each launch of a crew, the host's decision model picks the cheapest profile of `route.ladder` that fits the command; inside a crew, the same for the act of a reviewer or of the auditor, and for the explorer a turn spawns |
+| `compaction.prune` | `off` | the host's decision model prunes the stale tool results of a turn in progress and of the acts of the dev crews, and the least relevant sections of the joined reports of `explore_parallel` past 32 000 characters |
+| `route.agents` | `off` | at each launch of a crew, the host's decision model picks the cheapest profile of `route.ladder` that fits the command; inside a crew, the same for the act of a reviewer or of the auditor, and for the agents a turn spawns (the explorer, the writer, the verifier), each under its kind's `agents.<kind>.profile` |
 | `route.effort` | `off` | the pick of `route.agents` chooses the thinking level too, in the same call: one of the host's levels, never above the one `/effort` stored, any of them when `/effort` stored none; nothing is asked for a launch or an act left with a single rung |
 | `route.ladder` | `small,large` | the host's LLM profiles the routing picks among, cheapest first |
+| `verify.rank` | `off` | the host's decision model names first, among the claims `verify_claims` confirms, the one the answer rests on most, as the line the turn reads itself |
 | `skills.suggest` | `off` | the host's decision model adds to a turn the project's skills that fit its request |
 | `dev.workDir` | the repository pack's `layout.work`, else `workbench` | the work folder the dev steps read and write, relative to the checkout |
 | `dev.prAuto` | `false` | `/commit` and the close of a dev step prepare the pull request as `--pr` does, without being asked |
@@ -389,7 +404,10 @@ Inside the REPL, `/config` lists, reads and writes the session keys, stored in t
 | `paths.deny`, `paths.allow` | | the paths no tool of the model reads or writes, and the only paths it may reach ([permissions](permissions.md#the-path-lists)) |
 | `review.lenses` | all three | the lenses of `/review`, comma-separated among `correctness`, `security` and `style` |
 | `llm.profile` | the host's default model | the host profile the main turn runs on, and every crew's agents unless `agents.profile` is set ([the LLM](#the-llm)) |
-| `agents.profile` | `llm.profile` | the host profile of every agent but the main turn's: the crews the commands launch and the explorer a turn spawns ([the LLM](#the-llm)) |
+| `agents.profile` | `llm.profile` | the host profile of every agent but the main turn's: the crews the commands launch and the agents a turn spawns (the explorer, the writer, the verifier), unless `agents.<kind>.profile` pins a kind ([the LLM](#the-llm)) |
+| `agents.explorer.profile` | `agents.profile` | the host profile of the explorer a turn spawns, its ceiling under `route.agents` ([the LLM](#the-llm)) |
+| `agents.writer.profile` | `agents.profile` | the host profile of the writer a turn spawns, its ceiling under `route.agents` ([the LLM](#the-llm)) |
+| `agents.verifier.profile` | `agents.profile` | the host profile of the verifier a turn spawns, its ceiling under `route.agents` ([the LLM](#the-llm)) |
 | `advisor.model` | the session's own, which makes it a self-review | the model of `/advisor`'s second opinion |
 | `commit.requireConfirm` | `true` | `false` lets `/commit` run without its confirmation, as `--yes` does |
 | `spinnerVerbs` | | |
@@ -403,6 +421,7 @@ How some of them are set:
 /route on
 /config set route.ladder small,large
 /config set route.effort on
+/config set verify.rank on
 /skills suggest on
 /config set dev.workDir backstage/tasks
 /config set memory.dir docs/memory
@@ -415,7 +434,8 @@ What the table leaves out:
 - **`compaction.prune`** needs a [decision provider](decision-models-local.md) on the host; the mechanism is in
   [How a turn runs](turn.md#compaction-and-memory).
 - **`route.agents`** is also set by `/route on`; see [Routing a crew to a profile](turn.md#routing-a-crew-to-a-profile).
-  The ceiling of the pick is `agents.profile` when set, else `llm.profile`. A launch with a single rung to choose
+  The ceiling of the pick is `agents.profile` when set, else `llm.profile`; for an agent the main turn spawns, its
+  kind's `agents.<kind>.profile` first. A launch with a single rung to choose
   from (a session on the lowest rung, or a rule's floor at the session's rung or above it) asks nothing.
 - **`route.effort`** asks nothing unless `route.agents` is on, nor for a launch or an act left with a single rung. The
   levels it picks among are the host's (`Orkeon:Decision:Effort:Levels`; `low`, `medium`, `high` when the host lists
@@ -426,8 +446,8 @@ What the table leaves out:
     profile is asked again without one, and the level /effort stored stays in place (<message>)`, then the profile
     is asked again alone.
   - The acts of one crew run warn once, at the first act, and the acts after it ask the profile alone. A crew run
-    is one crew body, one `/dev-batches` run (its reviewer and every batch audit) or one main turn (the explorers it
-    spawns). Acts started together ask the level once: the first act that asks one is the only one to ask it until
+    is one crew body, one `/dev-batches` run (its reviewer and every batch audit) or one main turn (the agents it
+    spawns: explorers, verifiers, the writer). Acts started together ask the level once: the first act that asks one is the only one to ask it until
     its answer is in, and the others wait for it, then ask the profile alone if it was refused; each act still makes
     its own pick. The launch of a crew by a command has its own: a routed crew warns at its launch, then once more in
     its run if its acts are routed.
@@ -470,6 +490,10 @@ What the table leaves out:
   the tool and docker modes run, has the pruning and the pick, its thinking level included. What needs the pin is
   a pruned turn that does not fail on Anthropic (Orkeon #498), and
   the level reaching the `agent-cli` provider ([above](#claude-on-a-subscription-the-agent-cli-provider)).
+- **`verify.rank`** asks nothing for fewer than two confirmed claims, and needs a
+  [decision provider](decision-models-local.md) on the host; without one each call logs a warning and the verdicts
+  come back as they are. See [The verifier](turn.md#the-verifier) and
+  [ADR 0052](adr/0052-decision-model-in-fan-out.md).
 - **`skills.suggest`** is also set by `/skills suggest on`; see
   [Suggesting skills for a turn](turn.md#suggesting-skills-for-a-turn).
 - **`dev.workDir`** serves `/dev-status` and `/dev-learn` too. `/commit` reads it as well, and leaves the work folder
@@ -483,6 +507,7 @@ What the table leaves out:
   virtual spelling, a deny winning, and applied at the next start.
 - **`llm.profile`** names an LLM profile, or a decision profile with Jev in front.
 - **`agents.profile`** takes the same names. It moves the agents and leaves the turns of `/assistant` where they are.
+- **`agents.<kind>.profile`** takes the same names too, and moves the spawned agents of that kind alone.
 
 ### Commands that change how the next turns run
 
@@ -516,6 +541,11 @@ else the host's own model.
 - Under an `agents.profile` the dev steps and the sub-agents run on that profile: the second line judges it and names
   it, `⚠ effort, dev steps and sub-agents (the profile '<name>'): …`, whenever it is not the profile the turns run on.
   `/config set agents.profile <name>` gives the warning as `/config set llm.profile` does.
+- A kind whose `agents.<kind>.profile` names a profile is judged on that profile. `/effort show` gives it a line of
+  its own under the thinking line, whether the level goes as asked there or not
+  (`explorer agents (the profile 'haiku'): the level goes as asked`); setting a level adds
+  `⚠ effort, explorer agents (the profile 'haiku'): …` when it does not go as asked there and not the way the first
+  line says.
 - The panel of a bare `/effort` marks each level that would be sent as another one, or not at all.
 - `/model` gives the same warnings after a switch or a reset, and `/config unset llm.profile` when the turns go
   back to that model. When the panel of `/model` changes the model and the effort together, only the new level is

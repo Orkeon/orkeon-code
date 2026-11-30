@@ -1,5 +1,7 @@
 // The text the operator reads from a main-loop turn: the answer's notes, the log lines, the crew's own failures.
 
+import { NO_DECISION_MODEL_CAUSES } from "../../../shared/application/messages.ts";
+
 // ── The turn's answer ────────────────────────────────────────────────────
 
 export const NO_PROMPT = "No prompt provided.";
@@ -80,7 +82,34 @@ export function autoCompactSuppressed(failures: number): string {
   return `auto-compact suppressed (breaker open after ${failures} consecutive failures)`;
 }
 
+// ── A slot of a fan-out (explore_parallel, verify_claims) ──
+
+/** Why a slot's body rejects once its fan-out settled without it (its ceiling, a cancel): the runtime says nothing of
+ *  a stopped child that rejects, where an answer would reach the turn as a completion. */
+export function slotRetired(key: string): string {
+  return `slot: the fan-out settled without ${key}; its outcome is dropped`;
+}
+
+/** The refusal of the turn's spawn_agent that names a slot: the turn's callback refuses it before the runtime spawns,
+ *  so it costs none of the turn's spawns. */
+export function slotSpawnRefused(slot: string): string {
+  return `spawn_agent: \`${slot}\` is a slot of explore_parallel or verify_claims and runs their inputs only; ` +
+    "call that tool, or spawn_agent the agent `explorer` or `verifier`";
+}
+
+/** The refusal of the turn's spawn_agent of an agent one of its spawns still runs: the runtime runs one instance of an
+ *  agent at a time, so a second waits for the first; the turn's callback refuses it, saying what runs them at once. */
+export function spawnRunning(agent: string): string {
+  return `spawn_agent: \`${agent}\` is still running from this message; one spawn_agent of it per message: put ` +
+    "independent briefs in one explore_parallel call, or send this one once the first report is back";
+}
+
 // ── The explorer (a spawn_agent call reads its refusal as the call's result) ──
+
+/** The refusal of a spawn_agent that names a slot of explore_parallel: a slot runs that tool's briefs alone, so no
+ *  spawn escapes the session's rules on the explorer. */
+export const EXPLORER_SLOT_REFUSAL =
+  "explorer slot: it runs the briefs of explore_parallel only; spawn_agent the agent `explorer` for a lone brief";
 
 export const EXPLORER_EMPTY_BRIEF = "explorer: the brief is empty; spawn_agent's input is the brief the explorer acts on";
 
@@ -103,3 +132,73 @@ export function explorerOutOfIterations(iterations: number): string {
 export function explorerRunning(length: number, mode: string): string {
   return `explorer: a brief of ${length} characters, in ${mode}`;
 }
+
+// ── The writer (a spawn_agent call reads its refusal as the call's result) ──
+
+export const WRITER_EMPTY_BRIEF = "writer: the brief is empty; spawn_agent's input is the brief the writer acts on";
+
+/** The refusal of a brief over the size the writer takes. */
+export function writerBriefTooLong(length: number, max: number): string {
+  return `writer: the brief is ${length} characters, over ${max}; hand the material as paths to read rather than inline`;
+}
+
+/** The refusal of a brief that names no target, or more than one. */
+export function writerNoTarget(field: string): string {
+  return `writer: the brief names no target; open it with one line '${field} <path>', the one file under /workspace ` +
+    "the writer writes";
+}
+
+
+/** The line above the summary of a writer whose token budget ran out: its wrap-up, made without tools. */
+export const WRITER_CUT_SHORT =
+  "writer: its token budget ran out, so this summary is its wrap-up, cut short: read the target to see what it holds";
+
+/** The refusal of a writer stopped at its cap of iterations: the target may hold part of the document. */
+export function writerOutOfIterations(iterations: number, target: string): string {
+  return `writer: it used its ${iterations} tool-call turns without a summary; ${target} may hold part of the ` +
+    "document: read it, then finish it yourself or send a brief for the rest";
+}
+
+/** The log line of the writer about to act. */
+export function writerRunning(target: string, length: number, mode: string): string {
+  return `writer: ${target}, from a brief of ${length} characters, in ${mode}`;
+}
+
+// ── The verifier (a spawn_agent call reads its refusal as the call's result) ──
+
+/** The refusal of a spawn_agent that names a slot of verify_claims: a slot runs that tool's claims alone, so no spawn
+ *  escapes the session's rules on the verifier. */
+export const VERIFIER_SLOT_REFUSAL =
+  "verifier slot: it runs the claims of verify_claims only; call verify_claims, or spawn_agent the agent `verifier`";
+
+export const VERIFIER_NO_CLAIMS = "verifier: no claim to check; its input is the claims, one per line, with the path:line each cites";
+
+/** The refusal of an input over the size the verifier takes. */
+export function verifierInputTooLong(length: number, max: number): string {
+  return `verifier: the claims are ${length} characters, over ${max}; send fewer`;
+}
+
+/** The warning above a verifier's wrap-up when its token budget ran out. */
+export const VERIFIER_CUT_SHORT =
+  "verifier: its token budget ran out, so these verdicts are its wrap-up, cut short: a claim with no line was not checked";
+
+/** The refusal of a verifier stopped at its cap of iterations: no verdict, nothing kept. */
+export function verifierOutOfIterations(iterations: number): string {
+  return `verifier: it used its ${iterations} tool-call turns without its verdicts; send fewer claims, each citing its lines`;
+}
+
+/** The log line of a verifier's act: the size of its input, its mode. */
+export function verifierRunning(length: number, mode: string): string {
+  return `verifier: claims of ${length} characters, in ${mode}`;
+}
+
+// ── The decision model in the fan-out (ADR 0052) ─────────────────────────
+
+/** The line the operator reads once explore_parallel's joined reports were pruned. */
+export const reportsPrunedLine = (sections: number, reports: number, chars: number): string =>
+  `explore_parallel: ${sections} section(s) of ${reports} report(s) cut as the least relevant, about ${chars} characters freed`;
+
+/** The warning when verify.rank is on and the host has no decision model: the verdicts come back in the call's order. */
+export const VERIFY_RANK_WITHOUT_DECISION_MODEL =
+  "verify.rank is on and the host has no decision model to ask: the confirmed claims are not ranked " +
+  NO_DECISION_MODEL_CAUSES;

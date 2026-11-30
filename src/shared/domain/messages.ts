@@ -71,11 +71,21 @@ export const LLM_PROFILE_DOC: ConfigKeyDoc = {
 export const AGENTS_PROFILE_DOC: ConfigKeyDoc = {
   description:
     "The host profile of every agent but the main turn's: the crews the commands launch (the dev steps, /review, " +
-    "/commit, /advisor, /compact and the others) and the explorer the main turn spawns, e.g. 'subscription' while " +
-    "the turns of /assistant stay on llm.profile or the host's default model. A name as llm.profile takes them; " +
+    "/commit, /advisor, /compact and the others) and the agents the main turn spawns (the explorer, the writer, the " +
+    "verifier; agents.<kind>.profile pins one kind), e.g. 'subscription' while the turns of /assistant stay on llm.profile or the host's default model. A name as llm.profile takes them; " +
     "one the host does not declare fails the crew's load, or the turn that spawns. Omitted = they follow llm.profile.",
   consumedBy: "/assistant (the agents its turn spawns), /review, /commit, /advisor, /memory admit, the dev steps and every other command that launches a crew other than the main loop (the model their agents run on)",
 };
+
+/** The doc of `agents.<kind>.profile`, for one kind of agent the main turn spawns. */
+export const agentKindProfileDoc = (kind: string): ConfigKeyDoc => ({
+  description:
+    `The host profile of the ${kind} agents the main turn spawns, over agents.profile, e.g. 'subscription' for them ` +
+    "alone while the other agents stay on agents.profile. A name as llm.profile takes it; one the host does not " +
+    `declare fails the turn that spawns. It is the ceiling of route.agents for the ${kind}: a rule of route-rules.json ` +
+    "never raises it above. Omitted = they follow agents.profile, else llm.profile.",
+  consumedBy: `/assistant (the ${kind} agents its turn spawns)`,
+});
 
 export const COMMIT_REQUIRE_CONFIRM_DOC: ConfigKeyDoc = {
   description:
@@ -116,17 +126,31 @@ export const ANSWER_LANGUAGE_DOC: ConfigKeyDoc = {
   consumedBy: "/assistant, /summary, /transcribe --then, /voice send and /voice --go (the main loop's prompt)",
 };
 
-export const PRUNE_DOC: ConfigKeyDoc = {
+/** `n` with its thousands apart: 32 000. */
+const grouped = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+
+/** The doc of `compaction.prune`, the joined reports of explore_parallel pruned past `joinedReportsChars`. */
+export const pruneDoc = (joinedReportsChars: number): ConfigKeyDoc => ({
   description:
     "'on' lets the host's decision model prune the tool loop of a turn: past a share of the call's usable window, an older " +
     "result of a read tool that is no longer needed is removed or cut to its first characters, with a note that says how " +
     "to get it back. Both numbers are the host's (Orkeon:Compaction:Prune FillShare and HeadChars): 0.4 of the window and " +
     "300 characters unless the host sets others. Needs a decision provider on the host; without one nothing is pruned. The runtime does the pruning: " +
-    "one older than Orkeon 1.4.0 ignores the setting and prunes nothing, without a word. " +
+    "one older than Orkeon 1.4.0 ignores the setting and prunes nothing, without a word. The joined reports of " +
+    `explore_parallel past ${grouped(joinedReportsChars)} characters lose their sections least relevant to their brief's question, each report ` +
+    "keeping one at least and naming what was cut. " +
     "Omitted = 'off'.",
   consumedBy:
-    "/assistant, /summary, /transcribe --then, /voice send and /voice --go (the tool results of a turn in progress); " +
+    "/assistant, /summary, /transcribe --then, /voice send and /voice --go (the tool results of a turn in progress, the joined reports of explore_parallel); " +
     "/dev-spec, /dev-change, /dev-plan, /dev-implement, /dev-verify and /dev-batches (the acts of their reviewer, roles and auditor)",
+});
+
+export const VERIFY_RANK_DOC: ConfigKeyDoc = {
+  description:
+    "'on' lets the host's decision model choose, among the claims verify_claims confirms (two or more), the one the " +
+    "answer rests on most: the result names it under its summary, with the path:line to read, as the turn's spot-check. " +
+    "Needs a decision provider on the host; without one the verdicts come back as they are. Omitted = 'off'.",
+  consumedBy: "/assistant, /summary, /transcribe --then, /voice send and /voice --go (the result of verify_claims)",
 };
 
 export const SKILLS_SUGGEST_DOC: ConfigKeyDoc = {
@@ -145,7 +169,7 @@ export const ROUTE_AGENTS_DOC: ConfigKeyDoc = {
     "unset (without either, any rung), and the floors of .orkeon/route-rules.json apply. A rung the host does not " +
     "declare leaves that same profile. Needs a decision provider on the host; without one that profile stands. " +
     "Omitted = 'off'.",
-  consumedBy: "/route, the commands that launch a crew routed by it (/dev-spec, /dev-change, /dev-plan, /dev-learn, /review, /analyze, /commit, /init, /init-verifiers) and the explorer a turn spawns",
+  consumedBy: "/route, the commands that launch a crew routed by it (/dev-spec, /dev-change, /dev-plan, /dev-learn, /review, /analyze, /commit, /init, /init-verifiers) and the agents a turn spawns (the explorer, the writer, the verifier)",
 };
 
 export const ROUTE_EFFORT_DOC: ConfigKeyDoc = {

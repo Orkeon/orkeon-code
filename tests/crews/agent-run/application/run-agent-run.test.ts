@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { deepStrictEqual, rejects, strictEqual } from "node:assert";
 
 import { runAgentRun } from "../../../../src/crews/agent-run/application/run-agent-run.ts";
-import { CHARTER, REFUSED_RUNS, agentRunSetup } from "./run-agent-run.fixtures.ts";
+import { REFUSED_RUNS, agentRunSetup } from "./run-agent-run.fixtures.ts";
 
 describe("runAgentRun", () => {
   it("acts once on the brief in the charter's mode, with its system and its cap", async () => {
@@ -19,16 +19,15 @@ describe("runAgentRun", () => {
     deepStrictEqual(asked, [["fix it", { system: "S", permissionMode: "plan", maxIterations: 12 }]]);
   });
 
-  it("passes the charter's model, and no system when there is none", async () => {
+  it("passes no system when there is none", async () => {
     // Arrange
     const { asked, deps } = agentRunSetup();
-    deps.charters = { "dev-reviewer": { ...CHARTER, model: "m" } };
 
     // Act
     await runAgentRun({ charter: "dev-reviewer", brief: "b" }, deps);
 
     // Assert
-    deepStrictEqual(asked[0][1], { permissionMode: "plan", maxIterations: 12, model: "m" });
+    deepStrictEqual(asked[0][1], { permissionMode: "plan", maxIterations: 12 });
   });
 
   for (const c of REFUSED_RUNS) {

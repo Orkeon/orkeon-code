@@ -8,7 +8,7 @@ import {
   routeOn, routeState, sameProfile, withRecord,
 } from "../../../../src/shared/domain/agents/model-route.ts";
 import {
-  BOUNDS_CASES, DECIDED_REASONS, EFFORT_BOUNDS_CASES, EFFORT_DECIDED_REASONS, EFFORT_MOVED_CASES, FLOOR_CASES, LEVEL_RECORD, UNREAD_LEVEL_RECORDS, FULL_RECORD, MALFORMED_RECORDS, OLD_FLOOR_RECORDS, HELD_CASES, LADDER, LADDER_CASES, LADDER_MISREAD_CASES, LADDER_PROBLEM_CASES, LONG_BRIEF, NOT_ASKED_REASONS, OLD_RECORD, ROOT_RULES,
+  BOUNDS_CASES, DECIDED_REASONS, KIND_CEILING_CASES, EFFORT_BOUNDS_CASES, EFFORT_DECIDED_REASONS, EFFORT_MOVED_CASES, FLOOR_CASES, LEVEL_RECORD, UNREAD_LEVEL_RECORDS, FULL_RECORD, MALFORMED_RECORDS, OLD_FLOOR_RECORDS, HELD_CASES, LADDER, LADDER_CASES, LADDER_MISREAD_CASES, LADDER_PROBLEM_CASES, LONG_BRIEF, NOT_ASKED_REASONS, OLD_RECORD, ROOT_RULES,
   ROUTABLE_CASES, RULES, RULES_TEXT_CASES, SAME_PROFILE_CASES, SPELLING_CASES, record,
 } from "./model-route.fixtures.ts";
 
@@ -200,6 +200,19 @@ describe("routable", () => {
 });
 
 describe("routeBounds", () => {
+  for (const c of KIND_CEILING_CASES) {
+    it(c.name, () => {
+      // Arrange
+      const session = c.session;
+
+      // Act
+      const bounds = routeBounds(LADDER, session, c.floor);
+
+      // Assert
+      deepStrictEqual(bounds, c.expected);
+    });
+  }
+
   for (const c of BOUNDS_CASES) {
     it(c.name, () => {
       // Arrange

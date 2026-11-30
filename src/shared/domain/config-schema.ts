@@ -18,13 +18,16 @@ import {
 import { sameToolName } from "./agent-policy/permission.ts";
 import { VOICE_REPLY_CONFIG_KEY } from "./speech.ts";
 import { ANSWER_LANGUAGE_CONFIG_KEY } from "./agent-policy/output-styles.ts";
-import { COMPACTION_TRIGGER_CONFIG_KEY, compactionTriggerProblem } from "./compaction-thresholds.ts";
+import { COMPACTION_TRIGGER_CONFIG_KEY, FILE_READ_CUT_CHARS, compactionTriggerProblem } from "./compaction-thresholds.ts";
 import { PRUNE_CONFIG_KEY } from "./context-prune.ts";
+import { VERIFY_RANK_CONFIG_KEY } from "./verify-rank.ts";
 import { SKILLS_SUGGEST_CONFIG_KEY } from "./skills/shortlist.ts";
 import { ROUTE_AGENTS_CONFIG_KEY, ROUTE_EFFORT_CONFIG_KEY, ROUTE_LADDER_CONFIG_KEY, ladderProblem } from "./agents/model-route.ts";
 import { DEV_WORK_DIR_CONFIG_KEY, workFolderProblem } from "./dev/work-folder.ts";
 import { COMMIT_REQUIRE_CONFIRM_CONFIG_KEY, DEV_PR_AUTO_CONFIG_KEY } from "./git/close.ts";
-import { AGENTS_PROFILE_CONFIG_KEY, LLM_PROFILE_CONFIG_KEY, llmProfileProblem } from "./llm-profile.ts";
+import {
+  AGENTS_PROFILE_CONFIG_KEY, LLM_PROFILE_CONFIG_KEY, SPAWNED_AGENT_KINDS, agentKindProfileConfigKey, llmProfileProblem,
+} from "./llm-profile.ts";
 import {
   MEMORY_AUTO_ADMIT_CONFIG_KEY, MEMORY_DIR_CONFIG_KEY, MEMORY_PROJECT_CONFIG_KEY, memoryDirProblem, memoryProjectProblem,
 } from "./shared-memory/layout.ts";
@@ -33,9 +36,9 @@ import {
 } from "./agent-policy/path-rules.ts";
 import {
   ADVISOR_MODEL_DOC, ANSWER_LANGUAGE_DOC, AUTO_ADMIT_FROM_USER, COMMIT_REQUIRE_CONFIRM_DOC, COMPACTION_TRIGGER_DOC,
-  AGENTS_PROFILE_DOC, DEV_PR_AUTO_DOC, DEV_WORK_DIR_DOC, EXTRA_TOOLS_DOC, EXTRA_TOOLS_NOT_ALLOWED, invalidValue, LLM_PROFILE_DOC,
+  agentKindProfileDoc, AGENTS_PROFILE_DOC, DEV_PR_AUTO_DOC, DEV_WORK_DIR_DOC, EXTRA_TOOLS_DOC, EXTRA_TOOLS_NOT_ALLOWED, invalidValue, LLM_PROFILE_DOC,
   MEMORY_AUTO_ADMIT_DOC, MEMORY_DIR_DOC, MEMORY_PROJECT_DOC, needsAValue, notAllowedValue, PATHS_ALLOW_DOC,
-  PATHS_ALLOW_OUTSIDE_USER, PATHS_DENY_DOC, PERMISSION_FALLBACK_DOC, PR_AUTO_FROM_USER, PRUNE_DOC, PROJECT_FALLBACK_TOO_WIDE,
+  PATHS_ALLOW_OUTSIDE_USER, PATHS_DENY_DOC, PERMISSION_FALLBACK_DOC, PR_AUTO_FROM_USER, pruneDoc, VERIFY_RANK_DOC, PROJECT_FALLBACK_TOO_WIDE,
   REVIEW_LENSES_DOC, ROUTE_AGENTS_DOC, ROUTE_EFFORT_DOC, ROUTE_LADDER_DOC, SKILLS_SUGGEST_DOC, SPINNER_VERBS_DOC, unknownConfigKey, VOICE_REPLY_DOC, widerThanUserFallback,
 } from "./messages.ts";
 
@@ -80,6 +83,11 @@ export const CONFIG_KEYS: readonly ConfigKeySpec[] = [
     ...AGENTS_PROFILE_DOC,
     problem: llmProfileProblem,
   },
+  ...SPAWNED_AGENT_KINDS.map((kind): ConfigKeySpec => ({
+    key: agentKindProfileConfigKey(kind),
+    ...agentKindProfileDoc(kind),
+    problem: llmProfileProblem,
+  })),
   {
     key: COMMIT_REQUIRE_CONFIRM_CONFIG_KEY,
     ...COMMIT_REQUIRE_CONFIRM_DOC,
@@ -110,7 +118,7 @@ export const CONFIG_KEYS: readonly ConfigKeySpec[] = [
   },
   {
     key: PRUNE_CONFIG_KEY,
-    ...PRUNE_DOC,
+    ...pruneDoc(FILE_READ_CUT_CHARS),
     allowed: ["on", "off"],
   },
   {
@@ -127,6 +135,11 @@ export const CONFIG_KEYS: readonly ConfigKeySpec[] = [
     key: ROUTE_LADDER_CONFIG_KEY,
     ...ROUTE_LADDER_DOC,
     problem: ladderProblem,
+  },
+  {
+    key: VERIFY_RANK_CONFIG_KEY,
+    ...VERIFY_RANK_DOC,
+    allowed: ["on", "off"],
   },
   {
     key: SKILLS_SUGGEST_CONFIG_KEY,

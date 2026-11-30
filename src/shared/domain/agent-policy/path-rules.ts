@@ -25,6 +25,8 @@ import { textToVirtual, toVirtual } from "../host-paths.ts";
 import { IDENTITY_HOST } from "../host-layout.ts";
 import type { HostLayout } from "../host-layout.ts";
 import { MOUNT_POINTS, WORKSPACE } from "../vfs.ts";
+import { ambiguousInputKey } from "./tool-input.ts";
+import { ambiguousArgument } from "./prompts.ts";
 import {
   holdsAQuote, namesEveryPath, namesEveryPathNoRule, outsideAllow, outsideUserList, PATH_ENTRY_RULE, refusedByDeny,
   refusedOwnMount, underNoMount,
@@ -249,6 +251,25 @@ function commandPaths(command: string, layout: HostLayout): string[] {
   return paths;
 }
 
+/** The arguments of a call the lists read a path from (namedPaths, reachedPaths): a key the runtime reads as one of
+ *  them, spelled otherwise (`Path`, `rootPath`) or twice, would name a path the lists never see. */
+export const PATH_LIST_ARGUMENTS: readonly string[] = [
+  "path", "root_path", "working_directory", "paths", "operations", "command", "pattern", "glob",
+];
+
+/** The first key of `args` the runtime could read as a path argument the lists would miss: one of PATH_LIST_ARGUMENTS
+ *  spelled otherwise or twice, or an operation of an edit_batch whose `path` is (ambiguousInputKey); null otherwise. */
+function ambiguousPathKey(tool: string, args: Readonly<Record<string, unknown>>): string | null {
+  const key = ambiguousInputKey(args, PATH_LIST_ARGUMENTS);
+  if (key !== null || !sameToolName(tool, OPERATIONS_TOOL) || !Array.isArray(args.operations)) return key;
+  for (const op of args.operations) {
+    if (op === null || typeof op !== "object" || Array.isArray(op)) continue;
+    const inner = ambiguousInputKey(op as Readonly<Record<string, unknown>>, ["path"]);
+    if (inner !== null) return inner;
+  }
+  return null;
+}
+
 /** Every path one call names, canonical beside its spelling. */
 function namedPaths(tool: string, args: Readonly<Record<string, unknown>>, layout: HostLayout): NamedPath[] {
   const given: string[] = [];
@@ -282,10 +303,13 @@ const spelled = (p: NamedPath): string => p.given === p.canonical ? `'${p.given}
  * pattern covers, the built-in deny of /user-config included; else, when an allow list stands, the first path outside
  * every allow pattern, the words of a shell command that name no mount (`/dev/null`) apart. Each path read canonical
  * and in the host's case. Best effort on a shell command: what a script reaches by itself, and a folder reader over
- * a folder above a denied one, are outside this check.
+ * a folder above a denied one, are outside this check. A call whose path argument is spelled otherwise or twice
+ * (ambiguousPathKey: the runtime would read a path this check never saw) is refused first.
  */
 export function pathListRefusal(lists: PathLists, layout: HostLayout, tool: string, input: unknown): string | null {
   const args = input !== null && typeof input === "object" && !Array.isArray(input) ? input as Readonly<Record<string, unknown>> : {};
+  const twofold = ambiguousPathKey(tool, args);
+  if (twofold !== null) return ambiguousArgument(tool, twofold);
   const named = namedPaths(tool, args, layout);
   for (const path of named) {
     const builtIn = BUILT_IN_DENIES.find((p) => within(p, path.canonical, layout));

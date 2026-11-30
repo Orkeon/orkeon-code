@@ -45,3 +45,31 @@ export const RUN_BUILD_DESCRIPTION =
   "for that test project. Never restores, except once on a tree that was never restored. Returns the exit code, " +
   "whether it restored, the tail of the output and the path of the whole log.";
 export const RUN_BUILD_PROJECT = "The test project to build, a plain relative path; absent, the whole build.";
+
+// explore_parallel
+export const EXPLORE_PARALLEL_DESCRIPTION =
+  "Run several independent briefs at once, one read-only explorer each, and return every report in one result, " +
+  "one header per brief. One call per message holding all the independent briefs: two calls in one message run " +
+  "one after the other. Independent follow-ups the reports raise go in a new call once you have read them. Each " +
+  "brief counts toward the turn's spawns; those past them come back not run. For one question, or one that depends " +
+  "on a report, use spawn_agent instead. A report that cites no path:line comes back marked unsourced: a lead to " +
+  "check.";
+export const EXPLORE_BRIEFS = "The briefs, one per explorer, none depending on another's report.";
+export const EXPLORE_QUESTION = "The one question the explorer answers; with the fields below, all it sees.";
+export const EXPLORE_LABEL = "A few words naming the brief in the result's header.";
+export const EXPLORE_PATHS = "The paths the explorer starts from.";
+export const EXPLORE_EXCLUDED =
+  "What you already know or ruled out, so the explorer does not establish it again.";
+export const EXPLORE_EXPECT = "The shape of the report you want back (a table of callers, a yes or no with its line).";
+
+// verify_claims
+export const VERIFY_CLAIMS_DESCRIPTION =
+  "Check the claims your answer rests on before you give it, the ones your search rules send here: read-only " +
+  "verifiers read the lines each claim cites " +
+  "and return one line per claim, confirmed, refuted or unverifiable, with the path:line that decides it; then read " +
+  "one confirmed path:line yourself, not all of them. A refuted or unverifiable claim is not stated as fact. Each " +
+  "verifier, a few claims, counts toward the turn's spawns.";
+export const VERIFY_CLAIMS = "The claims, the ones the answer or the change rests on, not every line of the reports.";
+export const VERIFY_CLAIM_ID = "A short name the verdict line starts with; absent, c1, c2 and so on.";
+export const VERIFY_CLAIM_TEXT = "One statement to check, as you would write it in the answer.";
+export const VERIFY_CLAIM_REFS = "The path:line it rests on (src/a.ts:40-52), one to four, as the reports cite them.";

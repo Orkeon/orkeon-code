@@ -18,7 +18,8 @@ export const offeredToEveryAct = (tool: string): string =>
   "dontAsk too.";
 export const argumentsNotKnown = (tool: string, argument: string): string =>
   `the arguments of '${tool}' are not known here (its MCP server or plugin declares them): the rule ` +
-  `matches a call only if '${tool}' takes an argument named exactly '${argument}'.`;
+  `matches a call's '${argument}' in its snake_case or camelCase spelling, in any case; a call spelling it ` +
+  "otherwise (no `_`, or a `-`) is refused.";
 export const takesNoArgument = (tool: string): string => `'${tool}' takes no argument: a rule on it covers every call`;
 export const hasNoArgument = (tool: string, argument: string, known: readonly string[]): string =>
   `'${tool}' has no argument '${argument}': it takes ${known.join(", ")}`;
