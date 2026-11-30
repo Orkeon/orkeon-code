@@ -172,8 +172,8 @@ export const NUMBER_WORDS: readonly string[] = [
 /** The explorer's line: the agents it takes (the explorer alone, or with the writer where `writer` and the verifier,
  *  its claims sent through verify_claims, where `verifier`), what the turn gains, its budget (`spawns`, a word), the
  *  explorer's brief and what its report is worth: a lead whose citations the answer carries, re-reading only the lines
- *  it spot-checks. When to spawn it, and that a change reads the cited ranges, is the search playbook's first step
- *  (explorerFirstStep). */
+ *  the turn checks or changes. When to spawn it, and that a change starts at the cited ranges, is the search
+ *  playbook's first step (explorerFirstStep). */
 function explorerLine(spawns: string, writer: boolean, verifier: boolean): string {
   const others = [writer ? "writer" : "", verifier ? "verifier" : ""].filter((a) => a !== "");
   return "`spawn_agent` is offered without being listed; " +
@@ -184,29 +184,28 @@ function explorerLine(spawns: string, writer: boolean, verifier: boolean): strin
     "report returns, so your context stays small. " +
     `At most ${spawns} spawns a turn, one per brief; more are refused. ` +
     "An explorer's brief is all it sees: one question a few dozen reads answer, the paths, what " +
-    "to report. Its report is a lead: the answer cites its `path:line`, re-reading only spot-checked lines.";
+    "to report. Its report is a lead: the answer cites its `path:line`; re-read only what you check or change.";
 }
 
 /** The first step of the search playbook where a spawn can reach the explorer: the question is sized first, the turn
  *  keeps only what one call or a handful of reads settle and orchestrates the rest (ADR 0046), one call at most
- *  orients, every independent brief goes out in one explore_parallel call, never two, at most `briefs` (a word),
- *  folders grouped past them (one per boundary between repositories that call each other), spawn_agent for a lone
- *  brief or a follow-up, the reports' claims an answer rests on handed to the verifier where it can be reached
- *  (`verifier`), a few cited lines checked otherwise, and the stop rule, after which a change reads only the ranges
- *  the reports cite, and edits only them where the mode edits (`edits`). */
-function explorerFirstStep(verifier: boolean, edits: boolean, briefs: string): string {
+ *  orients, every independent brief goes out in one explore_parallel call per message (two in one message would run
+ *  one after the other), at most `briefs` (a word), folders grouped past them (one per boundary between repositories
+ *  that call each other), the follow-ups the reports raise in a later call, spawn_agent for a lone or dependent brief,
+ *  the reports' claims an answer rests on handed to the verifier where it can be reached (`verifier`), a few cited
+ *  lines checked otherwise, and the stop rule, after which a change starts at the ranges the reports cite. */
+function explorerFirstStep(verifier: boolean, briefs: string): string {
   return "Size the question first: do yourself only what one call or a handful of reads settle (a named file, a symbol, " +
   "files already read); all else, one repository or several, goes to explorers: you split and answer. " +
-  "One orienting call at most (`codebase_map` or `directory_read` of the root), then one `explore_parallel` call, " +
-  `never two, holding every independent brief, one per repository or folder (${briefs} at most, folders grouped); ` +
-  "`spawn_agent` " +
-  `with \`agent: "${EXPLORER_CHARTER.name}"\` for a lone brief or a follow-up. ` +
+  "One orienting call at most (`codebase_map` or `directory_read` of the root), then one `explore_parallel` call " +
+  `per message holding every independent brief, one per repository or folder (${briefs} at most, folders grouped), ` +
+  "follow-ups in a later one; `spawn_agent` " +
+  `with \`agent: "${EXPLORER_CHARTER.name}"\` for a lone or dependent brief. ` +
   "Repositories that call each other get one brief per boundary, consumer and service named: the calls, the fields " +
   "sent against those read, the SDK version against the service's, any " +
   "mismatch. " +
   (verifier ? claimsToVerifier(true) : "Check a few `path:line` a conclusion rests on.") +
-  ` Past a handful of reads or index calls, brief the rest; a change then reads ${edits ? "and edits " : ""}only ` +
-  "the cited ranges.";
+  " Past a handful of reads or index calls, brief the rest; a change starts at the cited ranges.";
 }
 
 /** Where the verifier can be reached (verifierReachable): the claims an answer rests on are checked by verify_claims
@@ -218,12 +217,14 @@ export const claimsToVerifier = (explorer: boolean): string =>
   ` an answer rests on go to \`${VERIFY_CLAIMS_TOOL}\`, then read one confirmed \`${CITATION_FORM}\` yourself.`;
 
 /** The writer's line, where a spawn reaches it: the long document it drafts in the turn's place, the brief that names
- *  its one target, the outline and the material, one writer at a time, and the read back of what the turn checks. It
- *  follows the explorer's line, which names `spawn_agent`, or names the tool itself where the explorer is out. */
+ *  its one target, the outline and the material (the reports, or the turn's findings where the explorer is out), one
+ *  writer at a time, and the read back of what the turn checks. It follows the explorer's line, which names
+ *  `spawn_agent`, or names the tool itself where the explorer is out. */
 function writerLine(explorer: boolean): string {
   return (explorer ? "The writer (" : "`spawn_agent` (offered without being listed) with ") +
     `\`agent: "${WRITER_CHARTER.name}"\`` + (explorer ? ")" : "") + " drafts a long document: its brief opens with " +
-    `\`${WRITER_TARGET_FIELD} <path>\`, then the outline and the material (reports, \`${CITATION_FORM}\`). ` +
+    `\`${WRITER_TARGET_FIELD} <path>\`, then the outline and the material (${explorer ? "reports" : "findings"}, ` +
+    `\`${CITATION_FORM}\`). ` +
     "It writes that file alone, one at a time; read back only what you check.";
 }
 
@@ -317,8 +318,6 @@ export function toolsBlock(tools: readonly string[], realities: string): string 
 export function searchPlaybook(p: {
   searchRouting: string; codeIntelRouting: string; shell: boolean; shellReadsOnly: boolean; ragIngest: boolean;
   explorer: boolean; verifier: boolean;
-  /** The mode edits (`edit_file` or `file_write` is offered): a change edits only the cited ranges. */
-  edits: boolean;
   /** The word of the most briefs one explore_parallel call takes (numberWord of MAX_BRIEFS). */
   briefs: string;
 }): string {
@@ -334,7 +333,7 @@ export function searchPlaybook(p: {
     : "";
   return (
     "## How to search\n" +
-    (p.explorer ? explorerFirstStep(p.verifier, p.edits, p.briefs) + "\n" : p.verifier ? claimsToVerifier(false) + "\n" : "") +
+    (p.explorer ? explorerFirstStep(p.verifier, p.briefs) + "\n" : p.verifier ? claimsToVerifier(false) + "\n" : "") +
     "Route by FILE TYPE: the indexes cover disjoint ground, and the wrong one returns an empty " +
     "answer that reads as \"not found\":\n" +
     p.searchRouting + "\n" +

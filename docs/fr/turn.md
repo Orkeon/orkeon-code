@@ -229,18 +229,19 @@ un changement comme un diff.
     `verify_claims`, prend des lignes d'affirmation, pas une question) : le brief d'un explorateur est tout ce qu'il
     voit, une question à laquelle quelques dizaines de lectures répondent (un lancement qui atteint son plafond
     d'itérations ne rend rien), les chemins, ce qu'il faut rapporter. Son rapport est une piste : la réponse cite le
-    `path:line` du rapport, et ne relit que les lignes que la section de recherche lui fait sonder ; qu'un changement
-    lise les plages sur lesquelles il repose est la règle de la section de recherche.
+    `path:line` du rapport, et le tour ne relit que ce qu'il vérifie ou change, pas ce que le rapport couvre déjà ;
+    qu'un changement parte des plages sur lesquelles il repose est la règle de la section de recherche.
   - Là où un lancement peut atteindre le rédacteur (ses permissions sont dans [Le rédacteur](#le-rédacteur)), une
     ligne suit celle de l'explorateur : le rédacteur (`agent: "writer"`) rédige un long document ; son brief s'ouvre
-    sur `Target: <path>`, puis le plan et la matière (les rapports des explorateurs, `path:line`) ; il écrit ce seul
+    sur `Target: <path>`, puis le plan et la matière (les rapports des explorateurs, `path:line` ; là où l'explorateur
+    est hors d'atteinte, aucun explorateur ne rapporte, et la ligne dit les constats du tour) ; il écrit ce seul
     fichier, un rédacteur à la fois ; le tour ne relit que ce qu'il vérifie. Avec le rédacteur, la ligne de
     l'explorateur dit que `spawn_agent` prend l'explorateur et le rédacteur (et le vérificateur, ses affirmations par
     `verify_claims`, là où un lancement l'atteint), et que seul un rapport revient ; sans
     l'explorateur, la ligne du rédacteur nomme `spawn_agent` elle-même. La ligne a été payée par une formulation plus
     courte ailleurs (le résultat long, `file_write`, `edit_file`, les refus du shell, le bloc de session, l'aiguillage
     par type de fichier, `rag_ingest`, les lectures de discussion), si bien que l'en-tête le plus long reste sous son
-    plafond de 13 000 caractères (12 988, modes qui écrivent avec les outils de discussion, le vérificateur
+    plafond de 13 000 caractères (13 000, modes qui écrivent avec les outils de discussion, le vérificateur
     atteignable).
   - Les lignes sur l'écriture, l'édition, le shell et le web n'apparaissent que dans les modes qui offrent ces
     outils, celle sur l'explorateur que là où un lancement peut l'atteindre, celle sur le rédacteur que là où un
@@ -287,11 +288,14 @@ est offerte :
   - Une question qui dépasse cette poignée de lectures, dans un dépôt ou plusieurs, a droit à un
     appel au plus pour s'orienter (`codebase_map`, ou `directory_read` de la racine, pour nommer les dépôts et écrire les briefs),
     dit exactement ainsi pour que l'orientation ne glisse pas vers la lecture ; puis un seul appel
-    `explore_parallel`, jamais deux, qui tient tous les briefs indépendants, un par dépôt ou par dossier au lieu de ses
-    propres lectures, huit au plus (`MAX_BRIEFS`, un appel au-delà est refusé), les dossiers regroupés au-delà, et ses explorateurs tournent ensemble
-    (deux appels d'un même message tourneraient l'un après l'autre) ; `spawn_agent` avec `agent: "explorer"` reste pour
-    un brief seul ou une suite à un rapport (un brief qui dépend du rapport d'un autre ne peut partir avec lui) ; puis seul ce que les
-    rapports désignent est lu. La règle est la même dans tous les modes qui offrent l'explorateur ; en `plan`, c'est
+    `explore_parallel` par message, qui tient tous les briefs indépendants, un par dépôt ou par dossier au lieu de ses
+    propres lectures, huit au plus (`MAX_BRIEFS`, un appel au-delà est refusé), les dossiers regroupés au-delà, et ses
+    explorateurs tournent ensemble (deux appels d'un même message tourneraient l'un après l'autre, le runtime
+    exécutant tour à tour deux outils de script d'un message). Les suites que les rapports soulèvent partent, une fois
+    lus, dans un appel ultérieur, une seconde vague dont les explorateurs tournent ensemble eux aussi ; `spawn_agent`
+    avec `agent: "explorer"` reste pour un brief seul ou dépendant (un brief qui dépend du rapport d'un autre ne peut
+    partir avec lui, et plusieurs appels `spawn_agent` de l'explorateur dans un message s'exécutent l'un après
+    l'autre) ; puis seul ce que les rapports désignent est lu. La règle est la même dans tous les modes qui offrent l'explorateur ; en `plan`, c'est
     ainsi que se fait le survol qui précède un plan. Le tour n'apprend pas combien de dépôts le dossier contient
     (l'environnement ne donne que le dossier et son état git) : le déclencheur lit la demande.
   - Des dépôts qui s'appellent l'un l'autre reçoivent, en plus de ces briefs, un brief par frontière, le
@@ -308,9 +312,13 @@ est offerte :
     `path:line` confirmé, un contrôle par sondage du vérificateur. Cette clause a été payée par une formulation plus
     courte de la ligne du résultat long, des lignes de discussion et de la fraîcheur de l'index.
   - Un changement qui dépasse une poignée de lectures suit le même chemin, la clause qui clôt la règle d'arrêt : le
-    tour confie la recherche à des briefs (un petit changement dans un fichier nommé reste au tour), puis ne lit et ne modifie que les plages que les rapports citent, au lieu de relire les fichiers que les
-    explorateurs ont lus. Dans un mode qui ne peut modifier (`plan`, `dontAsk`), le changement qu'il prépare ne lit
-    que ces plages, et la ligne ne dit rien de la modification.
+    tour confie la recherche à des briefs (un petit changement dans un fichier nommé reste au tour), puis le
+    changement part des plages que les rapports citent, au lieu de relire les fichiers que les explorateurs ont lus ;
+    la ligne de l'explorateur dit de ne relire que ce que le tour vérifie ou change. Le changement n'est pas enfermé
+    dans ces plages : un nouveau test, un import, un échec que les vérifications révèlent ailleurs en font partie
+    (une formulation antérieure, « ne lit et ne modifie que les plages citées », lue à la lettre, les interdisait,
+    contre le bloc de vérification). Les mots sont les mêmes dans un mode qui ne peut modifier (`plan`, `dontAsk`),
+    où le changement est celui qui se prépare.
   - Une règle d'arrêt que le modèle peut vérifier pendant le tour : une question d'abord jugée petite qui grandit
     au-delà d'une poignée de lectures ou d'appels d'index du modèle lui-même envoie le reste aux explorateurs (une question
     large n'a que l'unique appel d'orientation, jamais une suite de lectures) (les appels d'index comptent aussi : les
@@ -447,8 +455,11 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
   large répartition d'un audit (six), un `verify_claims` complet (quatre), le rédacteur et une relance tiennent dans un
   tour. Le treizième `spawn_agent` est refusé par une erreur d'outil que
   le modèle lit, et le tour continue avec les rapports qu'il tient (Orkeon #423 : atteindre le compte mettait fin au
-  tour à l'appel au modèle suivant, les rapports déjà reçus perdus). L'en-tête donne au modèle le compte, un lancement
-  par brief, et qu'au-delà du budget un lancement est refusé. Plusieurs appels `spawn_agent` d'un même agent
+  tour à l'appel au modèle suivant, les rapports déjà reçus perdus). La ligne de l'explorateur dans l'en-tête donne au
+  modèle le compte (en mots), un lancement par brief, et qu'au-delà du budget un lancement est refusé ; un en-tête
+  qui ne peut atteindre l'explorateur (le rédacteur ou le vérificateur seuls) ne donne aucun compte : les descriptions
+  de `explore_parallel` et de `verify_claims` y disent que chaque brief ou vérificateur compte parmi les lancements
+  du tour, et le lancement au-delà du compte revient refusé. Plusieurs appels `spawn_agent` d'un même agent
   s'exécutent l'un après l'autre (une instance par agent ; des lancements en lecture seule d'agents distincts dans un
   même message se chevauchent depuis Orkeon #504, un lancement du rédacteur fait barrière) ; les explorateurs d'un même
   appel `explore_parallel` tournent ensemble, sur des emplacements de noms distincts. Dans les deux cas dans le temps du tour :
@@ -482,7 +493,7 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
   question, un `expect` qui n'est pas un texte, ou de plus de 24 000 caractères une fois rendu, fait refuser
   l'appel, comme plus de huit briefs (`MAX_BRIEFS` : les deux vagues des quatre emplacements pour lesquelles l'attente
   est dimensionnée), avec un refus qui dit de regrouper les questions en huit briefs au plus et de rappeler l'outil (l'en-tête
-  permet un appel, jamais deux). Il lance un explorateur par brief comme enfant d'arrière-plan
+  permet un appel par message). Il lance un explorateur par brief comme enfant d'arrière-plan
   du tour (`ctx.spawnBackground`). Le runtime exécute les instances d'un même agent l'une après l'autre : les briefs
   tournent donc sur quatre emplacements, `explorer-1` à `explorer-4` (`EXPLORER_SLOTS`, `EXPLORER_CONCURRENCY`), des
   agents que le tour ajoute au crew depuis le constructeur de l'explorateur : la même charte, le même profil, en
@@ -514,9 +525,12 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
   relatif à lui, comme `src/a.ts:40`, dans un rapport, la preuve d'un verdict et les refs d'une affirmation ; tout
   autre chemin absolu n'est pas une citation.
   - **Sa description** (`EXPLORE_PARALLEL_DESCRIPTION`) dit : les briefs tournent en même temps, un explorateur en
-    lecture seule chacun, et tous les rapports reviennent en un seul résultat, un en-tête par brief ; tous les briefs
-    indépendants vont dans un seul appel ; chaque brief compte parmi les lancements du tour, ceux au-delà revenant
-    non exécutés ; une question seule, ou qui dépend d'un rapport, va à `spawn_agent`. Ses champs disent : la
+    lecture seule chacun, et tous les rapports reviennent en un seul résultat, un en-tête par brief ; un appel par
+    message tient tous les briefs indépendants, puisque deux appels d'un même message s'exécutent l'un après l'autre ;
+    les suites indépendantes que les rapports soulèvent vont dans un nouvel appel une fois les rapports lus ; chaque
+    brief compte parmi les lancements du tour, ceux au-delà revenant non exécutés ; une question seule, ou qui dépend
+    d'un rapport, va à `spawn_agent` ; un rapport qui ne cite aucun `path:line` revient marqué non sourcé, une piste
+    à vérifier. Ses champs disent : la
     question est tout ce que voit l'explorateur, les chemins sont son point de départ, `excluded` est ce que le tour
     sait déjà ou a écarté pour que l'explorateur ne l'établisse pas à nouveau, `expect` est la forme du rapport
     voulue, le label nomme l'en-tête.
@@ -711,8 +725,11 @@ seule comme l'explorateur, avec moins d'outils et d'itérations : `file_read`, `
   repose, à la place de la vérification par le tour de quelques lignes citées, le tour lisant ensuite lui-même un
   `path:line` confirmé ; là où l'explorateur est hors d'atteinte, les affirmations au-delà d'une poignée de lectures
   du tour lui-même ; ailleurs, le tour les vérifie lui-même. La description de l'outil (`VERIFY_CLAIMS_DESCRIPTION`)
-  pose les mêmes règles : les affirmations tirées des rapports d'agents ou au-delà d'une poignée de ses propres
-  lectures, et lire soi-même un `path:line` confirmé, pas tous.
+  est la même dans toutes les variantes, si bien qu'elle ne pose aucune condition propre : les affirmations sont
+  celles que les règles de recherche de l'en-tête lui envoient (celles des rapports, ou au-delà d'une poignée de
+  lectures du tour lui-même là où l'explorateur est hors d'atteinte ; une condition antérieure, « rapports d'agents
+  ou au-delà d'une poignée de ses propres lectures », était fausse là où l'explorateur est atteint), lire soi-même un
+  `path:line` confirmé, pas tous, et une affirmation réfutée ou invérifiable n'est pas énoncée comme un fait.
   `spawn_agent` avec `agent: "verifier"` l'atteint aussi, son input étant les affirmations en texte, une par ligne.
 - **Son profil** : `agents.verifier.profile` ([configuration](configuration.md)), comme `agents.explorer.profile`
   pour l'explorateur.

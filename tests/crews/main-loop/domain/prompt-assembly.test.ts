@@ -36,9 +36,9 @@ import {
   EMPTY_SKILLS_CASES, GAUGE_TIER_CASES, HOOK_STEPS, INSTRUCTIONS_FILE_CASES, KEPT_BUFFER_CASES, LEGACY_PARTS,
   MARKED_PARTS, MARKED_PARTS_IN_ORDER, OUTPUT_STYLE_CASES, REFUSAL_NOTE, REFUSAL_SCOPE, REPEATED_REQUEST_HISTORY, RULE_MARKERS,
   LESSONS_TOOL_RULE, COMPACTED_IN_HISTORY_RULE, EXPLORER_RULE, LONGEST_HEADER_RULES, WEB_EXTRA_TOOLS,
-  EXPLORER_FIRST_STEP_RULE, EXPLORER_CHANGE_RULE, READ_ONLY_CHANGE_RULE, EXPLORER_LINE_ALL_AGENTS, VERIFIER_STEP_RULE, VERIFIER_ALONE_STEP_RULE, UNCONDITIONAL_VERIFIER_RULE, UNCONDITIONAL_CHANGE_RULE, RETIRED_EXPLORER_RULE, VERIFIER_VARIANT_CASES, VERIFIER_SPOT_CHECK_RULE, OWN_CHECK_RULE, EXPLORER_BOUNDARY_RULE, EXPLORER_FIRST_STEP_ORDER, EXPLORER_TRIGGER, EXPLORER_SURVEY_RULE, RETIRED_EXPLORER_THRESHOLDS, READ_ONLY_SEARCH_TOOLS, WRITABLE_SEARCH_TOOLS,
+  EXPLORER_FIRST_STEP_RULE, EXPLORER_CHANGE_RULE, RETIRED_CHANGE_RULE, CHANGE_RULE_CASES, EXPLORER_LINE_ALL_AGENTS, VERIFIER_STEP_RULE, VERIFIER_ALONE_STEP_RULE, UNCONDITIONAL_VERIFIER_RULE, UNCONDITIONAL_CHANGE_RULE, RETIRED_EXPLORER_RULE, VERIFIER_VARIANT_CASES, VERIFIER_SPOT_CHECK_RULE, OWN_CHECK_RULE, EXPLORER_BOUNDARY_RULE, EXPLORER_FIRST_STEP_ORDER, EXPLORER_TRIGGER, EXPLORER_SURVEY_RULE, RETIRED_EXPLORER_THRESHOLDS, READ_ONLY_SEARCH_TOOLS, WRITABLE_SEARCH_TOOLS,
   CHAT_FAMILY, CHAT_PARAGRAPH_MARKERS, CHAT_READ_RULES, CHAT_READS_ONLY, CHAT_REFUSAL_CODES, CHAT_WRITE_RULES,
-  WRITER_LINE_ALONE, WRITER_LINE_MARKER, WRITER_LINE_RULES,
+  WRITER_LINE_ALONE, WRITER_ALONE_MATERIAL, WRITER_REPORTS_MATERIAL, WRITER_LINE_MARKER, WRITER_LINE_RULES,
   MARKED_WINDOW_CASES, UNCONFIGURED_PREFERENCES_CASES, LESSONS_TOOLS, builtParts, toolTurns, userMessages,
   NOT_SHELL_READS_MODES, SHELL_READS_RULES, WITHOUT_FILE_WRITE, WRITING_SHELL_MARKERS, spawnBudgetMarker,
 } from "./prompt-assembly.fixtures.ts";
@@ -397,27 +397,18 @@ describe("buildStaticHeader", () => {
     assertSaysInsteadOf(header, OWN_CHECK_RULE, VERIFIER_STEP_RULE);
   });
 
-  it("briefs the search of a change and edits only the cited ranges, when a spawn can reach the explorer", () => {
-    // Arrange
-    const opts = { toolNames: WRITABLE_SEARCH_TOOLS, explorer: true };
+  for (const c of CHANGE_RULE_CASES) {
+    it(`starts a change at the cited ranges without confining it to them, ${c.name}`, () => {
+      // Arrange
+      const opts = { toolNames: c.toolNames, explorer: true };
 
-    // Act
-    const header = buildStaticHeader(opts);
+      // Act
+      const header = buildStaticHeader(opts);
 
-    // Assert
-    assertMentions(header, [EXPLORER_CHANGE_RULE], "the playbook of a session that may change the project");
-  });
-
-  it("reads only the cited ranges of a change, when the mode cannot edit", () => {
-    // Arrange
-    const opts = { toolNames: READ_ONLY_SEARCH_TOOLS, explorer: true };
-
-    // Act
-    const header = buildStaticHeader(opts);
-
-    // Assert
-    assertSaysInsteadOf(header, READ_ONLY_CHANGE_RULE, EXPLORER_CHANGE_RULE);
-  });
+      // Assert
+      assertSaysInsteadOf(header, EXPLORER_CHANGE_RULE, RETIRED_CHANGE_RULE);
+    });
+  }
 
   it("names verify_claims when the verifier can be reached and the explorer cannot", () => {
     // Arrange
@@ -454,7 +445,7 @@ describe("buildStaticHeader", () => {
     assertLacks(header, [UNCONDITIONAL_CHANGE_RULE], "the playbook of a session that may change the project");
   });
 
-  it("gives the brief rule to the explorer alone and re-reads only spot-checked lines, when a spawn can reach it", () => {
+  it("gives the brief rule to the explorer alone and re-reads only what the turn checks or changes, when a spawn can reach it", () => {
     // Arrange
     const opts = { toolNames: toolsetFor("default"), explorer: true, writer: true, verifier: true };
 
@@ -1433,6 +1424,17 @@ describe("buildStaticHeader, the writer", () => {
 
     // Assert
     assertMentions(header, [WRITER_LINE_ALONE], "the header of a turn that reaches the writer alone");
+  });
+
+  it("hands the writer the turn's findings, not reports, when the explorer is out of reach", () => {
+    // Arrange
+    const opts = { toolNames: toolsetFor("default"), explorer: false, writer: true };
+
+    // Act
+    const header = buildStaticHeader(opts);
+
+    // Assert
+    assertSaysInsteadOf(header, WRITER_ALONE_MATERIAL, WRITER_REPORTS_MATERIAL);
   });
 
   it("says nothing of the writer when no spawn reaches it", () => {

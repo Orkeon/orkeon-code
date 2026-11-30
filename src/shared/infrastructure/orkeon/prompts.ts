@@ -49,9 +49,11 @@ export const RUN_BUILD_PROJECT = "The test project to build, a plain relative pa
 // explore_parallel
 export const EXPLORE_PARALLEL_DESCRIPTION =
   "Run several independent briefs at once, one read-only explorer each, and return every report in one result, " +
-  "one header per brief. Put all the independent briefs in one call, never two. Each brief counts toward the " +
-  "turn's spawns; those past them come back not run. For one question, or one that depends on a report, use " +
-  "spawn_agent instead. A report that cites no path:line comes back marked unsourced: a lead to check.";
+  "one header per brief. One call per message holding all the independent briefs: two calls in one message run " +
+  "one after the other. Independent follow-ups the reports raise go in a new call once you have read them. Each " +
+  "brief counts toward the turn's spawns; those past them come back not run. For one question, or one that depends " +
+  "on a report, use spawn_agent instead. A report that cites no path:line comes back marked unsourced: a lead to " +
+  "check.";
 export const EXPLORE_BRIEFS = "The briefs, one per explorer, none depending on another's report.";
 export const EXPLORE_QUESTION = "The one question the explorer answers; with the fields below, all it sees.";
 export const EXPLORE_LABEL = "A few words naming the brief in the result's header.";
@@ -62,8 +64,8 @@ export const EXPLORE_EXPECT = "The shape of the report you want back (a table of
 
 // verify_claims
 export const VERIFY_CLAIMS_DESCRIPTION =
-  "Check the claims your answer rests on before you give it, when they come from agents' reports or past a " +
-  "handful of your own reads: read-only verifiers read the lines each claim cites " +
+  "Check the claims your answer rests on before you give it, the ones your search rules send here: read-only " +
+  "verifiers read the lines each claim cites " +
   "and return one line per claim, confirmed, refuted or unverifiable, with the path:line that decides it; then read " +
   "one confirmed path:line yourself, not all of them. A refuted or unverifiable claim is not stated as fact. Each " +
   "verifier, a few claims, counts toward the turn's spawns.";
