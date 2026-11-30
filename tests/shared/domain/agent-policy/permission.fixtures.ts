@@ -518,3 +518,15 @@ export const DECISION_CASES: readonly { name: string; command: string; decision:
   { name: "lets an allow decide a call no deny covers", command: "git status", decision: "allow" },
   { name: "leaves a call no rule covers to the mode", command: "npm test", decision: undefined },
 ];
+
+/** Argument keys as the gate reads them (gateFoldedKey, .NET's snake_case_lower without regard to case). */
+export const GATE_FOLD_CASES: ReadonlyArray<{ key: string; folded: string }> = [
+  { key: "file_path", folded: "file_path" },
+  { key: "filePath", folded: "file_path" },
+  { key: "FilePath", folded: "file_path" },
+  { key: "FILE_PATH", folded: "file_path" },
+  { key: "HTTPServer", folded: "http_server" },
+  { key: "path2Read", folded: "path2_read" },
+  { key: "filepath", folded: "filepath" },
+  { key: "file-path", folded: "file-path" },
+];

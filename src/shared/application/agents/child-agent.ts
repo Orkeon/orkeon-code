@@ -64,25 +64,34 @@ const firstLine = (error: unknown): string => String((error as Error)?.message ?
  * leaves the outcome under `key` before it returns: the reply, or the first line of the failure, which it then
  * throws. A failed write of the id is let go (the parent finds the child by its row too); a failed write of the reply
  * is the child's failure. Each write is made only while `live()` says the key still is: a body stopped late, whose
- * parent already settled and forgot the key, leaves nothing behind it.
+ * parent already settled and forgot the key, leaves nothing behind it. `written` hears what became of the outcome's
+ * write once it is decided: "stored", or "retired" when the key was no longer live (a write the memory refused is
+ * neither, and is heard as the failure it throws). The caller decides from it, never from `live()` read again after
+ * the write: the parent may retire the key once it has read the outcome.
  */
 export async function leaveChildOutcome(
   memory: Pick<CrewMemory, "store">, key: string, instanceId: string | undefined, work: () => Promise<string>,
-  live: () => boolean = () => true,
+  live: () => boolean = () => true, written: (write: OutcomeWrite) => void = () => undefined,
 ): Promise<string> {
-  const store = async (k: string, value: unknown): Promise<void> => {
-    if (live()) await memory.store(k, value);
+  const store = async (k: string, value: unknown): Promise<OutcomeWrite> => {
+    if (!live()) return "retired";
+    await memory.store(k, value);
+    return "stored";
   };
   if (instanceId !== undefined) await store(instanceKey(key), instanceId).catch(() => undefined);
   try {
     const reply = await work();
-    await store(key, { ok: true, reply });
+    written(await store(key, { ok: true, reply }));
     return reply;
   } catch (error) {
-    await store(key, { ok: false, error: firstLine(error) }).catch(() => undefined);
+    const write = await store(key, { ok: false, error: firstLine(error) }).catch(() => undefined);
+    if (write !== undefined) written(write);
     throw error;
   }
 }
+
+/** What became of the write of a child's outcome (leaveChildOutcome). */
+export type OutcomeWrite = "stored" | "retired";
 
 /** The run's board: its children, the snapshot /tasks reads, and the requests it serves. */
 export interface ChildBoard {

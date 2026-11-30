@@ -602,6 +602,18 @@ export function foldedInputKey(key: string): string {
   return key.toLowerCase().replace(/[_-]/g, "");
 }
 
+/** A key as the gate reads it (IToolPermissionRules.FoldKey: .NET's snake_case_lower, compared without regard to
+ *  case): a `_` put between a lowercase letter or a digit and the capital after it, and before the last capital of a
+ *  run followed by a lowercase letter (`filePath`, `FilePath`, `FILE_PATH` → `file_path`, `HTTPServer` →
+ *  `http_server`); every other character kept, so `filepath` and `file-path` stay apart from `file_path`. Read for
+ *  ASCII names, as tools name their arguments. */
+export function gateFoldedKey(key: string): string {
+  return key
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .replace(/([A-Z])([A-Z][a-z])/g, "$1_$2")
+    .toLowerCase();
+}
+
 /** Whether two argument names read as one argument, as the gate folds them (`Agent` and `agent`, `filePath` and
  *  `file_path`); two absent arguments are one too. */
 export function sameArgument(a: string | undefined, b: string | undefined): boolean {

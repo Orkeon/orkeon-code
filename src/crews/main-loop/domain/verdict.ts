@@ -9,7 +9,6 @@ import { CITATION_PATTERN, VERDICTS, VERDICT_CONFIRMED, VERDICT_SEPARATOR, VERDI
 import type { VerdictWord } from "./markers.ts";
 import { isUnsourced } from "./report.ts";
 import { VERDICT_MISSING, confirmedOffRefs, confirmedUncited } from "./prompts.ts";
-import { WORKSPACE } from "../../../shared/domain/vfs.ts";
 
 /** One claim's verdict and the evidence the verifier gave for it. */
 export interface Verdict {
@@ -62,16 +61,18 @@ function citedPaths(text: string): string[] {
   return found;
 }
 
-/** A cited path in one spelling: forward slashes, the mount's prefix and any leading `./` left out. */
+/** A cited path in one spelling: any leading `./` left out. A path of CITATION_PATTERN never holds a backslash, nor
+ *  the mount's prefix (the pattern reads `/workspace/src/a.ts:40` as `src/a.ts`), so there is nothing else to fold. */
 function normalisedPath(path: string): string {
-  let p = path.replace(/\\/g, "/");
-  if (p.startsWith(`${WORKSPACE}/`)) p = p.slice(WORKSPACE.length + 1);
+  let p = path;
   while (p.startsWith("./")) p = p.slice(2);
   return p;
 }
 
 /** Two paths name the same file: equal once normalised. A path that only ends like the other names another file
- *  (`a.ts` and `lib/a.ts`, `src/x.ts` and `tests/src/x.ts`). */
+ *  (`a.ts` and `lib/a.ts`, `src/x.ts` and `tests/src/x.ts`): the comparison stays strict because the verifier's charter
+ *  (VERIFIER_SYSTEM, application/prompts.ts) asks for each path relative to /workspace, the spelling the turn's claims
+ *  cite, so a claim on a bare `a.ts` (the file at the mount's root) is confirmed on `a.ts:<line>`. */
 function samePath(a: string, b: string): boolean {
   return normalisedPath(a) === normalisedPath(b);
 }

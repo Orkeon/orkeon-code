@@ -50,9 +50,11 @@ describe("runChildBody", () => {
         // Arrange
         const memory = new FakeCrewMemory();
         memory.refusal = c.refuseStore ? new Error("memory refused") : undefined;
+        let live = c.live;
+        memory.onStore = c.retireOnStore === true ? () => { live = false; } : undefined;
         const deps = {
           llm: new FakeLlm(), log: new FakeLogger(), memory, slot: true, issued: new FakeIssuedKeys(k.key).issued,
-          live: () => c.live, cancelled: () => c.cancelled,
+          live: () => live, cancelled: () => c.cancelled,
         };
         const run = async (): Promise<string> => {
           if (c.answer === null) throw new Error(RUN_FAILURE);

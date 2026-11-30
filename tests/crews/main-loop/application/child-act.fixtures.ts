@@ -28,10 +28,10 @@ export const SLOT_REFUSALS: ReadonlyArray<{ name: string; slot: ChildSlotKind; i
 export const RUN_FAILURE = "provider unreachable";
 
 /** How a slot's body settles on each outcome of its run: what its run gives (`answer`, a failure when null), whether
- *  the key is still live, the run cancelled, the memory refusing; then the line it answers or `rejected: <why>`, and
- *  what its key's row holds. */
+ *  the key is still live, retired the moment its outcome is stored (`retireOnStore`, the fan-out settling on it), the
+ *  run cancelled, the memory refusing; then the line it answers or `rejected: <why>`, and what its key's row holds. */
 export const BODY_OUTCOMES: ReadonlyArray<{
-  name: string; answer: string | null; live: boolean; cancelled: boolean; refuseStore: boolean;
+  name: string; answer: string | null; live: boolean; retireOnStore?: boolean; cancelled: boolean; refuseStore: boolean;
   settles: (ack: string, key: string) => string; stored: (key: string) => Array<[string, unknown]>;
 }> = [
   {
@@ -48,6 +48,16 @@ export const BODY_OUTCOMES: ReadonlyArray<{
     name: "answers the short line when the memory refuses the outcome",
     answer: "the answer", live: true, cancelled: false, refuseStore: true,
     settles: (ack) => ack, stored: () => [],
+  },
+  {
+    name: "answers the short line when its fan-out retires the key once the answer is stored",
+    answer: "the answer", live: true, retireOnStore: true, cancelled: false, refuseStore: false,
+    settles: (ack) => ack, stored: (key) => [[key, { ok: true, reply: "the answer" }]],
+  },
+  {
+    name: "answers the short line when its fan-out retires the key once the failure is stored",
+    answer: null, live: true, retireOnStore: true, cancelled: false, refuseStore: false,
+    settles: (ack) => ack, stored: (key) => [[key, { ok: false, error: RUN_FAILURE }]],
   },
   {
     name: "rejects, storing nothing, when its fan-out retired the key though the run answered",

@@ -50,4 +50,8 @@ export const RULED_KEY_CASES: readonly RuledKeyCase[] = [
   { name: "finds a Path under a rule spelling file_write's path PATH", rules: [{ ...DENY_WRITE, argument: "PATH" }], tool: "file_write", input: { Path: "src/a.ts" }, key: "Path" },
   { name: "leaves a file_path under a rule on an extra tool's filePath", rules: [DENY_FILE_PATH], tool: "mytool", input: { file_path: "x" }, key: null },
   { name: "finds a filePath beside a file_path under a rule on an extra tool's filePath", rules: [DENY_FILE_PATH], tool: "mytool", input: { file_path: "x", filePath: "y" }, key: "filePath" },
+  { name: "finds a filepath under a rule on an extra tool's file_path", rules: [{ ...DENY_FILE_PATH, argument: "file_path" }], tool: "mytool", input: { filepath: "x" }, key: "filepath" },
+  { name: "finds a file-path under a rule on an extra tool's file_path", rules: [{ ...DENY_FILE_PATH, argument: "file_path" }], tool: "mytool", input: { "file-path": "x" }, key: "file-path" },
+  { name: "leaves a FilePath under a rule on an extra tool's file_path", rules: [{ ...DENY_FILE_PATH, argument: "file_path" }], tool: "mytool", input: { FilePath: "x" }, key: null },
+  { name: "finds a file_path under a rule on an extra tool's filepath", rules: [{ ...DENY_FILE_PATH, argument: "filepath" }], tool: "mytool", input: { file_path: "x" }, key: "file_path" },
 ];

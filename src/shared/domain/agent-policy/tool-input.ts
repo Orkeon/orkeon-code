@@ -6,9 +6,11 @@
 // twice meets a deny rule only, never an allow, which leaves the call to the mode: the gate covers the session's rules.
 // ruledInputKey stays stricter: it refuses such a key outright, before the gate, whatever the rule's effect and the
 // mode, and also over the arguments our own checks read by name (the path lists' arguments, a spawn's agent and input
-// for the turn's child guards).
+// for the turn's child guards). Our folding (foldedInputKey: case, `_` and `-` dropped) is looser than the gate's
+// (gateFoldedKey: snake_case, case aside): on a tool whose arguments are not known here, a key the first folds like a
+// rule's argument and the gate reads otherwise (`filepath` under a rule on `file_path`) is refused as one it misses.
 
-import { ACT_TOOLS, declaredArgument, foldedInputKey, sameToolName } from "./permission.ts";
+import { ACT_TOOLS, declaredArgument, foldedInputKey, gateFoldedKey, sameToolName } from "./permission.ts";
 import type { PermissionRule } from "./permission.ts";
 
 /** The arguments of an act tool (spawn_agent) the runtime reads without regard to case: its agent and its input. */
@@ -36,22 +38,34 @@ export function ambiguousInputKey(input: Readonly<Record<string, unknown>>, name
  * arguments `also` names (the path arguments the host's path lists read). The gate folds a rule's argument too (Orkeon
  * #506), but lets a doubled key under an allow rule fall to the mode: refusing it here holds whatever the mode, and
  * covers the checks of our own that read an argument by name. A rule's argument is read as the gate folds it: it
- * names the spelling the tool declares (declaredArgument: `Agent` stands for `agent`); on a tool whose arguments are
- * not known here, it names none, and only two keys that fold alike are refused, since the gate meets either spelling
- * of one key. Null when every key reads one way, or when neither a rule nor `also` names an argument of a tool that is
- * not an act tool. Pure.
+ * names the spelling the tool declares (declaredArgument: `Agent` stands for `agent`). On a tool whose arguments are
+ * not known here the tool's spelling is not known either, and the conservative reading is the gate's own: a key the
+ * gate reads as the rule's argument (gateFoldedKey: `file_path` under a rule on `filePath`) passes, whatever the tool
+ * declares; a key that folds like it while the gate reads it as another argument (`filepath`, `file-path` under a rule
+ * on `file_path`) is refused, as one the rule would miss; two keys that fold alike are refused too. Null when every
+ * key reads one way, or when neither a rule nor `also` names an argument of a tool that is not an act tool. Pure.
  */
 export function ruledInputKey(
   rules: readonly PermissionRule[], tool: string, input: unknown, also: readonly string[] = [],
 ): string | null {
   const ruled = rules.flatMap((r) => (r.argument !== undefined && sameToolName(r.tool, tool) ? [r.argument] : []));
-  const names = [
-    ...also,
-    ...(ACT_TOOLS.some((t) => sameToolName(t, tool)) ? ACT_ARGUMENTS : []),
-    ...ruled.flatMap((argument) => declaredArgument(tool, argument) ?? []),
-  ];
+  const declared = ruled.flatMap((argument) => declaredArgument(tool, argument) ?? []);
+  const undeclared = ruled.filter((argument) => declaredArgument(tool, argument) === undefined);
+  const names = [...also, ...(ACT_TOOLS.some((t) => sameToolName(t, tool)) ? ACT_ARGUMENTS : []), ...declared];
   if ((names.length === 0 && ruled.length === 0) || input === null || typeof input !== "object" || Array.isArray(input)) {
     return null;
   }
-  return ambiguousInputKey(input as Readonly<Record<string, unknown>>, names);
+  const keys = input as Readonly<Record<string, unknown>>;
+  return ambiguousInputKey(keys, names) ?? missedSpelling(keys, undeclared);
+}
+
+/** The first key of `input` that folds like one of `undeclared` (rules' arguments on a tool whose arguments are not
+ *  known here) while the gate reads it as another argument; null when there is none. */
+function missedSpelling(input: Readonly<Record<string, unknown>>, undeclared: readonly string[]): string | null {
+  for (const key of Object.keys(input)) {
+    const missed = undeclared.some((argument) =>
+      foldedInputKey(argument) === foldedInputKey(key) && gateFoldedKey(argument) !== gateFoldedKey(key));
+    if (missed) return key;
+  }
+  return null;
 }

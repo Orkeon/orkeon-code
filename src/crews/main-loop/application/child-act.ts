@@ -91,6 +91,8 @@ export async function runChildAct(input: unknown, deps: ChildActDeps, kind: Chil
  * that settled without it (its ceiling, a cancel) retired it, and the outcome is not written. Such a body, or one whose
  * run was cancelled (`cancelled`), rejects instead of answering the short line, whatever its outcome: the runtime keeps
  * the rejection of a stopped child to itself, where a line would reach the turn, this act or the next, as a completion.
+ * Whether the key was retired is what the write of the outcome found, not `live` read after it: the last outcome a
+ * fan-out waits for lets it settle and retire every key, before the body that wrote it goes on; that body answers.
  */
 export async function runChildBody(
   input: unknown, deps: ChildBodyDeps, slot: ChildSlotKind, run: (input: unknown) => Promise<string>,
@@ -99,10 +101,12 @@ export async function runChildBody(
   const parsed = parseFanOutInput(input);
   const call = parsed !== null && parsed.key.startsWith(slot.prefix) && deps.issued(parsed.key) ? parsed : null;
   if (call === null) throw new Error(slot.refusal);
-  const live = () => deps.live?.(call.key) ?? true;
-  const settledWithout = () => !live() || deps.cancelled?.() === true;
+  // Decided from the write itself: a fan-out that read the outcome may retire the key before this body goes on.
+  let retired = false;
+  const settledWithout = () => retired || deps.cancelled?.() === true;
   try {
-    await leaveChildOutcome(deps.memory, call.key, undefined, () => run(call.brief), live);
+    await leaveChildOutcome(deps.memory, call.key, undefined, () => run(call.brief), () => deps.live?.(call.key) ?? true,
+      (write) => { retired = write === "retired"; });
   } catch (error) {
     // Stopped by its fan-out (its ceiling, a cancel): the rejection, which the runtime keeps to itself.
     if (settledWithout()) throw error;
