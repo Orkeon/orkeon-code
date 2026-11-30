@@ -14,10 +14,10 @@ import {
   F2_REVIEW_BRIEF, F2_STALE_LINE, FEAT_DEMO_EXISTS, GAPS_HUMAN_LINE, IN_PROGRESS_LINE, KEPT_F2_LINE, LOG, NO_REVIEWER_LINE,
   PR_ASSUMPTIONS, REPO_YAML, THREE_BATCH_RUNS, VALID_F2, VERDICT_F2,
   addGapsAudit, addUnfinishedAudit, beforeTheClose, blockingReviewer, clearReviewer, events, majorReviewer, markDone, mergedDetails,
-  packedOnMain, parallelRecord, parallelSetup, prBody, pushes, record, reopenF1, run, setup, threeBatchesAfter, unparsableReviewer,
+  packedOnMain, parallelRecord, parallelSetup, prBody, pushes, record, reopenF1, run, setup, threeBatchesAfter, twoRepositoriesSetup, unparsableReviewer,
   FRESH_SESSION,
 } from "./run-dev-batches.fixtures.ts";
-import { assertHasLine, assertLastLineStarting, assertLastLineWith, assertLineWith, assertNoLineWith } from "./run-dev-batches.assertions.ts";
+import { assertHasLine, assertLastLineStarting, assertLastLineWith, assertLineWith, assertMergedIn, assertNoLineWith } from "./run-dev-batches.assertions.ts";
 import { assertLineStarting, assertMentions } from "../../../support/assertions/text.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
 import { NEXT_BATCH_REVIEWER_CHARTER } from "../../../../src/shared/domain/dev/reviewer-charter.ts";
@@ -781,6 +781,53 @@ describe("batchesBranchName", () => {
       strictEqual(name, c.expected);
     });
   }
+});
+
+describe("runDevBatches — a folder of several repositories", () => {
+  it("runs each batch under a worktree of its own repository", async () => {
+    // Arrange
+    const { deps, runs } = twoRepositoriesSetup();
+
+    // Act
+    await run({ code: "demo", concurrency: 2, permissionMode: "bypassPermissions" }, deps);
+
+    // Assert
+    deepStrictEqual(runs.map((r) => r.root), [`${WORKSPACE}/app/.orkeon/worktrees/demo-F2`, `${WORKSPACE}/lib/.orkeon/worktrees/demo-F3`]);
+  });
+
+  it("runs a batch under a worktree even at concurrency 1", async () => {
+    // Arrange
+    const { deps, runs } = twoRepositoriesSetup();
+
+    // Act
+    await run({ code: "demo", concurrency: 1, permissionMode: "bypassPermissions" }, deps);
+
+    // Assert
+    deepStrictEqual(runs.map((r) => r.root), [`${WORKSPACE}/app/.orkeon/worktrees/demo-F2`]);
+  });
+
+  it("merges each batch in its own repository", async () => {
+    // Arrange
+    const { shell, deps } = twoRepositoriesSetup();
+
+    // Act
+    await run({ code: "demo", concurrency: 2, permissionMode: "bypassPermissions" }, deps);
+
+    // Assert
+    assertMergedIn(shell.commands, [["app", "F2"], ["lib", "F3"]]);
+  });
+
+  it("stops at the preflight on a batch that names no repository", async () => {
+    // Arrange
+    const { deps, runs } = twoRepositoriesSetup("");
+
+    // Act
+    const out = await run({ code: "demo", concurrency: 2, permissionMode: "bypassPermissions" }, deps);
+
+    // Assert
+    assertLineStarting(out.lines, "preflight ✗ plan:");
+    deepStrictEqual(runs, []);
+  });
 });
 
 describe("runDevBatches — a parallel run", () => {

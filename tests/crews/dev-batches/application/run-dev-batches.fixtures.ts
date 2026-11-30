@@ -19,6 +19,9 @@ import {
 import { ACTIVE_RECORD, runDevBatches } from "../../../../src/crews/dev-batches/application/run-dev-batches.ts";
 import type { BatchesAnswer, DevBatchesDeps } from "../../../../src/crews/dev-batches/application/run-dev-batches.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
+import { gitToplevelOf } from "../../../../src/shared/application/dev/resolve-checkouts.ts";
+import { inSubfolder } from "../../../../src/shared/application/dev/rooted-shell.ts";
+import { GIT_TOPLEVEL } from "../../../../src/shared/application/dev/resolve-work-folder.ts";
 
 const DEMO_DIR = fileURLToPath(new URL("../../../fixtures/dev/workbench/demo/", import.meta.url));
 export const DIR = `${WORKSPACE}/workbench/demo`;
@@ -257,3 +260,21 @@ export function parallelSetup(): Setup & { runs: Array<{ batch: string; root: st
 
 /** The session's context a chained hop read again: a stricter mode and a new rule since the run started. */
 export const FRESH_SESSION = { permissionMode: "default", permissionRules: ["deny shell_command command=git push*"], githubTool: true };
+
+/** parallelSetup() opened on a folder of two repositories, app (F1, F2) and lib (F3): every git answer of the
+ *  one checkout given in each repository's folder too (ADR 0054). `repositoryOfF3` "" leaves F3 with no line. */
+export function twoRepositoriesSetup(repositoryOfF3 = "lib"): ReturnType<typeof parallelSetup> {
+  const at = parallelSetup();
+  const plan = at.files.files.get(PLAN)!
+    .replace(/(### Batch F1 [^\n]*\n)/, "$1**Repository**: app\n")
+    .replace(/(### Batch F2 [^\n]*\n)/, "$1**Repository**: app\n")
+    .replace(/(### Batch F3 [^\n]*\n)/, repositoryOfF3 === "" ? "$1" : `$1**Repository**: ${repositoryOfF3}\n`);
+  at.files.files.set(PLAN, plan);
+  at.files.folderListings.set(WORKSPACE, ["app", "lib", "workbench"]);
+  at.shell.results[GIT_TOPLEVEL] = { exitCode: 128, stderr: "fatal: not a git repository\n" };
+  for (const repository of ["app", "lib"]) {
+    for (const [command, result] of Object.entries(at.shell.results)) at.shell.results[inSubfolder(repository, command)] = result;
+    at.shell.results[gitToplevelOf(repository)] = { stdout: `${WORKSPACE}/${repository}\n` };
+  }
+  return at;
+}

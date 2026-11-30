@@ -8,7 +8,7 @@ import { deepStrictEqual, ok, strictEqual } from "node:assert";
 
 import { harvestBatch, ownedBy, seedWorktree } from "../../../../src/crews/dev-batches/application/seed-harvest.ts";
 import {
-  BATCH_WRITES, MAIN, NOT_OWNED_PATHS, OWNED_PATHS, TARGET, UNSAFE_TARGETS, WT, checkout, put, seededCheckout,
+  APP_TARGET, BATCH_WRITES, MAIN, NOT_OWNED_PATHS, OWNED_PATHS, TARGET, UNSAFE_TARGETS, WT, checkout, parentAndApp, put, seededCheckout,
 } from "./seed-harvest.fixtures.ts";
 import { assertHolds } from "./seed-harvest.assertions.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
@@ -93,6 +93,17 @@ describe("seedWorktree", () => {
 
     // Assert
     deepStrictEqual(seeded, { ok: false, line: ".orkeon/worktrees/prune-F2 not seeded: No space left on device" });
+  });
+
+  it("seeds a batch of a folder of several repositories with its repository's pack, not the parent's", async () => {
+    // Arrange
+    const files = parentAndApp();
+
+    // Act
+    await seedWorktree(files, APP_TARGET, true);
+
+    // Assert
+    strictEqual(files.files.get(`${WORKSPACE}/app/.orkeon/worktrees/prune-F2/.orkeon/repo.yaml`), "app pack");
   });
 });
 

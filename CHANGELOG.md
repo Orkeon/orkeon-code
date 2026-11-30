@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   line. `/dev-learn` offers each repository's guidance files, named under its folder.
 - A batch sheet writes its paths relative to its repository, where the batch runs. In such a folder `/dev-implement`
   and `/dev-verify` are refused and name `/dev-batches`, which runs each batch under a worktree of its repository.
+- `/dev-batches` in such a folder runs every batch under a worktree of its repository, even at `--concurrency 1`,
+  seeded with that repository's pack, and merges it into the work branch of that repository. The preflight checks
+  git in each repository the plan changes. The close pushes each repository and opens, or hands over, one pull
+  request per repository, its body under `<work>/pr-<repository>-<branch>/`. The work folder must be ignored by
+  git in each repository, since its worktrees are seeded with it.
 
 ### Changed — a turn in plan mode can spawn the explorer
 

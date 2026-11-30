@@ -20,6 +20,12 @@ import { loadDevCode, loadDevContext } from "../../../shared/application/dev/loa
 import type { DevCode } from "../../../shared/application/dev/load-dev-context.ts";
 import type { WorkFolder } from "../../../shared/application/dev/resolve-work-folder.ts";
 import { preflight } from "../../../shared/application/dev/preflight.ts";
+import { resolveCheckouts } from "../../../shared/application/dev/resolve-checkouts.ts";
+import { rootedShell } from "../../../shared/application/dev/rooted-shell.ts";
+import { findRepoPack } from "../../../shared/application/dev/find-repo-pack.ts";
+import type { CheckoutRoot } from "../../../shared/domain/dev/checkouts.ts";
+import { WORKSPACE_ROOT } from "../../../shared/domain/dev/checkouts.ts";
+import { batchRepositoryProblems } from "../../../shared/domain/dev/plan-format.ts";
 import { runSubAgent } from "../../../shared/application/agents/run-sub-agent.ts";
 import { isCode } from "../../../shared/domain/dev/artefacts.ts";
 import { checkConcurrency, concurrencyModeRefusal } from "../../../shared/domain/dev/batches-concurrency.ts";
@@ -48,11 +54,11 @@ import { appendToLog, batchesLogPath, closedLine, eventLine, lastEntryOf, review
 import { REVIEW_NOT_RUN } from "../domain/markers.ts";
 import { CLOSE_STOP } from "../../dev-implement/domain/markers.ts";
 import { changedTitle } from "./prompts.ts";
-import { CHAIN_ANSWERED_NOTHING, FILES_NOT_READ, HASH_NOT_READ, NO_REVIEWER, NO_RUN_TO_GO_ON, backOnBranch, closeStop, concurrencyRefused, detachedHead, doneAndCommitted, everyBatchDone, everyBatchDoneArrow, humanDecidesAgain, humanDecidesClose, humanDecidesCorrection, humanDecidesStops, keptByParallelRun, launchLine, logNotWritten, logUnwritableThen, nextWaveFollows, noBranchFromPattern, noPlanUnder, notAWorkCodeBlocked, notMarkedDone, preflightBlocked, blockedReadOnlyMode, recordNotWritten, relaunchedRound, resumeAudit, reviewGaps, batchReviewNotRun, runGoesOn, runInProgress, settleBlocking, validNotCommitted, waitForChain, wavesUnreadable, workOutsideMounts } from "./messages.ts";
+import { CHAIN_ANSWERED_NOTHING, FILES_NOT_READ, HASH_NOT_READ, NO_REVIEWER, NO_RUN_TO_GO_ON, backOnBranch, closeStop, concurrencyRefused, detachedHead, doneAndCommitted, everyBatchDone, everyBatchDoneArrow, humanDecidesAgain, humanDecidesClose, humanDecidesCorrection, humanDecidesStops, keptByParallelRun, launchLine, logNotWritten, logUnwritableThen, nextWaveFollows, noBranchFromPattern, noPlanUnder, notAWorkCodeBlocked, notMarkedDone, preflightBlocked, blockedReadOnlyMode, recordNotWritten, repositoryHead, relaunchedRound, resumeAudit, reviewGaps, batchReviewNotRun, runGoesOn, runInProgress, settleBlocking, validNotCommitted, waitForChain, wavesUnreadable, workOutsideMounts } from "./messages.ts";
 import { branchCreated as workBranchCreated } from "../../../shared/application/git/messages.ts";
 import type { BatchEvent } from "../domain/batches-log.ts";
 import { closePlan } from "./plan-close.ts";
-import type { MergedBatch } from "./plan-close.ts";
+import type { MergedBatch, PlanClose } from "./plan-close.ts";
 import { WORKSPACE, workspaceRelative } from "../../../shared/domain/vfs.ts";
 import { listProjectFiles } from "../../../shared/application/dev/project-files.ts";
 
@@ -268,11 +274,11 @@ async function ensureWorkBranch(
 }
 
 /** The closed batches a review is told about: each one's commit and its files. */
-async function closedInventory(shell: Pick<Shell, "run">, merged: readonly MergedBatch[], deps: readonly string[]): Promise<string> {
+async function closedInventory(shellOf: (batch: string) => Pick<Shell, "run">, merged: readonly MergedBatch[], deps: readonly string[]): Promise<string> {
   const out: string[] = [];
   for (const m of merged.filter((x) => deps.includes(x.batch))) {
     if (!/^[0-9a-f]{4,40}$/i.test(m.hash)) continue;
-    const r = await runGit(shell, `git show --name-only --format= ${shellQuote(m.hash)}`);
+    const r = await runGit(shellOf(m.batch), `git show --name-only --format= ${shellQuote(m.hash)}`);
     const files = r.exitCode === 0 ? r.stdout.split("\n").map((l) => l.trim()).filter((l) => l !== "") : [];
     out.push(`${m.batch} ${m.hash}: ${files.slice(0, 20).join(", ") || FILES_NOT_READ}${files.length > 20 ? `, and ${files.length - 20} more` : ""}`);
   }
@@ -283,7 +289,7 @@ async function closedInventory(shell: Pick<Shell, "run">, merged: readonly Merge
  *  the plan, so the reviewer reads from the brief instead of opening the plan folder and the tree file by file. A
  *  text that cannot be read is left out: the brief still names the file, and the reviewer opens it. */
 async function reviewMaterial(
-  deps: Pick<DevBatchesDeps, "files" | "shell">, vfsPath: string | null, dev: DevCode, sheetName: string, planName: string,
+  deps: Pick<DevBatchesDeps, "files">, shellOf: (batch: string) => Pick<Shell, "run">, vfsPath: string | null, dev: DevCode, sheetName: string, planName: string,
   merged: readonly MergedBatch[], dependsOn: readonly string[],
 ): Promise<CarriedText[]> {
   const out: CarriedText[] = [];
@@ -299,7 +305,7 @@ async function reviewMaterial(
   await planFile(sheetName);
   for (const m of merged.filter((x) => dependsOn.includes(x.batch))) {
     if (!/^[0-9a-f]{4,40}$/i.test(m.hash)) continue;
-    const r = await runGit(deps.shell, `git show --format= ${shellQuote(m.hash)}`);
+    const r = await runGit(shellOf(m.batch), `git show --format= ${shellQuote(m.hash)}`);
     if (r.exitCode === 0 && r.stdout.trim() !== "") out.push({ title: changedTitle(m.batch, m.hash.slice(0, 7)), text: r.stdout });
   }
   await planFile(planName);
@@ -416,6 +422,18 @@ export async function runDevBatches(input: DevBatchesInputs, deps: DevBatchesDep
     return answer([...lines, noPlanUnder(ctx.work.folder, code, known)]);
   }
   const dev = lookup.found;
+  // The checkouts: the one opened, or the repositories of a folder of several, each batch run in its own (ADR 0054).
+  // A folder git cannot place is run as before, as one checkout.
+  const resolved = await resolveCheckouts("dev-batches", deps.shell, deps.files);
+  const repos = "kind" in resolved && resolved.kind === "multi" ? resolved.roots : null;
+  const rootOf = (batch: string): CheckoutRoot => {
+    const name = dev.plan?.plan.batches.find((b) => b.id === batch)?.repository;
+    return repos?.find((r) => r.name === name) ?? WORKSPACE_ROOT;
+  };
+  const shellOf = (batch: string): Pick<Shell, "run"> => rootedShell(deps.shell, rootOf(batch));
+  const reposOf = (ids: readonly string[]): CheckoutRoot[] =>
+    repos === null ? [] : repos.filter((r) => ids.some((id) => rootOf(id).name === r.name));
+  const repoProblems = dev.plan === null ? [] : batchRepositoryProblems(dev.plan.plan, repos?.map((r) => r.name) ?? []).map((p) => p.message);
   const writeRecord = async (value: object): Promise<void> => {
     try {
       await deps.files.write(ACTIVE_RECORD, `${JSON.stringify(value, null, 2)}\n`);
@@ -548,10 +566,27 @@ export async function runDevBatches(input: DevBatchesInputs, deps: DevBatchesDep
       return finish([...lines, everyBatchDone(code, logShown)]);
     }
     const opener = context.githubTool ? deps.openerFor?.(context) : undefined;
-    const close = await closePlan(
-      { files: deps.files, shell: deps.shell, config: deps.config, opener },
-      { code, dev, pack: ctx.pack?.pack ?? null, work: ctx.work, merged: everyDone(order.order, mergedOf(book.entries())), pr, rules: parseSessionRules(context.permissionRules) },
-    );
+    const rules = parseSessionRules(context.permissionRules);
+    const all = everyDone(order.order, mergedOf(book.entries()));
+    let close: PlanClose;
+    if (repos === null) {
+      close = await closePlan(
+        { files: deps.files, shell: deps.shell, config: deps.config, opener },
+        { code, dev, pack: ctx.pack?.pack ?? null, work: ctx.work, merged: all, pr, rules },
+      );
+    } else {
+      // One push and one pull request per repository the plan changed, each with its own pack.
+      close = { closed: true, lines: [] };
+      for (const root of reposOf(order.order)) {
+        const pack = (await findRepoPack(deps.files, root)).found?.pack ?? null;
+        const one = await closePlan(
+          { files: deps.files, shell: rootedShell(deps.shell, root), config: deps.config, opener },
+          { code, dev, pack, work: ctx.work, merged: all.filter((m) => rootOf(m.batch).name === root.name), pr, rules, repository: root.name },
+        );
+        close.lines.push(repositoryHead(root.name), ...one.lines.map((l) => `  ${l}`));
+        if (!one.closed) close.closed = false;
+      }
+    }
     lines.push(...close.lines);
     if (close.closed) {
       book.add(closedLine(now()));
@@ -566,11 +601,14 @@ export async function runDevBatches(input: DevBatchesInputs, deps: DevBatchesDep
   const sheetOf = (batch: string) => dev.sheets.find((s) => s.batch === batch);
   const pre = await preflight({ shell: deps.shell }, {
     planShown: plan === null ? null : `${dev.shown}/${plan.name}`,
-    problems: dev.warnings,
+    problems: [...dev.warnings, ...repoProblems],
     batches: nodes.length,
     missingSheets: nodes.filter((n) => !n.done && sheetOf(n.id) === undefined).map((n) => n.id),
     order,
     workFolder: ctx.work.folder,
+    ...(repos === null ? {} : {
+      repositories: reposOf(nodes.filter((n) => !n.done).map((n) => n.id)).map((r) => ({ name: r.name, shell: rootedShell(deps.shell, r) })),
+    }),
   });
   lines.push(...pre.lines);
   if (!pre.ok || next === null || plan === null) {
@@ -601,9 +639,9 @@ export async function runDevBatches(input: DevBatchesInputs, deps: DevBatchesDep
       system: reviewSystem("next-batch"),
       brief: buildReviewBrief({
         mode: "next-batch", folder: dev.shown, files: [`${dev.shown}/${sheet.name}`], source: `${dev.shown}/${plan.name}`,
-        inventory: await closedInventory(deps.shell, merged, node.dependsOn), targets: [id],
-        carried: await reviewMaterial(deps, ctx.work.vfsPath, dev, sheet.name, plan.name, merged, node.dependsOn),
-        projectFiles: await listProjectFiles(deps.shell, ctx.work.folder),
+        inventory: await closedInventory(shellOf, merged, node.dependsOn), targets: [id],
+        carried: await reviewMaterial(deps, shellOf, ctx.work.vfsPath, dev, sheet.name, plan.name, merged, node.dependsOn),
+        projectFiles: await listProjectFiles(shellOf(id), ctx.work.folder),
       }),
       schema: REVIEW_ANSWER_SCHEMA,
       answerPrompt: (reply, problems) => buildReviewAnswerPrompt(reply, problems, [id]),
@@ -628,33 +666,45 @@ export async function runDevBatches(input: DevBatchesInputs, deps: DevBatchesDep
   }
 
   // 7. The work branch, then the launch.
-  const branch = await ensureWorkBranch(deps.shell, ctx.pack?.pack.contrib.branch, code);
-  if (!branch.ok) return finish([...lines, `BLOCKED — branch: ${branch.line}, then /dev-batches ${code}`]);
-  if (branch.line !== null) lines.push(branch.line);
-  if (parallel > 1) {
-    const current = await runGit(deps.shell, GIT_CURRENT_BRANCH_COMMAND);
-    const workBranch = current.exitCode === 0 ? current.stdout.trim() : "";
-    if (workBranch === "") return finish([...lines, detachedHead(code)]);
+  // In a folder of several repositories, each repository of the wave, on the branch its own pack asks for.
+  const checkouts = repos === null ? [WORKSPACE_ROOT] : reposOf(wave);
+  for (const root of checkouts) {
+    const pattern = root.name === "" ? ctx.pack?.pack.contrib.branch : (await findRepoPack(deps.files, root)).found?.pack.contrib.branch ?? ctx.pack?.pack.contrib.branch;
+    const branch = await ensureWorkBranch(rootedShell(deps.shell, root), pattern, code);
+    if (!branch.ok) return finish([...lines, `BLOCKED — branch: ${root.name === "" ? "" : `${root.name}/ `}${branch.line}, then /dev-batches ${code}`]);
+    if (branch.line !== null) lines.push(root.name === "" ? branch.line : `${root.name}/ ${branch.line}`);
+  }
+  // A batch of a folder of several runs under a worktree of its repository, even one at a time: no typed
+  // /dev-implement runs on the parent.
+  if (parallel > 1 || repos !== null) {
     const memory = await readMemoryDir(deps.config);
     const steps = (id: string): number | undefined => {
       const open = sheetOf(id)?.sheet.steps.filter((s) => s.tdd !== null && !(s.tdd.red && s.tdd.green && s.tdd.cost)).length ?? 0;
       return open > 0 ? open : undefined;
     };
-    const ran = await runWave({
-      code, concurrency: parallel, wave, workBranch, work: ctx.work.folder, memoryDir: memory.dir, clock: now,
-      // The first wave of a typed run proves git works under a worktree root before any batch (L8P-D11).
-      probe: typeof input.code === "string",
-      sheets: Object.fromEntries(dev.sheets.map((s) => [s.batch, s.name])),
-      audits: (id) => auditsOf(dev, id), steps, stale, book: { add: (l) => book.add(l), entries: () => book.entries(), save: () => book.save(deps.files) },
-    }, {
-      files: deps.files, shell: deps.shell,
-      runBatch: (run) => deps.runBatch!(run, context),
-      ...(deps.probe !== undefined ? { probe: deps.probe } : {}),
-      ...(deps.afterGaps !== undefined ? { afterGaps: (vfsPath: string) => deps.afterGaps!({ folder: ctx.work.folder, vfsPath }) } : {}),
-    });
-    lines.push(...ran.lines);
-    if (ran.refused) return finish(lines);
-    if (ran.stopped) return finish([...lines, humanDecidesStops(code, parallel)]);
+    for (const root of checkouts) {
+      const shell = rootedShell(deps.shell, root);
+      const group = repos === null ? wave : wave.filter((id) => rootOf(id).name === root.name);
+      const current = await runGit(shell, GIT_CURRENT_BRANCH_COMMAND);
+      const workBranch = current.exitCode === 0 ? current.stdout.trim() : "";
+      if (workBranch === "") return finish([...lines, detachedHead(code)]);
+      const ran = await runWave({
+        code, concurrency: Math.max(parallel, 1), wave: group, workBranch,
+        ...(root.name === "" ? {} : { repository: root.vfs }), work: ctx.work.folder, memoryDir: memory.dir, clock: now,
+        // The first wave of a typed run proves git works under a worktree root before any batch (L8P-D11).
+        probe: typeof input.code === "string",
+        sheets: Object.fromEntries(dev.sheets.map((s) => [s.batch, s.name])),
+        audits: (id) => auditsOf(dev, id), steps, stale, book: { add: (l) => book.add(l), entries: () => book.entries(), save: () => book.save(deps.files) },
+      }, {
+        files: deps.files, shell,
+        runBatch: (run) => deps.runBatch!(run, context),
+        ...(deps.probe !== undefined ? { probe: deps.probe } : {}),
+        ...(deps.afterGaps !== undefined ? { afterGaps: (vfsPath: string) => deps.afterGaps!({ folder: ctx.work.folder, vfsPath }) } : {}),
+      });
+      lines.push(...ran.lines);
+      if (ran.refused) return finish(lines);
+      if (ran.stopped) return finish([...lines, humanDecidesStops(code, parallel)]);
+    }
     return finish([...lines, nextWaveFollows(code, parallel)], { crew: "dev-batches", input: { concurrency: parallel } });
   }
   // A batch a parallel run stopped keeps its code, sheet and verdict in its worktree: run here, it would start over.

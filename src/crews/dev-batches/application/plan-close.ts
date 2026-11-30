@@ -39,6 +39,9 @@ export interface PlanCloseInput {
   pr: boolean;
   /** The session's rules read at the launch: a deny on the push keeps the commits local. */
   rules: readonly PermissionRule[];
+  /** In a folder of several repositories, the one this close pushes (its shell runs there, its pack is `pack`,
+   *  `merged` holds its batches only): the push rule is read from its folder, the pull request named after it. */
+  repository?: string;
 }
 
 export interface PlanClose { closed: boolean; lines: string[] }
@@ -156,7 +159,7 @@ export async function closePlan(
   if (check.exitCode === 0 && isPushed(check.stdout)) {
     pushed = true;
     lines.push(onOriginAlready(branch));
-  } else if (ruleDecision(input.rules, "shell_command", { command: pushCommand, working_directory: WORKSPACE }) === "deny") {
+  } else if (ruleDecision(input.rules, "shell_command", { command: pushCommand, working_directory: input.repository === undefined ? WORKSPACE : `${WORKSPACE}/${input.repository}` }) === "deny") {
     lines.push(pushDenied(pushCommand));
   } else {
     const push = await pushBranch(deps.shell, branch);
@@ -172,6 +175,7 @@ export async function closePlan(
     {
       work: { folder: input.work.folder, vfsPath: input.work.vfsPath }, branch, base, title: `feat(${input.code}): ${feature}`,
       pushed, open: input.pr || (await prAuto(deps.config)), summary,
+      ...(input.repository === undefined ? {} : { repository: input.repository }),
     },
   ));
   if (!closed) {

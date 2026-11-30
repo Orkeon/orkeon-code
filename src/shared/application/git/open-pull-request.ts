@@ -11,6 +11,7 @@ import { GITHUB_CREATE_PR, GIT_REMOTE_URL_COMMAND, parseGitHubRemote, pullReques
 import type { PullRequest, PullRequestOpener } from "./commit-files.ts";
 import { gitReason, runGit } from "./commit-files.ts";
 import { BASE_BRANCH_UNKNOWN, notAGitHubRepository, originUrlUnreadable } from "./messages.ts";
+import { inSubfolder } from "../dev/rooted-shell.ts";
 
 /** The `create_pr` call of the github tool: the url of the pull request opened, or a throw with GitHub's reason. */
 export interface GitHubPullRequests {
@@ -36,7 +37,8 @@ export function createPullRequestOpener(
   return {
     async open(pr: PullRequest): Promise<{ url: string }> {
       if (pr.base === null) throw new Error(BASE_BRANCH_UNKNOWN);
-      const remote = await runGit(deps.shell, GIT_REMOTE_URL_COMMAND);
+      // In a folder of several repositories, the origin of the pull request's own (ADR 0054).
+      const remote = await runGit(deps.shell, pr.repository === undefined ? GIT_REMOTE_URL_COMMAND : inSubfolder(pr.repository, GIT_REMOTE_URL_COMMAND));
       if (remote.exitCode !== 0) throw new Error(originUrlUnreadable(gitReason(remote)));
       const repo = parseGitHubRemote(remote.stdout);
       // The URL is echoed without its user part: a token written there never reaches the terminal.

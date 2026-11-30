@@ -26,7 +26,7 @@ import { eventLine, lastEntryOf } from "../domain/batches-log.ts";
 import { harvestBatch, seedWorktree } from "./seed-harvest.ts";
 import type { SeedSnapshot, SeedTarget } from "./seed-harvest.ts";
 import { WORKSPACE } from "../../../shared/domain/vfs.ts";
-import { BATCH_ANSWERED_NOTHING, HASH_NOT_READ, IT_ANSWERED_NOTHING, LOG_UNWRITABLE, NO_CORRECTION_RESUMES, batchAgentAnswered, branchNotOnWorktree, budgetStop, closeStop, doneBeforeStop, gapsRoundsHuman, logUnwritableNotRelaunched, stoppedNoVerdict, notAWorktreeName, planNotMarked, relaunchedAfterGaps, stateNotIgnored, stayInWorktree, worktreeKept } from "./messages.ts";
+import { BATCH_ANSWERED_NOTHING, HASH_NOT_READ, IT_ANSWERED_NOTHING, LOG_UNWRITABLE, NO_CORRECTION_RESUMES, batchAgentAnswered, branchNotOnWorktree, budgetStop, closeStop, doneBeforeStop, gapsRoundsHuman, logUnwritableNotRelaunched, stoppedNoVerdict, notAWorktreeName, planNotMarked, relaunchedAfterGaps, stateNotIgnored, workNotIgnoredIn, stayInWorktree, worktreeKept } from "./messages.ts";
 import { worktreeCreated as worktreeMade } from "../../../shared/application/git/messages.ts";
 import {
   GAPS_ROUNDS_MAX, gapsFinding, gapsRoundsOf, isNextStepLine, parseCorrectionLine, parseVerdictFile,
@@ -99,6 +99,9 @@ export interface WaveRequest {
   concurrency: number;
   /** The batches of the wave, in id order, at most `concurrency`. */
   wave: readonly string[];
+  /** In a folder of several repositories, the VFS path of the one every batch of this wave changes: the shell runs
+   *  there, and the worktrees sit under its `.orkeon/worktrees` (ADR 0054). Absent: /workspace. */
+  repository?: string;
   workBranch: string;
   /** The work folder and memory.dir, relative to the checkout. */
   work: string;
@@ -151,7 +154,7 @@ const correctionOf = (detail: string): string | undefined =>
 async function placeOf(shell: Pick<Shell, "run">, req: WaveRequest, batch: string): Promise<{ ok: true; slot: Slot } | { ok: false; line: string }> {
   const name = batchWorktreeName(req.code, batch);
   const branch = batchBranch(req.code, batch);
-  const place = worktreePlace(name);
+  const place = worktreePlace(name, req.repository);
   if (place === null) return { ok: false, line: notAWorktreeName(name) };
   const entries = req.book.entries();
   const last = lastEntryOf(entries, batch);
@@ -241,12 +244,17 @@ export async function runWave(req: WaveRequest, deps: WaveDeps): Promise<WaveRes
   const lines: string[] = [];
   const slots: Slot[] = [];
   const target = (slot: Slot): SeedTarget =>
-    ({ place: slot.place, work: req.work, code: req.code, memoryDir: req.memoryDir, batch: slot.batch });
+    ({ place: slot.place, work: req.work, code: req.code, memoryDir: req.memoryDir, batch: slot.batch, ...(req.repository === undefined ? {} : { repository: req.repository }) });
 
   // 0. The dev state a worktree is seeded with must be ignored by git, or no worktree could be removed clean.
   const state = `.orkeon/dev/${req.code}`;
   if (req.wave.length > 0 && (await runGit(deps.shell, gitIsIgnored(state))).exitCode !== 0) {
     return stop(lines, stateNotIgnored(state));
+  }
+  // In a repository of a folder of several, the work folder is seeded into its worktree too (ADR 0054).
+  const work = `${req.work}/${req.code}`;
+  if (req.repository !== undefined && req.wave.length > 0 && (await runGit(deps.shell, gitIsIgnored(work))).exitCode !== 0) {
+    return stop(lines, workNotIgnoredIn(work, req.repository.slice(req.repository.lastIndexOf("/") + 1)));
   }
 
   // 1. The worktrees, made or reused; the probe under the first one.

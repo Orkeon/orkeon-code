@@ -13,17 +13,18 @@ const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 export interface WorktreePlace {
   name: string;
-  /** For git, relative to /workspace. */
+  /** For git, relative to the repository it is a worktree of (/workspace, or a subfolder's in a folder of several). */
   path: string;
   /** The VFS path: the batch's working root. */
   root: string;
 }
 
-/** The place of worktree `name`; null for a name that is not one folder (`/`, `..`, a leading `-` or `.`). */
-export function worktreePlace(name: string): WorktreePlace | null {
+/** The place of worktree `name` in the repository at `repository` (a VFS path, /workspace by default); null for a
+ *  name that is not one folder (`/`, `..`, a leading `-` or `.`). */
+export function worktreePlace(name: string, repository: string = WORKSPACE): WorktreePlace | null {
   if (!NAME.test(name) || name.includes("..")) return null;
   const path = `${WORKTREES_FOLDER}/${name}`;
-  return { name, path, root: `${WORKSPACE}/${path}` };
+  return { name, path, root: `${repository}/${path}` };
 }
 
 /** A batch's worktree: `<code>-F<n>`. */

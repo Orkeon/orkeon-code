@@ -6,7 +6,7 @@ import { deepStrictEqual, ok, strictEqual } from "node:assert";
 
 import { preflight } from "../../../../src/shared/application/dev/preflight.ts";
 import {
-  changedTreeShell, failedStatusShell, gitShell, INPUT, MISSING_SHEET_AND_CYCLE, noIdentityDetachedShell, PASSED_LINES, UNREADABLE_PLANS,
+  changedTreeShell, failedStatusShell, gitShell, INPUT, MISSING_SHEET_AND_CYCLE, noIdentityDetachedShell, PASSED_LINES, UNREADABLE_PLANS, twoRepositories,
 } from "./preflight.fixtures.ts";
 import { assertLineStarting, assertLinesStarting } from "./preflight.assertions.ts";
 
@@ -73,4 +73,17 @@ describe("preflight", () => {
       strictEqual(r.ok, false);
     });
   }
+
+  it("checks git in each repository of a folder of several, each line naming its repository", async () => {
+    // Arrange
+    const input = twoRepositories();
+
+    // Act
+    const r = await preflight({ shell: failedStatusShell() }, input);
+
+    // Assert
+    strictEqual(r.ok, false);
+    assertLinesStarting(r.lines, "preflight ✓ app/ ", 2);
+    assertLinesStarting(r.lines, "preflight ✗ lib/ ", 2);
+  });
 });

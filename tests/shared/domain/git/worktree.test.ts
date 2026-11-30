@@ -41,6 +41,17 @@ describe("a batch's worktree", () => {
     deepStrictEqual(place, PRUNE_F12_PLACE);
   });
 
+  it("is under the repository's own .orkeon/worktrees in a folder of several, git's path unchanged", () => {
+    // Arrange
+    const repository = `${WORKSPACE}/app`;
+
+    // Act
+    const place = worktreePlace("prune-F12", repository);
+
+    // Assert
+    deepStrictEqual(place, { name: "prune-F12", path: ".orkeon/worktrees/prune-F12", root: `${WORKSPACE}/app/.orkeon/worktrees/prune-F12` });
+  });
+
   it("is created with --relative-paths: the .git file names no host path the sandbox lacks", () => {
     // Arrange
     const path = ".orkeon/worktrees/prune-F2";

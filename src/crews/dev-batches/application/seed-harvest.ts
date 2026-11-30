@@ -25,6 +25,9 @@ export interface SeedTarget {
   /** memory.dir, relative to the checkout. */
   memoryDir: string;
   batch: string;
+  /** In a folder of several repositories, the VFS path of the batch's: its pack is seeded from there, the work
+   *  folder and the dev state from the opened folder (ADR 0054). Absent: /workspace for both. */
+  repository?: string;
 }
 
 /** The main checkout's copies of the files a batch owns, at its seed: path (relative) → content, absent ones left out. */
@@ -36,12 +39,13 @@ const LIST_CAP = 1000;
 
 const reasonOf = (e: unknown): string => String((e as Error)?.message ?? e).split("\n")[0];
 
+/** What the opened folder holds for the run: the work, the dev state, the settings, the memory. */
 function sources(target: SeedTarget): string[] {
-  return [
-    `${target.work}/${target.code}`, `.orkeon/dev/${target.code}`, ".orkeon/config.json", ".orkeon/repo.yaml",
-    ".claude/settings.local.json", ".claude/harness/packs", target.memoryDir,
-  ];
+  return [`${target.work}/${target.code}`, `.orkeon/dev/${target.code}`, ".orkeon/config.json", ".claude/settings.local.json", target.memoryDir];
 }
+
+/** The repository's pack, read from the batch's repository. */
+const PACK_SOURCES: readonly string[] = [".orkeon/repo.yaml", ".claude/harness/packs"];
 
 /** True for a file of the batch (relative path): its sheet and verdict, its capture, its logs, its implement record. */
 export function ownedBy(target: Pick<SeedTarget, "work" | "code" | "batch">, path: string): boolean {
@@ -104,6 +108,7 @@ export async function seedWorktree(
   if (refused !== null) return { ok: false, line: `${target.place.path} not seeded: ${refused}` };
   const found = new Map<string, string>();
   for (const source of sources(target)) await walk(files, WORKSPACE, source, found);
+  for (const source of PACK_SOURCES) await walk(files, target.repository ?? WORKSPACE, source, found);
   if (found.size > SEED_MAX_FILES) {
     return { ok: false, line: tooManyToSeed(target.place.path, SEED_MAX_FILES) };
   }

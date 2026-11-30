@@ -25,3 +25,11 @@ export function assertLineWith(lines: readonly string[], ...parts: string[]): vo
 export function assertNoLineWith(lines: readonly string[], part: string): void {
   ok(!lines.some((l) => l.includes(part)), `a line holds ${part}:\n${lines.join("\n")}`);
 }
+
+/** Each batch's branch is merged by a git command run in its repository's folder. */
+export function assertMergedIn(commands: readonly string[], merges: ReadonlyArray<readonly [string, string]>): void {
+  for (const [repository, batch] of merges) {
+    ok(commands.some((c) => c.startsWith(`cd -- '${repository}' && git merge`) && c.includes(`batches/demo/${batch}`)),
+      `no merge of ${batch} in ${repository}/:\n${commands.join("\n")}`);
+  }
+}

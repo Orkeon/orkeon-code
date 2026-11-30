@@ -83,6 +83,10 @@ export const planNotMarked = (name: string, batch: string, reason: string): stri
 export const BATCH_ANSWERED_NOTHING = "the batch answered nothing";
 export const stateNotIgnored = (state: string): string =>
   `BLOCKED — worktree: ${state} is not ignored by git: a parallel run needs .orkeon/ ignored (.gitignore or .git/info/exclude); or run with --concurrency 1`;
+/** The head of one repository's part of the close, in a folder of several (ADR 0054). */
+export const repositoryHead = (name: string): string => `${name}/:`;
+export const workNotIgnoredIn = (work: string, repository: string): string =>
+  `BLOCKED — worktree: ${work} is not ignored by git in ${repository}/, whose batch worktrees are seeded with it: add a line ${work}/ to ${repository}/.git/info/exclude`;
 export const doneBeforeStop = (batch: string, path: string): string => `${batch}: done and committed in ${path} before the run stopped`;
 export const gapsRoundsHuman = (batch: string, rounds: number): string => `${batch}: ${rounds} audit rounds in GAPS, a human decides`;
 export const relaunchedAfterGaps = (batch: string, path: string, round: number, max: number): string =>

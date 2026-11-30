@@ -60,3 +60,8 @@ export const UNREADABLE_PLANS: ReadonlyArray<{ name: string; input: PreflightInp
   { name: "a plan with format problems", input: { ...INPUT, problems: ["x"] } },
   { name: "no plan", input: { ...INPUT, planShown: null } },
 ];
+
+/** INPUT in a folder of several repositories: app ready, lib on a detached HEAD with no identity (ADR 0054). */
+export function twoRepositories(): PreflightInput {
+  return { ...INPUT, repositories: [{ name: "app", shell: gitShell() }, { name: "lib", shell: noIdentityDetachedShell() }] };
+}
