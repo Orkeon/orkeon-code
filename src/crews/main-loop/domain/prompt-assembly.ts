@@ -79,7 +79,11 @@ import { MAX_BRIEFS } from "./explore-parallel.ts";
  *  the turn's spot-check of one confirmed line, paid for by the long result's, the chat's and the index freshness lines (12 998);
  *  the reports' claims alone then went to the verifier, the brief rule became the explorer's, the answer re-read only
  *  spot-checked lines and a change briefed only past a handful of reads, paid for by the boundary's spawn clause the
- *  explorer's line already states and the change rule folded into the stop rule (12 988). */
+ *  explorer's line already states and the change rule folded into the stop rule (12 988); the search step then sent
+ *  the follow-ups the reports raise to a later explore_parallel call, spawn_agent kept for a lone or dependent brief,
+ *  and a change started at the cited ranges rather than being confined to them, the explorer's line re-reading only
+ *  what the turn checks or changes (13 000, writing modes with the chat tools, the explorer, the writer and the
+ *  verifier reachable). */
 export const MAX_STATIC_HEADER_CHARS = 13_000;
 
 /** What the session lets the turn deliver — chosen from the catalogue, so stable per mode. A read-only session that
@@ -151,8 +155,6 @@ function describeSearchPlaybook(
     explorer,
     // Where the verifier can be reached, the claims an answer rests on go to it rather than to the turn's own reads.
     verifier,
-    // A change edits only the ranges the reports cite where the mode edits; a read-only mode reads only them.
-    edits: tools.includes("edit_file") || tools.includes("file_write"),
     briefs: numberWord(MAX_BRIEFS),
   });
 }

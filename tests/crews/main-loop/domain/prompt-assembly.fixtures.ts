@@ -118,13 +118,13 @@ export const EXPLORER_RULE: readonly string[] = [
   "one per brief; more are refused",
   "An explorer's brief is all it sees",
   "one question a few dozen reads answer, the paths, what to report",
-  "Its report is a lead: the answer cites its `path:line`, re-reading only spot-checked lines",
+  "Its report is a lead: the answer cites its `path:line`; re-read only what you check or change",
 ];
 
 /** The explorer's line before the review: a brief rule that read as every agent's, and an answer that never re-read a
  *  cited line, against the spot-check. */
 export const RETIRED_EXPLORER_RULE: readonly string[] = [
-  "Its brief is all it sees", "the answer cites the report's, not re-read",
+  "Its brief is all it sees", "the answer cites the report's, not re-read", "re-reading only spot-checked lines",
 ];
 
 /** The first step of How to search where a spawn can reach the explorer (docs/turn.md, "Searching the code"): the
@@ -137,9 +137,10 @@ export const EXPLORER_FIRST_STEP_RULE: readonly string[] = [
   "all else, one repository or several, goes to explorers",
   "you split and answer",
   "One orienting call at most (`codebase_map` or `directory_read` of the root)",
-  "then one `explore_parallel` call, never two, holding every independent brief",
+  "then one `explore_parallel` call per message holding every independent brief",
   "one per repository or folder (eight at most, folders grouped)",
-  '`spawn_agent` with `agent: "explorer"` for a lone brief or a follow-up',
+  "follow-ups in a later one",
+  '`spawn_agent` with `agent: "explorer"` for a lone or dependent brief',
   "Check a few `path:line` a conclusion rests on",
   "Past a handful of reads or index calls, brief the rest",
 ];
@@ -162,14 +163,13 @@ export const OWN_CHECK_RULE = "Check a few `path:line` a conclusion rests on";
 /** The turn's own spot-check of the verifier (docs/turn.md, "Searching the code"): one confirmed line read itself. */
 export const VERIFIER_SPOT_CHECK_RULE = "then read one confirmed `path:line` yourself";
 
-/** What a change past a handful of reads reads and edits itself (docs/turn.md, "Searching the code", ADR 0046): the
- *  stop rule briefs the rest first. */
+/** Where a change past a handful of reads starts (docs/turn.md, "Searching the code", ADR 0046): the stop rule
+ *  briefs the rest first, the same words whether the mode edits or not. */
 export const EXPLORER_CHANGE_RULE =
-  "Past a handful of reads or index calls, brief the rest; a change then reads and edits only the cited ranges";
+  "Past a handful of reads or index calls, brief the rest; a change starts at the cited ranges";
 
-/** The same rule in a mode that cannot edit: the change it plans reads only the cited ranges. */
-export const READ_ONLY_CHANGE_RULE =
-  "Past a handful of reads or index calls, brief the rest; a change then reads only the cited ranges";
+/** The change rule before the review: read literally, it forbade a new test, an import or a fix outside the ranges. */
+export const RETIRED_CHANGE_RULE = "only the cited ranges";
 
 /** The change rule before the review: with no condition, a small change in a named file needed explorers too. */
 export const UNCONDITIONAL_CHANGE_RULE = "A change: brief the search";
@@ -208,6 +208,12 @@ export const READ_ONLY_SEARCH_TOOLS: readonly string[] = ["file_read", "codebase
 
 /** The same catalogue with a write: a session that may change the project. */
 export const WRITABLE_SEARCH_TOOLS: readonly string[] = [...READ_ONLY_SEARCH_TOOLS, "file_write"];
+
+/** The modes the change rule reads the same in: one that edits, one that cannot. */
+export const CHANGE_RULE_CASES: readonly { readonly name: string; readonly toolNames: readonly string[] }[] = [
+  { name: "when the mode edits", toolNames: WRITABLE_SEARCH_TOOLS },
+  { name: "when the mode cannot edit", toolNames: READ_ONLY_SEARCH_TOOLS },
+];
 
 /** How the header states the turn's spawn budget, given the budget's word. */
 export function spawnBudgetMarker(word: string): string {
@@ -446,6 +452,10 @@ export const WRITER_LINE_MARKER = "`agent: \"writer\"`";
 
 /** The writer's line where the explorer is out of reach: it names `spawn_agent` itself. */
 export const WRITER_LINE_ALONE = "`spawn_agent` (offered without being listed) with `agent: \"writer\"`";
+
+/** The material of the writer's brief where the explorer is out of reach: the turn's findings, no explorer's report. */
+export const WRITER_ALONE_MATERIAL = "then the outline and the material (findings, `path:line`)";
+export const WRITER_REPORTS_MATERIAL = "the material (reports";
 
 /** The rules of the writer's line, one marker each (docs/turn.md, "Its tools"). */
 export const WRITER_LINE_RULES: ReadonlyArray<{ rule: string; marker: string }> = [
