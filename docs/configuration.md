@@ -620,7 +620,8 @@ inside a larger repository is still refused.
 - The preflight checks git in each repository whose batches remain, and stops on a sheet whose repository is not
   its batch's in the plan. The close pushes each repository the plan changes and opens, or hands over, one pull
   request per repository, its body under `<work>/pr-<repository>-<branch>/PR.md` (the branch's `/` as `-`); run again after a close that failed part way,
-  it skips the repositories already closed.
+  it skips the repositories already closed. A repository's close follows the same branch pattern as its batches, and
+  it stops (BLOCKED) while a batch names no repository or one the folder does not hold.
 - Each repository must ignore `.orkeon/` and the work folder, whose copies seed its worktrees: a line `.orkeon/` and
   a line `<work>/` in `<repository>/.git/info/exclude` do it without touching its `.gitignore`. The local settings
   and the memory a repository does not ignore are not seeded into its worktrees, and a ⚠ line says so. `/dev-status` cannot check this from the opened folder: `/dev-batches` stops

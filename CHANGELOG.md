@@ -35,7 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `.orkeon/` and the work folder (a line each in `<repository>/.git/info/exclude`); a local setting or memory it does
   not ignore is not seeded, with a ⚠ line. The close pushes each repository the plan changes and opens, or hands
   over, one pull request per repository, its body under `<work>/pr-<repository>-<branch>/` (the branch's `/` as `-`); a run again after a close that failed
-  part way skips the repositories already closed.
+  part way skips the repositories already closed. Each repository's close follows its batches' branch pattern (its
+  pack's, else the opened folder's), and the close stops (BLOCKED) while a batch names no repository or an unknown one.
 
 ### Changed — a turn in plan mode can spawn the explorer
 

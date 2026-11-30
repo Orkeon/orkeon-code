@@ -11,7 +11,7 @@ import type { BatchOutcome, BatchRun } from "../../../../src/crews/dev-batches/a
 import { FakeFiles } from "../../../support/doubles/fake-files.ts";
 import {
   APP, APP_KEPT_LINES, APP_SETTINGS_NOT_SEEDED_LINE, APP_STATE_NOT_IGNORED_LINE, APP_WORK_NOT_IGNORED_LINE, SETTINGS, SETTINGS_IGNORED,
-  SETTINGS_IN_APP_F2, WORK_IGNORED, blocked,
+  APP_NOT_ON_BRANCH_START, APP_REMOVED_LINE, SETTINGS_IN_APP_F2, SPACED, SPACED_KEPT_LINE, WORK_IGNORED, blocked,
   AUDIT_GAPS, AUDIT_VALID, Book, F2_DONE_PLAN, F2_HUMAN_LINE, F2_RELAUNCH_LINE, GapsRuns, PRUNE_FINDING, F3_GAPS, F3_RELAUNCH_LINE, FailingClose, GATE_RED, IGNORED,
   LAUNCH, MERGED, NOT_IGNORED_LINE, OPEN_PLAN, PROBE_REFUSED_LINE, RUN, SHEET, VERIFY_INPUT, WORKTREE_ROOT_REFUSED, WT, add,
   ahead, batchWrites, bookOf, deferred, head, implemented, mainFiles, merge, rebase, refuseFirstMerge, remove, request, shellFor,
@@ -305,6 +305,17 @@ describe("runWave", () => {
     deepStrictEqual(out.lines.slice(-2), APP_KEPT_LINES);
   });
 
+  it("quotes in the removal of a kept worktree a repository name holding a space", async () => {
+    // Arrange
+    const shell = shellFor(["F2"]);
+
+    // Act
+    const out = await runWave(request(["F2"], new Book(), { repository: SPACED }), { files: mainFiles(), shell, runBatch: async () => blocked("F2") });
+
+    // Assert
+    strictEqual(out.lines.at(-2), SPACED_KEPT_LINE);
+  });
+
   it("stops on a rebase conflict: logged BLOCKED — merge, the worktree kept and named", async () => {
     // Arrange
     const shell = shellFor(["F2"]);
@@ -373,6 +384,29 @@ describe("runWave", () => {
     strictEqual(ran, false);
     deepStrictEqual(book.added, []);
     ok(out.stopped && out.lines.at(-1)!.startsWith("BLOCKED — worktree: "), out.lines.join("\n"));
+  });
+
+  it("names from the opened folder a repository's worktree its existing branch is not on", async () => {
+    // Arrange
+    const shell = shellReopening(["F2"], "F2");
+    shell.results[head("F2")] = { exitCode: 128, stderr: "fatal: cannot change to '.orkeon/worktrees/prune-F2'\n" };
+
+    // Act
+    const out = await runWave(request(["F2"], new Book(), { repository: APP }), { files: mainFiles(), shell, runBatch: async () => valid("F2") });
+
+    // Assert
+    assertLineStarting(out.lines, APP_NOT_ON_BRANCH_START);
+  });
+
+  it("names from the opened folder a repository's worktree it removes after the merge", async () => {
+    // Arrange
+    const shell = shellFor(["F2"]);
+
+    // Act
+    const out = await runWave(request(["F2"], new Book(), { repository: APP }), { files: mainFiles(), shell, runBatch: async () => valid("F2") });
+
+    // Assert
+    assertLineStarting(out.lines, APP_REMOVED_LINE);
   });
 
   it("merges without a run a batch whose worktree sheet is done and whose branch holds the close's commit", async () => {

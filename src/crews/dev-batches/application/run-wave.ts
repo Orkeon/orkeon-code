@@ -93,6 +93,19 @@ export interface WaveDeps {
   /** After a GAPS verdict, over the work folder of the batch's worktree (`vfsPath`), where its verdict stays: the
    *  mistakes harvested, its lines. */
   afterGaps?(vfsPath: string): Promise<string[]>;
+  /** Runs a change of the plan file the groups of a wave share, one after the other: the repositories of a folder of
+   *  several run their waves at once, and a read-then-write of the plan by two would lose a mark (serialQueue()). */
+  serial?<T>(task: () => Promise<T>): Promise<T>;
+}
+
+/** A queue running each task given after the one before has settled: the plan's marks of concurrent groups. */
+export function serialQueue(): <T>(task: () => Promise<T>) => Promise<T> {
+  let tail: Promise<unknown> = Promise.resolve();
+  return <T>(task: () => Promise<T>): Promise<T> => {
+    const next = tail.then(task, task);
+    tail = next.catch(() => undefined);
+    return next;
+  };
 }
 
 /** The driver's log, appended in memory and written by `save` (the line saying it could not, else null). */
@@ -181,12 +194,12 @@ async function placeOf(shell: Pick<Shell, "run">, req: WaveRequest, batch: strin
   const stale = launchedBefore ? undefined : req.stale?.[batch];
   const extra = { said: [], ...(correction === undefined ? {} : { correction }), ...(stale === undefined || stale.length === 0 ? {} : { stale }) };
   if ((await runGit(shell, gitBranchExists(branch))).exitCode !== 0) {
-    const made = await createBatchWorktree(shell, { name, branch, base: req.workBranch });
+    const made = await createBatchWorktree(shell, { name, branch, base: req.workBranch, shown: shownOf(req, place) });
     return made.ok ? { ok: true, slot: { batch, place, branch, made: true, reopened, done: false, ...extra } } : { ok: false, line: made.line };
   }
   const head = await runGit(shell, gitWorktreeHead(place.path));
   if (head.exitCode !== 0 || head.stdout.trim() !== `refs/heads/${branch}`) {
-    return { ok: false, line: branchNotOnWorktree(branch, place.path, head.exitCode === 0 ? head.stdout.trim() : gitReason(head)) };
+    return { ok: false, line: branchNotOnWorktree(branch, shownOf(req, place), head.exitCode === 0 ? head.stdout.trim() : gitReason(head)) };
   }
   return { ok: true, slot: { batch, place, branch, made: false, reopened: true, done: false, ...extra } };
 }
@@ -195,6 +208,9 @@ async function placeOf(shell: Pick<Shell, "run">, req: WaveRequest, batch: strin
  *  between its merge and its removal): merged, harvested and removed without a run. */
 /** The main checkout's global plan with a merged batch marked done: the plan never comes back from a worktree
  *  (seed-harvest.ts), so the driver marks it, as the close of a one-at-a-time run does beside the sheet. */
+const serialOf = (deps: Pick<WaveDeps, "serial">) => <T>(task: () => Promise<T>): Promise<T> =>
+  deps.serial === undefined ? task() : deps.serial(task);
+
 async function markPlanDone(files: Pick<Files, "read" | "write">, req: WaveRequest, batch: string): Promise<string[]> {
   const sheet = req.sheets[batch];
   if (sheet === undefined) return [];
@@ -301,7 +317,7 @@ export async function runWave(req: WaveRequest, deps: WaveDeps): Promise<WaveRes
   const refused = slots.length === 0 ? null : await probeRefusal(deps, req, slots[0].place);
   if (refused !== null) {
     for (const slot of slots.filter((s) => s.made)) {
-      const removed = await removeBatchWorktree(deps.shell, { name: slot.place.name, branch: slot.branch, into: req.workBranch });
+      const removed = await removeBatchWorktree(deps.shell, { name: slot.place.name, branch: slot.branch, into: req.workBranch, shown: shownOf(req, slot.place) });
       if (!removed.ok) lines.push(`⚠ ${removed.line}`);
     }
     return stop(lines, refused);
@@ -398,8 +414,8 @@ export async function runWave(req: WaveRequest, deps: WaveDeps): Promise<WaveRes
       req.book.add(eventLine(req.clock(), slot.batch, "returned", "VALID"));
       req.book.add(eventLine(req.clock(), slot.batch, "merged", hash));
       await harvest();
-      lines.push(`✓ ${slot.batch} VALID, ${merged.line} (${hash})`, ...await markPlanDone(deps.files, req, slot.batch));
-      const removed = await removeBatchWorktree(deps.shell, { name: slot.place.name, branch: slot.branch, into: req.workBranch });
+      lines.push(`✓ ${slot.batch} VALID, ${merged.line} (${hash})`, ...await serialOf(deps)(() => markPlanDone(deps.files, req, slot.batch)));
+      const removed = await removeBatchWorktree(deps.shell, { name: slot.place.name, branch: slot.branch, into: req.workBranch, shown: shownOf(req, slot.place) });
       lines.push(removed.ok ? removed.line : `⚠ ${removed.line}`);
       continue;
     }

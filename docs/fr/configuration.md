@@ -662,7 +662,8 @@ compte pas, et un dossier que git place dans un dépôt plus grand reste refusé
 - Le contrôle préalable vérifie git dans chaque dépôt dont des lots restent, et s'arrête sur une fiche dont le dépôt
   n'est pas celui de son lot dans le plan. La clôture pousse chaque dépôt que le plan change et ouvre, ou transmet,
   une pull request par dépôt, son corps sous `<work>/pr-<dépôt>-<branche>/PR.md` (le `/` de la branche en `-`) ; relancée après une clôture qui a échoué en partie,
-  elle saute les dépôts déjà clos.
+  elle saute les dépôts déjà clos. La clôture d'un dépôt suit le même motif de branche que ses lots, et elle s'arrête
+  (BLOCKED) tant qu'un lot ne nomme aucun dépôt ou en nomme un que le dossier ne contient pas.
 - Chaque dépôt doit ignorer `.orkeon/` et le dossier de travail, dont les copies amorcent ses worktrees : une ligne
   `.orkeon/` et une ligne `<work>/` dans `<dépôt>/.git/info/exclude` suffisent, sans toucher à son `.gitignore`. Les
   réglages locaux et la mémoire qu'un dépôt n'ignore pas ne sont pas amorcés dans ses worktrees, et une ligne ⚠ le

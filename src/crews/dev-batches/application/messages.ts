@@ -2,13 +2,14 @@
 // the plan's close (ADR 0026).
 
 import { CLOSE_STOP } from "../../dev-implement/domain/markers.ts";
+import { shellArg } from "../../../shared/domain/git/close.ts";
 
 // ── Shared by the run and its waves ─────────────────────────────────────────
 
 /** A path as typed from the opened folder: in a folder of several repositories (ADR 0054), `<repo>/<path>`. */
 const fromOpened = (path: string, repository: string | undefined): string => (repository === undefined ? path : `${repository}/${path}`);
 /** git run from the opened folder: `git -C <repo>` in a folder of several repositories, `git` in one checkout. */
-const gitFromOpened = (repository: string | undefined): string => (repository === undefined ? "git" : `git -C ${repository}`);
+const gitFromOpened = (repository: string | undefined): string => (repository === undefined ? "git" : `git -C ${shellArg(repository)}`);
 
 export const HASH_NOT_READ = "(hash not read)";
 export const LOG_UNWRITABLE = "BLOCKED — the log must be writable before a launch";
@@ -114,6 +115,9 @@ export const notSeededNotIgnored = (path: string, repository: string): string =>
   `⚠ ${path} not seeded into the batch worktrees of ${repository}/: git does not ignore it there (a line ${path} in ${repository}/.git/info/exclude seeds it)`;
 /** The head of one repository's part of the close, in a folder of several (ADR 0054). */
 export const repositoryHead = (name: string): string => `${name}/:`;
+/** The close refused in a folder of several: a batch whose repository is missing or unknown would be left unpushed. */
+export const closeRepositoriesBlocked = (problems: readonly string[], code: string): string =>
+  `BLOCKED — close: ${problems.join("; ")}: settle the plan's repositories, then /dev-batches ${code}`;
 /** A repository an earlier close of the run pushed and handed its pull request over for: not done again. */
 export const CLOSED_BY_EARLIER_RUN = "✓ closed by an earlier /dev-batches of this run: pushed, its pull request handed over";
 export const workNotIgnoredIn = (work: string, repository: string): string =>
@@ -135,7 +139,8 @@ export const stoppedNoVerdict = (last: string, fails: readonly string[]): string
 export const workFolderOutside = (work: string): string => `the work folder '${work}' is not a folder of the checkout`;
 export const memoryDirOutside = (dir: string): string => `memory.dir '${dir}' is not a folder of the checkout`;
 export const notAWorkCode = (code: string): string => `'${code}' is not a work code`;
-export const tooManyToSeed = (path: string, max: number): string =>
+export const notSeeded = (path: string, why: string): string => `${path} not seeded: ${why}`;
+export const tooManyToSeed =(path: string, max: number): string =>
   `${path} not seeded: more than ${max} files to copy (the work folder, .orkeon/dev, the packs, memory.dir)`;
 export const notBroughtBack = (batch: string, path: string, why: string): string => `⚠ ${batch}'s files not brought back from ${path}: ${why}`;
 export const changedSinceSeed = (batch: string, kept: string, path: string): string =>

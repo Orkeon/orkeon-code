@@ -8,7 +8,7 @@ import { deepStrictEqual, ok, strictEqual } from "node:assert";
 
 import { harvestBatch, ownedBy, seedWorktree } from "../../../../src/crews/dev-batches/application/seed-harvest.ts";
 import {
-  APP_TARGET, BATCH_WRITES, MAIN, NOT_OWNED_PATHS, OWNED_PATHS, TARGET, UNSAFE_TARGETS, WT, checkout, parentAndApp, put, seededCheckout,
+  APP_NOT_SEEDED_LINE, APP_OUTSIDE_TARGET, APP_TARGET, BATCH_WRITES, MAIN, NOT_OWNED_PATHS, OWNED_PATHS, TARGET, UNSAFE_TARGETS, WT, checkout, parentAndApp, put, seededCheckout,
 } from "./seed-harvest.fixtures.ts";
 import { assertHolds } from "./seed-harvest.assertions.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
@@ -104,6 +104,17 @@ describe("seedWorktree", () => {
 
     // Assert
     strictEqual(files.files.get(`${WORKSPACE}/app/.orkeon/worktrees/prune-F2/.orkeon/repo.yaml`), "app pack");
+  });
+
+  it("names a repository's worktree it refuses to seed from the opened folder", async () => {
+    // Arrange
+    const files = parentAndApp();
+
+    // Act
+    const seeded = await seedWorktree(files, APP_OUTSIDE_TARGET, true);
+
+    // Assert
+    deepStrictEqual(seeded, { ok: false, line: APP_NOT_SEEDED_LINE });
   });
 });
 

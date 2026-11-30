@@ -13,9 +13,12 @@
 // file the main checkout changed meanwhile (that one is named, the batch's copy staying in the worktree).
 import type { Files } from "../../../shared/application/ports.ts";
 import { isCode } from "../../../shared/domain/dev/artefacts.ts";
+import { repositoryName } from "../../../shared/domain/git/worktree.ts";
 import type { WorktreePlace } from "../../../shared/domain/git/worktree.ts";
 import { WORKSPACE } from "../../../shared/domain/vfs.ts";
-import { changedSinceSeed, memoryDirOutside, notAWorkCode, notBroughtBack, tooManyToSeed, workFolderOutside } from "./messages.ts";
+import {
+  changedSinceSeed, memoryDirOutside, notAWorkCode, notBroughtBack, notSeeded, tooManyToSeed, workFolderOutside, worktreeShown,
+} from "./messages.ts";
 
 export interface SeedTarget {
   place: WorktreePlace;
@@ -41,6 +44,10 @@ export const SEED_MAX_FILES = 2000;
 const LIST_CAP = 1000;
 
 const reasonOf = (e: unknown): string => String((e as Error)?.message ?? e).split("\n")[0];
+
+/** The worktree's path in a line: from the opened folder in a folder of several repositories. */
+const shownOf = (target: Pick<SeedTarget, "place" | "repository">): string =>
+  worktreeShown(target.place.path, target.repository === undefined ? undefined : repositoryName(target.repository));
 
 /** What the opened folder holds for the run beside the work and the dev state, which the batch's chain needs: the
  *  config, the session's settings, the memory. */
@@ -115,12 +122,12 @@ export async function seedWorktree(
   files: Pick<Files, "read" | "write" | "list">, target: SeedTarget, fresh: boolean,
 ): Promise<{ ok: true; snapshot: SeedSnapshot } | { ok: false; line: string }> {
   const refused = unsafe(target);
-  if (refused !== null) return { ok: false, line: `${target.place.path} not seeded: ${refused}` };
+  if (refused !== null) return { ok: false, line: notSeeded(shownOf(target), refused) };
   const found = new Map<string, string>();
   for (const source of sources(target)) await walk(files, WORKSPACE, source, found);
   for (const source of PACK_SOURCES) await walk(files, target.repository ?? WORKSPACE, source, found);
   if (found.size > SEED_MAX_FILES) {
-    return { ok: false, line: tooManyToSeed(target.place.path, SEED_MAX_FILES) };
+    return { ok: false, line: tooManyToSeed(shownOf(target), SEED_MAX_FILES) };
   }
   const snapshot = new Map<string, string>();
   try {
@@ -133,7 +140,7 @@ export async function seedWorktree(
       await files.write(to, content);
     }
   } catch (e) {
-    return { ok: false, line: `${target.place.path} not seeded: ${reasonOf(e)}` };
+    return { ok: false, line: notSeeded(shownOf(target), reasonOf(e)) };
   }
   return { ok: true, snapshot };
 }
@@ -148,7 +155,7 @@ export async function harvestBatch(
 ): Promise<{ ok: true; brought: string[] } | { ok: false; brought: string[]; line: string }> {
   const brought: string[] = [];
   const refused = unsafe(target);
-  if (refused !== null) return { ok: false, brought, line: notBroughtBack(target.batch, target.place.path, refused) };
+  if (refused !== null) return { ok: false, brought, line: notBroughtBack(target.batch, shownOf(target), refused) };
   const found = new Map<string, string>();
   for (const source of [`${target.work}/${target.code}`, `.orkeon/dev/${target.code}`]) await walk(files, target.place.root, source, found);
   const kept: string[] = [];
@@ -166,12 +173,12 @@ export async function harvestBatch(
       brought.push(path);
     }
   } catch (e) {
-    return { ok: false, brought, line: notBroughtBack(target.batch, target.place.path, reasonOf(e)) };
+    return { ok: false, brought, line: notBroughtBack(target.batch, shownOf(target), reasonOf(e)) };
   }
   if (kept.length > 0) {
     return {
       ok: false, brought,
-      line: changedSinceSeed(target.batch, kept.join(", "), target.place.path),
+      line: changedSinceSeed(target.batch, kept.join(", "), shownOf(target)),
     };
   }
   return { ok: true, brought };

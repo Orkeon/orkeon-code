@@ -38,7 +38,7 @@ export const gitWorktreeAdd = (path: string, branch: string, base: string): stri
   `git worktree add --relative-paths -b ${shellQuote(branch)} ${shellQuote(path)} ${shellQuote(base)}`;
 export const gitIsIgnored = (path: string): string => `git check-ignore -q ${shellQuote(path)}`;
 /** The name of the path `gitIsIgnoredFolder` asks about under a folder. */
-export const IGNORE_PROBE_NAME = "_";
+const IGNORE_PROBE_NAME = "_";
 /** `git check-ignore` of a path under `folder`: a folder absent from the checkout (the work folder in a repository of
  *  a folder of several) matches no dir-only pattern (`todo/`) itself, while a path under it does. */
 export const gitIsIgnoredFolder = (folder: string): string => gitIsIgnored(`${folder.replace(/\/+$/, "")}/${IGNORE_PROBE_NAME}`);

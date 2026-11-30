@@ -31,7 +31,7 @@ import { isCode } from "../../../shared/domain/dev/artefacts.ts";
 import { checkConcurrency, concurrencyModeRefusal } from "../../../shared/domain/dev/batches-concurrency.ts";
 import { readMemoryDir } from "../../../shared/application/shared-memory/memory-settings.ts";
 import { batchWaves, sheetAnchorPaths } from "../domain/batch-waves.ts";
-import { runWave } from "./run-wave.ts";
+import { runWave, serialQueue } from "./run-wave.ts";
 import { batchWorktreeName, worktreePlace } from "../../../shared/domain/git/worktree.ts";
 import type { BatchOutcome, BatchRun, WaveResult } from "./run-wave.ts";
 import { BATCHES_ACTIVE_RECORD, parseBatchesState } from "../../../shared/domain/dev/batches-state.ts";
@@ -56,7 +56,7 @@ import { appendToLog, batchesLogPath, closedLine, eventLine, lastEntryOf, review
 import { REVIEW_NOT_RUN } from "../domain/markers.ts";
 import { CLOSE_STOP } from "../../dev-implement/domain/markers.ts";
 import { changedTitle } from "./prompts.ts";
-import { CHAIN_ANSWERED_NOTHING, FILES_NOT_READ, HASH_NOT_READ, NO_REVIEWER, NO_RUN_TO_GO_ON, backOnBranch, branchBlocked, closeStop, CLOSED_BY_EARLIER_RUN, concurrencyRefused, detachedHead, inRepository, runGoesOnInWorktrees, doneAndCommitted, everyBatchDone, everyBatchDoneArrow, humanDecidesAgain, humanDecidesClose, humanDecidesCorrection, humanDecidesStops, keptByParallelRun, launchLine, logNotWritten, logUnwritableThen, nextWaveFollows, noBranchFromPattern, noPlanUnder, notAWorkCodeBlocked, notMarkedDone, preflightBlocked, blockedReadOnlyMode, recordNotWritten, repositoryHead, relaunchedRound, resumeAudit, reviewGaps, batchReviewNotRun, runGoesOn, runInProgress, settleBlocking, validNotCommitted, waitForChain, wavesUnreadable, workOutsideMounts } from "./messages.ts";
+import { CHAIN_ANSWERED_NOTHING, FILES_NOT_READ, HASH_NOT_READ, NO_REVIEWER, NO_RUN_TO_GO_ON, backOnBranch, branchBlocked, closeStop, CLOSED_BY_EARLIER_RUN, closeRepositoriesBlocked, concurrencyRefused, detachedHead, inRepository, runGoesOnInWorktrees, doneAndCommitted, everyBatchDone, everyBatchDoneArrow, humanDecidesAgain, humanDecidesClose, humanDecidesCorrection, humanDecidesStops, keptByParallelRun, launchLine, logNotWritten, logUnwritableThen, nextWaveFollows, noBranchFromPattern, noPlanUnder, notAWorkCodeBlocked, notMarkedDone, preflightBlocked, blockedReadOnlyMode, recordNotWritten, repositoryHead, relaunchedRound, resumeAudit, reviewGaps, batchReviewNotRun, runGoesOn, runInProgress, settleBlocking, validNotCommitted, waitForChain, wavesUnreadable, workOutsideMounts } from "./messages.ts";
 import { branchCreated as workBranchCreated } from "../../../shared/application/git/messages.ts";
 import type { BatchEvent } from "../domain/batches-log.ts";
 import { closePlan } from "./plan-close.ts";
@@ -470,12 +470,13 @@ export async function runDevBatches(input: DevBatchesInputs, deps: DevBatchesDep
   }
   // The crew's budget is sized when it is built, from the concurrency and the wave its input names (batches-budget.ts):
   // a run that follows its record's, or one in a folder of several repositories without a wave's budget, hands itself
-  // on with them before any batch. The hop of a typed run keeps its probe.
+  // on with them before any batch. In a folder of several, the hop of a typed run keeps its probe; one checkout hands
+  // on its concurrency alone, as it always did.
   const waveOnly = repos !== null;
   if ((parallel > 1 && input.concurrency === undefined) || (waveOnly && !flag(input.wave))) {
     return answer([...lines, waveOnly ? runGoesOnInWorktrees(code, parallel) : runGoesOn(code, parallel)], {
       crew: "dev-batches",
-      input: { concurrency: parallel, ...(waveOnly ? { wave: true } : {}), ...(typeof input.code === "string" ? { probe: true } : {}) },
+      input: { concurrency: parallel, ...(waveOnly ? { wave: true, ...(typeof input.code === "string" ? { probe: true } : {}) } : {}) },
     });
   }
   const nodes = batchNodes(dev);
@@ -604,6 +605,9 @@ export async function runDevBatches(input: DevBatchesInputs, deps: DevBatchesDep
         { code, dev, pack: ctx.pack?.pack ?? null, work: ctx.work, merged: all, pr, rules },
       );
     } else {
+      // A batch with no repository, or one the folder does not hold, belongs to no repository's close: closing the run
+      // without it would leave its commits unpushed.
+      if (repoProblems.length > 0) return finish([...lines, closeRepositoriesBlocked(repoProblems, code)]);
       // One push and one pull request per repository the plan changed, each with its own pack. A repository an earlier
       // close of this run already closed is not pushed nor handed over again: the record keeps it until the run closes.
       close = { closed: true, lines: [] };
@@ -613,7 +617,8 @@ export async function runDevBatches(input: DevBatchesInputs, deps: DevBatchesDep
           close.lines.push(repositoryHead(root.name), `  ${CLOSED_BY_EARLIER_RUN}`);
           continue;
         }
-        const pack = (await findRepoPack(deps.files, root)).found?.pack ?? null;
+        // The repository's own pack, else the opened folder's, as the work branch was made (step 7).
+        const pack = (await findRepoPack(deps.files, root)).found?.pack ?? ctx.pack?.pack ?? null;
         const one = await closePlan(
           { files: deps.files, shell: rootedShell(deps.shell, root), config: deps.config, opener },
           { code, dev, pack, work: ctx.work, merged: all.filter((m) => rootOf(m.batch).name === root.name), pr, rules, repository: root.name },
@@ -731,6 +736,7 @@ export async function runDevBatches(input: DevBatchesInputs, deps: DevBatchesDep
     }
     // The repositories' groups run at once (the wave's budget covers one batch's wall time, and the wave holds at most
     // `parallel` batches in all); their lines then come in the repositories' order, and a refusal before a stop.
+    const serial = serialQueue();
     const ran: WaveResult[] = await Promise.all(groups.map((g) => runWave({
       code, concurrency: Math.max(parallel, 1), wave: g.wave, workBranch: g.workBranch,
       ...(g.root.name === "" ? {} : { repository: g.root.vfs }), work: ctx.work.folder, memoryDir: memory.dir, clock: now,
@@ -739,7 +745,7 @@ export async function runDevBatches(input: DevBatchesInputs, deps: DevBatchesDep
       sheets: Object.fromEntries(dev.sheets.map((s) => [s.batch, s.name])),
       audits: (id) => auditsOf(dev, id), steps, stale, book: { add: (l) => book.add(l), entries: () => book.entries(), save: () => book.save(deps.files) },
     }, {
-      files: deps.files, shell: g.shell,
+      files: deps.files, shell: g.shell, serial,
       runBatch: (run) => deps.runBatch!(run, context),
       ...(deps.probe !== undefined ? { probe: deps.probe } : {}),
       ...(deps.afterGaps !== undefined ? { afterGaps: (vfsPath: string) => deps.afterGaps!({ folder: ctx.work.folder, vfsPath }) } : {}),

@@ -216,5 +216,15 @@ export const APP_KEPT_LINES: readonly string[] = [
   "→ F2's code, sheet and verdict stay in app/.orkeon/worktrees/prune-F2: /dev-batches prune --concurrency 2 relaunches it there",
 ];
 
+/** The refusal of app's existing branch of F2 whose worktree is not on it, and the removal of app's worktree of F2,
+ *  each naming the worktree from the opened folder. */
+export const APP_NOT_ON_BRANCH_START = "BLOCKED — worktree: branch batches/prune/F2 exists but app/.orkeon/worktrees/prune-F2 is not on it";
+export const APP_REMOVED_LINE = "✓ worktree app/.orkeon/worktrees/prune-F2 and branch batches/prune/F2 removed";
+
+/** The VFS path of a repository whose name holds a space, and the line naming its kept worktree of F2. */
+export const SPACED = `${WORKSPACE}/my app`;
+export const SPACED_KEPT_LINE =
+  "  worktree my app/.orkeon/worktrees/prune-F2 kept: a test suite run on the checkout may find its files until it is removed (git -C 'my app' worktree remove .orkeon/worktrees/prune-F2)";
+
 /** A batch agent's BLOCKED answer. */
 export const blocked = (batch: string): BatchOutcome => ({ batch, verdict: "BLOCKED", lines: ["BLOCKED — tests red"], spent: 5 });

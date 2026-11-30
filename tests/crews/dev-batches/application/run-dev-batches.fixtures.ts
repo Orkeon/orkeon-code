@@ -345,6 +345,30 @@ export function gatedRepositories(): ReturnType<typeof twoRepositoriesSetup> & {
   return { ...at, started };
 }
 
+/** twoRepositoriesDone("F2", "F3"), the opened folder's pack alone asking for a work branch, app on main while the
+ *  run's branch exists there. */
+export function openedPackedAppOnMain(): ReturnType<typeof twoRepositoriesSetup> {
+  const at = twoRepositoriesDone("F2", "F3");
+  at.files.files.set(REPO_YAML, BRANCH_PACK);
+  at.shell.results[inSubfolder("app", GIT_CURRENT_BRANCH_COMMAND)] = { stdout: "main\n" };
+  at.shell.results[inSubfolder("app", FEAT_DEMO_EXISTS)] = { exitCode: 0 };
+  return at;
+}
+
+export const APP_CLOSE_REFUSED_LINE =
+  "  ✗ close: main is the default branch and the pack asks for a work branch (feat|fix/<slug>): git switch feat/demo, then /dev-batches demo";
+
+/** twoRepositoriesSetup(), F3 naming no repository, F2 and F3 marked done in the plan. */
+export function doneWithoutRepository(): ReturnType<typeof twoRepositoriesSetup> {
+  const at = twoRepositoriesSetup("");
+  for (const batch of ["F2", "F3"]) markDone(at.files, batch);
+  return at;
+}
+
+/** The batches the plan marks done, in its order. */
+export const doneInPlan = (files: FakeFiles): string[] =>
+  [...files.files.get(PLAN)!.matchAll(/^### Batch (F\d+) — [^\n]* — done\b/gm)].map((m) => m[1]);
+
 /** twoRepositoriesSetup(), F3's sheet naming app while the plan gives F3 to lib. */
 export function sheetDisagreesSetup(): ReturnType<typeof parallelSetup> {
   const at = twoRepositoriesSetup();
