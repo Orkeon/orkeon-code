@@ -1,6 +1,7 @@
 # ADR 0049: the writer and the verifier, two more kinds of spawned agent
 
-- **Status**: accepted (the writer); the verifier is decided in [ADR 0051](0051-verifier-kind.md)
+- **Status**: accepted (the writer), amended 2026-11-30 (the target, the header's length); the verifier is decided in
+  [ADR 0051](0051-verifier-kind.md)
 - **Date**: 2026-11-29
 - **Builds on**: [ADR 0046](0046-main-loop-delegates-by-default.md), [ADR 0047](0047-profile-per-agent-kind.md),
   [ADR 0050](0050-brief-and-report-contract.md)
@@ -20,7 +21,7 @@ own ([ADR 0047](0047-profile-per-agent-kind.md)).
 - **One document, one target.** Its brief opens with `Target: <path>`, then the outline and the material. The act's
   callback refuses every write whose `path` is not the target, and every tool outside the charter (the reads,
   `file_write`, `edit_file`); a brief with no target, two, or one that leaves `/workspace` once resolved, is refused
-  before any act. The target and the call's `path` are resolved alike (the host's spelling read as the virtual one,
+  before any act (*amended 2026-11-30: see the end*). The target and the call's `path` are resolved alike (the host's spelling read as the virtual one,
   `.` and `..` resolved), and a write that spells `path` otherwise or twice is refused, since the runtime reads keys
   in any case and keeps the last. The runtime runs one writer at a time (the instances of one agent run one after
   the other), so the crew keeps no slot of its own.
@@ -33,8 +34,9 @@ own ([ADR 0047](0047-profile-per-agent-kind.md)).
 - **Its system message** keeps the material's `path:line` as given and invents nothing: the explorers' citations
   ([ADR 0050](0050-brief-and-report-contract.md)) survive into the document.
 - **The header pays for its line.** The writer's line is offered only where it is reachable, and the words it costs
-  were taken from other lines, so every variant stays at or under `MAX_STATIC_HEADER_CHARS` (13 000; the longest is
-  12 993).
+  were taken from other lines, so every variant stays at or under `MAX_STATIC_HEADER_CHARS` (13 000; *amended
+  2026-11-30*: the length of the longest variant, once the writer's line was in, and at each later change, is tracked
+  beside that constant in `crews/main-loop/domain/prompt-assembly.ts`).
 
 ## Verifier
 
@@ -47,3 +49,8 @@ The third kind, the read-only verifier, is decided in [ADR 0051](0051-verifier-k
   target writes where it points. No port tells a link apart without a read; the target is to be a regular file.
 - Under `default` each write is asked, the spawn once more: the writer writes its document in one call when it fits.
 - The gate's question inside a spawned writer under `default` has not been seen live yet.
+- **Amended 2026-11-30**: the target is read on the brief's first non-blank line alone (`writerTargetOf`). A brief
+  that does not open with `Target: <path>` is refused; a later line that opens with the field, in a quoted report, is
+  material, never a second target, so a brief is not refused for naming two. The guard also refuses a target that
+  runs through a `.git` folder, in any case, and a write that asks for `create_backup` other than `false`, a second
+  file beside the target ([permissions](../permissions.md)).

@@ -115,8 +115,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The main loop no longer reads up to about ten files itself before it delegates. It keeps only what one call or a
   handful of reads settle (a file named, a symbol to look up, files already read); every other question, one held in a single
-  repository included, goes to explorers in one `explore_parallel` call, and the turn splits the question, checks a
-  few of the lines the reports cite and writes the answer. The turn's model, often the dearest, no longer does most of
+  repository included, goes to explorers in one `explore_parallel` call, and the turn splits the question, checks the
+  reports and writes the answer: their claims go to `verify_claims` and the turn reads one confirmed line itself
+  (the verifier, above), or, where the verifier cannot be reached, it reads a few of the lines the reports cite. The turn's model, often the dearest, no longer does most of
   the reading; a change is searched the same way, and the turn reads and edits only the ranges the reports cite
   ([ADR 0046](docs/adr/0046-main-loop-delegates-by-default.md)).
 
@@ -145,13 +146,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added — the explorers of a wide survey run at once
 
 - A new main-loop tool, `explore_parallel`, takes several independent briefs and runs one explorer per brief at the
-  same time, returning every report in one result, one header per brief. Several `spawn_agent` calls in one message
-  run one after another, and so do the instances of one agent, so the briefs run on four slots, `explorer-1` to
+  same time, returning every report in one result, one header per brief. The instances of one agent run one after
+  another, two `spawn_agent` calls of the explorer in one message included (read-only spawns of distinct agents run
+  together since the pin of #504, above), so the briefs run on four slots, `explorer-1` to
   `explorer-4`, built as the explorer (its charter, its profile, read-only): a brief starts on a free slot, the others
   wait for one. The crew's concurrency is a permit per slot and one for the turn (5). A slot runs only the keys the
   turn issued: a `spawn_agent` that names one, whatever its input, is refused, and the plain `explorer` never takes a
-  key, so the session's rules on the explorer still hold. A brief that fails, or one past the turn's 12
-  spawns, says so under its own header without hiding the other reports; a cancelled turn stops every explorer still
+  key, so the session's rules on the explorer still hold. A brief that fails, or one past the turn's spawn
+  budget (12, explorers, verifiers and the writer together, above), says so under its own header without hiding the other reports; a cancelled turn stops every explorer still
   running. The header's search section now sends a wide survey's briefs in one `explore_parallel` call, and keeps
   `spawn_agent` for a lone brief or a follow-up on a report. Each brief obeys the session's `spawn_agent` rules
   as the spawn of the explorer it stands for: a brief a deny rule covers comes back refused, the others run. A deny

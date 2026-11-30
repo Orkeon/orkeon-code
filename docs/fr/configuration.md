@@ -163,6 +163,10 @@ prompt système d'un tour fait environ 2 250 tokens avant les schémas d'outils 
   journal du lancement d'un tour la montre sous `agentKindProfiles`. Avec `route.agents` sur `on`, le profil de la
   sorte est le plafond de son choix : une règle `crews` de `route-rules.json` qui nomme un barreau plus haut y est
   ramenée.
+- `/model show` liste, sous sa ligne de surcharge, `agents.profile` quand il nomme un profil
+  (`agents          : the profile 'subscription' (agents.profile)`), puis une ligne par sorte dont
+  `agents.<kind>.profile` est posé (`explorer agents: the profile 'haiku' (agents.explorer.profile)`). Quand aucune
+  des deux n'est posée, les agents suivent les tours et aucune ligne n'est ajoutée.
 - Un nom que le runtime ne déclare pas fait échouer le chargement du crew, son erreur listant les profils que le runtime
   connaît.
 - Un simple profil LLM marche de la même façon, sans modèle de décision devant.
@@ -574,6 +578,11 @@ surcharge `/model`, sinon le modèle de l'hôte.
 - Sous un `agents.profile`, les étapes dev et les sous-agents tournent sur ce profil : la deuxième ligne le juge et le
   nomme, `⚠ effort, dev steps and sub-agents (the profile '<nom>'): …`, dès qu'il n'est pas le profil des tours.
   `/config set agents.profile <nom>` donne l'avertissement comme le fait `/config set llm.profile`.
+- Une sorte dont `agents.<kind>.profile` nomme un profil est jugée sur ce profil. `/effort show` lui donne une ligne
+  à elle sous la ligne de thinking, que le niveau y parte tel quel ou non
+  (`explorer agents (the profile 'haiku'): the level goes as asked`) ; poser un niveau ajoute
+  `⚠ effort, explorer agents (the profile 'haiku'): …` quand il n'y part pas tel quel, et pas de la façon que dit la
+  première ligne.
 - Le panneau d'un `/effort` sans argument marque chaque niveau qui partirait sous un autre, ou pas du tout.
 - `/model` donne les mêmes avertissements après un changement ou une remise à zéro, et `/config unset llm.profile`
   quand les tours reviennent à ce modèle. Quand le panneau de `/model` change le modèle et l'effort ensemble, seul le
