@@ -520,13 +520,16 @@ publishCrew(CrewBuilder().name("analyze").process("sequential").withAgent(analys
   - With `--concurrency` 2 to 4, one batch agent per batch of a wave (`batch-F<n>`, the implement tools and the
     auditor's read tools, `run_tests`, `run_build`, `run_validation`, `memory_recall`), each under its worktree's
     working root.
+  - In a folder of several repositories (ADR 0054), the same batch agents even at `--concurrency 1`, each under
+    a worktree of its batch's repository; the waves of different repositories run at the same time.
 - **`dev-batches`**, what it does:
   - Logs each batch in `batches-state.md`.
   - Sequential, the command's `completed` drives `/dev-batches`, each close committed without a push.
   - In parallel, the driver seeds each worktree, runs the wave's batch agents at once (each runs the steps, the
     audit inline and the close in code, bounded by its own tool calls), then merges each VALID batch fast-forward in
     id order, brings its files back and removes its worktree.
-  - One push and one pull request at the plan's close.
+  - One push and one pull request at the plan's close; in a folder of several repositories, one of each per
+    repository.
   - A review that cannot run (no reviewer on the host, an answer that does not parse twice, a refused call) stops
     the batch before its launch, logged `BLOCKED — review not run (<reason>)`, and the next run reviews it again (a
     stop for Blocking questions is settled by the human and not reviewed twice).

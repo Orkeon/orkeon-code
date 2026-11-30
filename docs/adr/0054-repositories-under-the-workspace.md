@@ -29,6 +29,7 @@ every command in `/workspace`, batch worktrees under `/workspace/.orkeon/worktre
    `**Repository**: <name>` line, and its sheet the same line in `## Intent`. A batch without one, or naming a
    folder that is not a repository, is a problem of the plan. With one checkout the line is absent, and present it is
    a problem. A spec may touch several repositories: the plan splits it into batches, one repository each.
+   `/dev-batches` stops at its preflight on a sheet whose line names another repository than the plan's.
 4. **A batch runs under a worktree of its repository.** Implement and verify already run a parallel batch under a
    working root, its worktree, where `/workspace` names that root at every boundary (`path-rebase.ts`: the files,
    the shell and its jobs, the tools of the roles, their briefs). A batch of a folder of several runs the same way,
@@ -39,11 +40,12 @@ every command in `/workspace`, batch worktrees under `/workspace/.orkeon/worktre
 5. **Worktrees, branches and pushes by repository.** A batch's worktree sits under
    `<repository>/.orkeon/worktrees/<code>-<Fn>`, made even at concurrency 1 since no batch runs on the parent; the
    work branch is named after the code in every repository, by that repository's pack; a `VALID` batch is merged
-   (`--ff-only`) into its repository's branch; the preflight checks git in each repository the plan changes; the
+   (`--ff-only`) into its repository's branch; the preflight checks git in each repository whose batches remain; the
    close pushes each repository it touched and opens one pull request per repository, its body named after the
    repository. The work folder lies outside every repository: it is seeded into the worktree, with the repository's
    own pack, and harvested back, as the untracked files already are; each repository ignores it, as it ignores
-   `.orkeon/`.
+   `.orkeon/`. The batches of different repositories run at the same time, and a close that failed part way skips,
+   on the next run, the repositories it already closed.
 
 ## Consequences
 
@@ -52,6 +54,9 @@ every command in `/workspace`, batch worktrees under `/workspace/.orkeon/worktre
   with the repository's folder; a batch sheet's paths are relative to its repository, where its batch runs.
 - In a folder of several, a batch is run, audited and closed by `/dev-batches` only: there is no typed
   `/dev-implement` nor `/dev-verify` on the parent.
-- The detection runs one `git rev-parse` per subfolder, fifty subfolders at most.
+- The detection lists the opened folder (a thousand entries at most), sorts the visible subfolders and runs one
+  `git rev-parse` on each of the first fifty. A symlinked or nested repository is not counted.
+- `/dev-change` from an issue names its repository (`app#12`, `owner/repo#12`): a bare `#12` is refused, since the
+  folder has no one remote.
 - The work lands in steps: the detection and the plan's line first, then the steps before the code, then the sheet's
   paths and the refusal of a typed batch step, then the batches by repository.

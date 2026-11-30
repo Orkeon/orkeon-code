@@ -10,20 +10,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added — the dev chain on a folder of several repositories
 
 - A folder that is no git work tree but whose direct subfolders are repositories is read as a set of checkouts
-  ([ADR 0054](docs/adr/0054-repositories-under-the-workspace.md)): in that folder each batch of a plan names its
-  repository on a `**Repository**:` line, and a repository's pack is read under its own folder. This first step lays
-  the detection, the line and its check; the steps take them up next.
-- `/dev-spec`, `/dev-change`, `/dev-plan` and `/dev-learn` run from such a folder. `/dev-plan` lists each repository
-  to the planner with its own commands and layout, asks one repository per batch, and refuses a batch that names
-  none, names one the folder does not hold, or anchors a file outside it; the plan and each batch sheet carry the
-  line. `/dev-learn` offers each repository's guidance files, named under its folder.
+  ([ADR 0054](docs/adr/0054-repositories-under-the-workspace.md)). The first 50 visible subfolders, in name order,
+  are probed; a symlinked or nested repository is not counted. The work folder and the dev state stay in the opened
+  folder, and each repository's pack is read under its own folder.
+- `/dev-spec`, `/dev-change`, `/dev-plan` and `/dev-learn` run from such a folder, and each repository's build
+  outputs are left out of the inventories. `/dev-change` from an issue needs its repository: `app#12` or
+  `owner/repo#12`, a bare `#12` is refused. `/dev-plan` shows the planner each repository with its commands and
+  layout, writes them per repository in the plan, gives every batch one repository on a `**Repository**:` line, and
+  refuses a batch that names none, names one the folder does not hold, or anchors a file or a test project outside
+  it. `/dev-learn` offers the opened folder's guidance files and each repository's, shared out up to its cap.
 - A batch sheet writes its paths relative to its repository, where the batch runs. In such a folder `/dev-implement`
-  and `/dev-verify` are refused and name `/dev-batches`, which runs each batch under a worktree of its repository.
-- `/dev-batches` in such a folder runs every batch under a worktree of its repository, even at `--concurrency 1`,
-  seeded with that repository's pack, and merges it into the work branch of that repository. The preflight checks
-  git in each repository the plan changes. The close pushes each repository and opens, or hands over, one pull
-  request per repository, its body under `<work>/pr-<repository>-<branch>/`. The work folder must be ignored by
-  git in each repository, since its worktrees are seeded with it.
+  and `/dev-verify` are refused and name `/dev-batches <code>`.
+- `/dev-batches` in such a folder runs every batch under a worktree of its repository
+  (`<repository>/.orkeon/worktrees/<code>-F<n>`), even at `--concurrency 1`: a typed run first hands itself on with
+  the budget of a wave. The batches of different repositories run at the same time; each is seeded with its
+  repository's pack and merged into that repository's work branch. A sheet whose repository differs from the plan's
+  stops the preflight, which checks git in each repository whose batches remain. Each repository must ignore
+  `.orkeon/` and the work folder (a line each in `<repository>/.git/info/exclude`); a local setting or memory it does
+  not ignore is not seeded, with a ⚠ line. The close pushes each repository and opens, or hands over, one pull
+  request per repository, its body under `<work>/pr-<repository>-<branch>/`; a run again after a close that failed
+  part way skips the repositories already closed.
 
 ### Changed — a turn in plan mode can spawn the explorer
 

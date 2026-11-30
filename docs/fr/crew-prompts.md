@@ -154,8 +154,9 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
   existant et absent est refusé.
 - Un ancrage refusé dit pourquoi et quoi ancrer à la place : un dossier des réglages propres aux outils (`.claude/`,
   `.orkeon/` : le code que l'étape change, le réglage dit dans la note de l'étape), le dossier de travail (le chemin
-  auquel le changement appartient), ou un chemin qui n'est pas écrit depuis la racine du dépôt avec `/`. Un refus
-  nomme un lot `F<n>`, comme `dependsOn` et le plan rendu.
+  auquel le changement appartient), ou un chemin qui n'est pas écrit depuis la racine du dépôt avec `/` (dans un dossier de plusieurs dépôts,
+  depuis le dossier ouvert, le dossier du dépôt en tête). Un refus nomme un lot `F<n>`, comme `dependsOn` et le plan
+  rendu.
 - Un lot compte deux à cinq étapes de comportement (le code ajoute l'étape build et tests), chaque étape apporte au
   moins un test nommé comme le dépôt nomme ses tests, avec les ids qu'il prouve, et le test d'une étape de
   documentation est nommé par la commande de documentation du dépôt, à défaut sa commande de test, suivie de ce que

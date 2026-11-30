@@ -273,7 +273,9 @@ models, backends and how the model calls the tools itself: [Speech](speech.md#sp
   `Orkeon:Checkpointing:Enabled`, off in every example; Orkeon #299).
 - The hook scripts you write (`.orkeon/hooks/` in the [examples](hooks.md)) are yours.
 - Add `.orkeon/` and `workbench/` to the project's `.gitignore` if you do not want to share them: `/dev-status`
-  warns while they are not ignored.
+  warns while they are not ignored. In a folder of several repositories, each repository must ignore both, since
+  its batch worktrees are seeded with them: a line `.orkeon/` and a line `workbench/` in
+  `<repository>/.git/info/exclude` ([configuration](configuration.md#a-folder-of-several-repositories)).
 - A shared memory meant for the team goes in a tracked folder (`memory.dir`, `docs/memory` for instance).
 - Transcriptions go to the state directory (`.crew-output/transcripts` in a clone,
   `~/.orkeon-code/projects/<project>/transcripts` once installed), never to the project.

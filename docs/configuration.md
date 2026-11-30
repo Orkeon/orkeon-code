@@ -595,20 +595,29 @@ and reading the pack reports it as an issue (⚠ at the start of `/dev-batches`)
 ### A folder of several repositories
 
 The dev chain also runs from a folder that is not a repository itself but holds several, each a direct subfolder
-whose own git root it is ([ADR 0054](adr/0054-repositories-under-the-workspace.md)). A folder git places inside a
-larger repository is still refused.
+whose own git root it is ([ADR 0054](adr/0054-repositories-under-the-workspace.md)). The first 50 visible
+subfolders, in name order, are probed; a symlinked or nested repository is not counted, and a folder git places
+inside a larger repository is still refused.
 
-- The work folder and the dev state stay in the opened folder: `<work>/<code>/` and `.orkeon/dev/<code>/`.
-- Each repository keeps its own pack, read under its folder (`app/.orkeon/repo.yaml`, else `app/.claude/harness/packs/`).
-- `/dev-spec`, `/dev-change`, `/dev-plan` and `/dev-learn` run from the opened folder. The plan gives every batch
-  one repository on a `**Repository**: <name>` line, and its sheet writes its paths relative to that repository.
+- The work folder and the dev state stay in the opened folder: `<work>/<code>/` and `.orkeon/dev/<code>/`, the work
+  folder named by the opened folder's own pack when it has one.
+- Each repository keeps its own pack, read under its folder (`app/.orkeon/repo.yaml`, else `app/.claude/harness/packs/`);
+  its build outputs are left out of the inventories, under its folder.
+- `/dev-spec`, `/dev-change`, `/dev-plan` and `/dev-learn` run from the opened folder. `/dev-change` from an issue
+  names its repository: `app#12`, or `owner/repo#12`; a bare `#12` is refused. The plan writes each repository's
+  commands and layout, gives every batch one repository on a `**Repository**: <name>` line, and its sheet writes its
+  paths relative to that repository.
 - `/dev-implement` and `/dev-verify` typed there are refused: `/dev-batches <code>` runs each batch under a worktree
   of its repository (`app/.orkeon/worktrees/<code>-F<n>`), even at `--concurrency 1`, seeded with that repository's
-  pack and merged into that repository's work branch.
-- The preflight checks git in each repository the plan changes. The close pushes each one and opens, or hands over,
-  one pull request per repository, its body under `<work>/pr-<repository>-<branch>/PR.md`.
-- Each repository must ignore `.orkeon/` and the work folder, whose copies seed its worktrees: one line each in
-  `<repository>/.git/info/exclude` does it without touching its `.gitignore`.
+  pack and merged into that repository's work branch. Its branch pattern is the repository's pack's, else the opened
+  folder's. The batches of different repositories run at the same time.
+- The preflight checks git in each repository whose batches remain, and stops on a sheet whose repository is not
+  its batch's in the plan. The close pushes each repository and opens, or hands over, one pull request per
+  repository, its body under `<work>/pr-<repository>-<branch>/PR.md`; run again after a close that failed part way,
+  it skips the repositories already closed.
+- Each repository must ignore `.orkeon/` and the work folder, whose copies seed its worktrees: a line `.orkeon/` and
+  a line `<work>/` in `<repository>/.git/info/exclude` do it without touching its `.gitignore`. The local settings
+  and the memory a repository does not ignore are not seeded into its worktrees, and a ⚠ line says so.
 
 ## Extra tools: MCP servers and plugins
 

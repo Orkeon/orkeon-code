@@ -543,13 +543,15 @@ publishCrew(CrewBuilder().name("analyze").process("sequential").withAgent(analys
   - Avec `--concurrency` de 2 à 4, un agent de lot par lot d'une vague (`batch-F<n>`, les outils d'implémentation et
     les outils de lecture de l'auditeur, `run_tests`, `run_build`, `run_validation`, `memory_recall`), chacun sous
     la racine de travail de son worktree.
+  - Dans un dossier de plusieurs dépôts (ADR 0054), les mêmes agents de lot même en `--concurrency 1`, chacun sous
+    un worktree du dépôt de son lot ; les vagues de dépôts différents tournent en même temps.
 - **`dev-batches`**, ce qu'il fait :
   - Consigne chaque lot dans `batches-state.md`.
   - En séquentiel, le `completed` de la commande enchaîne `/dev-batches`, chaque clôture commitée sans push.
   - En parallèle, le pilote amorce chaque worktree, lance à la fois les agents de lot de la vague (chacun exécute
     les étapes, l'audit en ligne et la clôture dans son code, borné par ses propres appels d'outils), puis fusionne
     en avance rapide chaque lot VALID dans l'ordre des ids, en rapatrie les fichiers et retire son worktree.
-  - Un push et une pull request à la clôture du plan.
+  - Un push et une pull request à la clôture du plan ; dans un dossier de plusieurs dépôts, un de chaque par dépôt.
   - Une revue qui ne peut pas tourner (aucun relecteur sur le runtime, une réponse illisible deux fois, un appel refusé)
     arrête le lot avant son lancement, consigné `BLOCKED — review not run (<raison>)`, et l'exécution suivante le
     revoit (un arrêt pour des questions Blocking est tranché par l'humain et pas revu deux fois).

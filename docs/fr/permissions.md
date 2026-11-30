@@ -528,6 +528,12 @@ une ligne, avant tout lot :
 | git fonctionne dans le worktree d'un lot (une première sonde le vérifie) | un bac à sable peut ne pas monter le répertoire git du worktree |
 | tout `.orkeon/` est ignoré par git (`.gitignore` ou `.git/info/exclude`) | les worktrees et l'état dev qui y est amorcé s'y trouvent |
 
+Dans un dossier de plusieurs dépôts ([ADR 0054](../adr/0054-repositories-under-the-workspace.md)), chaque lot
+tourne dans un worktree de son dépôt (`<dépôt>/.orkeon/worktrees/<code>-F<n>`), même en `--concurrency 1`, où la
+condition sur le mode ne s'applique pas. Chaque dépôt doit aussi ignorer le dossier de travail, dont ses worktrees
+sont amorcés : une ligne `<work>/` et une ligne `.orkeon/` dans `<dépôt>/.git/info/exclude`. La clôture du plan
+pousse chaque dépôt et ouvre, ou vous remet, une pull request par dépôt.
+
 ## Jeux de règles des étapes dev
 
 `/dev-spec`, `/dev-plan` et `/dev-batches` (sauf `--audit --gate-only`) remettent à la garde leurs propres jeux de
@@ -764,7 +770,8 @@ fait de l'utilisateur, et n'est pas restreint.
 
 Le lanceur demande avant de démarrer pour la première fois dans un dossier, parce que l'agent lit son `AGENTS.md`,
 son `.orkeon/config.json` et son `.orkeon/repo.yaml`, peut lancer les commandes que `.orkeon/repo.yaml` nomme, et
-que git exécute les hooks du dossier par le shell. Rien du dossier n'est lu ni monté avant la réponse.
+que git exécute les hooks du dossier par le shell. Dans un dossier de plusieurs dépôts, le `.orkeon/repo.yaml` de
+chaque dépôt est lu aussi, et ses commandes peuvent tourner. Rien du dossier n'est lu ni monté avant la réponse.
 
 - `y` enregistre le dossier dans `~/.orkeon-code/trusted-folders.json` (`ORKEON_CODE_HOME` le déplace) ; tout dossier
   en dessous démarre ensuite sans question. Faire confiance à votre dossier personnel, ou à `/`, fait confiance à tout

@@ -281,7 +281,9 @@ Détails, modèles, backends et comment le modèle appelle les outils lui-même 
   #299).
 - Les scripts de hook que vous écrivez (`.orkeon/hooks/` dans les [exemples](hooks.md)) sont les vôtres.
 - Ajoutez `.orkeon/` et `workbench/` au `.gitignore` du projet si vous ne voulez pas les partager : `/dev-status`
-  avertit tant qu'ils ne sont pas ignorés.
+  avertit tant qu'ils ne sont pas ignorés. Dans un dossier de plusieurs dépôts, chaque dépôt doit ignorer les deux,
+  puisque les worktrees de ses lots en sont amorcés : une ligne `.orkeon/` et une ligne `workbench/` dans
+  `<dépôt>/.git/info/exclude` ([configuration](configuration.md#un-dossier-de-plusieurs-dépôts)).
 - Une mémoire partagée destinée à l'équipe va dans un dossier suivi (`memory.dir`, `docs/memory` par exemple).
 - Les transcriptions vont dans le dossier d'état (`.crew-output/transcripts` dans un clone,
   `~/.orkeon-code/projects/<projet>/transcripts` une fois installé), jamais dans le projet.
