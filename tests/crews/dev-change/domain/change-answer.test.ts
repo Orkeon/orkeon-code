@@ -6,8 +6,8 @@ import { describe, it } from "node:test";
 import { deepStrictEqual, ok, strictEqual } from "node:assert";
 
 import { checkChangeAnswer, criterionId, pinOnlyKnown } from "../../../../src/crews/dev-change/domain/change-answer.ts";
-import { KINDS, NO_NUMBER, REFUSED_BUG_ANSWERS, THREE_PINS, good } from "./change-answer.fixtures.ts";
-import { assertNoProblem, assertProblem } from "./change-answer.assertions.ts";
+import { KINDS, NO_NUMBER, RAW_QUESTION, REFUSED_BUG_ANSWERS, THREE_PINS, TIDY_QUESTION, good } from "./change-answer.fixtures.ts";
+import { assertNoProblem, assertProblem, assertQuestions } from "./change-answer.assertions.ts";
 
 describe("checkChangeAnswer", () => {
   for (const kind of KINDS) {
@@ -22,6 +22,17 @@ describe("checkChangeAnswer", () => {
       assertNoProblem(result, kind);
     });
   }
+
+  it("reads a question's topic cut to a tab label and its options described, a plain string a label alone", () => {
+    // Arrange
+    const answer = RAW_QUESTION;
+
+    // Act
+    const result = checkChangeAnswer(answer, "bug");
+
+    // Assert
+    assertQuestions(result, [TIDY_QUESTION]);
+  });
 
   it("accepts a feature without checks", () => {
     // Arrange

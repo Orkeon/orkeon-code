@@ -65,7 +65,10 @@ export const REFUSED_SPECS: readonly RefusedSpecCase[] = [
 ];
 
 /** The open question and the decision the rendered spec carries. */
-export const OPEN_Q2 = { id: "Q2", severity: "Blocking" as const, question: "Is a pinned entry pruned?", impact: "BR-01", options: ["No", "Yes"] };
+export const OPEN_Q2 = {
+  id: "Q2", severity: "Blocking" as const, topic: "Pinned", question: "Is a pinned entry pruned?", impact: "BR-01",
+  options: [{ label: "No", description: "a pinned entry stays whatever its age" }, { label: "Yes", description: "" }],
+};
 export const DECIDED_Q1 = { id: "Q1", question: "Does a prune with no cut-off refuse?", answer: "Refuse", date: "2026-10-24" };
 
 /** The ids and statements of the valid answer. */
@@ -76,8 +79,14 @@ export const SPEC_IDS = [
 /** The valid spec with `data` as its data rows. */
 export const specWithData = (data: SpecAnswer["data"]): SpecAnswer => ({ ...validSpec(), data });
 
-/** The valid spec whose first question has `options`. */
-export function specWithOptions(options: string[]): SpecAnswer {
+/** The valid spec whose first question has `options` as a model gives them (objects or plain strings). */
+export function specWithOptions(options: unknown[]): SpecAnswer {
   const spec = validSpec();
-  return { ...spec, questions: spec.questions.map((q, i) => (i === 0 ? { ...q, options } : q)) };
+  return { ...spec, questions: spec.questions.map((q, i) => (i === 0 ? { ...q, options: options as SpecAnswer["questions"][number]["options"] } : q)) };
+}
+
+/** The valid spec whose first question has `topic`. */
+export function specWithTopic(topic: string): SpecAnswer {
+  const spec = validSpec();
+  return { ...spec, questions: spec.questions.map((q, i) => (i === 0 ? { ...q, topic } : q)) };
 }

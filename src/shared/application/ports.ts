@@ -19,7 +19,7 @@ export type { MemoryEntry, MemoryStore } from "./ports/memory.ts";
 export type { ToolOutcome, ToolCatalogue, PermissionRules } from "./ports/tools.ts";
 export type { CrewHost, CrewLaunchOptions, ChildRuntime, Logger, RunState, CrewMemory } from "./ports/crew.ts";
 export type { ModelOverride, CompleteRequest, ActRequest, Llm, ReasoningReader } from "./ports/llm.ts";
-export type { ChoiceOption, ChoiceQuestion, Chooser, HumanInput } from "./ports/human.ts";
+export type { ChoiceOption, ChoiceQuestion, Chooser, FormAnswer, FormOption, FormQuestion, HumanInput } from "./ports/human.ts";
 export type { ThemeConsole, ThemeName } from "./ports/theme.ts";
 export type { PendingApproval, PendingApprovals } from "./ports/approvals.ts";
 export type {

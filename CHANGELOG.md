@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — the dev questions open as a tabbed form
+
+- `/dev-spec` and `/dev-change` ask their open questions together in a form, one tab per question named by a short
+  topic, at most four tabs a form, Blocking first. Each option comes with a line saying what choosing it implies, the
+  recommended one first, and every tab also takes a free answer. The answers of a form are written under Decisions
+  before the next form opens.
+- "Leave it open" is gone: a tab left without an answer keeps its question open. Nobody answering still leaves every
+  question in the file and the step reads `BLOCKED`.
+- The open-questions table gains a Topic column and writes each option as `Label — description`; a file written before
+  still reads, its questions without topic and their options without description.
+
 ### Added — the dev chain on a folder of several repositories
 
 - A folder that is no git work tree but whose direct subfolders are repositories is read as a set of checkouts ([ADR

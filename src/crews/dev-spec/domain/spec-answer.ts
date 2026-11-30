@@ -4,7 +4,7 @@
 // severity, applied to use cases that exist; every vocabulary term is used; a TBD has its open question; nothing
 // technical is named; every cell fits its table. Ids are code's: UC-nn and BR-nn by position. Pure, no IO.
 import type { Checked } from "../../../shared/domain/agents/charter.ts";
-import { MAX_QUESTIONS, QUESTION_SCHEMA, breaksCell, draftQuestionProblems, tidyOptions } from "../../../shared/domain/dev/questions.ts";
+import { MAX_QUESTIONS, QUESTION_SCHEMA, breaksCell, draftQuestionProblems, tidyOptions, tidyTopic } from "../../../shared/domain/dev/questions.ts";
 import type { DraftQuestion } from "../../../shared/domain/dev/questions.ts";
 import { NO_CONTEXT, NO_SUMMARY, NO_USE_CASE, OVERVIEW_IS_FLOWCHART, TECHNICAL, appliesToNamesIds, appliesToUnknown, businessPurity, cellSpansLines, dataImportanceIs, dataSourceIs, fieldSpansLines, noActor, noIntent, noOrigin, noWhere, scenarioSteps, severityIs, termUsedNowhere, tooManyRows, tooManyRules, tooManyUseCases } from "./messages.ts";
 import {
@@ -139,7 +139,10 @@ function readSpecAnswer(value: unknown): SpecAnswer {
     assumptions: rows(o.assumptions, ["assumption", "validatedBy"]),
     questions: list(o.questions).map((q) => {
       const x = isObject(q) ? q : {};
-      return { severity: text(x.severity), question: text(x.question), impact: text(x.impact), options: tidyOptions(textList(x.options)) };
+      return {
+        severity: text(x.severity), topic: tidyTopic(text(x.topic)), question: text(x.question), impact: text(x.impact),
+        options: tidyOptions(list(x.options)),
+      };
     }),
   };
 }

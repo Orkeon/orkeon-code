@@ -37,8 +37,11 @@ const SPEC_INSTRUCTIONS: string = [
   "- Ask only what neither the request nor the code settles and what would change a use case, a rule, the data, a " +
     "state or the scope. Never ask what a decision below already settled.",
   "- Each question is one line ending with ?, Blocking when the answer reshapes the spec, Major when an assumption " +
-    "is enough to go on; options are none, or two to four short answers with the one you recommend first, each on one line " +
-    "of at most 120 characters, without ';' nor '|'.",
+    "is enough to go on.",
+  "- topic: a word or two of at most 12 characters that names the question on its tab.",
+  "- options are none, or two to four with the one you recommend first; each has a label of at most 60 characters " +
+    "and a description of at most 120 characters saying what choosing it implies, each on one line without ';' nor " +
+    "'|', and no long dash in a label.",
   "- A TBD in the body needs its question.",
 ].join("\n");
 

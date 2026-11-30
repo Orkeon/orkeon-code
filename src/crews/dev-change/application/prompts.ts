@@ -27,8 +27,11 @@ const CHANGE_INSTRUCTIONS: string = [
   "Questions:",
   "- Ask only what neither the origin, the facts nor the code settles and what would change a criterion or the " +
     "scope. Never ask what a decision below already settled.",
-  "- Each question is one line ending with ?, Blocking or Major; options are none, or two to four short answers " +
-    "with the one you recommend first. A TBD needs its question.",
+  "- Each question is one line ending with ?, Blocking or Major. A TBD needs its question.",
+  "- topic: a word or two of at most 12 characters that names the question on its tab.",
+  "- options are none, or two to four with the one you recommend first; each has a label of at most 60 characters " +
+    "and a description of at most 120 characters saying what choosing it implies, each on one line without ';' nor " +
+    "'|', and no long dash in a label.",
 ].join("\n");
 
 const MODE_LINES: Record<ChangePromptMode, string> = {

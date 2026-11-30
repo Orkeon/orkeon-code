@@ -206,11 +206,17 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
   question, une ligne par champ, les nombres), pour qu'aucune ne soit découverte par un refus ; un tiret long dans le
   nom devient un trait d'union.
 - La source et l'importance d'une ligne de données viennent de deux listes courtes que donne le prompt ; un mot hors
-  de ces listes est laissé vide par le code. Une option tient sur une ligne de 120 caractères sans `;` ni `|` : le
-  code change les séparateurs en virgules, et une question dont les options ne tiennent toujours pas dans une ligne
-  est posée en texte libre. Ni l'un ni l'autre ne coûte un second appel.
-- Ses questions ouvertes sont posées une à une, Blocking d'abord, l'option recommandée en tête, chaque réponse
-  écrite sous `## 13. Decisions` avant la question suivante.
+  de ces listes est laissé vide par le code.
+- Chaque question a un sujet, un mot ou deux de 12 caractères au plus qui nomme son onglet quand elle est posée ; le
+  code coupe un sujet plus long.
+- Chaque option est un libellé de 60 caractères au plus et une description d'une ligne de 120 au plus qui dit ce
+  qu'implique ce choix, l'option recommandée en tête. Le code change `;` et `|` en virgules, retire un tiret long
+  d'un libellé, coupe une description trop longue, et pose en texte libre une question dont les libellés ne
+  tiennent toujours pas. Rien de cela ne coûte un second appel.
+- Ses questions ouvertes sont posées ensemble, dans des formulaires de quatre onglets au plus, Blocking d'abord,
+  l'option recommandée en tête de chaque onglet, et chaque onglet accepte aussi une réponse libre. Un onglet laissé
+  sans réponse laisse sa question ouverte ; les réponses de chaque formulaire sont écrites sous `## 13. Decisions`
+  avant le formulaire suivant.
 - Le corps est réécrit avec les réponses une seule fois, à la fin de l'exécution, après les questions de la
   relecture : un tour de questions ne réécrit rien, ses réponses restent sous `## 13. Decisions` jusque-là.
 - Sans personne pour répondre (une exécution sans opérateur), elles restent dans le fichier et l'étape se lit

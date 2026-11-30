@@ -11,6 +11,21 @@ export const good = (over: Partial<ChangeAnswer> = {}): ChangeAnswer => ({
 
 export const KINDS = ["bug", "refactor", "perf"] as const;
 
+/** A brief whose question a model gave with a long topic, a described option and a plain string one. */
+export const RAW_QUESTION = {
+  ...good(),
+  questions: [{
+    severity: "Major", topic: "Reload policy", question: "Does a changed file reload the map?", impact: "CH-01",
+    options: [{ label: "Yes", description: "the map follows the file" }, "No"],
+  }],
+};
+
+/** The question RAW_QUESTION reads as. */
+export const TIDY_QUESTION = {
+  severity: "Major", topic: "Reload polic", question: "Does a changed file reload the map?", impact: "CH-01",
+  options: [{ label: "Yes", description: "the map follows the file" }, { label: "No", description: "" }],
+};
+
 /** A brief whose one criterion holds no number. */
 export const NO_NUMBER = good({ criteria: [{ name: "Faster", statement: "a second request is faster", proof: "the timing", severity: "blocking" }] });
 

@@ -37,7 +37,10 @@ export const answer = (over: Partial<ChangeAnswer> = {}): ChangeAnswer => ({
   criteria: [{ name: "The map is read once", statement: "a second request reads no file", proof: "the reproduction turns green", severity: "blocking" }],
   mustNotChange: [{ behaviour: "an absent map gives an empty map", pinnedBy: "loads an absent map" }],
   scope: [], constraints: [], assumptions: [],
-  questions: [{ severity: "Blocking", question: "Does a changed file reload the map?", impact: "CH-01", options: ["Yes", "No"] }],
+  questions: [{
+    severity: "Blocking", topic: "Reload", question: "Does a changed file reload the map?", impact: "CH-01",
+    options: [{ label: "Yes", description: "the map follows the file" }, { label: "No", description: "" }],
+  }],
   ...over,
 });
 

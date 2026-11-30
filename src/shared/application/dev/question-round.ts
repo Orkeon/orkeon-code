@@ -1,5 +1,5 @@
-// One round of questions on a written spec or change brief: the questions asked one at a time (settleQuestions),
-// the file's open-questions and decisions sections rewritten and written after each answer, then - when anything
+// One round of questions on a written spec or change brief: the questions asked in forms (settleQuestions),
+// the file's open-questions and decisions sections rewritten and written after each form that decided, then - when anything
 // was decided and the caller gave a fold - one fold: the caller's model call rewrites the body with the decisions,
 // and the folded file is written (foldDecisions). A caller that gives none folds itself, once, when its rounds are
 // over. A fold that fails leaves the decisions recorded in their section and says so in a warning: an answer a

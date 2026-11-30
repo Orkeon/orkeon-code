@@ -5,6 +5,7 @@ import { FakeClock } from "../../../support/doubles/fake-clock.ts";
 import { FakeCodeIndex } from "../../../support/doubles/fake-code-index.ts";
 import { FakeFiles } from "../../../support/doubles/fake-files.ts";
 import { FakeHumanInput } from "../../../support/doubles/fake-human-input.ts";
+import { LEFT_OPEN } from "../../../support/doubles/fake-human-input.ts";
 import type { HumanQuestion } from "../../../support/doubles/fake-human-input.ts";
 import { FakeLlm } from "../../../support/doubles/fake-llm.ts";
 import { FakeLogger } from "../../../support/doubles/fake-logger.ts";
@@ -25,7 +26,8 @@ export const SPEC = `${CODE}/SPEC-prune.md`;
 export const CLEAR = { verdict: "CLEAR", rows: [] };
 export const REQUEST = "Prune old memory entries before a cut-off.";
 
-/** A person answering from a script: a string answers, null is nobody. Each question sees the spec as it is then. */
+/** A person answering from a script: a string answers, LEFT_OPEN leaves a tab unanswered, null is nobody. Each
+ *  question sees the spec as it is then. */
 export function scripted(files: FakeFiles, script: Array<string | null>) {
   const asked: Array<HumanQuestion & { specThen: string }> = [];
   const human = new FakeHumanInput();
@@ -81,7 +83,7 @@ export const GAPS_REVIEW = {
 
 /** The spec a first run leaves when the person answered Q1 "No" and left Q2 open. */
 export async function specWithQ1Decided(): Promise<string> {
-  const first = devSpecSetup(["No", "Leave it open"]);
+  const first = devSpecSetup(["No", LEFT_OPEN]);
   first.llm.extractions = [ANSWER, CLEAR, folded()];
   await run(first);
   return first.files.files.get(SPEC) ?? "";

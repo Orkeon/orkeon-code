@@ -1,13 +1,15 @@
-// The questions of a spec or a change brief asked to the person, one at a time, Blocking first: a question with
-// options is a choice (the recommended answer first, then the others, then "Leave it open"), one without is free
-// text. Each answer becomes a decision and its row leaves the open questions, and the file is written (`save`)
-// before the next question is asked. When nobody answers (an unattended run, an empty text) the asking stops at
-// once: nothing is decided on anyone's behalf, the questions stay in the file and the step reads BLOCKED.
-import type { HumanInput } from "../ports.ts";
-import { askingOrder, decide, questionPrompt } from "../../domain/dev/questions.ts";
-import { LEAVE_OPEN } from "../../domain/dev/markers.ts";
+// The questions of a spec or a change brief asked to the person in forms of at most MAX_FORM_TABS tabs, Blocking
+// first: a question with options offers them described, the recommended one first, and every tab takes a free
+// answer. Each answered tab becomes a decision and its row leaves the open questions; a tab left unanswered keeps
+// its question open. The file is written (`save`) after each form that decided something, before the next form.
+// When nobody answers (an unattended run) the asking stops at once: nothing is decided on anyone's behalf, the
+// questions stay in the file and the step reads BLOCKED.
+import type { FormAnswer, HumanInput } from "../ports.ts";
+import { askingOrder, decide, formQuestions } from "../../domain/dev/questions.ts";
 import type { Decision, Question } from "../../domain/dev/questions.ts";
-import { EMPTY_ANSWER_LEAVES_OPEN } from "./messages.ts";
+
+/** The most tabs one form shows. */
+export const MAX_FORM_TABS = 4;
 
 export interface SettleDeps {
   human: HumanInput;
@@ -22,11 +24,18 @@ export interface Settled {
   decisions: Decision[];
   /** The decisions of this call, in the order they were made. */
   made: Decision[];
-  /** True when nobody answered a question that was asked. */
+  /** True when nobody answered a form that was asked. */
   blocked: boolean;
 }
 
-/** Asks the open questions `which` selects (all by default), in asking order. */
+/** The answer a decision records: the option picked, or the person's own text; null when there is none. */
+function answerText(a: FormAnswer | null | undefined): string | null {
+  if (a === null || a === undefined) return null;
+  const text = ("values" in a ? a.values[0] ?? "" : a.text).trim();
+  return text === "" ? null : text;
+}
+
+/** Asks the open questions `which` selects (all by default), in asking order, titled by `label`. */
 export async function settleQuestions(
   label: string, open: readonly Question[], decisions: readonly Decision[], deps: SettleDeps,
   which: (q: Question) => boolean = () => true,
@@ -34,23 +43,20 @@ export async function settleQuestions(
   let left = [...open];
   let all = [...decisions];
   const made: Decision[] = [];
-  for (const q of askingOrder(open).filter(which)) {
-    const prompt = questionPrompt(label, q);
-    let answer: string | null;
-    if (q.options.length > 0) {
-      const r = await deps.human.choice(prompt, [...q.options, LEAVE_OPEN]);
-      if (!r.answered) return { open: left, decisions: all, made, blocked: true };
-      answer = r.value === LEAVE_OPEN ? null : r.value;
-    } else {
-      const r = await deps.human.text(`${prompt}${EMPTY_ANSWER_LEAVES_OPEN}`);
-      if (!r.answered) return { open: left, decisions: all, made, blocked: true };
-      answer = r.value;
+  const asked = askingOrder(open).filter(which);
+  for (let at = 0; at < asked.length; at += MAX_FORM_TABS) {
+    const batch = asked.slice(at, at + MAX_FORM_TABS);
+    const r = await deps.human.form(label, formQuestions(batch));
+    if (!r.answered) return { open: left, decisions: all, made, blocked: true };
+    const fresh: Decision[] = [];
+    for (const [k, q] of batch.entries()) {
+      const answer = answerText(r.answers[k]);
+      if (answer !== null) fresh.push(decide(q, answer, deps.today));
     }
-    if (answer === null) continue;
-    const decision = decide(q, answer, deps.today);
-    left = left.filter((o) => o.id !== q.id);
-    all = [...all, decision];
-    made.push(decision);
+    if (fresh.length === 0) continue;
+    left = left.filter((o) => !fresh.some((d) => d.id === o.id));
+    all = [...all, ...fresh];
+    made.push(...fresh);
     await deps.save(left, all);
   }
   return { open: left, decisions: all, made, blocked: false };

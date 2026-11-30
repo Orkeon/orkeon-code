@@ -1,34 +1,45 @@
 // The open questions and decisions of a spec or brief: rows written and read back, the options cell, the numbering
-// after every used id, a decided question never asked again, the sections rewritten in place, the review rows.
+// after every used id, a decided question never asked again, the sections rewritten in place, the review rows, the
+// tabs of the form.
 // Run:  node --test tests/shared/domain/dev/questions.test.ts
 import { describe, it } from "node:test";
 import { deepStrictEqual, ok, strictEqual } from "node:assert";
 
 import {
-  askingOrder, decide, draftQuestionProblems, numberQuestions, optionsCell, parseDecisions, parseOpenQuestions,
-  parseOptionsCell, reviewDrafts, withQuestionSections,
+  askingOrder, decide, draftQuestionProblems, formQuestions, numberQuestions, optionsCell, parseDecisions,
+  parseOpenQuestions, parseOptionsCell, questionRow, reviewDrafts, tidyOptions, tidyTopic, withQuestionSections,
 } from "../../../../src/shared/domain/dev/questions.ts";
 import { blockingRows } from "../../../../src/shared/domain/dev/spec-format.ts";
 import {
-  CONTEXT_ONLY, DRAFTS, H, HAND_WRITTEN_ROWS, Q1, Q2, REVIEW_ROWS, rewrittenSections, writtenSections,
+  CONTEXT_ONLY, DRAFTS, H, HAND_WRITTEN_ROWS, OLDER_ROWS, ONE_PROBLEM_DRAFTS, Q1, Q1_Q2_TABS, Q2, REVIEW_ROWS, TIDY_OPTIONS,
+  TIDY_TOPIC, draft, option, rewrittenSections, writtenSections,
 } from "./questions.fixtures.ts";
 import { assertRewrittenInPlace } from "./questions.assertions.ts";
-import { tidyOptions } from "../../../../src/shared/domain/dev/questions.ts";
-import { TIDY_OPTIONS } from "./questions.fixtures.ts";
 
 describe("questions — rows", () => {
-  it("writes the options with the recommended first", () => {
+  it("writes the options described, the recommended first, an option without description its label alone", () => {
     // Arrange
-    const options = ["Refuse", "90 days"];
+    const options = Q1.options;
 
     // Act
     const cell = optionsCell(options);
 
     // Assert
-    strictEqual(cell, "1. Refuse (recommended); 2. 90 days");
+    strictEqual(cell, "1. Refuse — the command stops and names the flag (recommended); 2. 90 days");
   });
 
-  it("reads the options back", () => {
+  it("reads the options back with their descriptions", () => {
+    // Arrange
+    const cell = "1. Refuse — the command stops and names the flag (recommended); 2. 90 days";
+
+    // Act
+    const options = parseOptionsCell(cell);
+
+    // Assert
+    deepStrictEqual(options, Q1.options);
+  });
+
+  it("reads an options cell written before descriptions as labels alone", () => {
     // Arrange
     const cell = "1. Refuse (recommended); 2. 90 days";
 
@@ -36,7 +47,29 @@ describe("questions — rows", () => {
     const options = parseOptionsCell(cell);
 
     // Assert
-    deepStrictEqual(options, ["Refuse", "90 days"]);
+    deepStrictEqual(options, [option("Refuse"), option("90 days")]);
+  });
+
+  it("writes the topic in its own column, after the severity", () => {
+    // Arrange
+    const q = { ...Q2, topic: "Pinned" };
+
+    // Act
+    const row = questionRow(q);
+
+    // Assert
+    strictEqual(row, "| Q2 | Blocking | Pinned | Prune a pinned entry? | — | — |");
+  });
+
+  it("reads a table written before the Topic column, the topic empty", () => {
+    // Arrange
+    const text = OLDER_ROWS;
+
+    // Act
+    const questions = parseOpenQuestions(text);
+
+    // Assert
+    deepStrictEqual(questions, [{ id: "Q1", severity: "Major", topic: "", question: "A?", impact: "x", options: [option("Yes"), option("No")] }]);
   });
 
   it("reads no options from a hand-written cell", () => {
@@ -143,10 +176,10 @@ describe("questions — drafts", () => {
 
   it("finds no problem in a sound draft", () => {
     // Arrange
-    const draft = { severity: "Major", question: "Fine?", impact: "", options: ["A", "B"] };
+    const sound = draft();
 
     // Act
-    const problems = draftQuestionProblems(draft, 1);
+    const problems = draftQuestionProblems(sound, 1);
 
     // Assert
     deepStrictEqual(problems, []);
@@ -154,25 +187,27 @@ describe("questions — drafts", () => {
 
   it("finds the bad severity, the missing question mark and the option with a semicolon in a draft", () => {
     // Arrange
-    const draft = { severity: "Minor", question: "No mark", impact: "", options: ["A;B", "C"] };
+    const bad = draft({ severity: "Minor", question: "No mark", options: [option("A;B"), option("C")] });
 
     // Act
-    const problems = draftQuestionProblems(draft, 1);
+    const problems = draftQuestionProblems(bad, 1);
 
     // Assert
     ok(problems.length >= 3);
   });
 
-  it("finds one problem in a draft offering to leave the question open", () => {
-    // Arrange
-    const draft = { severity: "Major", question: "Q?", impact: "", options: ["Leave it open", "B"] };
+  for (const c of ONE_PROBLEM_DRAFTS) {
+    it(c.name, () => {
+      // Arrange
+      const { draft: drafted } = c;
 
-    // Act
-    const problems = draftQuestionProblems(draft, 1);
+      // Act
+      const problems = draftQuestionProblems(drafted, 1);
 
-    // Assert
-    ok(problems.length === 1);
-  });
+      // Assert
+      strictEqual(problems.length, 1, problems.join("; "));
+    });
+  }
 
   it("turns review rows into questions without options, the target in front", () => {
     // Arrange
@@ -199,4 +234,32 @@ describe("tidyOptions", () => {
       deepStrictEqual(tidy, c.expected);
     });
   }
+});
+
+describe("tidyTopic", () => {
+  for (const c of TIDY_TOPIC) {
+    it(c.name, () => {
+      // Arrange
+      const { topic } = c;
+
+      // Act
+      const tidy = tidyTopic(topic);
+
+      // Assert
+      strictEqual(tidy, c.expected);
+    });
+  }
+});
+
+describe("formQuestions", () => {
+  it("labels each tab by its topic or its id, the impact under the prompt, the first option recommended", () => {
+    // Arrange
+    const questions = [Q1, Q2];
+
+    // Act
+    const tabs = formQuestions(questions);
+
+    // Assert
+    deepStrictEqual(tabs, Q1_Q2_TABS);
+  });
 });

@@ -6,5 +6,8 @@ export const FORM_MARKERS: ReadonlyArray<[rule: string, marker: string]> = [
   ["the counts and a question's length", "At most 12 use cases, 24 rules and 12 questions; a question is one line of at most 300 characters"],
   ["a data row's source", "source is one of entered, computed, imported, catalogue"],
   ["a data row's importance", "importance one of essential, secondary, expert"],
-  ["an option's form", "each on one line of at most 120 characters, without ';' nor '|'"],
+  ["a question's topic", "topic: a word or two of at most 12 characters"],
+  ["an option's label", "a label of at most 60 characters"],
+  ["an option's description", "a description of at most 120 characters saying what choosing it implies"],
+  ["an option's form", "each on one line without ';' nor '|', and no long dash in a label"],
 ];

@@ -1,34 +1,82 @@
-// settleQuestions and questionRound over a scripted HumanInput: one question at a time, Blocking first, each answer
-// saved before the next question, "Leave it open" keeping the row, nobody answering stopping at once, and the fold
-// after a round (its failure keeping the decisions). Run:  node --test tests/shared/application/dev/settle-questions.test.ts
+// settleQuestions and questionRound over a scripted HumanInput: the questions asked in forms of at most four tabs,
+// Blocking first, the file saved after each form that decided, a tab left unanswered keeping its row, nobody
+// answering stopping at once, and the fold after a round (its failure keeping the decisions).
+// Run:  node --test tests/shared/application/dev/settle-questions.test.ts
 import { describe, it } from "node:test";
 import { deepStrictEqual, ok, strictEqual } from "node:assert";
 
 import { parseDecisions } from "../../../../src/shared/domain/dev/questions.ts";
-import { LEAVE_OPEN } from "../../../../src/shared/domain/dev/markers.ts";
 import { settleQuestions } from "../../../../src/shared/application/dev/settle-questions.ts";
 import type { SettleDeps } from "../../../../src/shared/application/dev/settle-questions.ts";
 import { questionRound } from "../../../../src/shared/application/dev/question-round.ts";
 import type { RoundDeps } from "../../../../src/shared/application/dev/question-round.ts";
-import { person, Q1, Q2, Q3, ROUND_HEADINGS, roundStart } from "./settle-questions.fixtures.ts";
+import { LEFT_OPEN } from "../../../support/doubles/fake-human-input.ts";
+import { FIVE, loggingSave, person, Q1, Q2, Q3, ROUND_HEADINGS, roundStart } from "./settle-questions.fixtures.ts";
 
 describe("settleQuestions", () => {
-  it("asks Blocking first, saves after each answer, keeps a row left open", async () => {
+  it("asks Blocking first in one form, saves once after it, keeps a tab left open", async () => {
     // Arrange
     const log: string[] = [];
-    const deps: SettleDeps = {
-      human: person(["free answer", LEAVE_OPEN, "Y"], log), today: "2026-10-24",
-      save: async (open, ds) => { log.push(`save ${open.map((q) => q.id).join(",")} / ${ds.map((d) => d.id).join(",")}`); },
-    };
+    const deps: SettleDeps = { human: person(["free answer", LEFT_OPEN, "Y"], log), today: "2026-10-24", save: loggingSave(log) };
 
     // Act
     const out = await settleQuestions("dev-spec x", [Q1, Q2, Q3], [], deps);
 
     // Assert
-    deepStrictEqual(log, ["ask Q2", "save Q1,Q3 / Q2", "ask Q1", "ask Q3", "save Q1 / Q2,Q3"]);
+    deepStrictEqual(log, ["ask Q2", "ask Q1", "ask Q3", "save Q1 / Q2,Q3"]);
     deepStrictEqual(out.open.map((q) => q.id), ["Q1"]);
     deepStrictEqual(out.made.map((d) => [d.id, d.answer]), [["Q2", "free answer"], ["Q3", "Y"]]);
     strictEqual(out.blocked, false);
+  });
+
+  it("asks at most four tabs a form, saving after each form that decided", async () => {
+    // Arrange
+    const log: string[] = [];
+    const deps: SettleDeps = { human: person(["Yes", "No", "Yes", "No", "Yes"], log), today: "d", save: loggingSave(log) };
+
+    // Act
+    await settleQuestions("x", FIVE, [], deps);
+
+    // Assert
+    deepStrictEqual(log, ["ask Q11", "ask Q12", "ask Q13", "ask Q14", "save Q15 / Q11,Q12,Q13,Q14", "ask Q15", "save  / Q11,Q12,Q13,Q14,Q15"]);
+  });
+
+  it("titles the form with the label and describes the options of each tab", async () => {
+    // Arrange
+    const human = person(["Yes"], []);
+    const deps: SettleDeps = { human, today: "d", save: async () => {} };
+
+    // Act
+    await settleQuestions("dev-spec x", [Q1], [], deps);
+
+    // Assert
+    deepStrictEqual(human.forms.map((f) => [f.title, f.questions[0].header, f.questions[0].options]), [
+      ["dev-spec x", "Scope", [{ label: "Yes", description: "keep it" }, { label: "No" }]],
+    ]);
+  });
+
+  it("records the first label picked as the answer", async () => {
+    // Arrange
+    const deps: SettleDeps = { human: person([["Y", "X"]], []), today: "d", save: async () => {} };
+
+    // Act
+    const out = await settleQuestions("x", [Q3], [], deps);
+
+    // Assert
+    deepStrictEqual(out.made.map((d) => d.answer), ["Y"]);
+  });
+
+  it("saves nothing after a form whose tabs were all left open, the questions kept", async () => {
+    // Arrange
+    const log: string[] = [];
+    const deps: SettleDeps = { human: person([LEFT_OPEN, LEFT_OPEN], log), today: "d", save: loggingSave(log) };
+
+    // Act
+    const out = await settleQuestions("x", [Q1, Q3], [], deps);
+
+    // Assert
+    deepStrictEqual(log, ["ask Q1", "ask Q3"]);
+    deepStrictEqual([out.open.map((q) => q.id), out.blocked], [["Q1", "Q3"], false]);
   });
 
   it("stops at once when nobody answers, deciding nothing", async () => {

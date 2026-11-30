@@ -1,9 +1,24 @@
 // Questions, decisions and texts the question helpers are tested on.
 import { decide, withQuestionSections } from "../../../../src/shared/domain/dev/questions.ts";
-import type { DraftQuestion, Question } from "../../../../src/shared/domain/dev/questions.ts";
+import type { DraftQuestion, Question, QuestionOption, QuestionTab } from "../../../../src/shared/domain/dev/questions.ts";
 
-export const Q1: Question = { id: "Q1", severity: "Major", question: "Refuse without a cut-off?", impact: "the command", options: ["Refuse", "90 days"] };
-export const Q2: Question = { id: "Q2", severity: "Blocking", question: "Prune a pinned entry?", impact: "", options: [] };
+/** An option, its description "" unless given. */
+export const option = (label: string, description = ""): QuestionOption => ({ label, description });
+
+export const Q1: Question = {
+  id: "Q1", severity: "Major", topic: "Cut-off", question: "Refuse without a cut-off?", impact: "the command",
+  options: [option("Refuse", "the command stops and names the flag"), option("90 days")],
+};
+export const Q2: Question = { id: "Q2", severity: "Blocking", topic: "", question: "Prune a pinned entry?", impact: "", options: [] };
+
+/** The tabs of Q1 and Q2. */
+export const Q1_Q2_TABS: readonly QuestionTab[] = [
+  {
+    id: "Q1", header: "Cut-off", prompt: "Q1 (Major): Refuse without a cut-off?", detail: "the command",
+    options: [{ label: "Refuse", description: "the command stops and names the flag" }, { label: "90 days" }], recommended: 0,
+  },
+  { id: "Q2", header: "Q2", prompt: "Q2 (Blocking): Prune a pinned entry?", options: [] },
+];
 
 /** The headings of the two sections. */
 export const H = { questions: "## 12. Open questions", decisions: "## 13. Decisions" };
@@ -26,11 +41,29 @@ export function rewrittenSections(): string {
 /** A section with a row numbered Q3 and a hand-written one numbered 1, its severity in lower case. */
 export const HAND_WRITTEN_ROWS = "## 12. Open questions\n\n| # | Severity | Question | Impact | Options |\n|---|---|---|---|---|\n| Q3 | Major | A? | — | — |\n| 1 | blocking | B? | x | y |\n";
 
+/** A section written before the Topic column and descriptions: options are labels alone. */
+export const OLDER_ROWS = "## 12. Open questions\n\n| # | Severity | Question | Impact | Options |\n|---|---|---|---|---|\n" +
+  "| Q1 | Major | A? | x | 1. Yes (recommended); 2. No |\n";
+
 /** Three drafts: one Q1's decision settled, one Q2 kept asks, one new. */
 export const DRAFTS: readonly DraftQuestion[] = [
-  { severity: "Major", question: "refuse without a cut-off", impact: "", options: [] },
-  { severity: "Major", question: "Prune a pinned entry?", impact: "", options: [] },
-  { severity: "Blocking", question: "Show what is removed?", impact: "", options: ["Yes", "No"] },
+  { severity: "Major", topic: "", question: "refuse without a cut-off", impact: "", options: [] },
+  { severity: "Major", topic: "", question: "Prune a pinned entry?", impact: "", options: [] },
+  { severity: "Blocking", topic: "Report", question: "Show what is removed?", impact: "", options: [option("Yes"), option("No")] },
+];
+
+/** A draft fitting a row and a tab, changed by `patch`. */
+export const draft = (patch: Partial<DraftQuestion> = {}): DraftQuestion => ({
+  severity: "Major", topic: "Scope", question: "Fine?", impact: "", options: [option("A", "the first way"), option("B")], ...patch,
+});
+
+/** Drafts with one problem of form each. */
+export const ONE_PROBLEM_DRAFTS: ReadonlyArray<{ name: string; draft: DraftQuestion }> = [
+  { name: "finds one problem in a topic over 12 characters", draft: draft({ topic: "t".repeat(13) }) },
+  { name: "finds one problem in a label holding the separator", draft: draft({ options: [option("A — B"), option("C")] }) },
+  { name: "finds one problem in a label over 60 characters", draft: draft({ options: [option("a".repeat(61)), option("C")] }) },
+  { name: "finds one problem in a description over 120 characters", draft: draft({ options: [option("A", "d".repeat(121)), option("C")] }) },
+  { name: "finds one problem in a description with a semicolon", draft: draft({ options: [option("A", "x; y"), option("C")] }) },
 ];
 
 /** Two review rows, one on a use case, one on the whole spec. */
@@ -40,12 +73,31 @@ export const REVIEW_ROWS = [
 ];
 
 /** Options as a model gives them and what fits a row. */
-export const TIDY_OPTIONS: ReadonlyArray<{ name: string; options: readonly string[]; expected: readonly string[] }> = [
-  { name: "keeps options that fit as they are", options: ["No", "Yes"], expected: ["No", "Yes"] },
-  { name: "turns the row's separators into commas", options: ["Console only; no file", "Both | always"], expected: ["Console only, no file", "Both, always"] },
-  { name: "puts an option on one line", options: ["No,\nnever", "Yes"], expected: ["No, never", "Yes"] },
-  { name: "drops an empty option, a repeat and the leave-open answer code adds", options: ["No", " ", "no", "Leave it open", "Yes"], expected: ["No", "Yes"] },
-  { name: "keeps four options at most", options: ["a", "b", "c", "d", "e"], expected: ["a", "b", "c", "d"] },
+export const TIDY_OPTIONS: ReadonlyArray<{ name: string; options: readonly unknown[]; expected: readonly QuestionOption[] }> = [
+  {
+    name: "keeps options that fit as they are", options: [{ label: "No", description: "keep all" }, { label: "Yes", description: "" }],
+    expected: [option("No", "keep all"), option("Yes")],
+  },
+  { name: "takes a plain string as a label without description", options: ["No", "Yes"], expected: [option("No"), option("Yes")] },
+  {
+    name: "turns the row's separators into commas", options: [{ label: "Console only; no file", description: "a | b" }, "Both | always"],
+    expected: [option("Console only, no file", "a, b"), option("Both, always")],
+  },
+  { name: "cleans the separator out of a label", options: [{ label: "Refuse — say why", description: "" }, "Go"], expected: [option("Refuse, say why"), option("Go")] },
+  { name: "puts an option on one line", options: [{ label: "No,\nnever", description: "x\ny" }, "Yes"], expected: [option("No, never", "x y"), option("Yes")] },
+  {
+    name: "cuts a description over 120 characters", options: [{ label: "No", description: "d".repeat(130) }, "Yes"],
+    expected: [option("No", `${"d".repeat(119)}…`), option("Yes")],
+  },
+  { name: "drops an empty option and a repeat", options: ["No", " ", "no", { label: "" }, 7, "Yes"], expected: [option("No"), option("Yes")] },
+  { name: "keeps four options at most", options: ["a", "b", "c", "d", "e"], expected: ["a", "b", "c", "d"].map((l) => option(l)) },
   { name: "leaves a question with a single option without options", options: ["Yes"], expected: [] },
-  { name: "leaves a question with an option over 120 characters without options", options: ["No", "y".repeat(121)], expected: [] },
+  { name: "leaves a question with a label over 60 characters without options", options: ["No", "y".repeat(61)], expected: [] },
+];
+
+/** Topics as a model gives them and the tab label kept. */
+export const TIDY_TOPIC: ReadonlyArray<{ name: string; topic: string; expected: string }> = [
+  { name: "keeps a short topic", topic: "Cut-off", expected: "Cut-off" },
+  { name: "cuts a topic at 12 characters", topic: "Retention policy", expected: "Retention po" },
+  { name: "puts a topic on one line without a bar", topic: "a|b\nc", expected: "a b c" },
 ];

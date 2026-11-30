@@ -183,10 +183,16 @@ Every system prompt below ends with the runtime's `## File system` section when 
 - The prompt says every limit of form code checks (the length of a name, of a rule's statement, of a question, one
   line per field, the counts), so that none is met first as a refusal; a long dash in the name becomes a hyphen.
 - A data row's source and importance come from two short lists the prompt gives; a word outside them is left empty
-  by code. An option fits one line of 120 characters without `;` nor `|`: code turns the separators into commas, and
-  a question whose options still do not fit a row is asked as free text. Neither costs a second call.
-- Its open questions are asked one at a time, Blocking first, the recommended option first, each answer written
-  under `## 13. Decisions` before the next question.
+  by code.
+- Each question has a topic, a word or two of at most 12 characters that labels its tab when it is asked; code cuts
+  a longer one.
+- Each option is a label of at most 60 characters and a one-line description of at most 120 saying what choosing
+  it implies, the recommended option first. Code turns `;` and `|` into commas, cleans a long dash out of a label,
+  cuts a description too long, and asks as free text a question whose labels still do not fit. None of it costs a
+  second call.
+- Its open questions are asked together, in forms of at most four tabs, Blocking first, the recommended option
+  first in each tab, and every tab also takes a free answer. A tab left without an answer leaves its question open;
+  the answers of each form are written under `## 13. Decisions` before the next form.
 - The body is rewritten with the answers once, at the end of the run, after the questions of the review: a round of
   questions rewrites nothing, its answers stay under `## 13. Decisions` until then.
 - Nobody to answer (an unattended run) leaves them in the file and the step reads `BLOCKED`, never a default answer.

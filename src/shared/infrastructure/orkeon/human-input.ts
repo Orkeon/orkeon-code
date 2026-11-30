@@ -4,8 +4,10 @@
 // answered", `was_default` or not; a `multi` gets no recommended option and a first option meaning "decide later",
 // which the auto-approver picks and nobody else needs to. A host without the tool, or a call that throws, is
 // nobody answering too. In the REPL an empty answer to a `choice` takes the recommended option (the person pressed
-// Enter); an empty `text` is no answer.
-import type { HumanInput } from "../../application/ports.ts";
+// Enter); an empty `text` is no answer. A `form` carries the same default: the auto-approver answers it with nothing
+// and `was_default`, a form left (`cancelled`) or a reply without answers is nobody answering; a question its tab
+// left unanswered comes back null, a free answer equal to the default is none, and only labels of its options count.
+import type { FormAnswer, FormQuestion, HumanInput } from "../../application/ports.ts";
 import { pick } from "./tool-results.ts";
 import { DECIDE_LATER, NO_ANSWER } from "./markers.ts";
 
@@ -18,6 +20,28 @@ function textOf(value: unknown): string {
 
 function valuesOf(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+}
+
+type FormInput = NonNullable<Parameters<OrkeonTools["humanInput"]>[0]["questions"]>[number];
+
+function formQuestion(q: FormQuestion): FormInput {
+  return {
+    id: q.id, header: q.header, prompt: q.prompt, allow_other: true,
+    options: q.options.map((o) => (o.description === undefined ? { label: o.label } : { label: o.label, description: o.description })),
+    ...(q.detail === undefined ? {} : { detail: q.detail }),
+    ...(q.multi === undefined ? {} : { multi: q.multi }),
+    ...(q.recommended === undefined ? {} : { recommended: q.recommended }),
+  };
+}
+
+/** The answer of one question from its entry of the reply: null when its tab was left unanswered. */
+function formAnswer(entry: unknown, q: FormQuestion): FormAnswer | null {
+  if (entry === undefined || pick(entry, "answered", "Answered") !== true) return null;
+  const other = textOf(pick(entry, "other", "Other")).trim();
+  if (other !== "") return other === NO_ANSWER ? null : { text: other };
+  const picked = valuesOf(pick(entry, "values", "Values"));
+  const values = q.options.map((o) => o.label).filter((label) => picked.includes(label));
+  return values.length === 0 ? null : { values };
 }
 
 export function createHumanInput(tools: HumanInputTools): HumanInput {
@@ -50,6 +74,16 @@ export function createHumanInput(tools: HumanInputTools): HumanInput {
       const picked = valuesOf(pick(r, "values", "Values"));
       if (picked.length === 0 || picked.includes(DECIDE_LATER)) return NOBODY;
       return { answered: true, values: options.filter((o) => picked.includes(o)) };
+    },
+    async form(title, questions) {
+      const r = await ask({ prompt: title, input_type: "form", questions: questions.map(formQuestion), default_value: NO_ANSWER });
+      if (r === null) return NOBODY;
+      if (pick(r, "cancelled", "Cancelled") === true || pick(r, "was_default", "WasDefault") === true) return NOBODY;
+      const entries = pick(r, "answers", "Answers");
+      if (!Array.isArray(entries)) return NOBODY;
+      const byId = new Map<string, unknown>();
+      for (const e of entries) byId.set(textOf(pick(e, "id", "Id")), e);
+      return { answered: true, answers: questions.map((q) => formAnswer(byId.get(q.id), q)) };
     },
   };
 }

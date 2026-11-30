@@ -163,7 +163,7 @@ describe("runDevChange — failures", () => {
     // Arrange
     const g = devChangeSetup();
     g.deps.llm.extractions = [answer(), CLEAR];
-    g.deps.human.choice = async () => { throw new Error("the question was cancelled"); };
+    g.deps.human.pick = () => { throw new Error("the question was cancelled"); };
 
     // Act
     const act = runDevChange(refactor, g.deps);

@@ -97,8 +97,8 @@ export const LONG_BRIEF = "y".repeat(MAX_REQUEST_CHARS + 500);
 export const SPEC_PRUNE = readFileSync(new URL("../../../fixtures/dev/plan/SPEC-prune.md", import.meta.url), "utf8");
 
 const OPEN_QUESTION: Question = {
-  id: "Q-01", severity: "Major", question: "Does a prune with no cut-off refuse, or use a default age?",
-  impact: "the command line", options: ["refuse", "90 days"],
+  id: "Q-01", severity: "Major", topic: "Cut-off", question: "Does a prune with no cut-off refuse, or use a default age?",
+  impact: "the command line", options: [{ label: "refuse", description: "" }, { label: "90 days", description: "" }],
 };
 const DECISION: Decision = { id: "1", question: "Is a dry run needed?", answer: "yes", date: "2026-10-22" };
 

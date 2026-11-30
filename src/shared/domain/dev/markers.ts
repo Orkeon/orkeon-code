@@ -3,14 +3,15 @@
 
 // ── Open questions and decisions ────────────────────────────────────────────
 
-export const OPEN_QUESTIONS_HEADER = ["| # | Severity | Question | Impact | Options |", "|---|---|---|---|---|"];
+export const OPEN_QUESTIONS_HEADER = ["| # | Severity | Topic | Question | Impact | Options |", "|---|---|---|---|---|---|"];
 
 export const DECISIONS_HEADER = ["| # | Question | Answer | Date |", "|---|---|---|---|"];
 
-/** The option a person picks to keep a question open; never written as an option of the file. */
-export const LEAVE_OPEN = "Leave it open";
-
 export const RECOMMENDED_MARK = " (recommended)";
+
+/** Between an option's label and its description in the Options cell (`1. Label — description`): a label never
+ *  holds it, so the first one ends the label. */
+export const OPTION_SEPARATOR = " — ";
 
 export const OPEN_QUESTIONS_HEADING = /^## .*Open questions/;
 

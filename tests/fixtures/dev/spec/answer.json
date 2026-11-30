@@ -18,7 +18,13 @@
   "outOfScope": [{ "exclusion": "pruning by category", "reason": "not asked" }],
   "assumptions": [],
   "questions": [
-    { "severity": "Blocking", "question": "Is a pinned entry pruned?", "impact": "BR-01", "options": ["No", "Yes"] },
-    { "severity": "Major", "question": "Does a prune with no cut-off refuse?", "impact": "the command line", "options": ["Refuse", "Use 90 days"] }
+    {
+      "severity": "Blocking", "topic": "Pinned", "question": "Is a pinned entry pruned?", "impact": "BR-01",
+      "options": [{ "label": "No", "description": "a pinned entry stays whatever its age" }, { "label": "Yes", "description": "" }]
+    },
+    {
+      "severity": "Major", "topic": "Cut-off", "question": "Does a prune with no cut-off refuse?", "impact": "the command line",
+      "options": [{ "label": "Refuse", "description": "the command names the missing cut-off" }, { "label": "Use 90 days", "description": "" }]
+    }
   ]
 }

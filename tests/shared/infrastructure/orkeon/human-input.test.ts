@@ -1,10 +1,12 @@
 // createHumanInput over a stub of tools.humanInput: what each runtime provider returns, read as a person's answer or
-// as nobody answering - never a default answer. Run:  node --test tests/shared/infrastructure/orkeon/human-input.test.ts
+// as nobody answering - never a default answer - and a form's answers read by question. Run:  node --test tests/shared/infrastructure/orkeon/human-input.test.ts
 import { describe, it } from "node:test";
 import { deepStrictEqual } from "node:assert";
 
 import { DECIDE_LATER, NO_ANSWER } from "../../../../src/shared/infrastructure/orkeon/markers.ts";
-import { CHOICE_NOBODY, MULTI_NOBODY, TEXT_NOBODY, stub } from "./human-input.fixtures.ts";
+import {
+  CHOICE_NOBODY, FORM_ANSWERS, FORM_INPUT, FORM_NOBODY, FORM_QUESTIONS, FORM_REPLY, MULTI_NOBODY, TEXT_NOBODY, stub,
+} from "./human-input.fixtures.ts";
 
 describe("createHumanInput — choice", () => {
   it("sends the recommended first and a sentinel default, and returns the option picked", async () => {
@@ -77,6 +79,56 @@ describe("createHumanInput — text and multi", () => {
 
       // Act
       const answer = await human.multi("Pick", ["m1"]);
+
+      // Assert
+      deepStrictEqual(answer, { answered: false });
+    });
+  }
+});
+
+describe("createHumanInput — form", () => {
+  it("sends the questions as tabs with a sentinel default, each taking a free answer", async () => {
+    // Arrange
+    const s = stub(FORM_REPLY);
+
+    // Act
+    await s.human.form("dev-spec x", FORM_QUESTIONS);
+
+    // Assert
+    deepStrictEqual(s.calls[0], FORM_INPUT);
+  });
+
+  it("returns the answers in the order of the questions, a free answer trimmed", async () => {
+    // Arrange
+    const { human } = stub(FORM_REPLY);
+
+    // Act
+    const answer = await human.form("dev-spec x", FORM_QUESTIONS);
+
+    // Assert
+    deepStrictEqual(answer, { answered: true, answers: [{ values: ["B"] }, { text: "because" }] });
+  });
+
+  for (const c of FORM_ANSWERS) {
+    it(c.name, async () => {
+      // Arrange
+      const { human } = stub(c.reply);
+
+      // Act
+      const answer = await human.form("t", FORM_QUESTIONS);
+
+      // Assert
+      deepStrictEqual(answer, { answered: true, answers: c.expected });
+    });
+  }
+
+  for (const c of FORM_NOBODY) {
+    it(c.name, async () => {
+      // Arrange
+      const human = c.human();
+
+      // Act
+      const answer = await human.form("t", FORM_QUESTIONS);
 
       // Assert
       deepStrictEqual(answer, { answered: false });
