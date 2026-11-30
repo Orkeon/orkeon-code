@@ -260,7 +260,7 @@ celui de la section).
   celui d'Orkeon.
 
 L'agent appelle des outils à travers chaque fournisseur : la boucle d'outils du runtime (`ctx.llm.act`) lit les appels
-d'outils des formats Anthropic et OpenAI, exécute les appels de lecture d'un tour du modèle jusqu'à
+d'outils des formats Anthropic et OpenAI, exécute les appels de lecture d'un tour du modèle (un lancement d'agent en lecture seule parmi eux) jusqu'à
 `MaxParallelToolCalls` à la fois et les autres l'un après l'autre, chaque appel à travers la garde de permission, et renvoie les résultats dans le protocole d'outils du
 fournisseur. Un résultat d'outil parvient au modèle coupé à 4000 caractères, 32 000 pour `file_read`, 12 000 pour les outils d'analyse.
 

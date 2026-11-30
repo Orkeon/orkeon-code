@@ -53,7 +53,8 @@ The runtime runs the sources under rules that shape everything below:
   The callback therefore sees calls the gate then refuses; those come back to the model, and to `onToolResult`, as a
   `DENIED:` result.
 - **The read calls of a turn run together.** `Orkeon:Tools:ResultLimits:MaxParallelToolCalls` (4) read calls of one
-  model turn run at once; every other call runs alone, one after the other.
+  model turn run at once, a `spawn_agent` of an agent declared `readOnly()` among them (Orkeon #504); every other
+  call runs alone, one after the other.
 - **`spawn_agent` is the host's own.** The script host offers it to every act; naming it in `.tools([...])`, or in
   `act({ tools })`, throws `UnknownToolError`. It runs an agent the crew holds, by name, never the agent that
   calls it, so the main loop adds its `explorer` to the crew at each turn ([turn](turn.md#the-explorer)). A child

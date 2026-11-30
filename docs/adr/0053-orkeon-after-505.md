@@ -30,10 +30,15 @@ A probe with no model call, run on `ea60fe0`, measured:
 - Two script tool calls of one response still run one after the other (the second started about 1 s after the first,
   once it ended): a script tool never joins a parallel group, whose members the runtime picks by tool name.
 - Two read-only `spawn_agent` calls of distinct agents in one response overlap: both start within 5 ms and end
-  together. Two fan-outs of four children each at a concurrency of 5 did not hang.
+  together. For such a group of two or more the spawner lends its crew permit back while the group runs, and each child
+  takes a permit of its own. Two fan-outs of four children each at a concurrency of 5 did not hang.
 - Children cancelled by `crew.stop` or by the end of their act post nothing to the next act, and nothing deadlocked.
 - `ctx.waitForChildren()` called from a tool handler while the act runs rejects at once ("cannot wait while an act of
   this context is running").
+
+The typings of the crews (`src/crews/.orkeon/orkeon.d.ts`) were regenerated from `ea60fe0`
+(`ctx.waitForChildren()`, the read-only spawns, the budget per spawner, `crew.stop` and `crew.send`); those of the
+commands (`src/commands/.orkeon/orkeon-cli.d.ts`) did not change between the two pins.
 
 ## Decision
 
@@ -43,9 +48,12 @@ A probe with no model call, run on `ea60fe0`, measured:
 - **The guards that refuse a respelled or doubled key stay.** The gate now folds a rule's argument, so `ruledInputKey`
   no longer closes a hole of the gate's own, but it is stricter: it refuses a key spelled otherwise or twice outright,
   whatever the rule's effect and the mode, where the gate leaves a doubled key under an allow rule to the mode (a
-  question in `default`). It also covers what the gate never reads: the path lists' own check (`pathListRefusal`,
-  each operation of an `edit_batch` included), the writer's single target, the shared memory's guard, and a spawn's
-  `agent` and `input`. Each caller keeps it; its comment says what it covers beyond the gate.
+  question in `default`); the gate covers the session's rules. It also checks the arguments our own checks read by
+  name: the top-level arguments of the path lists, and a spawn's `agent` and `input` for the turn's child guards.
+  Each caller keeps it; its comment says what it covers beyond the gate. The other guards that read an argument by
+  name keep their own check of its spelling: the path lists (`pathListRefusal` in `hostCallbacks`, whose
+  `ambiguousPathKey` also refuses a respelled `path` inside an `edit_batch` operation), the writer's single target
+  (`writer-guard.ts`) and the shared memory's guard (`layout.ts`, operations included).
 - **The settling of a stopped child stays ours.** `runChildFanOut` still settles the calls whose children it stopped
   as `failed` or `cancelled`, from its own state: the runtime no longer posts their failure, so the tool's result is
   the one place the turn reads it.

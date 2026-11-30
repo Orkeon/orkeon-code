@@ -454,11 +454,16 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
   appel `explore_parallel` tournent ensemble, sur des emplacements de noms distincts. Dans les deux cas dans le temps du tour :
   chaque explorateur part avec ce qui reste au tour pour plafond, et l'horloge du tour tourne pendant qu'il
   travaille.
-- **Qui attend quoi** : le crew a 5 permis (`MAIN_LOOP_CONCURRENCY`). Le tour en tient un pendant qu'il attend un
-  enfant ; les quatre autres sont partagés par tous les enfants en cours : les emplacements d'explorateur
-  d'`explore_parallel`, les emplacements de vérificateur de `verify_claims`, et l'explorateur, le vérificateur ou le
-  rédacteur qu'atteint `spawn_agent`. Les appels d'outils d'un même message s'exécutent l'un après l'autre, si bien
-  qu'une répartition, une vérification et un lancement ne se chevauchent jamais : chacun trouve les quatre libres.
+- **Qui attend quoi** : le crew a 5 permis (`MAIN_LOOP_CONCURRENCY`). Le tour en garde un pendant
+  qu'`explore_parallel` ou `verify_claims` interroge ses enfants ; les quatre autres sont partagés par tous les enfants
+  en cours : les emplacements d'explorateur d'`explore_parallel`, les emplacements de vérificateur de `verify_claims`,
+  et l'explorateur, le vérificateur ou le rédacteur qu'atteint `spawn_agent`. Ces deux outils de script font barrière :
+  ils s'exécutent l'un après l'autre et jamais à côté d'un autre appel du message, si bien qu'une répartition, une
+  vérification et un lancement ne se chevauchent jamais, et chacun trouve les quatre libres. Les appels `spawn_agent`
+  en lecture seule d'agents distincts dans un même message (l'explorateur et le vérificateur) tournent ensemble
+  (Orkeon #504) : pour un tel groupe de deux ou plus, le tour prête son permis et chaque enfant en prend un à lui, si
+  bien que le groupe tourne dans les cinq ; un lancement du rédacteur fait barrière, et deux lancements de
+  l'explorateur s'exécutent l'un après l'autre.
   Les douze lancements les tiennent tous, mais pas le temps : une répartition peut attendre jusqu'à son plafond de
   20 minutes et un appel `verify_claims` jusqu'à 400 secondes, quelque 26,7 des 30 minutes du tour, si bien que le
   rédacteur venu après les deux reçoit ce qui reste.

@@ -57,7 +57,8 @@ Le runtime exécute les sources sous des règles qui façonnent tout ce qui suit
   admis par le mode de l'act. Le callback voit donc des appels que la garde refuse ensuite ; ceux-là reviennent au
   modèle, et à `onToolResult`, comme un résultat `DENIED:`.
 - **Les appels de lecture d'un tour tournent ensemble.** `Orkeon:Tools:ResultLimits:MaxParallelToolCalls` (4) appels
-  de lecture d'un même tour du modèle tournent en même temps ; tout autre appel tourne seul, l'un après l'autre.
+  de lecture d'un même tour du modèle tournent en même temps, un `spawn_agent` d'un agent déclaré `readOnly()` parmi
+  eux (Orkeon #504) ; tout autre appel tourne seul, l'un après l'autre.
 - **`spawn_agent` appartient au runtime.** L'hôte de scripts l'offre à chaque act ; le nommer dans `.tools([...])`, ou
   dans `act({ tools })`, lève `UnknownToolError`. Il lance un agent que le crew contient, par son nom, jamais l'agent
   qui l'appelle : la boucle principale ajoute donc son `explorer` au crew à chaque tour ([tour](turn.md#lexplorateur)).

@@ -240,7 +240,7 @@ the file sets. A key linked to an identity refuses every call that does not name
 - The answers may differ from the same model behind the API: the CLI's own system prompt surrounds Orkeon's.
 
 The agent calls tools through every provider: the runtime's tool loop (`ctx.llm.act`) reads the tool calls of the
-Anthropic and OpenAI formats, runs the read calls of a model turn up to `MaxParallelToolCalls` at once and the
+Anthropic and OpenAI formats, runs the read calls of a model turn (a spawn of a read-only agent among them) up to `MaxParallelToolCalls` at once and the
 others one after the other, each call through the permission gate, and sends the results back in the provider's tool protocol. A tool result reaches the model cut at
 4000 characters, 32,000 for `file_read`, 12,000 for the analysis tools.
 

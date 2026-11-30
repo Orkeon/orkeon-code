@@ -406,10 +406,15 @@ of them at once, below.
   instance per agent; read-only spawns of distinct agents in one message overlap since Orkeon #504, a spawn of the
   writer is a barrier); the explorers of one `explore_parallel` call run together, on slots of distinct names. Either way inside the turn's wall time: each explorer starts
   with what the turn has left as its ceiling, and the turn's wall clock runs while it works.
-- **What waits for what**: the crew has 5 permits (`MAIN_LOOP_CONCURRENCY`). The turn holds one while it waits on a
-  child; the other four are shared by every child running: the explorer slots of `explore_parallel`, the verifier
-  slots of `verify_claims`, and the explorer, the verifier or the writer `spawn_agent` reaches. The tool calls of one
-  message run one after another, so a fan-out, a verification and a spawn never overlap: each finds the four free.
+- **What waits for what**: the crew has 5 permits (`MAIN_LOOP_CONCURRENCY`). The turn keeps one while
+  `explore_parallel` or `verify_claims` polls its children; the other four are shared by every child running: the
+  explorer slots of `explore_parallel`, the verifier slots of `verify_claims`, and the explorer, the verifier or the
+  writer `spawn_agent` reaches. Those two script tools are barriers: they run one after another and never beside
+  another call of the message, so a fan-out, a verification and a spawn never overlap, and each finds the four free.
+  The read-only `spawn_agent` calls of distinct agents in one message (the explorer and the verifier) run together
+  (Orkeon #504): for such a group of two or more the turn lends its permit back and each child takes one of its own,
+  so the group runs within the five; a spawn of the writer is a barrier, and two spawns of the explorer run one after
+  the other.
   The twelve spawns hold them all, but the wall time does not: a fan-out may wait up to its 20-minute ceiling and a
   `verify_claims` call up to 400 seconds, some 26.7 of the turn's 30 minutes, so the writer after both gets what is
   left.

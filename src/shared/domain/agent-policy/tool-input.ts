@@ -3,9 +3,10 @@
 // tool's arguments without regard to case, the last of two keys that meet winning: `{"path": "a", "Path": "b"}`
 // writes `b`. A guard that reads `args.path` alone would judge `a`. Pure. Since Orkeon #506 the host's gate folds a
 // session rule's argument the same way (`{"Agent": "writer"}` meets `deny spawn_agent agent=writer`), and a key named
-// twice meets a deny rule only, never an allow, which leaves the call to the mode. ruledInputKey stays stricter: it
-// refuses such a key outright, before the gate, whatever the rule's effect and the mode, and over the arguments our own
-// checks read by name (the path lists, a spawn's agent and input), which no rule of the gate reads.
+// twice meets a deny rule only, never an allow, which leaves the call to the mode: the gate covers the session's rules.
+// ruledInputKey stays stricter: it refuses such a key outright, before the gate, whatever the rule's effect and the
+// mode, and also over the arguments our own checks read by name (the path lists' arguments, a spawn's agent and input
+// for the turn's child guards).
 
 import { ACT_TOOLS, sameToolName } from "./permission.ts";
 import type { PermissionRule } from "./permission.ts";
