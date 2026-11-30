@@ -74,3 +74,18 @@ export const BATCH_WRITES: Record<string, string> = {
   "todo/prune/capture-F2/table.md": "rows", "todo/prune/logs/F2-run_tests-1.log": "exit 0",
   "todo/prune/PRUNE-PLAN.md": "plan rewritten by the batch",
 };
+
+/** The batch of TARGET in the repository app of a folder of several: its worktree under app/, each pack in its folder. */
+export const APP_TARGET: SeedTarget = { ...TARGET, place: worktreePlace("prune-F2", `${WORKSPACE}/app`)!, repository: `${WORKSPACE}/app` };
+
+/** APP_TARGET with an absolute work folder, which a seed refuses; and the line naming the refusal. */
+export const APP_OUTSIDE_TARGET: SeedTarget = { ...APP_TARGET, work: "/abs/elsewhere" };
+export const APP_NOT_SEEDED_LINE = "app/.orkeon/worktrees/prune-F2 not seeded: the work folder '/abs/elsewhere' is not a folder of the checkout";
+
+/** The checkout opened on a folder of several repositories: the parent's pack, and app's own. */
+export function parentAndApp(): FakeFiles {
+  const files = checkout();
+  put(files, WORKSPACE, { ".orkeon/repo.yaml": "parent pack" });
+  put(files, `${WORKSPACE}/app`, { ".orkeon/repo.yaml": "app pack" });
+  return files;
+}

@@ -66,7 +66,7 @@ async function runDispatch(args: Parameters<typeof batchesLaunchInput>[0], ctx: 
 defineAsyncCommand({
   name: "dev-batches",
   aliases: ["dev-implement", "dev-verify"],
-  description: "Run a plan's batches in dependency order (implement, audit, commit each), --concurrency n at once in worktrees, then one PR; <code> F<n>: one batch; F<n> --audit: its audit.",
+  description: "Run a plan's batches in dependency order (implement, audit, commit each), --concurrency n at once in worktrees, then one PR per repository; <code> F<n>: one batch; F<n> --audit: its audit.",
   maxConcurrent: 1,
   dispatch: async (args, ctx) => {
     const parsed = parseDevBatchesArgs(rawTokens(args), typedCommand(ctx.command?.rawInput, "dev-batches"));

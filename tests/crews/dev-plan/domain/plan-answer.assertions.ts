@@ -19,6 +19,12 @@ export function assertAccepted<T>(r: Checked<T>): asserts r is { ok: true; value
   if (!r.ok) throw new Error(r.problems.join("\n"));
 }
 
+/** The check accepted the answer, its batches naming `expected` as their repositories, in order. */
+export function assertBatchRepositories(r: Checked<{ batches: Array<{ repository: string }> }>, expected: readonly string[]): void {
+  if (!r.ok) throw new Error(r.problems.join("\n"));
+  deepStrictEqual(r.value.batches.map((b) => b.repository), expected, "the batches' repositories");
+}
+
 /** The schema's text holds every part of `parts`. */
 export function assertSchemaHolds(text: string, parts: readonly string[]): void {
   for (const part of parts) ok(text.includes(part), `the schema lacks ${part}`);

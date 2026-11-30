@@ -16,6 +16,7 @@ export const PLAN_FIELDS = {
   reason: "Why it is cut here",
   documentation: "Docs alone, no code",
   dependsOn: "F<n> of earlier batches, n its place from 1",
+  repository: "The one repository folder it changes; empty when no repositories are listed",
   accessCost: "Storage or network reached",
   batchDesign: "All written; a sentence if none applies",
   decisions: "Choices made, why",

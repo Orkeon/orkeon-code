@@ -1,8 +1,7 @@
-// What /dev-spec and dev-change share before and after their own draft: the inputs' code, the checkout check,
+// What /dev-spec and dev-change share before and after their own draft: the inputs' code,
 // the code's folder under the work folder, a request given as a path read whole, the self-check of a written
 // source against the parser /dev-plan uses, and the end-message pieces. No model call here.
-import type { Files, Shell } from "../ports.ts";
-import { GIT_TOPLEVEL } from "./resolve-work-folder.ts";
+import type { Files } from "../ports.ts";
 import type { WorkFolder } from "./resolve-work-folder.ts";
 import { isCode } from "../../domain/dev/artefacts.ts";
 import { parseDecisions } from "../../domain/dev/questions.ts";
@@ -10,7 +9,7 @@ import type { Decision, Question } from "../../domain/dev/questions.ts";
 import { parsePlanSource } from "../../domain/dev/spec-format.ts";
 import type { SourceKind } from "../../domain/dev/spec-format.ts";
 import { WORKSPACE } from "../../domain/vfs.ts";
-import { DECISIONS_DO_NOT_READ_BACK, NO_WORK_TREE, idsReadBack, invalidCode, invalidInput, openQuestionsReadBack, outsideCheckout, runFromCheckout, titleDoesNotReadCode, workFolderOutsideCheckoutMounts } from "./messages.ts";
+import { DECISIONS_DO_NOT_READ_BACK, idsReadBack, invalidCode, invalidInput, openQuestionsReadBack, outsideCheckout, titleDoesNotReadCode, workFolderOutsideCheckoutMounts } from "./messages.ts";
 import { prefixedCannotBeRead as stepCannotRead } from "../messages.ts";
 
 export const MAX_CODE_CHARS = 64;
@@ -67,17 +66,6 @@ export function inputText(step: string, name: string, value: unknown): string | 
   return value.trim();
 }
 
-export async function toplevelRefusal(step: string, shell: Pick<Shell, "run">): Promise<string | null> {
-  let top: string;
-  try {
-    const r = await shell.run(GIT_TOPLEVEL);
-    top = r.exitCode === 0 ? r.stdout.trim() : "";
-  } catch {
-    top = "";
-  }
-  if (top === WORKSPACE) return null;
-  return runFromCheckout(step, WORKSPACE, top === "" ? NO_WORK_TREE : top);
-}
 
 export interface CodeFolder {
   /** "/workspace/workbench/prune". */

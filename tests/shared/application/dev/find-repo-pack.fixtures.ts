@@ -13,3 +13,20 @@ export function besideHarnessPack(orkeonPack: string | null): FakeFiles {
   files.files.set(harnessPack("repo-x"), "layout:\n  work: harness/tasks\n");
   return files;
 }
+
+/** FakeFiles over a folder of the repositories app (its pack naming the build output dist) and lib (no pack), the
+ *  opened folder's own pack naming out. */
+export function buildOutputsOfAppAndLib(): FakeFiles {
+  const files = new FakeFiles();
+  files.files.set(ORKEON_PACK_PATH, "layout:\n  build_outputs:\n    - out\n");
+  files.files.set("/workspace/app/.orkeon/repo.yaml", "layout:\n  build_outputs:\n    - dist\n");
+  return files;
+}
+
+/** FakeFiles holding a .orkeon/repo.yaml at the opened folder and another in its repository `app`. */
+export function packsOfParentAndApp(): FakeFiles {
+  const files = new FakeFiles();
+  files.files.set(ORKEON_PACK_PATH, "layout:\n  work: parent/tasks\n");
+  files.files.set("/workspace/app/.orkeon/repo.yaml", "layout:\n  work: app/tasks\n");
+  return files;
+}

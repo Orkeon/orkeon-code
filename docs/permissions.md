@@ -545,6 +545,14 @@ before any batch:
 | git works inside a batch's worktree (a first probe checks it) | a sandbox may not bind the worktree's git directory |
 | all of `.orkeon/` is ignored by git (`.gitignore` or `.git/info/exclude`) | the worktrees and the dev state seeded in them live there |
 
+In a folder of several repositories ([ADR 0054](adr/0054-repositories-under-the-workspace.md)) every batch runs in
+a worktree of its repository (`<repository>/.orkeon/worktrees/<code>-F<n>`), even at `--concurrency 1`, where the
+mode condition does not apply. Each repository must also ignore the work folder, which its worktrees are seeded
+with: a line `<work>/` and a line `.orkeon/` in `<repository>/.git/info/exclude`. Git must work in a repository's
+worktree: lowering the concurrency does not help there. The plan's close pushes each repository the plan changes and
+opens, or hands over, one pull request per repository. A rule that denies the push matches either form the close
+sends: `cd -- '<repository>' && git push …` from the opened folder, or the bare push run in the repository.
+
 ## Rule sets of the dev steps
 
 `/dev-spec`, `/dev-plan` and `/dev-batches` (unless `--audit --gate-only`) hand the gate rule sets of their own just
@@ -769,7 +777,8 @@ writes it, then says it is ignored. `/config set --session` is the user's own, a
 
 The launcher asks before it starts in a folder for the first time, because the agent reads that folder's
 `AGENTS.md`, `.orkeon/config.json` and `.orkeon/repo.yaml`, may run the commands `.orkeon/repo.yaml` names, and git
-runs the folder's hooks through the shell. Nothing of the folder is read or mounted before the answer.
+runs the folder's hooks through the shell. In a folder of several repositories, each repository's
+`.orkeon/repo.yaml` is read too, and its commands may run. Nothing of the folder is read or mounted before the answer.
 
 - `y` stores the folder in `~/.orkeon-code/trusted-folders.json` (`ORKEON_CODE_HOME` moves it); every folder below
   it then starts without asking. Trusting your home folder, or `/`, trusts everything below it: the question says so.

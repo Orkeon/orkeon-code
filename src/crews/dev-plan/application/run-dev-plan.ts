@@ -10,7 +10,9 @@ import type { AnchorIndex, CodeIndex, Files, Llm, Logger, Shell } from "../../..
 import type { ActRoute } from "../../../shared/application/agents/route-agent.ts";
 import type { ConfigStore } from "../../../shared/application/config-store.ts";
 import { loadDevContext } from "../../../shared/application/dev/load-dev-context.ts";
-import { GIT_TOPLEVEL } from "../../../shared/application/dev/resolve-work-folder.ts";
+import { resolveCheckouts } from "../../../shared/application/dev/resolve-checkouts.ts";
+import { buildOutputsOf, repositoryPacks } from "../../../shared/application/dev/find-repo-pack.ts";
+import type { RepositoryPack } from "../../../shared/application/dev/find-repo-pack.ts";
 import { readPlanSource, resolvePlanSource } from "../../../shared/application/dev/plan-source.ts";
 import type { ResolvedSource } from "../../../shared/application/dev/plan-source.ts";
 import { runSubAgent } from "../../../shared/application/agents/run-sub-agent.ts";
@@ -33,12 +35,15 @@ import { renderPlan, repoLines } from "../domain/plan-render.ts";
 import type { RenderInput, RenderedPlan } from "../domain/plan-render.ts";
 import { MAX_PLAN_PROMPT_CHARS, SOURCE_CHARS, buildPlanPrompt } from "./plan-prompt-fit.ts";
 import type { PlanPromptInput } from "./plan-prompt-fit.ts";
+import type { PlanMaterial } from "./prompts.ts";
+
+type PlanRepository = NonNullable<PlanMaterial["repositories"]>[number];
 import { buildInventory } from "./inventory.ts";
 import { noPrecedents, precedentsLine, recallQuery } from "../../../shared/application/dev/step-precedents.ts";
 import type { StepPrecedents } from "../../../shared/application/dev/step-precedents.ts";
 import { checkAnchorPaths, repairAnchorKinds } from "./anchor-paths.ts";
 import type { AnchorListings } from "./anchor-paths.ts";
-import { BAD_INPUT_REPLACE, BAD_INPUT_SOURCE, BOTH_LINES, COMMANDS_LINE, END_LINE, REFUSED_TWICE, REVIEWED_FAILS_SELF_CHECK, ROWS_NOT_WRITTEN, SETTLE_CHANGE, SETTLE_SPEC, answerThenReplan, batchIsDone, planCannotBeReadNothingReplaced, planFileNotWritten, everyBatch, fewerBatches, inventoryFromTitles, namesNoTraceableId, noRoomForInventory, notInPack, planBlocked, planExists, planWritten, recordsWorkDone, planRendererDefect, reviewHead, reviewNotRunWithCause, planRunFromCheckout, stepIsTicked, tddLineTicked, planTitleNamesNoKind, titleReadsDone, unreviewed } from "./messages.ts";
+import { BAD_INPUT_REPLACE, BAD_INPUT_SOURCE, BOTH_LINES, COMMANDS_LINE, END_LINE, REFUSED_TWICE, REVIEWED_FAILS_SELF_CHECK, ROWS_NOT_WRITTEN, SETTLE_CHANGE, SETTLE_SPEC, answerThenReplan, batchIsDone, planCannotBeReadNothingReplaced, planFileNotWritten, everyBatch, fewerBatches, inventoryFromTitles, namesNoTraceableId, noRoomForInventory, notInPack, planBlocked, planExists, planWritten, recordsWorkDone, planRendererDefect, reviewHead, reviewNotRunWithCause, stepIsTicked, tddLineTicked, planTitleNamesNoKind, titleReadsDone, unreviewed } from "./messages.ts";
 import { PERMISSION_GATE_OFF as GATE_OFF } from "../../../shared/application/dev/messages.ts";
 import { answerAskedAgain, answerDidNotParse } from "../../../shared/application/agents/messages.ts";
 import { errorText } from "../../../shared/domain/error-text.ts";
@@ -99,16 +104,12 @@ function checkInputs(input: DevPlanInputs): { source: string | null; replace: bo
   return { source: token, replace: replace === true };
 }
 
-async function toplevelRefusal(shell: Pick<Shell, "run">): Promise<string | null> {
-  let top: string;
-  try {
-    const r = await shell.run(GIT_TOPLEVEL);
-    top = r.exitCode === 0 ? r.stdout.trim() : "";
-  } catch {
-    top = "";
-  }
-  if (top === WORKSPACE) return null;
-  return planRunFromCheckout(WORKSPACE, top);
+/** The repositories of a folder of several, each with its own pack's lines (ADR 0054); [] in one checkout. */
+function repositoriesOf(packs: readonly RepositoryPack[]): PlanRepository[] {
+  return packs.map((r) => {
+    const lines = repoLines(r.found?.pack ?? null, r.found?.shown ?? null);
+    return { name: r.root.name, commands: lines.commands, layout: lines.layout };
+  });
 }
 
 function warningLines(warnings: readonly string[]): string[] {
@@ -291,11 +292,13 @@ export async function runDevPlan(input: DevPlanInputs, deps: DevPlanDeps): Promi
   // 1. Inputs.
   const checked = checkInputs(input);
   if (typeof checked === "string") return checked;
-  // 2. Checkout.
-  const top = await toplevelRefusal(deps.shell);
-  if (top !== null) return top;
+  // 2. Checkout: the opened folder, or the repositories of its subfolders (ADR 0054).
+  const checkouts = await resolveCheckouts("dev-plan", deps.shell, deps.files);
+  if ("refused" in checkouts) return checkouts.refused;
   // 3. Context.
   const ctx = await loadDevContext(deps);
+  const packs = await repositoryPacks(deps.files, checkouts, ctx.warnings);
+  const repositories = repositoriesOf(packs);
   // 4. Source.
   const resolution = await resolvePlanSource(deps.files, ctx.work, checked.source);
   if (!resolution.ok) return resolution.text;
@@ -322,7 +325,7 @@ export async function runDevPlan(input: DevPlanInputs, deps: DevPlanDeps): Promi
     titles: parsed.ids.map((i) => ({ id: i.id, title: i.title })),
     workShown: ctx.work.folder,
     layout: pack?.pack.layout ?? null,
-    buildOutputs: pack?.pack.layout.buildOutputs ?? [],
+    buildOutputs: buildOutputsOf(pack?.pack ?? null, packs),
   }, deps.log));
   if (!built.ok) return built.text;
   const inventory = built.inventory;
@@ -338,7 +341,7 @@ export async function runDevPlan(input: DevPlanInputs, deps: DevPlanDeps): Promi
     ...(parsed.changeKind === undefined ? {} : { changeKind: parsed.changeKind }),
     sourceText: read.text.slice(0, SOURCE_CHARS),
     ids: parsed.ids, pinned, unpinned,
-    repoCommands: repo.commands, repoLayout: repo.layout,
+    repoCommands: repo.commands, repoLayout: repo.layout, repositories,
     inventory: shownInventory.text, workShown: ctx.work.folder, precedents: recalled.block,
   };
   const fixed = buildPlanPrompt({ ...promptInput, sourceText: "", inventory: "" }, []).length;
@@ -359,13 +362,14 @@ export async function runDevPlan(input: DevPlanInputs, deps: DevPlanDeps): Promi
   const renderInput = (answer: PlanAnswer, review: ReviewAnswer | null): RenderInput => ({
     prefix: source.prefix, sourceShown: source.sourceShown, kind: source.kind,
     ...(parsed.changeKind === undefined ? {} : { changeKind: parsed.changeKind }),
-    sourceIds: parsed.ids, repo, inventory: byRef, answer, review, date,
+    sourceIds: parsed.ids, repo, repositories, inventory: byRef, answer, review, date,
   });
   const checkCtx: PlanCheckContext = {
     sourceIds, shownRefs: shownInventory.shown, refPaths: new Map(inventory.entries.map((e) => [e.ref, e.path])),
     refNames: new Map(inventory.entries.map((e) => [e.ref, e.name])),
     kind: source.kind, ...(parsed.changeKind === undefined ? {} : { changeKind: parsed.changeKind }),
     pinned, unpinned: unpinned.map((u) => u.key), workFolder: ctx.work.folder,
+    repositories: repositories.map((r) => r.name),
   };
   const asked = await askPlan(deps, promptInput, checkCtx, (a) => renderPlan(renderInput(a, null)), sourceIds, timer);
   if (!asked.ok) {
@@ -396,7 +400,9 @@ export async function runDevPlan(input: DevPlanInputs, deps: DevPlanDeps): Promi
   deps.log.info(planWritten(planShown, rendered.sheets.length));
 
   // 12. Review.
-  const warnings = [...ctx.warnings, ...inventory.warnings, ...absentWarning(repo.absent, rendered.plan.name, source.code)];
+  // In a folder of several the parent's pack holds no command: each repository's lines stand in the plan instead.
+  const absent = repositories.length === 0 ? absentWarning(repo.absent, rendered.plan.name, source.code) : [];
+  const warnings = [...ctx.warnings, ...inventory.warnings, ...absent];
   warnings.push(...asked.planned.repairs);
   if (deps.llm.permissionGateEnabled() === false) warnings.push(GATE_OFF);
   const targets = ["plan", ...answer.batches.map((_, k) => `F${k + 1}`)];

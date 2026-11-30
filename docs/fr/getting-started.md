@@ -270,7 +270,7 @@ Détails, modèles, backends et comment le modèle appelle les outils lui-même 
   `.orkeon/ORKEON_COMMITMSG`, supprimé après le commit).
 - Le workflow dev ajoute `.orkeon/dev/` (les fichiers d'état et les journaux de chaque travail), le dossier de
   travail (`workbench/` par défaut, `dev.workDir` : specs, plans, fiches de lot, verdicts), `.orkeon/worktrees/`
-  (les worktrees des lots), `.orkeon/dev-learn-state.json` (`/dev-learn`) et le dossier de la [mémoire
+  (les worktrees des lots ; `<dépôt>/.orkeon/worktrees/` dans un dossier de plusieurs dépôts), `.orkeon/dev-learn-state.json` (`/dev-learn`) et le dossier de la [mémoire
   partagée](shared-memory.md) (`.orkeon/memory/` sauf si `memory.dir` en nomme un autre).
 - Le runtime note le modèle d'embeddings dont viennent les vecteurs du RAG, et refuse de démarrer quand il change
   jusqu'à ce que le fichier soit supprimé. Les lanceurs posent ce fichier à côté des manifestes du RAG, dans
@@ -281,7 +281,10 @@ Détails, modèles, backends et comment le modèle appelle les outils lui-même 
   #299).
 - Les scripts de hook que vous écrivez (`.orkeon/hooks/` dans les [exemples](hooks.md)) sont les vôtres.
 - Ajoutez `.orkeon/` et `workbench/` au `.gitignore` du projet si vous ne voulez pas les partager : `/dev-status`
-  avertit tant qu'ils ne sont pas ignorés.
+  avertit tant qu'ils ne sont pas ignorés. Dans un dossier de plusieurs dépôts, chaque dépôt doit ignorer les deux,
+  puisque les worktrees de ses lots en sont amorcés : une ligne `.orkeon/` et une ligne `workbench/` dans
+  `<dépôt>/.git/info/exclude` ([configuration](configuration.md#un-dossier-de-plusieurs-dépôts)). `/dev-status`
+  ne peut pas le vérifier là ; `/dev-batches` s'arrête tant que chaque dépôt n'ignore pas les deux.
 - Une mémoire partagée destinée à l'équipe va dans un dossier suivi (`memory.dir`, `docs/memory` par exemple).
 - Les transcriptions vont dans le dossier d'état (`.crew-output/transcripts` dans un clone,
   `~/.orkeon-code/projects/<projet>/transcripts` une fois installé), jamais dans le projet.

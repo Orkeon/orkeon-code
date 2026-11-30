@@ -1,8 +1,32 @@
 // The pack, runs and commands the evidence tests read.
 import type { RepoPackCommands } from "../../../../src/shared/domain/dev/repo-pack.ts";
-import type { Ran } from "../../../../src/crews/dev-change/application/evidence.ts";
+import type { EvidenceTarget, Ran } from "../../../../src/crews/dev-change/application/evidence.ts";
+import { subfolderRoot } from "../../../../src/shared/domain/dev/checkouts.ts";
+import type { CheckoutRoot } from "../../../../src/shared/domain/dev/checkouts.ts";
 
 export const PACK: RepoPackCommands = { testClass: "node --test <Class>", test: "npm test", cli: "node bin/orkeon.mjs" };
+
+/** The opened folder as the one checkout, with the pack. */
+export const ONE_CHECKOUT: readonly EvidenceTarget[] = [{ name: "", commands: PACK }];
+
+/** A folder of two repositories (ADR 0054), each with its own test command. */
+export const TWO_TARGETS: readonly EvidenceTarget[] = [
+  { name: "app", commands: { testClass: "node --test <Class>" } },
+  { name: "lib", commands: { testClass: "make test-one T=<Class>" } },
+];
+export const TWO_ROOTS: readonly CheckoutRoot[] = [subfolderRoot("app"), subfolderRoot("lib")];
+
+/** A folder of repositories named as folders may be: with a space, starting with an underscore, one name starting
+ *  another. */
+export const ODD_TARGETS: readonly EvidenceTarget[] = [
+  { name: "app", commands: { testClass: "node --test <Class>" } },
+  { name: "app x", commands: { testClass: "node --test <Class>" } },
+  { name: "_lib", commands: { testClass: "make test-one T=<Class>" } },
+];
+export const ODD_ROOTS: readonly CheckoutRoot[] = ODD_TARGETS.map((t) => subfolderRoot(t.name));
+
+/** What gh prints for issue 12. */
+export const ISSUE_12 = JSON.stringify({ number: 12, title: "Crash on start", body: "It crashes.", url: "https://x/12" });
 
 /** A narrow test command that ran and failed in a second, `over` replacing some fields. */
 export const ran = (over: Partial<Ran>): Ran => ({

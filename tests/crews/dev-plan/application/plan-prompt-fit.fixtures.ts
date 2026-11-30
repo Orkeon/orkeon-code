@@ -62,3 +62,12 @@ export const SIXTY_ONE_PROBLEMS: readonly string[] = Array.from({ length: 61 }, 
 
 /** 200 inventory lines of some 80 characters, I1 to I200. */
 export const INVENTORY_200: string = Array.from({ length: 200 }, (_, i) => `I${i + 1} · src/a${i}.ts:1 · ${"y".repeat(60)}`).join("\n");
+
+/** The spec's input in a folder whose subfolders are the repositories app and lib (ADR 0054). */
+export const TWO_REPOSITORIES_INPUT: PlanPromptInput = {
+  ...INPUT,
+  repositories: [
+    { name: "app", commands: "build `make app`", layout: "domain `src/domain`" },
+    { name: "lib", commands: "build `make lib`", layout: "domain `core`" },
+  ],
+};

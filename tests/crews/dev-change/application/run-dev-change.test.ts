@@ -11,11 +11,12 @@ import { FakePrecedents, PRECEDENTS_SAMPLE } from "../../../support/doubles/fake
 import { parseDecisions, parseOpenQuestions } from "../../../../src/shared/domain/dev/questions.ts";
 import { parsePlanSource } from "../../../../src/shared/domain/dev/spec-format.ts";
 import { knownIn, runDevChange } from "../../../../src/crews/dev-change/application/run-dev-change.ts";
-import { DEV_CHANGE_NEXT, FEATURE_LINE } from "../../../../src/crews/dev-change/application/messages.ts";
+import { DEV_CHANGE_NEXT, FEATURE_LINE, issueNamesNoRepository } from "../../../../src/crews/dev-change/application/messages.ts";
+import { inSubfolder } from "../../../../src/shared/domain/git/close.ts";
 import { REPRO_TIMEOUT_SECONDS, issueCommand } from "../../../../src/crews/dev-change/application/evidence.ts";
 import {
   BRIEF, CLEAR, CMD, CODE, ISSUE_42, KNOWN_BY_NAME, KNOWN_INDEX, OTHER_CLASSES, PACK, PARTS_OF_NAMES, PERF_ANSWER, REPRO,
-  SPEC, SPEC_ANSWER, answer, bug, devChangeSetup, refactor, run,
+  SPEC, SPEC_ANSWER, answer, bug, devChangeSetup, inFolderOfTwo, refactor, run,
 } from "./run-dev-change.fixtures.ts";
 import { assertContinuedAsSpec, assertEndWithPrecedents, assertNoPromptMentions } from "./run-dev-change.assertions.ts";
 import { assertAllUnder } from "../../../support/assertions/paths.ts";
@@ -234,6 +235,31 @@ describe("runDevChange — other kinds and origins", () => {
 
     // Assert
     ok(text.includes("failed (not logged in)"), text);
+  });
+
+  it("refuses a bare issue number in a folder of several repositories, asking for the repository", async () => {
+    // Arrange
+    const f = inFolderOfTwo(devChangeSetup());
+
+    // Act
+    const text = await run(f, { code: "cache", kind: "refactor", text: "#42" });
+
+    // Assert
+    strictEqual(text, issueNamesNoRepository("dev-change", "42", ["app", "lib"]));
+  });
+
+  it("reproduces a bug of an issue of a folder of several inside the repository it names", async () => {
+    // Arrange
+    const f = inFolderOfTwo(devChangeSetup([null]));
+    f.shell.results[inSubfolder("app", issueCommand("42"))] = { stdout: ISSUE_42 };
+    f.shell.results[inSubfolder("app", CMD)] = { exitCode: 1, stdout: "not ok 1 - reads once" };
+    f.llm.extractions = [{ command: CMD, why: "fails" }, answer(), CLEAR];
+
+    // Act
+    await run(f, { code: "cache", kind: "bug", text: "app#42" });
+
+    // Assert
+    assertMentions(f.files.files.get(REPRO) ?? "", [`command: app: ${CMD}`, "exit: 1"]);
   });
 
   it("refuses a refactor without a protected behaviour", async () => {

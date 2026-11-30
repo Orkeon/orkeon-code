@@ -102,6 +102,21 @@ export function shellQuote(s: string): string {
   return `'${s.replace(/'/g, "'\\''")}'`;
 }
 
+/** `s` as one word of a command handed to the user: bare when plain, else single-quoted. */
+export function shellArg(s: string): string {
+  return /^[A-Za-z0-9._/@:+-]+$/.test(s) ? s : shellQuote(s);
+}
+
+/** `git show` of a commit's patch; with `subfolder`, the commit of the repository in that subfolder of the opened
+ *  folder, its paths written from the opened folder (`a/<sub>/…`, `b/<sub>/…`). */
+export const gitShowPatchCommand = (hash: string, subfolder?: string): string =>
+  `git show --format=${subfolder === undefined ? "" : ` --src-prefix=${shellQuote(`a/${subfolder}/`)} --dst-prefix=${shellQuote(`b/${subfolder}/`)}`} ${shellQuote(hash)}`;
+/** `git show` of the files a commit changed. */
+export const gitShowNamesCommand = (hash: string): string => `git show --name-only --format= ${shellQuote(hash)}`;
+
+/** `cd -- '<sub>' && <command>`: a command run in a subfolder of the folder where the shell starts (ADR 0054). */
+export const inSubfolder = (subfolder: string, command: string): string => `cd -- ${shellQuote(subfolder)} && ${command}`;
+
 function under(path: string, folder: string): boolean {
   return folder.length > 0 && (path === folder || path.startsWith(folder + "/"));
 }
@@ -273,7 +288,6 @@ export function renderPrBody(s: PrSummary): string {
 
 /** The `gh pr create` line handed over, for the user's own shell; `--base` left out when unknown (gh's default). */
 export function ghPrCreateCommand(req: { base: string | null; head: string; title: string; bodyFile: string }): string {
-  const arg = (s: string): string => (/^[A-Za-z0-9._/@:+-]+$/.test(s) ? s : shellQuote(s));
-  const base = req.base === null ? "" : ` --base ${arg(req.base)}`;
-  return `gh pr create${base} --head ${arg(req.head)} --title ${shellQuote(req.title)} --body-file ${arg(req.bodyFile)}`;
+  const base = req.base === null ? "" : ` --base ${shellArg(req.base)}`;
+  return `gh pr create${base} --head ${shellArg(req.head)} --title ${shellQuote(req.title)} --body-file ${shellArg(req.bodyFile)}`;
 }

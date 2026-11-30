@@ -34,6 +34,17 @@ export function classifyArtefact(fileName: string): ArtefactName | null {
   return null;
 }
 
+/** The work code a plan input names: the code itself, or the folder of a `<CODE>-PLAN.md` path; null otherwise. */
+export function codeOfPlanInput(plan: string | null): string | null {
+  if (plan === null) return null;
+  const trimmed = plan.trim().replace(/\/+$/, "");
+  if (isCode(trimmed)) return trimmed;
+  const parts = trimmed.split("/");
+  if (parts.length < 2 || classifyArtefact(parts[parts.length - 1])?.kind !== "plan") return null;
+  const folder = parts[parts.length - 2];
+  return isCode(folder) ? folder : null;
+}
+
 const BATCH_ID = /^F(\d+)$/;
 
 /** F2 before F10; non-F ids last, by text. */

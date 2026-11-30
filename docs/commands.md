@@ -76,7 +76,7 @@ An **async** command starts a crew and returns a ticket; its result is printed w
 
 | Command | Kind | Description |
 |---|---|---|
-| `/dev-batches` | async | Run a plan's batches in dependency order (implement, audit, commit each), --concurrency n at once in worktrees, then one PR; <code> F<n>: one batch; F<n> --audit: its audit. Also `/dev-implement`, `/dev-verify`. |
+| `/dev-batches` | async | Run a plan's batches in dependency order (implement, audit, commit each), --concurrency n at once in worktrees, then one PR per repository; <code> F<n>: one batch; F<n> --audit: its audit. Also `/dev-implement`, `/dev-verify`. |
 | `/dev-learn` | async | Turn gaps that recur across dev batches into proposals (--list: the backlog; --accept/--refuse: decide). |
 | `/dev-plan` | async | Plan a settled spec or change brief as batches: plan, one sheet per batch, a read-only review (--replace: plan again). |
 | `/dev-spec` | async | Write or revise a business spec, or with a kind (bug, refactor, perf) a change brief proven by running; its open questions one at a time, then a read-only review. Also `/dev-change`. |

@@ -71,3 +71,4 @@ changes for Orkeon Code: what is adopted, what is set aside, what is removed.
 | [0051](0051-verifier-kind.md) | A read-only verifier checks the claims an answer rests on, in place of the turn re-reading their lines |
 | [0052](0052-decision-model-in-fan-out.md) | The decision model in the fan-out: joined reports pruned by section under `compaction.prune`, the confirmed claim to read first under `verify.rank`; the rung per kind was already right |
 | [0053](0053-orkeon-after-505.md) | Orkeon main after #505: read-only spawns of one message run together, a wait that hands the permit back, rule keys folded, cancelled children silent |
+| [0054](0054-repositories-under-the-workspace.md) | The dev chain on a folder whose subfolders are repositories: one repository per batch, worktrees and pushes by repository |

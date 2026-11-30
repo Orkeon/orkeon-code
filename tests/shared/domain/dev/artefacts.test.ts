@@ -3,8 +3,8 @@
 import { describe, it } from "node:test";
 import { strictEqual, deepStrictEqual } from "node:assert";
 
-import { classifyArtefact, compareBatchIds, isCode, CODE_PATTERN } from "../../../../src/shared/domain/dev/artefacts.ts";
-import { KIND_CASES, OTHER_NAMES, PLAIN_CODES, REFUSED_CODES, SORTED_IDS, UNSORTED_IDS } from "./artefacts.fixtures.ts";
+import { classifyArtefact, codeOfPlanInput, compareBatchIds, isCode, CODE_PATTERN } from "../../../../src/shared/domain/dev/artefacts.ts";
+import { KIND_CASES, OTHER_NAMES, PLAIN_CODES, PLAN_CODE_CASES, REFUSED_CODES, SORTED_IDS, UNSORTED_IDS } from "./artefacts.fixtures.ts";
 
 describe("classifyArtefact", () => {
   for (const c of KIND_CASES) {
@@ -82,6 +82,21 @@ describe("isCode", () => {
     // Assert
     strictEqual(result, true); // the pattern alone lets it through; isCode does not
   });
+});
+
+describe("codeOfPlanInput", () => {
+  for (const c of PLAN_CODE_CASES) {
+    it(c.name, () => {
+      // Arrange
+      const plan = c.plan;
+
+      // Act
+      const code = codeOfPlanInput(plan);
+
+      // Assert
+      strictEqual(code, c.expected);
+    });
+  }
 });
 
 describe("compareBatchIds", () => {

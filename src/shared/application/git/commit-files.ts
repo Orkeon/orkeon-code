@@ -9,7 +9,7 @@ import type { GitIdent, PrSummary } from "../../domain/git/close.ts";
 import {
   COMMIT_MESSAGE_FALLBACK, COMMIT_MESSAGE_FILE, GIT_COMMITTER_IDENT_COMMAND, GIT_IN_PROGRESS_PROBES, GIT_DEFAULT_BRANCH_COMMAND, GIT_HEAD_COMMAND, GIT_IDENT_COMMAND,
   ghPrCreateCommand, gitAddCommand, gitCommitCommand, gitPushCommand, indexDeletedPaths, parseDefaultBranch,
-  parseGitIdent, prBodyPath, prSlug, renderPrBody, shellUnsafe,
+  inSubfolder, parseGitIdent, prBodyPath, prSlug, renderPrBody, shellUnsafe,
 } from "../../domain/git/close.ts";
 import { WORKSPACE } from "../../domain/vfs.ts";
 import {
@@ -133,6 +133,8 @@ export interface PullRequest {
   bodyFile: string;
   /** The body itself, which the opener sends. */
   body: string;
+  /** In a folder of several repositories, the subfolder whose origin receives it (ADR 0054). */
+  repository?: string;
 }
 
 /** The pull request opened by Orkeon Code itself: open-pull-request.ts, over the github tool.
@@ -151,6 +153,9 @@ export interface PullRequestHandOver {
   /** `--pr` or `dev.prAuto`: open it rather than hand it over. */
   open: boolean;
   summary: PrSummary;
+  /** In a folder of several repositories, the subfolder the branch is in: the body is named after it, and the
+   *  handed-over commands run from it (ADR 0054). */
+  repository?: string;
 }
 
 /** Writes `<work>/pr-<slug>/PR.md`, then opens the pull request through the seam, or prints the command. */
@@ -158,7 +163,8 @@ export async function handOverPullRequest(
   deps: { files: Pick<Files, "write">; opener?: PullRequestOpener },
   req: PullRequestHandOver,
 ): Promise<string[]> {
-  const slug = prSlug(req.branch);
+  const slug = req.repository === undefined ? prSlug(req.branch) : `${req.repository}-${prSlug(req.branch)}`;
+  const there = (command: string): string => (req.repository === undefined ? command : inSubfolder(req.repository, command));
   const bodyFile = prBodyPath(req.work.folder, slug);
   const lines: string[] = [];
   const body = renderPrBody(req.summary);
@@ -173,7 +179,7 @@ export async function handOverPullRequest(
       lines.push(bodyNotWritten(firstLine((e as Error)?.message ?? e), bodyFile));
     }
   }
-  const pr: PullRequest = { base: req.base, head: req.branch, title: req.title, bodyFile, body };
+  const pr: PullRequest = { base: req.base, head: req.branch, title: req.title, bodyFile, body, ...(req.repository === undefined ? {} : { repository: req.repository }) };
   if (req.open && req.pushed && deps.opener !== undefined) {
     try {
       return [...lines, pullRequestOpened((await deps.opener.open(pr)).url)];
@@ -182,8 +188,9 @@ export async function handOverPullRequest(
     }
   }
   lines.push(TO_OPEN_IN_A_TERMINAL);
-  if (!req.pushed) lines.push(`  ${gitPushCommand(req.branch)}`);
-  lines.push(`  ${ghPrCreateCommand(pr)}`);
+  if (!req.pushed) lines.push(`  ${there(gitPushCommand(req.branch))}`);
+  // From the repository's subfolder, the body file of the opened folder's work folder is one level up.
+  lines.push(`  ${there(ghPrCreateCommand(req.repository === undefined ? pr : { ...pr, bodyFile: `../${bodyFile}` }))}`);
   if (req.open && deps.opener === undefined) {
     lines.push(NO_GITHUB_TOOL);
   }

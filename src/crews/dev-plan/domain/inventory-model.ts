@@ -39,14 +39,23 @@ const asPrefix = (folder: string): string => {
   return `${TOP}${f.replace(/\/+$/, "")}/`;
 };
 
+/** Whether a relative path lies in a build output: a folder name (`dist`) matches a segment anywhere; a name after
+ *  a folder (`app/dist`, a repository's output in a folder of several, ADR 0054) matches a segment under that folder. */
+function inBuildOutput(relative: string, output: string): boolean {
+  const cut = output.lastIndexOf("/");
+  if (cut < 0) return relative.split("/").includes(output);
+  const folder = output.slice(0, cut);
+  return relative.startsWith(`${folder}/`) && relative.slice(folder.length + 1).split("/").includes(output.slice(cut + 1));
+}
+
 /** A hit kept: under /workspace, not under the excluded prefixes, not a build output. */
 export function keepPath(absolute: string, excluded: readonly string[], buildOutputs: readonly string[]): string | null {
   if (!absolute.startsWith(TOP)) return null;
   const prefixes = [...ALWAYS_EXCLUDED, ...excluded].filter((f) => f.replace(/[/\s]/g, "") !== "").map(asPrefix);
   if (prefixes.some((p) => absolute.startsWith(p))) return null;
   const relative = absolute.slice(TOP.length);
-  const outputs = new Set(buildOutputs.map((b) => b.replace(/^\/+|\/+$/g, "")).filter((b) => b !== ""));
-  if (relative.split("/").some((segment) => outputs.has(segment))) return null;
+  const outputs = buildOutputs.map((b) => b.replace(/^\/+|\/+$/g, "")).filter((b) => b !== "");
+  if (outputs.some((o) => inBuildOutput(relative, o))) return null;
   return relative === "" ? null : relative;
 }
 

@@ -7,10 +7,12 @@ import type { CostIndex, Files, Llm, Logger, Shell } from "../../../shared/appli
 import type { ActRoute } from "../../../shared/application/agents/route-agent.ts";
 import type { ConfigStore } from "../../../shared/application/config-store.ts";
 import { loadDevContext } from "../../../shared/application/dev/load-dev-context.ts";
+import { resolveCheckouts } from "../../../shared/application/dev/resolve-checkouts.ts";
+import { batchRunsInItsRepository } from "../../../shared/application/dev/messages.ts";
 import type { DevContext } from "../../../shared/application/dev/load-dev-context.ts";
-import { GIT_TOPLEVEL, workFolderLabel } from "../../../shared/application/dev/resolve-work-folder.ts";
+import { workFolderLabel } from "../../../shared/application/dev/resolve-work-folder.ts";
 import { costSummary } from "../../../shared/domain/dev/access-cost.ts";
-import { classifyArtefact, isCode } from "../../../shared/domain/dev/artefacts.ts";
+import { classifyArtefact, codeOfPlanInput, isCode } from "../../../shared/domain/dev/artefacts.ts";
 import type { RepoPack } from "../../../shared/domain/dev/repo-pack.ts";
 import {
   auditCommand, closeLine, correctionLine, isAuditUnfinishedGap, isUnfinishedSection, lastFinishedVerdict,
@@ -43,9 +45,9 @@ import { timedOutAfter } from "../domain/messages.ts";
 import {
   auditAgainFix, auditorDisagrees, BATCH_INPUT, failedCount, batchValid, blockedUnwritable, GATE_ONLY_DONE, GATE_ONLY_INPUT,
   gapAppended, MAKE_SUITE_GREEN, MODE_INPUT, verifyNeitherCodeNorPlan, NO_EXIT_CODE_REPORTED, NO_TEST_COMMAND, verifyNoSheetBeside,
-  noSheetInPlan, noSheetInWork, VERIFY_NOT_IN_WORK_TREE, notRunLine, notUnderWork, PLAN_INPUT, RESUME_WHOLE_BATCH,
+  noSheetInPlan, noSheetInWork, notRunLine, notUnderWork, PLAN_INPUT, RESUME_WHOLE_BATCH,
   resumeEarlierGaps, resumeNeeds, runByFullAudit, runHeader, verifySeveralSheets, SUITE_TIMEOUT_FIX, suiteNotRun, suiteRed,
-  suiteTimedOut, unfinishedTail, verdictWritten, wholeSuite, workInMainWorktree, writtenUnfinished, wrongWorkTree,
+  suiteTimedOut, unfinishedTail, verdictWritten, wholeSuite, workInMainWorktree, writtenUnfinished,
 } from "./messages.ts";
 
 export interface DevVerifyInputs { batch?: unknown; plan?: unknown; mode?: unknown; gateOnly?: unknown }
@@ -262,20 +264,6 @@ function filesLine(changed: readonly string[], work: string): string {
   return `  files: ${kept.join(", ")}`;
 }
 
-async function toplevelRefusal(shell: Pick<Shell, "run">): Promise<string | null> {
-  let top: string;
-  try {
-    const r = await shell.run(GIT_TOPLEVEL);
-    if (r.exitCode !== 0) return VERIFY_NOT_IN_WORK_TREE;
-    top = r.stdout.trim();
-  } catch {
-    return VERIFY_NOT_IN_WORK_TREE;
-  }
-  if (top === "") return VERIFY_NOT_IN_WORK_TREE;
-  return top === WORKSPACE
-    ? null
-    : wrongWorkTree(top, WORKSPACE);
-}
 
 function target(ctx: DevContext, sheet: Sheet, batch: string): DevVerifyTarget {
   return {
@@ -288,8 +276,10 @@ function target(ctx: DevContext, sheet: Sheet, batch: string): DevVerifyTarget {
 export async function runDevVerify(input: DevVerifyInputs, deps: DevVerifyDeps): Promise<string> {
   const args = checkInputs(input);
   if (typeof args === "string") return args;
-  const top = await toplevelRefusal(deps.shell);
-  if (top !== null) return top;
+  // The opened folder: one checkout, or a folder of several repositories, where a batch runs under /dev-batches.
+  const checkouts = await resolveCheckouts("dev-verify", deps.shell, deps.files);
+  if ("refused" in checkouts) return checkouts.refused;
+  if (checkouts.kind === "multi") return batchRunsInItsRepository("dev-verify", codeOfPlanInput(args.plan));
 
   const ctx = await loadDevContext(deps);
   const out = warningLines(ctx.warnings);

@@ -10,6 +10,7 @@ import { FakeSessionStore } from "../../../support/doubles/fake-session-store.ts
 import { FakeShell } from "../../../support/doubles/fake-shell.ts";
 import { createConfigStore } from "../../../../src/shared/application/config-store.ts";
 import { GIT_TOPLEVEL } from "../../../../src/shared/application/dev/resolve-work-folder.ts";
+import { gitToplevelOf } from "../../../../src/shared/application/dev/resolve-checkouts.ts";
 import { ORKEON_IGNORE_PROBE, checkIgnoreCommand } from "../../../../src/shared/application/dev/load-dev-context.ts";
 import type { ChangeAnswer } from "../../../../src/crews/dev-change/domain/change-answer.ts";
 import { runDevChange } from "../../../../src/crews/dev-change/application/run-dev-change.ts";
@@ -75,6 +76,19 @@ export function devChangeSetup(script: Array<string | null> = []) {
   return { files, shell, llm, index, asked, deps };
 }
 export type Setup = ReturnType<typeof devChangeSetup>;
+
+/** The setup moved to a folder of two repositories, app and lib (ADR 0054), each with the pack; the parent keeps its
+ *  own, which names the work folder. */
+export function inFolderOfTwo(f: Setup): Setup {
+  f.shell.results[GIT_TOPLEVEL] = { exitCode: 128, stdout: "" };
+  f.files.folderListings.set(WORKSPACE, ["app", "lib", "workbench"]);
+  for (const name of ["app", "lib"]) {
+    f.shell.results[gitToplevelOf(name)] = { stdout: `${WORKSPACE}/${name}\n` };
+    f.files.files.set(`${WORKSPACE}/${name}/.orkeon/repo.yaml`, PACK);
+  }
+  f.shell.results[gitToplevelOf("workbench")] = { exitCode: 128, stdout: "" };
+  return f;
+}
 
 export const bug: DevChangeInputs = { code: "cache", kind: "bug", run: CMD, text: "The symbol map is read from disk on every call." };
 export const refactor: DevChangeInputs = { code: "cache", kind: "refactor", text: "The symbol map is read from disk on every call." };

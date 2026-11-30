@@ -6,7 +6,7 @@ import { deepStrictEqual, ok, strictEqual } from "node:assert";
 import { BATCHES_BUDGET, MAX_WAVE, WAVE_BATCH_CALLS, WAVE_MARGIN_SECONDS, WAVE_REVIEW_CALLS, batchLimits, driverBudget } from "../../../../src/crews/dev-batches/domain/batches-budget.ts";
 import { MAX_STEPS } from "../../../../src/crews/dev-implement/domain/implement-budget.ts";
 import { TOKENS_PER_CALL } from "../../../../src/shared/domain/dev/step-budget.ts";
-import { ABOVE_A_WAVE, DRIVER_CONCURRENCIES, ONE_AT_A_TIME, STEP_COUNTS, WAVE_SIZES, expectedBatchLimits } from "./batches-budget.fixtures.ts";
+import { ABOVE_A_WAVE, DRIVER_CONCURRENCIES, ONE_AT_A_TIME, ONE_BATCH_WAVES, STEP_COUNTS, WAVE_SIZES, expectedBatchLimits } from "./batches-budget.fixtures.ts";
 import { assertRuntimeLimits } from "./batches-budget.assertions.ts";
 import { assertRuntimeBudget } from "../../../support/assertions/budget.ts";
 
@@ -79,6 +79,35 @@ describe("driverBudget", () => {
       deepStrictEqual(budget, BATCHES_BUDGET);
     });
   }
+
+  for (const c of ONE_BATCH_WAVES) {
+    it(`sizes a wave of one batch, its wall time and a review, for a wave asked with ${c.name}`, () => {
+      // Arrange
+      const perBatch = WAVE_REVIEW_CALLS + WAVE_BATCH_CALLS;
+
+      // Act
+      const b = driverBudget(c.concurrency, c.wave);
+
+      // Assert
+      deepStrictEqual(b, {
+        ...BATCHES_BUDGET,
+        toolCalls: BATCHES_BUDGET.toolCalls + perBatch,
+        contextTokens: BATCHES_BUDGET.contextTokens + perBatch * TOKENS_PER_CALL,
+        wallTime: BATCHES_BUDGET.wallTime + batchLimits(MAX_STEPS).wallTime + WAVE_MARGIN_SECONDS,
+      });
+    });
+  }
+
+  it("keeps a wave of 3 as it is when the wave is asked too", () => {
+    // Arrange
+    const alone = driverBudget(3);
+
+    // Act
+    const b = driverBudget(3, true);
+
+    // Assert
+    deepStrictEqual(b, alone);
+  });
 
   it("adds the largest batch's wall time and a margin above 1, not a sum; no depth, as one at a time", () => {
     // Arrange

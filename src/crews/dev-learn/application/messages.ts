@@ -9,9 +9,6 @@ export const LEARNER_GOAL = "Turn the gaps that audits keep finding into a few p
 
 export const BAD_INPUT_AXIS = "dev-learn: bad input axis";
 export const BAD_INPUT_LIST = "dev-learn: bad input list";
-export const LEARN_NOT_IN_WORK_TREE = "dev-learn: not inside a git work tree";
-export const notAtTop = (top: string, workspace: string): string =>
-  `dev-learn: the git work tree is ${top}, not ${workspace}: run Orkeon Code at the top of the repository`;
 
 // ── The head line and the listing ───────────────────────────────────────
 

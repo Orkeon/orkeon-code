@@ -1,4 +1,4 @@
-// Finds the repository pack of the checkout: `.orkeon/repo.yaml` first, else the first
+// Finds the repository pack of a checkout (the opened folder's, or a repository's under it, ADR 0054): `.orkeon/repo.yaml` first, else the first
 // `repo-*` pack the harness deployed under `.claude/harness/packs/`, in sorted order. The
 // first file that exists decides: one that cannot be read or does not parse gives a
 // warning and no pack, and no other file is tried after it.
@@ -7,6 +7,8 @@ import { parseRepoPack } from "../../domain/dev/repo-pack.ts";
 import type { RepoPack, RepoPackIssue } from "../../domain/dev/repo-pack.ts";
 import { formatYamlError } from "../../domain/dev/yaml-subset.ts";
 import { WORKSPACE, workspaceRelative } from "../../domain/vfs.ts";
+import type { CheckoutRoot, Checkouts } from "../../domain/dev/checkouts.ts";
+import { repositoryBuildOutputs } from "../../domain/dev/checkouts.ts";
 import { packIgnored, packUnreadable, severalPacks } from "./messages.ts";
 
 export const ORKEON_PACK_PATH = `${WORKSPACE}/.orkeon/repo.yaml`;
@@ -53,20 +55,23 @@ function decide(path: string, origin: FoundPack["origin"], a: Exclude<Attempt, {
   return { found: { path, shown, origin, pack: parsed.pack, issues: parsed.issues }, warnings };
 }
 
-export async function findRepoPack(files: Pick<Files, "read" | "list">): Promise<PackLookup> {
+export async function findRepoPack(files: Pick<Files, "read" | "list">, root?: CheckoutRoot): Promise<PackLookup> {
   const warnings: string[] = [];
-  const own = await attempt(files, ORKEON_PACK_PATH);
-  if (own.kind !== "absent") return decide(ORKEON_PACK_PATH, "orkeon", own, warnings);
+  const base = root?.vfs ?? WORKSPACE;
+  const ownPath = `${base}/.orkeon/repo.yaml`;
+  const packsDir = `${base}/.claude/harness/packs`;
+  const own = await attempt(files, ownPath);
+  if (own.kind !== "absent") return decide(ownPath, "orkeon", own, warnings);
 
   let entries: string[];
   try {
-    entries = await files.list(HARNESS_PACKS_DIR, LIST_CAP);
+    entries = await files.list(packsDir, LIST_CAP);
   } catch {
     entries = [];
   }
   const packs = entries.filter((e) => /^repo-/.test(e)).sort();
   for (const entry of packs) {
-    const path = `${HARNESS_PACKS_DIR}/${entry}/references/repo.yaml`;
+    const path = `${packsDir}/${entry}/references/repo.yaml`;
     const a = await attempt(files, path);
     if (a.kind === "absent") continue;
     if (packs.length > 1) {
@@ -75,4 +80,29 @@ export async function findRepoPack(files: Pick<Files, "read" | "list">): Promise
     return decide(path, "harness", a, warnings);
   }
   return { found: null, warnings };
+}
+
+/** One repository of a folder of several and its own pack (ADR 0054), null when it has none. */
+export interface RepositoryPack { root: CheckoutRoot; found: FoundPack | null }
+
+/** Each repository's pack in a folder of several, in the order of the checkouts, their warnings added to
+ *  `warnings`; [] in one checkout, whose pack the dev context already holds. */
+export async function repositoryPacks(
+  files: Pick<Files, "read" | "list">, checkouts: Checkouts, warnings: string[],
+): Promise<RepositoryPack[]> {
+  if (checkouts.kind === "single") return [];
+  const out: RepositoryPack[] = [];
+  for (const root of checkouts.roots) {
+    const lookup = await findRepoPack(files, root);
+    warnings.push(...lookup.warnings);
+    out.push({ root, found: lookup.found });
+  }
+  return out;
+}
+
+/** The build outputs a brief's inventory leaves out: the pack's in one checkout, each repository's under its folder
+ *  in a folder of several. */
+export function buildOutputsOf(single: RepoPack | null, repositories: readonly RepositoryPack[]): string[] {
+  if (repositories.length === 0) return single?.layout.buildOutputs ?? [];
+  return repositoryBuildOutputs(repositories.map((r) => ({ name: r.root.name, buildOutputs: r.found?.pack.layout.buildOutputs ?? [] })));
 }

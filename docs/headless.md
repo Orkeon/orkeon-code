@@ -160,6 +160,8 @@ ORKEON_CODE_WORKSPACE=~/src/app bash scripts/dev-run.sh dev-verify demo \
   --inputs '{"batch":"F2","plan":"demo"}' --log workbench/demo/DEMO-BATCHES-STATE.md --max-steps 10 --wait 60 --retries 2
 ```
 
+In a folder of several repositories `dev-verify` and `dev-implement` are refused: run `/dev-batches` in the REPL.
+
 - the project declined at the trust question: nothing runs, exit `0`; refused without a terminal: exit `2`;
 - `closed` (the line `- <date> <time> closed`, a trailing blank or CR aside): the batches are closed, exit `0`;
 - an event whose detail starts with `BLOCKED` or `GAPS`: a human decides, exit `3` (a GAPS `/dev-batches` relaunches by

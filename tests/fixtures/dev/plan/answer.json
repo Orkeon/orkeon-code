@@ -34,6 +34,7 @@
       "reason": "foundation: the rule and the command in one deliverable",
       "documentation": false,
       "dependsOn": [],
+      "repository": "",
       "design": {
         "appliedRules": ["DDD-01", "DDD-02", "DDD-03", "DDD-08", "DDD-09", "DDD-10", "DDD-11", "APP-01", "APP-04", "APP-05", "PERF-01"],
         "aggregate": "`MemoryEntries`; the command only parses and prints",
@@ -104,6 +105,7 @@
       "reason": "documents the behaviour F1 delivers",
       "documentation": true,
       "dependsOn": ["F1"],
+      "repository": "",
       "design": {
         "appliedRules": [],
         "aggregate": "none — the batch changes documentation only",

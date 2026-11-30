@@ -18,15 +18,23 @@ import { concurrencyGitRefusal } from "../../../shared/domain/dev/batches-concur
 import type { BatchesLogEntry } from "../../../shared/domain/dev/batches-state.ts";
 import { parseBatchSheet } from "../../../shared/domain/dev/plan-format.ts";
 import { batchValidLine } from "../../../shared/domain/dev/markers.ts";
-import { batchBranch, batchWorktreeName, gitBranchExists, gitCommitsNotIn, gitIsIgnored, gitIsMergedInto, gitWorktreeHead, worktreePlace } from "../../../shared/domain/git/worktree.ts";
+import {
+  batchBranch, batchWorktreeName, gitBranchExists, gitCommitsNotIn, gitIsIgnored, gitIsIgnoredFolder, gitIsMergedInto, gitWorktreeHead,
+  repositoryName, worktreePlace,
+} from "../../../shared/domain/git/worktree.ts";
 import type { WorktreePlace } from "../../../shared/domain/git/worktree.ts";
 import { shellQuote } from "../../../shared/domain/git/close.ts";
 import { markPlanBatchDone } from "../../dev-implement/domain/sheet-edits.ts";
 import { eventLine, lastEntryOf } from "../domain/batches-log.ts";
-import { harvestBatch, seedWorktree } from "./seed-harvest.ts";
+import { harvestBatch, optionalSources, seedWorktree } from "./seed-harvest.ts";
 import type { SeedSnapshot, SeedTarget } from "./seed-harvest.ts";
 import { WORKSPACE } from "../../../shared/domain/vfs.ts";
-import { BATCH_ANSWERED_NOTHING, HASH_NOT_READ, IT_ANSWERED_NOTHING, LOG_UNWRITABLE, NO_CORRECTION_RESUMES, batchAgentAnswered, branchNotOnWorktree, budgetStop, closeStop, doneBeforeStop, gapsRoundsHuman, logUnwritableNotRelaunched, stoppedNoVerdict, notAWorktreeName, planNotMarked, relaunchedAfterGaps, stateNotIgnored, stayInWorktree, worktreeKept } from "./messages.ts";
+import {
+  BATCH_ANSWERED_NOTHING, HASH_NOT_READ, IT_ANSWERED_NOTHING, LOG_UNWRITABLE, NO_CORRECTION_RESUMES, batchAgentAnswered, branchNotOnWorktree,
+  budgetStop, closeStop, doneBeforeStop, gapsRoundsHuman, launchedIn, logUnwritableNotRelaunched, notSeededNotIgnored, stoppedNoVerdict,
+  notAWorktreeName, planNotMarked, relaunchedAfterGaps, stateNotIgnored, workNotIgnoredIn, stayInWorktree, worktreeGitFailsIn, worktreeKept,
+  worktreeShown,
+} from "./messages.ts";
 import { worktreeCreated as worktreeMade } from "../../../shared/application/git/messages.ts";
 import {
   GAPS_ROUNDS_MAX, gapsFinding, gapsRoundsOf, isNextStepLine, parseCorrectionLine, parseVerdictFile,
@@ -85,6 +93,19 @@ export interface WaveDeps {
   /** After a GAPS verdict, over the work folder of the batch's worktree (`vfsPath`), where its verdict stays: the
    *  mistakes harvested, its lines. */
   afterGaps?(vfsPath: string): Promise<string[]>;
+  /** Runs a change of the plan file the groups of a wave share, one after the other: the repositories of a folder of
+   *  several run their waves at once, and a read-then-write of the plan by two would lose a mark (serialQueue()). */
+  serial?<T>(task: () => Promise<T>): Promise<T>;
+}
+
+/** A queue running each task given after the one before has settled: the plan's marks of concurrent groups. */
+export function serialQueue(): <T>(task: () => Promise<T>) => Promise<T> {
+  let tail: Promise<unknown> = Promise.resolve();
+  return <T>(task: () => Promise<T>): Promise<T> => {
+    const next = tail.then(task, task);
+    tail = next.catch(() => undefined);
+    return next;
+  };
 }
 
 /** The driver's log, appended in memory and written by `save` (the line saying it could not, else null). */
@@ -99,6 +120,9 @@ export interface WaveRequest {
   concurrency: number;
   /** The batches of the wave, in id order, at most `concurrency`. */
   wave: readonly string[];
+  /** In a folder of several repositories, the VFS path of the one every batch of this wave changes: the shell runs
+   *  there, and the worktrees sit under its `.orkeon/worktrees` (ADR 0054). Absent: /workspace. */
+  repository?: string;
   workBranch: string;
   /** The work folder and memory.dir, relative to the checkout. */
   work: string;
@@ -132,15 +156,22 @@ interface Slot {
 const reasonOf = (e: unknown): string => String((e as Error)?.message ?? e).split("\n")[0];
 const stop = (lines: string[], line: string): WaveResult => ({ lines: [...lines, line], stopped: true, refused: true });
 
+/** The name of the wave's repository in a folder of several; undefined in one checkout. */
+const repoOf = (req: Pick<WaveRequest, "repository">): string | undefined =>
+  req.repository === undefined ? undefined : repositoryName(req.repository);
+
 /** The line naming a kept worktree: a suite run on the main checkout may glob into it. */
-export function keptLine(place: WorktreePlace): string {
-  return worktreeKept(place.path);
+function keptLine(req: Pick<WaveRequest, "repository">, place: WorktreePlace): string {
+  return worktreeKept(place.path, repoOf(req));
 }
 
 /** The line saying where a stopped batch is and the exact command that relaunches it there. */
-export function resumeLine(req: Pick<WaveRequest, "code" | "concurrency">, batch: string, place: WorktreePlace, correction?: string): string {
-  return stayInWorktree(batch, place.path, req.code, req.concurrency, correction);
+function resumeLine(req: Pick<WaveRequest, "code" | "concurrency" | "repository">, batch: string, place: WorktreePlace, correction?: string): string {
+  return stayInWorktree(batch, place.path, req.code, req.concurrency, correction, repoOf(req));
 }
+
+/** A worktree's path as typed from the opened folder. */
+const shownOf = (req: Pick<WaveRequest, "repository">, place: WorktreePlace): string => worktreeShown(place.path, repoOf(req));
 
 const CORRECTION = /— correction: (.+)$/;
 /** The correction a log entry `returned GAPS — correction: <finding>` carries. */
@@ -151,7 +182,7 @@ const correctionOf = (detail: string): string | undefined =>
 async function placeOf(shell: Pick<Shell, "run">, req: WaveRequest, batch: string): Promise<{ ok: true; slot: Slot } | { ok: false; line: string }> {
   const name = batchWorktreeName(req.code, batch);
   const branch = batchBranch(req.code, batch);
-  const place = worktreePlace(name);
+  const place = worktreePlace(name, req.repository);
   if (place === null) return { ok: false, line: notAWorktreeName(name) };
   const entries = req.book.entries();
   const last = lastEntryOf(entries, batch);
@@ -163,12 +194,12 @@ async function placeOf(shell: Pick<Shell, "run">, req: WaveRequest, batch: strin
   const stale = launchedBefore ? undefined : req.stale?.[batch];
   const extra = { said: [], ...(correction === undefined ? {} : { correction }), ...(stale === undefined || stale.length === 0 ? {} : { stale }) };
   if ((await runGit(shell, gitBranchExists(branch))).exitCode !== 0) {
-    const made = await createBatchWorktree(shell, { name, branch, base: req.workBranch });
+    const made = await createBatchWorktree(shell, { name, branch, base: req.workBranch, shown: shownOf(req, place) });
     return made.ok ? { ok: true, slot: { batch, place, branch, made: true, reopened, done: false, ...extra } } : { ok: false, line: made.line };
   }
   const head = await runGit(shell, gitWorktreeHead(place.path));
   if (head.exitCode !== 0 || head.stdout.trim() !== `refs/heads/${branch}`) {
-    return { ok: false, line: branchNotOnWorktree(branch, place.path, head.exitCode === 0 ? head.stdout.trim() : gitReason(head)) };
+    return { ok: false, line: branchNotOnWorktree(branch, shownOf(req, place), head.exitCode === 0 ? head.stdout.trim() : gitReason(head)) };
   }
   return { ok: true, slot: { batch, place, branch, made: false, reopened: true, done: false, ...extra } };
 }
@@ -177,6 +208,9 @@ async function placeOf(shell: Pick<Shell, "run">, req: WaveRequest, batch: strin
  *  between its merge and its removal): merged, harvested and removed without a run. */
 /** The main checkout's global plan with a merged batch marked done: the plan never comes back from a worktree
  *  (seed-harvest.ts), so the driver marks it, as the close of a one-at-a-time run does beside the sheet. */
+const serialOf = (deps: Pick<WaveDeps, "serial">) => <T>(task: () => Promise<T>): Promise<T> =>
+  deps.serial === undefined ? task() : deps.serial(task);
+
 async function markPlanDone(files: Pick<Files, "read" | "write">, req: WaveRequest, batch: string): Promise<string[]> {
   const sheet = req.sheets[batch];
   if (sheet === undefined) return [];
@@ -215,7 +249,8 @@ async function probeRefusal(deps: WaveDeps, req: WaveRequest, place: WorktreePla
   } catch (e) {
     return `BLOCKED — ${reasonOf(e)}`;
   }
-  return `BLOCKED — ${concurrencyGitRefusal(req.concurrency)}`;
+  const repository = repoOf(req);
+  return repository === undefined ? `BLOCKED — ${concurrencyGitRefusal(req.concurrency)}` : worktreeGitFailsIn(repository);
 }
 
 /** The verdict file a batch's audit wrote in its worktree, named after its sheet; null when it cannot be read. */
@@ -240,13 +275,36 @@ function blockedDetail(outcome: BatchOutcome): string {
 export async function runWave(req: WaveRequest, deps: WaveDeps): Promise<WaveResult> {
   const lines: string[] = [];
   const slots: Slot[] = [];
-  const target = (slot: Slot): SeedTarget =>
-    ({ place: slot.place, work: req.work, code: req.code, memoryDir: req.memoryDir, batch: slot.batch });
+  const repository = repoOf(req);
+  const unseeded: string[] = [];
+  const target = (slot: Slot): SeedTarget => ({
+    place: slot.place, work: req.work, code: req.code, memoryDir: req.memoryDir, batch: slot.batch,
+    ...(req.repository === undefined ? {} : { repository: req.repository }),
+    ...(unseeded.length === 0 ? {} : { unseeded }),
+  });
 
-  // 0. The dev state a worktree is seeded with must be ignored by git, or no worktree could be removed clean.
+  // 0. The dev state a worktree is seeded with must be ignored by git, or no worktree could be removed clean. A path
+  //    under it is asked: in a repository of a folder of several the folder itself does not exist, and git matches a
+  //    dir-only pattern (`.orkeon/`) only against a path under it there.
   const state = `.orkeon/dev/${req.code}`;
-  if (req.wave.length > 0 && (await runGit(deps.shell, gitIsIgnored(state))).exitCode !== 0) {
-    return stop(lines, stateNotIgnored(state));
+  if (req.wave.length > 0 && (await runGit(deps.shell, gitIsIgnoredFolder(state))).exitCode !== 0) {
+    return stop(lines, stateNotIgnored(state, repository));
+  }
+  if (repository !== undefined && req.wave.length > 0) {
+    // In a repository of a folder of several, the work folder is seeded into its worktree too (ADR 0054).
+    if ((await runGit(deps.shell, gitIsIgnoredFolder(`${req.work}/${req.code}`))).exitCode !== 0) {
+      return stop(lines, workNotIgnoredIn(req.work, repository));
+    }
+    // The config, the session's settings and the memory are the opened folder's, not the repository's: one git does
+    // not ignore there would leave the worktree dirty and its removal refused. They are left out of the seed rather
+    // than the wave refused - the batch's chain runs without them (its mode, rules, hooks and effort come from the
+    // driver's launch, its work folder and dev state are seeded) - and the line names the exclude line that seeds them.
+    for (const source of optionalSources(req.memoryDir)) {
+      const asked = source === req.memoryDir ? gitIsIgnoredFolder(source) : gitIsIgnored(source);
+      if ((await runGit(deps.shell, asked)).exitCode === 0) continue;
+      unseeded.push(source);
+      lines.push(notSeededNotIgnored(source, repository));
+    }
   }
 
   // 1. The worktrees, made or reused; the probe under the first one.
@@ -254,12 +312,12 @@ export async function runWave(req: WaveRequest, deps: WaveDeps): Promise<WaveRes
     const placed = await placeOf(deps.shell, req, batch);
     if (!placed.ok) return stop(lines, `BLOCKED — worktree: ${placed.line}`);
     slots.push(placed.slot);
-    if (placed.slot.made) lines.push(worktreeMade(placed.slot.place.path, placed.slot.branch, req.workBranch));
+    if (placed.slot.made) lines.push(worktreeMade(shownOf(req, placed.slot.place), placed.slot.branch, req.workBranch));
   }
   const refused = slots.length === 0 ? null : await probeRefusal(deps, req, slots[0].place);
   if (refused !== null) {
     for (const slot of slots.filter((s) => s.made)) {
-      const removed = await removeBatchWorktree(deps.shell, { name: slot.place.name, branch: slot.branch, into: req.workBranch });
+      const removed = await removeBatchWorktree(deps.shell, { name: slot.place.name, branch: slot.branch, into: req.workBranch, shown: shownOf(req, slot.place) });
       if (!removed.ok) lines.push(`⚠ ${removed.line}`);
     }
     return stop(lines, refused);
@@ -277,9 +335,9 @@ export async function runWave(req: WaveRequest, deps: WaveDeps): Promise<WaveRes
   for (const slot of running) {
     const event = slot.reopened ? "relaunched" : "launched";
     req.book.add(eventLine(req.clock(), slot.batch, event, `${slot.place.name} audits ${req.audits(slot.batch)}`));
-    lines.push(`→ ${slot.batch} ${event} in ${slot.place.path}`);
+    lines.push(launchedIn(slot.batch, event, shownOf(req, slot.place)));
   }
-  for (const slot of slots.filter((s) => s.done)) lines.push(doneBeforeStop(slot.batch, slot.place.path));
+  for (const slot of slots.filter((s) => s.done)) lines.push(doneBeforeStop(slot.batch, shownOf(req, slot.place)));
   const unsaved = running.length === 0 ? null : await req.book.save();
   if (unsaved !== null) return stop([...lines, unsaved], LOG_UNWRITABLE);
 
@@ -311,7 +369,7 @@ export async function runWave(req: WaveRequest, deps: WaveDeps): Promise<WaveRes
       const fix = finding === undefined ? "" : ` — correction: ${finding}`;
       req.book.add(eventLine(req.clock(), slot.batch, "returned", `GAPS${fix}`));
       req.book.add(eventLine(req.clock(), slot.batch, "relaunched", `${slot.place.name} audits ${parseVerdictFile(text).sections.length}, round ${rounds + 1}${fix}`));
-      slot.said.push(relaunchedAfterGaps(slot.batch, slot.place.path, rounds + 1, GAPS_ROUNDS_MAX) +
+      slot.said.push(relaunchedAfterGaps(slot.batch, shownOf(req, slot.place), rounds + 1, GAPS_ROUNDS_MAX) +
         (finding === undefined ? NO_CORRECTION_RESUMES : fix));
       if (deps.afterGaps !== undefined) slot.said.push(...await deps.afterGaps(`${slot.place.root}/${req.work}`));
       const unsaved = await req.book.save();
@@ -347,7 +405,7 @@ export async function runWave(req: WaveRequest, deps: WaveDeps): Promise<WaveRes
       });
       if (!merged.merged) {
         req.book.add(eventLine(req.clock(), slot.batch, "stopped", `BLOCKED — merge: ${merged.line}`));
-        lines.push(`${slot.batch} stopped BLOCKED — merge: ${merged.line}`, keptLine(slot.place), resumeLine(req, slot.batch, slot.place));
+        lines.push(`${slot.batch} stopped BLOCKED — merge: ${merged.line}`, keptLine(req, slot.place), resumeLine(req, slot.batch, slot.place));
         stopped = true;
         continue;
       }
@@ -356,8 +414,8 @@ export async function runWave(req: WaveRequest, deps: WaveDeps): Promise<WaveRes
       req.book.add(eventLine(req.clock(), slot.batch, "returned", "VALID"));
       req.book.add(eventLine(req.clock(), slot.batch, "merged", hash));
       await harvest();
-      lines.push(`✓ ${slot.batch} VALID, ${merged.line} (${hash})`, ...await markPlanDone(deps.files, req, slot.batch));
-      const removed = await removeBatchWorktree(deps.shell, { name: slot.place.name, branch: slot.branch, into: req.workBranch });
+      lines.push(`✓ ${slot.batch} VALID, ${merged.line} (${hash})`, ...await serialOf(deps)(() => markPlanDone(deps.files, req, slot.batch)));
+      const removed = await removeBatchWorktree(deps.shell, { name: slot.place.name, branch: slot.branch, into: req.workBranch, shown: shownOf(req, slot.place) });
       lines.push(removed.ok ? removed.line : `⚠ ${removed.line}`);
       continue;
     }
@@ -370,11 +428,11 @@ export async function runWave(req: WaveRequest, deps: WaveDeps): Promise<WaveRes
       const said = outcome.lines.filter((l) => !isNextStepLine(l) && !/^\s*it appends the gap\b/.test(l));
       lines.push(`${slot.batch} returned GAPS`, ...said.slice(-3).map((l) => `  ${l}`));
       if (deps.afterGaps !== undefined) lines.push(...await deps.afterGaps(`${slot.place.root}/${req.work}`));
-      lines.push(keptLine(slot.place), resumeLine(req, slot.batch, slot.place, correction));
+      lines.push(keptLine(req, slot.place), resumeLine(req, slot.batch, slot.place, correction));
     } else {
       const detail = blockedDetail(outcome);
       req.book.add(eventLine(req.clock(), slot.batch, "stopped", detail));
-      lines.push(`${slot.batch} stopped ${detail}`, keptLine(slot.place), resumeLine(req, slot.batch, slot.place));
+      lines.push(`${slot.batch} stopped ${detail}`, keptLine(req, slot.place), resumeLine(req, slot.batch, slot.place));
     }
   }
   return { lines, stopped };

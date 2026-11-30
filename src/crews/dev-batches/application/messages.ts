@@ -2,8 +2,14 @@
 // the plan's close (ADR 0026).
 
 import { CLOSE_STOP } from "../../dev-implement/domain/markers.ts";
+import { shellArg } from "../../../shared/domain/git/close.ts";
 
 // ── Shared by the run and its waves ─────────────────────────────────────────
+
+/** A path as typed from the opened folder: in a folder of several repositories (ADR 0054), `<repo>/<path>`. */
+const fromOpened = (path: string, repository: string | undefined): string => (repository === undefined ? path : `${repository}/${path}`);
+/** git run from the opened folder: `git -C <repo>` in a folder of several repositories, `git` in one checkout. */
+const gitFromOpened = (repository: string | undefined): string => (repository === undefined ? "git" : `git -C ${shellArg(repository)}`);
 
 export const HASH_NOT_READ = "(hash not read)";
 export const LOG_UNWRITABLE = "BLOCKED — the log must be writable before a launch";
@@ -32,6 +38,9 @@ export const noPlanUnder = (folder: string, code: string, known: string): string
 export const recordNotWritten = (reason: string, code: string): string =>
   `⚠ the run record could not be written (${reason}): after a refused hop, type /dev-batches ${code}`;
 export const runGoesOn = (code: string, parallel: number): string => `→ the run of ${code} goes on, ${parallel} batches at once`;
+/** A typed run in a folder of several repositories hands itself on with a wave's budget, each batch in a worktree. */
+export const runGoesOnInWorktrees = (code: string, parallel: number): string =>
+  `→ the run of ${code} goes on, ${parallel} batch(es) at once, each in a worktree of its repository`;
 export const logUnwritableThen = (code: string): string => `${LOG_UNWRITABLE}, then /dev-batches ${code}`;
 export const doneAndCommitted = (id: string): string => `✓ ${id} done and committed`;
 export const notMarkedDone = (id: string): string => `⚠ ${id} is not marked done in its sheet or the plan: mark it by hand`;
@@ -57,8 +66,14 @@ export const NO_REVIEWER = "no reviewer on this host";
 export const reviewGaps = (id: string, blocking: number, major: number): string => `review of ${id}: GAPS — ${blocking} Blocking, ${major} Major`;
 export const settleBlocking = (id: string, sheet: string, code: string): string =>
   `→ ${id} not launched: settle the Blocking questions in ${sheet} (or /dev-plan), then /dev-batches ${code} launches it without a second review`;
-export const detachedHead = (code: string): string =>
-  `BLOCKED — branch: the checkout stands on no branch (a detached HEAD): check the work branch out, then /dev-batches ${code}`;
+export const detachedHead = (code: string, repository?: string): string =>
+  `BLOCKED — branch: ${repository === undefined ? "the checkout" : `${repository}/`} stands on no branch (a detached HEAD): ` +
+  `check the work branch out${repository === undefined ? "" : ` there (${gitFromOpened(repository)} switch <branch>)`}, then /dev-batches ${code}`;
+/** The work branch could not be made: `line` says why; in a folder of several, in `repository`. */
+export const branchBlocked = (line: string, code: string, repository?: string): string =>
+  `BLOCKED — branch: ${repository === undefined ? "" : `${repository}/ `}${line}, then /dev-batches ${code}`;
+/** A line of one repository's part of the run, in a folder of several: `app/ <line>`. */
+export const inRepository = (line: string, repository?: string): string => (repository === undefined ? line : `${repository}/ ${line}`);
 export const humanDecidesStops = (code: string, parallel: number): string =>
   `→ a human decides: each stop above, its worktree kept; then /dev-batches ${code} --concurrency ${parallel} goes on`;
 export const nextWaveFollows = (code: string, parallel: number): string => `→ the next wave follows: /dev-batches ${code} --concurrency ${parallel}`;
@@ -71,19 +86,44 @@ export const launchLine = (next: string, event: string, position: number, total:
 // ── A wave (run-wave.ts) ────────────────────────────────────────────────────
 
 export const batchAgentAnswered = (first: string): string => `BLOCKED — the batch agent answered: ${first}`;
-export const worktreeKept = (path: string): string =>
-  `  worktree ${path} kept: a test suite run on the checkout may find its files until it is removed (git worktree remove ${path})`;
-export const stayInWorktree = (batch: string, path: string, code: string, concurrency: number, correction: string | undefined): string =>
-  `→ ${batch}'s code, sheet and verdict stay in ${path}: /dev-batches ${code} --concurrency ${concurrency} relaunches it there` +
+export const worktreeKept = (path: string, repository?: string): string =>
+  `  worktree ${fromOpened(path, repository)} kept: a test suite run on the checkout may find its files until it is removed ` +
+  `(${gitFromOpened(repository)} worktree remove ${path})`;
+export const stayInWorktree = (
+  batch: string, path: string, code: string, concurrency: number, correction: string | undefined, repository?: string,
+): string =>
+  `→ ${batch}'s code, sheet and verdict stay in ${fromOpened(path, repository)}: /dev-batches ${code} --concurrency ${concurrency} relaunches it there` +
   (correction === undefined ? "" : `, its correction first (${correction})`);
+/** A path of a wave's worktree as typed from the opened folder. */
+export const worktreeShown = (path: string, repository?: string): string => fromOpened(path, repository);
 export const notAWorktreeName = (name: string): string => `'${name}' is not a worktree name`;
 export const branchNotOnWorktree = (branch: string, path: string, why: string): string =>
   `branch ${branch} exists but ${path} is not on it (${why}): remove the branch or check it out there`;
 export const planNotMarked = (name: string, batch: string, reason: string): string => `⚠ ${name}: batch ${batch} not marked done (${reason})`;
 export const BATCH_ANSWERED_NOTHING = "the batch answered nothing";
-export const stateNotIgnored = (state: string): string =>
-  `BLOCKED — worktree: ${state} is not ignored by git: a parallel run needs .orkeon/ ignored (.gitignore or .git/info/exclude); or run with --concurrency 1`;
+export const stateNotIgnored = (state: string, repository?: string): string =>
+  repository === undefined
+    ? `BLOCKED — worktree: ${state} is not ignored by git: a parallel run needs .orkeon/ ignored (.gitignore or .git/info/exclude); or run with --concurrency 1`
+    : `BLOCKED — worktree: ${state} is not ignored by git in ${repository}/, whose batch worktrees are seeded with it: add a line .orkeon/ to ${repository}/.git/info/exclude`;
+/** The probe under a repository's first worktree failed, in a folder of several: every batch runs in a worktree there,
+ *  so a lower concurrency would not help. */
+export const worktreeGitFailsIn = (repository: string): string =>
+  `BLOCKED — git does not work inside a worktree of ${repository}/ under this shell confinement (Tools:Shell:Confinement:Mode); ` +
+  "a runtime from Orkeon/orkeon#191 on binds a linked worktree's git dir: update it (in a folder of several repositories every batch runs in a worktree)";
+/** A file of the opened folder left out of a repository's batch worktrees: git there does not ignore it. */
+export const notSeededNotIgnored = (path: string, repository: string): string =>
+  `⚠ ${path} not seeded into the batch worktrees of ${repository}/: git does not ignore it there (a line ${path} in ${repository}/.git/info/exclude seeds it)`;
+/** The head of one repository's part of the close, in a folder of several (ADR 0054). */
+export const repositoryHead = (name: string): string => `${name}/:`;
+/** The close refused in a folder of several: a batch whose repository is missing or unknown would be left unpushed. */
+export const closeRepositoriesBlocked = (problems: readonly string[], code: string): string =>
+  `BLOCKED — close: ${problems.join("; ")}: settle the plan's repositories, then /dev-batches ${code}`;
+/** A repository an earlier close of the run pushed and handed its pull request over for: not done again. */
+export const CLOSED_BY_EARLIER_RUN = "✓ closed by an earlier /dev-batches of this run: pushed, its pull request handed over";
+export const workNotIgnoredIn = (work: string, repository: string): string =>
+  `BLOCKED — worktree: the work folder ${work}/ is not ignored by git in ${repository}/, whose batch worktrees are seeded with it: add a line ${work}/ to ${repository}/.git/info/exclude`;
 export const doneBeforeStop = (batch: string, path: string): string => `${batch}: done and committed in ${path} before the run stopped`;
+export const launchedIn = (batch: string, event: string, path: string): string => `→ ${batch} ${event} in ${path}`;
 export const gapsRoundsHuman = (batch: string, rounds: number): string => `${batch}: ${rounds} audit rounds in GAPS, a human decides`;
 export const relaunchedAfterGaps = (batch: string, path: string, round: number, max: number): string =>
   `${batch} returned GAPS: relaunched in ${path}, audit round ${round} of ${max}`;
@@ -99,7 +139,8 @@ export const stoppedNoVerdict = (last: string, fails: readonly string[]): string
 export const workFolderOutside = (work: string): string => `the work folder '${work}' is not a folder of the checkout`;
 export const memoryDirOutside = (dir: string): string => `memory.dir '${dir}' is not a folder of the checkout`;
 export const notAWorkCode = (code: string): string => `'${code}' is not a work code`;
-export const tooManyToSeed = (path: string, max: number): string =>
+export const notSeeded = (path: string, why: string): string => `${path} not seeded: ${why}`;
+export const tooManyToSeed =(path: string, max: number): string =>
   `${path} not seeded: more than ${max} files to copy (the work folder, .orkeon/dev, the packs, memory.dir)`;
 export const notBroughtBack = (batch: string, path: string, why: string): string => `⚠ ${batch}'s files not brought back from ${path}: ${why}`;
 export const changedSinceSeed = (batch: string, kept: string, path: string): string =>

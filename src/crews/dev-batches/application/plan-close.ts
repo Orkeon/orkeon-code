@@ -17,7 +17,7 @@ import type { RepoPack } from "../../../shared/domain/dev/repo-pack.ts";
 import type { PermissionRule } from "../../../shared/domain/agent-policy/permission.ts";
 import { ruleDecision } from "../../../shared/domain/agent-policy/permission.ts";
 import {
-  DEV_PR_AUTO_CONFIG_KEY, GIT_CURRENT_BRANCH_COMMAND, gitPushCommand, gitPushedCheckCommand, isPushed, shellQuote,
+  DEV_PR_AUTO_CONFIG_KEY, GIT_CURRENT_BRANCH_COMMAND, gitPushCommand, gitPushedCheckCommand, inSubfolder, isPushed, shellQuote,
   workBranchFromPattern,
 } from "../../../shared/domain/git/close.ts";
 import type { PrSummary } from "../../../shared/domain/git/close.ts";
@@ -39,6 +39,9 @@ export interface PlanCloseInput {
   pr: boolean;
   /** The session's rules read at the launch: a deny on the push keeps the commits local. */
   rules: readonly PermissionRule[];
+  /** In a folder of several repositories, the one this close pushes (its shell runs there, its pack is `pack`,
+   *  `merged` holds its batches only): the push rule is read from its folder, the pull request named after it. */
+  repository?: string;
 }
 
 export interface PlanClose { closed: boolean; lines: string[] }
@@ -117,6 +120,16 @@ export function planSummary(input: PlanCloseInput, files: readonly string[]): Pr
   };
 }
 
+/** True when a session rule denies the push. In a folder of several repositories the call really sent is
+ *  `cd -- '<repo>' && git push …` from the opened folder (rooted-shell.ts): that one is checked, and the bare push in the
+ *  repository's folder too, so that a rule written for either form holds. */
+export function pushRuleDenies(rules: readonly PermissionRule[], repository: string | undefined, pushCommand: string): boolean {
+  const denies = (command: string, working_directory: string): boolean =>
+    ruleDecision(rules, "shell_command", { command, working_directory }) === "deny";
+  if (repository === undefined) return denies(pushCommand, WORKSPACE);
+  return denies(inSubfolder(repository, pushCommand), WORKSPACE) || denies(pushCommand, `${WORKSPACE}/${repository}`);
+}
+
 export async function closePlan(
   deps: { files: Pick<Files, "write">; shell: Pick<Shell, "run">; config: Pick<ConfigStore, "readValue">; opener?: PullRequestOpener },
   input: PlanCloseInput,
@@ -156,7 +169,7 @@ export async function closePlan(
   if (check.exitCode === 0 && isPushed(check.stdout)) {
     pushed = true;
     lines.push(onOriginAlready(branch));
-  } else if (ruleDecision(input.rules, "shell_command", { command: pushCommand, working_directory: WORKSPACE }) === "deny") {
+  } else if (pushRuleDenies(input.rules, input.repository, pushCommand)) {
     lines.push(pushDenied(pushCommand));
   } else {
     const push = await pushBranch(deps.shell, branch);
@@ -172,6 +185,7 @@ export async function closePlan(
     {
       work: { folder: input.work.folder, vfsPath: input.work.vfsPath }, branch, base, title: `feat(${input.code}): ${feature}`,
       pushed, open: input.pr || (await prAuto(deps.config)), summary,
+      ...(input.repository === undefined ? {} : { repository: input.repository }),
     },
   ));
   if (!closed) {

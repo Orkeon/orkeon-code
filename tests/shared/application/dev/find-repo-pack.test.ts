@@ -4,8 +4,12 @@ import { describe, it } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert";
 
 import { FakeFiles } from "../../../support/doubles/fake-files.ts";
-import { HARNESS_PACKS_DIR, ORKEON_PACK_PATH, findRepoPack } from "../../../../src/shared/application/dev/find-repo-pack.ts";
-import { besideHarnessPack, harnessPack } from "./find-repo-pack.fixtures.ts";
+import {
+  HARNESS_PACKS_DIR, ORKEON_PACK_PATH, buildOutputsOf, findRepoPack, repositoryPacks,
+} from "../../../../src/shared/application/dev/find-repo-pack.ts";
+import { besideHarnessPack, buildOutputsOfAppAndLib, harnessPack, packsOfParentAndApp } from "./find-repo-pack.fixtures.ts";
+import { WORKSPACE_ROOT, subfolderRoot } from "../../../../src/shared/domain/dev/checkouts.ts";
+import type { Checkouts } from "../../../../src/shared/domain/dev/checkouts.ts";
 
 describe("findRepoPack", () => {
   it("prefers .orkeon/repo.yaml over a harness pack", async () => {
@@ -118,5 +122,58 @@ describe("findRepoPack", () => {
     // Assert
     deepStrictEqual(r.found?.issues, [{ key: "commands.test", message: "expected a string, found a list" }]);
     deepStrictEqual(r.warnings, [".orkeon/repo.yaml: commands.test: expected a string, found a list"]);
+  });
+
+  it("reads the pack of the repository it is given rather than the opened folder's", async () => {
+    // Arrange
+    const files = packsOfParentAndApp();
+
+    // Act
+    const r = await findRepoPack(files, subfolderRoot("app"));
+
+    // Assert
+    strictEqual(r.found?.path, "/workspace/app/.orkeon/repo.yaml");
+    strictEqual(r.found?.pack.layout.work, "app/tasks");
+  });
+});
+
+describe("buildOutputsOf", () => {
+  it("puts each repository's build outputs under its folder in a folder of several", async () => {
+    // Arrange
+    const files = buildOutputsOfAppAndLib();
+    const checkouts: Checkouts = { kind: "multi", roots: [subfolderRoot("app"), subfolderRoot("lib")] };
+    const packs = await repositoryPacks(files, checkouts, []);
+
+    // Act
+    const outputs = buildOutputsOf(null, packs);
+
+    // Assert
+    deepStrictEqual(outputs, ["app/dist"]);
+  });
+
+  it("gives the opened folder's pack's build outputs in one checkout", async () => {
+    // Arrange
+    const files = buildOutputsOfAppAndLib();
+    const single = (await findRepoPack(files)).found?.pack ?? null;
+
+    // Act
+    const outputs = buildOutputsOf(single, []);
+
+    // Assert
+    deepStrictEqual(outputs, ["out"]);
+  });
+});
+
+describe("repositoryPacks", () => {
+  it("reads no repository pack in one checkout", async () => {
+    // Arrange
+    const files = buildOutputsOfAppAndLib();
+    const checkouts: Checkouts = { kind: "single", roots: [WORKSPACE_ROOT] };
+
+    // Act
+    const packs = await repositoryPacks(files, checkouts, []);
+
+    // Assert
+    deepStrictEqual(packs, []);
   });
 });

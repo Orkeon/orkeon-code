@@ -59,6 +59,21 @@ export const REVIEW_CASES: readonly ReviewCase[] = [
 /** An owner with twelve long lines holding 'refusal'. */
 export const LONG_OWNER = Array.from({ length: 12 }, (_, i) => `refusal ${i} ${"x".repeat(200)}`).join("\n");
 
+/** The owner files of the opened folder and of the repositories app and lib, shared in turn under a cap. */
+export const FAIR_SHARE_CASES: ReadonlyArray<{ name: string; lists: string[][]; max: number; shared: string[] }> = [
+  {
+    name: "takes the lists in turn, so the first repository does not fill the cap",
+    lists: [["CLAUDE.md"], ["app/a.md", "app/b.md", "app/c.md"], ["lib/a.md", "lib/b.md"]],
+    max: 4, shared: ["CLAUDE.md", "app/a.md", "lib/a.md", "app/b.md"],
+  },
+  {
+    name: "leaves a short list's share to the others",
+    lists: [[], ["app/a.md", "app/b.md", "app/c.md"], ["lib/a.md"]],
+    max: 4, shared: ["app/a.md", "lib/a.md", "app/b.md", "app/c.md"],
+  },
+  { name: "gives none from empty lists", lists: [[], []], max: 12, shared: [] },
+];
+
 /** The summary of a new motif over OWNER_TEXT that also removes a line the owner lacks. */
 export const SUMMARY = `'refusal' on 2 lines of ${PATH}, first ${PATH}:2; the owner may already say it; ` +
   "removed line not found: A line nobody wrote.";

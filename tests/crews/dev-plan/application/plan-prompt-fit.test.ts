@@ -7,9 +7,12 @@ import { ok, strictEqual } from "node:assert";
 
 import { DESIGN_RULE_IDS } from "../../../../src/shared/domain/dev/design-rules.ts";
 import { PLAN_INSTRUCTIONS } from "../../../../src/crews/dev-plan/application/prompts.ts";
+import { PLAN_ANSWER_SCHEMA } from "../../../../src/crews/dev-plan/domain/plan-answer.ts";
+import { PLAN_FIELDS } from "../../../../src/crews/dev-plan/domain/prompts.ts";
 import { MAX_PLAN_PROMPT_CHARS, SOURCE_CHARS, buildPlanPrompt } from "../../../../src/crews/dev-plan/application/plan-prompt-fit.ts";
 import {
-  BRIEF, INPUT, INVENTORY_200, MARK, RULES_HEAD_MARKERS, RULE_CLOSE_CASES, SIXTY_ONE_PROBLEMS, hostVocabulary, rulesBlockOf,
+  BRIEF, INPUT, INVENTORY_200, MARK, RULES_HEAD_MARKERS, RULE_CLOSE_CASES, SIXTY_ONE_PROBLEMS, TWO_REPOSITORIES_INPUT, hostVocabulary,
+  rulesBlockOf,
 } from "./plan-prompt-fit.fixtures.ts";
 import { assertDesignRuleLines, assertNoHostWord, assertRuleLineCloses } from "./plan-prompt-fit.assertions.ts";
 import { assertMentions, assertOmits } from "../../../support/assertions/text.ts";
@@ -166,5 +169,66 @@ describe("buildPlanPrompt", () => {
 
     // Assert
     strictEqual(second, first);
+  });
+});
+
+describe("buildPlanPrompt — the repositories of the folder (ADR 0054)", () => {
+  it("lists each repository with its own commands and layout, and asks one per batch", () => {
+    // Arrange
+    const input = TWO_REPOSITORIES_INPUT;
+
+    // Act
+    const text = buildPlanPrompt(input, []);
+
+    // Assert
+    assertMentions(text, [
+      "each batch changes exactly one, named in its repository field",
+      "- app/ — commands: build `make app`; layout: domain `src/domain`",
+      "- lib/ — commands: build `make lib`; layout: domain `core`",
+    ]);
+  });
+
+  it("asks every anchored path and test project to start with the batch's repository folder", () => {
+    // Arrange
+    const input = TWO_REPOSITORIES_INPUT;
+
+    // Act
+    const text = buildPlanPrompt(input, []);
+
+    // Assert
+    assertMentions(text, ["every path it anchors starts with that repository's folder", "the project of each of its tests too"]);
+  });
+
+  it("asks a change across repositories to be split into batches, one repository each", () => {
+    // Arrange
+    const input = TWO_REPOSITORIES_INPUT;
+
+    // Act
+    const text = buildPlanPrompt(input, []);
+
+    // Assert
+    assertMentions(text, ["a change across repositories is split into batches, one repository each"]);
+  });
+
+  it("describes the repository field of a batch in the answer's schema", () => {
+    // Arrange
+    const schema = PLAN_ANSWER_SCHEMA;
+
+    // Act
+    const text = JSON.stringify(schema);
+
+    // Assert
+    assertMentions(text, [PLAN_FIELDS.repository]);
+  });
+
+  it("gives the one pack's lines and no repository list in one checkout", () => {
+    // Arrange
+    const input = INPUT;
+
+    // Act
+    const text = buildPlanPrompt(input, []);
+
+    // Assert
+    assertOmits(text, ["Repositories ("]);
   });
 });

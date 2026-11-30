@@ -37,6 +37,8 @@ export const BUILD_OUTPUTS: readonly KeepCase[] = [
   { name: "drops a path with a nested segment named as a build output", path: `${WORKSPACE}/src/App/bin/Debug/a.cs`, excluded: [], outputs: ["bin", "obj"], kept: null },
   { name: "drops a path whose first segment is a build output", path: `${WORKSPACE}/dist/a.js`, excluded: [], outputs: ["dist"], kept: null },
   { name: "keeps a path whose segment only starts like a build output", path: `${WORKSPACE}/src/binder/a.ts`, excluded: [], outputs: ["bin"], kept: "src/binder/a.ts" },
+  { name: "drops a nested build output of the repository a folder of several names it in", path: `${WORKSPACE}/app/src/App/bin/a.cs`, excluded: [], outputs: ["app/bin"], kept: null },
+  { name: "keeps a folder another repository of the folder names as its build output", path: `${WORKSPACE}/lib/src/bin/a.ts`, excluded: [], outputs: ["app/bin"], kept: "lib/src/bin/a.ts" },
 ];
 
 export const LAYOUT = { domain: "src/shared/domain", application: "src/shared", infrastructure: "src/shared/infrastructure/", tests: "tests" };

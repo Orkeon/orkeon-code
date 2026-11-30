@@ -173,6 +173,8 @@ ORKEON_CODE_WORKSPACE=~/src/app bash scripts/dev-run.sh dev-verify demo \
   --inputs '{"batch":"F2","plan":"demo"}' --log workbench/demo/DEMO-BATCHES-STATE.md --max-steps 10 --wait 60 --retries 2
 ```
 
+Dans un dossier de plusieurs dépôts, `dev-verify` et `dev-implement` sont refusés : lancez `/dev-batches` dans le REPL.
+
 - le projet décliné à la question de confiance : rien ne s'exécute, sortie `0` ; refusé sans terminal : sortie `2` ;
 - `closed` (la ligne `- <date> <time> closed`, un blanc final ou un CR à part) : les lots sont clos, sortie `0` ;
 - un événement dont le détail commence par `BLOCKED` ou `GAPS` : un humain décide, sortie `3` (un GAPS que

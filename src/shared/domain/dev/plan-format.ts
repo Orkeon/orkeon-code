@@ -3,14 +3,21 @@
 // looks like a format line but does not match becomes a FormatProblem.
 import {
   ASSUMPTION_BULLET, ASSUMPTION_ROW, ASSUMPTIONS_SECTION, BATCH_LINE, BATCH_PREFIX, BLOCKED_STATE, DEPENDS_ON, DONE_LINE, PLAN_TITLE, SHEET_TITLE,
-  STEP_BOX, STEP_HEADING, SUMMARY_HEADING, TDD_LINE,
+  REPOSITORY_LINE, STEP_BOX, STEP_HEADING, SUMMARY_HEADING, TDD_LINE,
 } from "./markers.ts";
-import { malformedSummaryRow, malformedTddLine, tddLineOutsideStep, twoTddLines, unknownBatchLine } from "./messages.ts";
+import {
+  batchWithoutRepository, malformedSummaryRow, malformedTddLine, repositoryInSingleCheckout, sheetRepositoryDiffers, tddLineOutsideStep, twoRepositoryLines, twoTddLines,
+  unknownBatchLine, unknownRepository,
+} from "./messages.ts";
 
 export interface FormatProblem { line: number; message: string }
 export type BatchState = { kind: "open" } | { kind: "done"; date: string } | { kind: "other"; text: string };
 export interface PlanStepBox { number: number; text: string; done: boolean; line: number }
-export interface PlanBatch { id: string; name: string; state: BatchState; steps: PlanStepBox[]; line: number }
+export interface PlanBatch {
+  id: string; name: string; state: BatchState; steps: PlanStepBox[]; line: number;
+  /** The repository it runs in, from its `**Repository**:` line (ADR 0054); absent without one. */
+  repository?: string;
+}
 export interface SummaryRow { id: string; intent: string; ids: string; dependsOn: string[]; reason: string }
 export interface GlobalPlan {
   prefix?: string; feature?: string; summary: SummaryRow[]; batches: PlanBatch[]; problems: FormatProblem[];
@@ -21,6 +28,8 @@ export interface SheetAssumption { id: string; assumption: string; by: string }
 export interface BatchSheet {
   prefix?: string; batch?: string; name?: string; doneDate?: string;
   dependsOn: string[]; steps: SheetStep[]; problems: FormatProblem[];
+  /** The repository it runs in, from the `**Repository**:` line of `## Intent` (ADR 0054); absent without one. */
+  repository?: string;
   /** The rows of `## Assumptions`, present when it holds one. */
   assumptions?: SheetAssumption[];
 }
@@ -92,6 +101,12 @@ export function parseGlobalPlan(text: string): GlobalPlan {
       continue;
     }
     if (batch) {
+      const repo = REPOSITORY_LINE.exec(t);
+      if (repo) {
+        if (batch.repository !== undefined) plan.problems.push({ line, message: twoRepositoryLines(`batch ${batch.id}`, t) });
+        else batch.repository = repo[1].trim();
+        continue;
+      }
       const box = STEP_BOX.exec(t);
       if (box) { batch.steps.push({ number: Number(box[2]), text: box[3], done: tick(box[1]), line }); continue; }
     }
@@ -141,6 +156,12 @@ export function parseBatchSheet(text: string): BatchSheet {
     if (inIntent) {
       const d = DEPENDS_ON.exec(t);
       if (d) { sheet.dependsOn = dependsList(d[1]); continue; }
+      const repo = REPOSITORY_LINE.exec(t);
+      if (repo) {
+        if (sheet.repository !== undefined) sheet.problems.push({ line, message: twoRepositoryLines("the Intent", t) });
+        else sheet.repository = repo[1].trim();
+        continue;
+      }
     }
     if (t.startsWith("TDD:")) {
       const m = TDD_LINE.exec(t);
@@ -153,6 +174,32 @@ export function parseBatchSheet(text: string): BatchSheet {
     if (step && step.tdd === null && step.doneLine === undefined && DONE_LINE.test(t)) step.doneLine = t;
   }
   return sheet;
+}
+
+/**
+ * The repository of each batch against the checkouts of the opened folder (ADR 0054): with repositories (`names`
+ * not empty) every batch names one of them; with the folder as its one checkout (`names` empty) none names any.
+ * `sheets`, by batch id, adds a check: a sheet that names a repository names its batch's in the plan.
+ */
+export function batchRepositoryProblems(
+  plan: Pick<GlobalPlan, "batches">, names: readonly string[],
+  sheets: ReadonlyMap<string, Pick<BatchSheet, "repository">> = new Map(),
+): FormatProblem[] {
+  const problems: FormatProblem[] = [];
+  for (const b of plan.batches) {
+    if (names.length === 0) {
+      if (b.repository !== undefined) problems.push({ line: b.line, message: repositoryInSingleCheckout(b.id) });
+    } else if (b.repository === undefined) {
+      problems.push({ line: b.line, message: batchWithoutRepository(b.id, names) });
+    } else if (!names.includes(b.repository)) {
+      problems.push({ line: b.line, message: unknownRepository(b.id, b.repository, names) });
+    }
+    const onSheet = sheets.get(b.id)?.repository;
+    if (onSheet !== undefined && onSheet !== (b.repository ?? "")) {
+      problems.push({ line: b.line, message: sheetRepositoryDiffers(b.id, onSheet, b.repository ?? "") });
+    }
+  }
+  return problems;
 }
 
 /** Behaviour steps = steps with a TDD line; a step under "Build and tests" carries none, so it never counts. */

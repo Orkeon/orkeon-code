@@ -87,3 +87,14 @@ export function reviewOwner(label: string, motif: ReviewedMotif, path: string, m
     : null;
   return { summary: ownerSummary(motif, path, match), problems, block };
 }
+
+/** The owner files offered, `max` at most, taken in turn from each list (the opened folder's, then each repository's
+ *  of a folder of several, ADR 0054): every list gets its share, and a short one leaves its share to the others. */
+export function fairShare(lists: ReadonlyArray<readonly string[]>, max: number): string[] {
+  const out: string[] = [];
+  const longest = Math.max(0, ...lists.map((l) => l.length));
+  for (let i = 0; i < longest && out.length < max; i++) {
+    for (const list of lists) if (i < list.length && out.length < max) out.push(list[i]);
+  }
+  return out;
+}

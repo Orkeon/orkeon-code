@@ -41,12 +41,15 @@ export function batchLimits(steps: unknown): BatchLimits {
 }
 
 /** The driver's budget for a run of `concurrency` batches at once (the steps of a wave's batches are not known when
- *  the crew is built: the largest a batch can be sized to counts). */
-export function driverBudget(concurrency: unknown): StepBudget {
+ *  the crew is built: the largest a batch can be sized to counts). `wave` true: the run drives a wave even of one batch,
+ *  as in a folder of several repositories, where every batch runs in a batch agent under a worktree (ADR 0054). */
+export function driverBudget(concurrency: unknown, wave: unknown = false): StepBudget {
   // Whole batches: the runtime refuses a limit that is not a whole number (Orkeon #436), 2.7 × 80 calls is not one.
   // No more than a wave holds: a huge count would make a limit that is not finite, which the runtime refuses too.
-  const n = Math.min(MAX_WAVE, Math.floor(typeof concurrency === "number" ? concurrency : Number(concurrency)));
-  if (!(Number.isFinite(n) && n > 1)) return BATCHES_BUDGET;
+  const asked = Math.min(MAX_WAVE, Math.floor(typeof concurrency === "number" ? concurrency : Number(concurrency)));
+  const waved = wave === true || wave === "true";
+  const n = waved && !(Number.isFinite(asked) && asked > 1) ? 1 : asked;
+  if (!(Number.isFinite(n) && (n > 1 || waved))) return BATCHES_BUDGET;
   const calls = n * (WAVE_REVIEW_CALLS + WAVE_BATCH_CALLS);
   return {
     ...BATCHES_BUDGET,

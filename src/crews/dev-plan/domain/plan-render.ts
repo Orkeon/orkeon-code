@@ -4,7 +4,7 @@
 // TDD lines - which plan-format.ts and sheet-facts.ts read back by the patterns of
 // shared/domain/dev/markers.ts. It never checks the answer: checkPlanAnswer did.
 
-import { BLOCKED_STATE } from "../../../shared/domain/dev/markers.ts";
+import { BLOCKED_STATE, REPOSITORY_LABEL } from "../../../shared/domain/dev/markers.ts";
 import { DESIGN_RULE_IDS } from "../../../shared/domain/dev/design-rules.ts";
 import { packValue } from "../../../shared/domain/dev/repo-pack.ts";
 import type { RepoPack } from "../../../shared/domain/dev/repo-pack.ts";
@@ -29,6 +29,8 @@ export interface RenderInput {
   kind: SourceKind; changeKind?: ChangeKind;
   sourceIds: readonly SourceId[]; // for titles in ## 2. Traceability
   repo: RepoLines;
+  /** The repositories of a folder of several, each with its own pack's lines (ADR 0054); absent or [] in one checkout. */
+  repositories?: ReadonlyArray<RepoLines & { name: string }>;
   inventory: ReadonlyMap<string, InventoryEntry>; // ref → entry
   answer: PlanAnswer;             // checked
   review: ReviewAnswer | null;    // null before the review
@@ -123,6 +125,13 @@ export function repoLines(pack: RepoPack | null, packShown: string | null): Repo
 
 // ---- the global plan ---------------------------------------------------------------
 
+/** The Commands and Layout lines of the scope: the pack's, or one pair per repository of a folder of several. */
+function repositoryScope(input: RenderInput): string[] {
+  const repositories = input.repositories ?? [];
+  if (repositories.length === 0) return [`- **Commands**: ${input.repo.commands}`, `- **Layout**: ${input.repo.layout}`];
+  return repositories.flatMap((r) => [`- **Commands** (${r.name}/): ${r.commands}`, `- **Layout** (${r.name}/): ${r.layout}`]);
+}
+
 function globalPlan(input: RenderInput, sheetNames: readonly string[], review: ReviewPlacement): string {
   const { answer: a, prefix: p } = input;
   const ids = (b: PlanBatch): string => batchIds(b);
@@ -130,6 +139,7 @@ function globalPlan(input: RenderInput, sheetNames: readonly string[], review: R
   const state = review.blocked ? BLOCKED_STATE : "open";
   const batchBlocks = a.batches.map((b, k) => [
     `### Batch F${k + 1} — ${b.name} — ${state}`,
+    ...(b.repository === "" ? [] : [`${REPOSITORY_LABEL}${b.repository}`]),
     ...b.steps.map((s, j) => `- [ ] ${j + 1}. ${s.title}`),
     `- [ ] ${b.steps.length + 1}. ${BUILD_STEP} — scope: ${b.buildScope}`,
   ].join("\n"));
@@ -150,8 +160,7 @@ function globalPlan(input: RenderInput, sheetNames: readonly string[], review: R
     `- **Reuse**: ${listOrNone(reuse)}`,
     `- **Out of scope**: ${listOrNone(a.outOfScope)}`,
     `- **Assumptions**: ${listOrNone(a.assumptions)}`,
-    `- **Commands**: ${input.repo.commands}`,
-    `- **Layout**: ${input.repo.layout}`,
+    ...repositoryScope(input),
     `- **Non-applicable rules**: ${na.length === 0 ? "none" : na.join("; ")}`,
   ].join("\n");
 
@@ -203,30 +212,40 @@ function globalPlan(input: RenderInput, sheetNames: readonly string[], review: R
 
 type Column = "tests" | "doubles" | "production";
 
-function anchorText(a: AnchorRef, column: Column, inventory: ReadonlyMap<string, InventoryEntry>): string {
-  if (a.kind === "create") return `${code(a.path ?? "")} — to create`;
+/** A path of a batch as its sheet writes it: relative to the batch's repository when it names one (ADR 0054), the
+ *  commands of the batch running there; the repository's own folder is `.`. */
+export function inRepository(repository: string, path: string): string {
+  if (repository === "") return path;
+  const p = path.replace(/^\.\/+/, "").replace(/\/+$/, "");
+  if (p === repository) return ".";
+  return p.startsWith(`${repository}/`) ? p.slice(repository.length + 1) : path;
+}
+
+function anchorText(a: AnchorRef, column: Column, inventory: ReadonlyMap<string, InventoryEntry>, repository: string): string {
+  const local = (path: string): string => inRepository(repository, path);
+  if (a.kind === "create") return `${code(local(a.path ?? ""))} — to create`;
   const member = a.member === undefined || a.member === "" ? null : a.member;
   if (a.kind === "existing") {
-    const base = `${code(a.path ?? "")} — existing`;
+    const base = `${code(local(a.path ?? ""))} — existing`;
     if (column === "tests" || member === null) return base;
     return column === "doubles" ? `${base} (${code(member)} to add)` : `${base} — ${code(member)}`;
   }
   const e = a.ref === undefined ? undefined : inventory.get(a.ref);
-  const at = code(e === undefined ? (a.ref ?? "") : `${e.path}:${e.line}`);
+  const at = code(e === undefined ? (a.ref ?? "") : `${local(e.path)}:${e.line}`);
   if (column === "tests") return `${at} — existing`;
   if (member === null) return at;
   return column === "doubles" ? `${at} (${code(member)} to add)` : `${at} — ${code(member)}`;
 }
 
-function anchorCell(anchors: readonly AnchorRef[], column: Column, inventory: ReadonlyMap<string, InventoryEntry>): string {
-  return anchors.length === 0 ? NONE_DASH : anchors.map((a) => anchorText(a, column, inventory)).join("; ");
+function anchorCell(anchors: readonly AnchorRef[], column: Column, inventory: ReadonlyMap<string, InventoryEntry>, repository: string): string {
+  return anchors.length === 0 ? NONE_DASH : anchors.map((a) => anchorText(a, column, inventory, repository)).join("; ");
 }
 
-function stepBlocks(s: PlanStep, j: number): string[] {
+function stepBlocks(s: PlanStep, j: number, repository: string): string[] {
   const table = [
     `### Step ${j + 1} — ${s.title}`,
     ...STEP_TESTS_TABLE_HEAD,
-    ...s.tests.map((t, m) => row([String(m + 1), code(t.name), t.level, code(t.project), t.ids.length === 0 ? NONE_DASH : t.ids.join(", ")])),
+    ...s.tests.map((t, m) => row([String(m + 1), code(t.name), t.level, code(inRepository(repository, t.project)), t.ids.length === 0 ? NONE_DASH : t.ids.join(", ")])),
   ].join("\n");
   const note = s.note === "" ? [] : [s.note.split("\n").map((l) => l.trimEnd()).join("\n")];
   return [table, ...note, OPEN_TDD_LINE];
@@ -261,9 +280,9 @@ function sheet(input: RenderInput, b: PlanBatch, k: number, review: ReviewPlacem
     "|------|----------------------|-----------------------------|------------------------------|",
     ...b.steps.map((st, j) => row([
       `${j + 1} — ${st.title}`,
-      anchorCell(st.anchors.tests, "tests", input.inventory),
-      anchorCell(st.anchors.doubles, "doubles", input.inventory),
-      anchorCell(st.anchors.production, "production", input.inventory),
+      anchorCell(st.anchors.tests, "tests", input.inventory, b.repository),
+      anchorCell(st.anchors.doubles, "doubles", input.inventory, b.repository),
+      anchorCell(st.anchors.production, "production", input.inventory, b.repository),
     ])),
     row([`${s + 1} — ${BUILD_STEP}`, NONE_DASH, NONE_DASH, NONE_DASH]),
   ].join("\n");
@@ -272,7 +291,8 @@ function sheet(input: RenderInput, b: PlanBatch, k: number, review: ReviewPlacem
   return blocks([
     `# ${p}-PLAN-${id} — ${b.name}`,
     `> Batch ${id} of ${code(`${p}-PLAN.md`)}. ${source}: ${code(input.sourceShown)}.`,
-    `## Intent\n${noDot(b.intent)}. **Ids**: ${batchIds(b)}. **Depends on**: ${deps}`,
+    `## Intent\n${noDot(b.intent)}. **Ids**: ${batchIds(b)}. **Depends on**: ${deps}` +
+      (b.repository === "" ? "" : `\n${REPOSITORY_LABEL}${b.repository}`),
     [
       "## Design",
       "| Point | Decision |",
@@ -286,7 +306,7 @@ function sheet(input: RenderInput, b: PlanBatch, k: number, review: ReviewPlacem
     ].join("\n"),
     decisions.length === 0 ? null : [DECISIONS_SECTION, ...decisions].join("\n"),
     ["## TDD sequence", ...TDD_PREAMBLE, `${DECLARATIVE_LEAD}: ${declarative}.`].join("\n"),
-    ...b.steps.flatMap(stepBlocks),
+    ...b.steps.flatMap((st, j) => stepBlocks(st, j, b.repository)),
     `### Step ${s + 1} — ${BUILD_STEP}\n${BUILD_STEP_BODY}`,
     testPolicyBlock(noDot(b.testPolicy.fast), noDot(b.testPolicy.integration), noDot(b.testPolicy.notRun)),
     ["## Code elements", ...elements].join("\n"),

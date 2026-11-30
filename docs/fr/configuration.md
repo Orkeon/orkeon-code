@@ -666,6 +666,42 @@ layout:
 refusés dans ce dossier, et la lecture du pack le signale comme un problème (⚠ au début de
 `/dev-batches`).
 
+### Un dossier de plusieurs dépôts
+
+La chaîne dev tourne aussi depuis un dossier qui n'est pas lui-même un dépôt mais en contient plusieurs, chacun un
+sous-dossier direct dont il est la racine git ([ADR 0054](../adr/0054-repositories-under-the-workspace.md)). Les 50
+premiers sous-dossiers visibles, dans l'ordre des noms, parmi les 1000 premières entrées listées, sont sondés ; un dépôt par lien symbolique ou imbriqué ne
+compte pas, et un dossier que git place dans un dépôt plus grand reste refusé.
+
+- Le dossier de travail et l'état dev restent dans le dossier ouvert : `<work>/<code>/` et `.orkeon/dev/<code>/`, le
+  dossier de travail venant de `dev.workDir`, sinon du pack du dossier ouvert, sinon `workbench/`.
+- Chaque dépôt garde son pack, lu sous son dossier (`app/.orkeon/repo.yaml`, sinon `app/.claude/harness/packs/`) ;
+  ses sorties de build sont écartées des inventaires, sous son dossier.
+- `/dev-spec`, `/dev-change`, `/dev-plan` et `/dev-learn` tournent depuis le dossier ouvert. `/dev-change` depuis une
+  issue nomme son dépôt : `app#12`, ou `owner/repo#12` ; un `#12` seul est refusé, et `app#12` ne propose
+  que les commandes de repro de `app`. Un dépôt est nommé par le nom de son dossier tel quel, espace ou `_` initial
+  compris, comme celui qui précède une commande de repro (`app x: npm test`). Le plan écrit les commandes et le
+  layout de chaque dépôt, donne à chaque lot un dépôt sur une seule ligne `**Repository**: <nom>` (une seconde est
+  un problème de format), et sa fiche écrit ses chemins relatifs à ce dépôt. Un plan n'ancre jamais un fichier sous
+  le `.claude/` ou le `.orkeon/` d'un dépôt, ni un projet de test à travers `..`.
+- `/dev-learn` lit un propriétaire du harnais par la copie déployée du dépôt qui le porte
+  (`lib/.claude/rules/<fichier>`), après celle du dossier ouvert.
+- `/dev-implement` et `/dev-verify` tapés là sont refusés, comme `/dev-batches <code> F<n>` et son `--audit` : `/dev-batches <code>` lance chaque lot sous un worktree
+  de son dépôt (`app/.orkeon/worktrees/<code>-F<n>`), même en `--concurrency 1`, amorcé avec le pack de ce dépôt et
+  fusionné dans la branche de travail de ce dépôt. Son motif de branche est celui du pack du dépôt, sinon celui du
+  dossier ouvert. Les lots d'une vague, `--concurrency` au plus en tout, tournent en même temps quel que soit
+  leur dépôt.
+- Le contrôle préalable vérifie git dans chaque dépôt dont des lots restent, et s'arrête sur une fiche dont le dépôt
+  n'est pas celui de son lot dans le plan. La clôture pousse chaque dépôt que le plan change et ouvre, ou transmet,
+  une pull request par dépôt, son corps sous `<work>/pr-<dépôt>-<branche>/PR.md` (le `/` de la branche en `-`) ; relancée après une clôture qui a échoué en partie,
+  elle saute les dépôts déjà clos. La clôture d'un dépôt suit le même motif de branche que ses lots, et elle s'arrête
+  (BLOCKED) tant qu'un lot ne nomme aucun dépôt ou en nomme un que le dossier ne contient pas.
+- Chaque dépôt doit ignorer `.orkeon/` et le dossier de travail, dont les copies amorcent ses worktrees : une ligne
+  `.orkeon/` et une ligne `<work>/` dans `<dépôt>/.git/info/exclude` suffisent, sans toucher à son `.gitignore`. Les
+  réglages locaux et la mémoire qu'un dépôt n'ignore pas ne sont pas amorcés dans ses worktrees, et une ligne ⚠ le
+  dit. `/dev-status` ne peut pas le vérifier depuis le dossier ouvert : `/dev-batches` s'arrête (BLOCKED) tant
+  que chaque dépôt n'ignore pas les deux.
+
 ## Outils supplémentaires : serveurs MCP et plugins
 
 Le REPL connecte les serveurs MCP des settings `MCP:Servers` d'Orkeon et charge les plugins de sa section `Plugins`

@@ -9,8 +9,11 @@ import { firstLine, readRequest } from "../../../shared/application/dev/source-s
 import type { RepoPackCommands } from "../../../shared/domain/dev/repo-pack.ts";
 import { checkValidation, plainWords } from "../../../shared/domain/dev/test-commands.ts";
 import { REPRO_SCHEMA } from "./prompts.ts";
+import { ISSUE_MARK, REPOSITORY_MARK, targetedCommand } from "./markers.ts";
 import { buildReproPrompt } from "./change-material.ts";
-import { GLOB_OR_EXPANSION, MEASURES_THE_COST, PATH_OUT_OF_CHECKOUT, REPRODUCES_THE_BUG, SHELL_OPERATOR_AFTER_CLI, evidenceCouldNotRun, couldNotStart, didNotReproduce, issuePrintedNoJson, issueViewFailed, measuredFact, measurementFailed, noCommandPicked, ranOutOfTime, reproductionFact, runMayNotRun, runtimeRefused, wasKilled } from "./messages.ts";
+import { rootedShell } from "../../../shared/application/dev/rooted-shell.ts";
+import type { CheckoutRoot } from "../../../shared/domain/dev/checkouts.ts";
+import { GLOB_OR_EXPANSION, MEASURES_THE_COST, PATH_OUT_OF_CHECKOUT, REPRODUCES_THE_BUG, SHELL_OPERATOR_AFTER_CLI, commandNamesNoRepository, evidenceCouldNotRun, couldNotStart, didNotReproduce, issueNamesNoRepository, issuePrintedNoJson, issueRepositoryUnknown, issueViewFailed, measuredFact, measurementFailed, noCommandPicked, ranOutOfTime, reproductionFact, runMayNotRun, runtimeRefused, wasKilled } from "./messages.ts";
 import { NOT_ONE_LINE } from "../../../shared/domain/dev/messages.ts";
 import { errorText } from "../../../shared/domain/error-text.ts";
 import { answerDidNotParse } from "../../../shared/application/agents/messages.ts";
@@ -19,21 +22,76 @@ export const REPRO_TIMEOUT_SECONDS = 600;
 const MAX_COMMAND_CHARS = 400;
 const MAX_OUTPUT_CHARS = 200_000;
 const TAIL_LINES = 15;
-const ISSUE = /^#(\d{1,7})$/;
+const ISSUE_NUMBER = /^\d{1,7}$/;
+/** `<owner>/<repo>#<n>`: gh's own -R, read in one checkout as in a folder of several. */
+const OWNER_REPO_ISSUE = new RegExp(`^([A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*)${ISSUE_MARK}(\\d{1,7})$`);
+/** `<word>#<n>` naming no repository of the opened folder: refused in a folder of several. */
+const UNKNOWN_ISSUE = new RegExp(`^([A-Za-z0-9][A-Za-z0-9._-]*)${ISSUE_MARK}(\\d{1,7})$`);
+
+/** The names longest first, so a name that starts another is tried after it. */
+const longestFirst = (names: readonly string[]): string[] => [...names].sort((a, b) => b.length - a.length);
+
+/** What follows `<name><mark>` in `text` for the first name it starts with, longest first; null when none. */
+function afterName(text: string, names: readonly string[], mark: string): { name: string; rest: string } | null {
+  for (const name of longestFirst(names)) {
+    if (name !== "" && text.startsWith(`${name}${mark}`)) return { name, rest: text.slice(name.length + mark.length) };
+  }
+  return null;
+}
 /** Exits of a shell that never ran the command: 126 not executable, 127 not found. */
 const NOT_RUN_EXITS = new Set([126, 127]);
 
-export const issueCommand = (n: string): string => `gh issue view ${n} --json number,title,body,url`;
+/** `gh issue view <n>`, in the repository `-R <owner>/<repo>` names when given. */
+export const issueCommand = (n: string, ownerRepo?: string): string =>
+  `gh issue view ${n}${ownerRepo === undefined ? "" : ` -R ${ownerRepo}`} --json number,title,body,url`;
 
-export type Origin = { text: string; from: string } | { refused: string };
+/** The origin read, and the repository of the opened folder its issue lives in, when the reference named one. */
+export type Origin = { text: string; from: string; repository?: string } | { refused: string };
 
-export async function readOrigin(step: string, deps: { shell: Pick<Shell, "run">; files: Pick<Files, "read"> }, origin: string): Promise<Origin> {
-  const issue = ISSUE.exec(origin);
+/** Where an issue is read: the command, the shell it runs on, the repository it names. */
+type IssueRead = { n: string; command: string; shell: Pick<Shell, "run">; from: string; repository?: string };
+
+/** The issue an origin names, or why it is refused, or null when the origin is no issue. With `repositories` (a
+ *  folder of several, ADR 0054), a bare `#<n>` is refused: gh would run where no repository is. */
+function issueOf(step: string, shell: Pick<Shell, "run">, origin: string, repositories: readonly CheckoutRoot[]): IssueRead | { refused: string } | null {
+  const names = repositories.map((r) => r.name);
+  if (origin.startsWith(ISSUE_MARK) && ISSUE_NUMBER.test(origin.slice(ISSUE_MARK.length))) {
+    const n = origin.slice(ISSUE_MARK.length);
+    if (names.length > 0) return { refused: issueNamesNoRepository(step, n, names) };
+    return { n, command: issueCommand(n), shell, from: `issue #${n}` };
+  }
+  const ownerRepo = OWNER_REPO_ISSUE.exec(origin);
+  if (ownerRepo !== null) {
+    const [, repo, n] = ownerRepo;
+    return { n, command: issueCommand(n, repo), shell, from: `issue ${repo}#${n}` };
+  }
+  if (names.length === 0) return null;
+  // A repository is matched by its folder's name as it is, any visible name (ADR 0054).
+  const named = afterName(origin, names, ISSUE_MARK);
+  if (named !== null && ISSUE_NUMBER.test(named.rest)) {
+    const root = repositories.find((r) => r.name === named.name);
+    if (root !== undefined) {
+      const n = named.rest;
+      return { n, command: issueCommand(n), shell: rootedShell(shell, root), from: `issue ${named.name}#${n}`, repository: named.name };
+    }
+  }
+  const unknown = UNKNOWN_ISSUE.exec(origin);
+  return unknown === null ? null : { refused: issueRepositoryUnknown(step, unknown[1], unknown[2], names) };
+}
+
+/** The origin read whole: an issue by gh, else a file of the checkout or the text typed. `repositories` are those
+ *  of a folder of several (ADR 0054), [] in one checkout. */
+export async function readOrigin(
+  step: string, deps: { shell: Pick<Shell, "run">; files: Pick<Files, "read"> }, origin: string,
+  repositories: readonly CheckoutRoot[] = [],
+): Promise<Origin> {
+  const issue = issueOf(step, deps.shell, origin, repositories);
   if (issue === null) return readRequest(step, deps.files, origin);
-  const command = issueCommand(issue[1]);
+  if ("refused" in issue) return issue;
+  const command = issue.command;
   let out: string;
   try {
-    const r = await deps.shell.run(command);
+    const r = await issue.shell.run(command);
     if (r.exitCode !== 0) throw new Error((r.stderr || r.stdout).trim() || `exit ${r.exitCode}`);
     out = r.stdout;
   } catch (e) {
@@ -41,7 +99,8 @@ export async function readOrigin(step: string, deps: { shell: Pick<Shell, "run">
   }
   try {
     const v = JSON.parse(out) as { number?: number; title?: string; body?: string; url?: string };
-    return { text: [`#${v.number ?? issue[1]} ${v.title ?? ""}`.trim(), v.url ?? "", "", v.body ?? ""].join("\n").trim(), from: `issue #${issue[1]}` };
+    const text = [`#${v.number ?? issue.n} ${v.title ?? ""}`.trim(), v.url ?? "", "", v.body ?? ""].join("\n").trim();
+    return { text, from: issue.from, ...(issue.repository === undefined ? {} : { repository: issue.repository }) };
   } catch {
     return { refused: issuePrintedNoJson(step, command) };
   }
@@ -89,29 +148,58 @@ function packCommandList(commands: RepoPackCommands): string[] {
 
 export interface Ran { command: string; exitCode: number; seconds: number; timedOut: boolean; output: string; refused: boolean }
 
-/** The command to run: the --run one, else the model's (re-asked once), checked by commandProblem. */
+/** A checkout a reproduction may run in: its name ("" for the opened folder's own) and its pack's commands. */
+export interface EvidenceTarget { name: string; commands: RepoPackCommands }
+
+/** The listed commands: bare in one checkout, each after its repository's name in a folder of several. */
+function commandList(targets: readonly EvidenceTarget[]): string[] {
+  return targets.flatMap((t) => packCommandList(t.commands).map((c) => (t.name === "" ? c : targetedCommand(t.name, c))));
+}
+
+/** The target a command names and the command alone; one target that is the opened folder takes it whole, and a
+ *  single repository takes a command that names none. */
+function targetOf(command: string, targets: readonly EvidenceTarget[]): { target: EvidenceTarget; command: string } | { problem: string } {
+  const c = command.trim();
+  if (targets.length === 1 && targets[0].name === "") return { target: targets[0], command: c };
+  // `<repository>: <command>`, the repository matched by its folder's name as it is (ADR 0054).
+  const m = afterName(c, targets.map((t) => t.name), REPOSITORY_MARK);
+  const named = m === null ? undefined : targets.find((t) => t.name === m.name);
+  if (m !== null && named !== undefined && /^\s+\S/.test(m.rest)) return { target: named, command: m.rest.trim() };
+  if (targets.length === 1) return { target: targets[0], command: c };
+  return { problem: commandNamesNoRepository(targets.map((t) => t.name)) };
+}
+
+/** The command checked against the pack of the checkout it names. */
+function checked(command: string, targets: readonly EvidenceTarget[]): { target: EvidenceTarget; command: string } | { problem: string } {
+  const t = targetOf(command, targets);
+  if ("problem" in t) return t;
+  const problem = commandProblem(t.command, t.target.commands);
+  return problem === null ? t : { problem };
+}
+
+/** The command to run and the checkout it runs in: the --run one, else the model's (re-asked once), checked by
+ *  commandProblem against that checkout's pack. */
 export async function pickCommand(
-  step: string, llm: Pick<Llm, "extract">, kind: "bug" | "perf", given: string, origin: string, commands: RepoPackCommands,
-): Promise<{ command: string } | { refused: string }> {
+  step: string, llm: Pick<Llm, "extract">, kind: "bug" | "perf", given: string, origin: string, targets: readonly EvidenceTarget[],
+): Promise<{ command: string; target: EvidenceTarget } | { refused: string }> {
   if (given !== "") {
-    const problem = commandProblem(given, commands);
-    return problem === null ? { command: given.trim() } : {
-      refused: runMayNotRun(step, given, problem),
-    };
+    const t = checked(given, targets);
+    return "problem" in t ? { refused: runMayNotRun(step, given, t.problem) } : t;
   }
+  const several = targets.some((t) => t.name !== "");
   let problems: string[] = [];
   for (let attempt = 1; attempt <= 2; attempt++) {
     let command = "";
     try {
-      const v = await llm.extract(buildReproPrompt(kind, origin, packCommandList(commands), problems), REPRO_SCHEMA) as { command?: unknown };
+      const v = await llm.extract(buildReproPrompt(kind, origin, commandList(targets), problems, several), REPRO_SCHEMA) as { command?: unknown };
       command = typeof v?.command === "string" ? v.command.trim() : "";
     } catch (e) {
       problems = [answerDidNotParse(errorText(e))];
       continue;
     }
-    const problem = commandProblem(command, commands);
-    if (problem === null) return { command };
-    problems = [`'${command}': ${problem}`];
+    const t = checked(command, targets);
+    if (!("problem" in t)) return t;
+    problems = [`'${command}': ${t.problem}`];
   }
   const what = kind === "bug" ? REPRODUCES_THE_BUG : MEASURES_THE_COST;
   return { refused: noCommandPicked(step, what, problems[0] ?? "none") };

@@ -20,7 +20,7 @@ export const ahead = (b: string) => `git rev-list --count ${q(`refs/heads/batche
 export const remove = (b: string) => `git worktree remove ${q(`.orkeon/worktrees/prune-${b}`)}`;
 export const rebase = (b: string) => `git -C ${q(`.orkeon/worktrees/prune-${b}`)} rebase 'feat/prune'`;
 export const status = (b: string) => `git -C ${q(`.orkeon/worktrees/prune-${b}`)} status --porcelain --untracked-files=all`;
-export const IGNORED = `git check-ignore -q '.orkeon/dev/prune'`;
+export const IGNORED = `git check-ignore -q '.orkeon/dev/prune/_'`;
 export const MERGED = (b: string) => `git merge-base --is-ancestor ${q(`refs/heads/batches/prune/${b}`)} 'feat/prune'`;
 export const WT = (b: string) => `${WORKSPACE}/.orkeon/worktrees/prune-${b}`;
 export const SHEET = (b: string) => `todo/prune/PRUNE-PLAN-${b}.md`;
@@ -194,3 +194,37 @@ export class FailingClose {
     return implemented;
   };
 }
+
+/** The VFS path of the repository app, in a folder of several (ADR 0054). */
+export const APP = `${WORKSPACE}/app`;
+/** git asked whether app ignores the work folder: a path under it, the folder being absent from app. */
+export const WORK_IGNORED = "git check-ignore -q 'todo/prune/_'";
+/** git asked whether app ignores the session's settings. */
+export const SETTINGS_IGNORED = "git check-ignore -q '.claude/settings.local.json'";
+/** The session's settings of the opened folder, and where a seed would copy them in app's worktree of F2. */
+export const SETTINGS = `${WORKSPACE}/.claude/settings.local.json`;
+export const SETTINGS_IN_APP_F2 = `${APP}/.orkeon/worktrees/prune-F2/.claude/settings.local.json`;
+
+export const APP_WORK_NOT_IGNORED_LINE =
+  "BLOCKED — worktree: the work folder todo/ is not ignored by git in app/, whose batch worktrees are seeded with it: add a line todo/ to app/.git/info/exclude";
+export const APP_STATE_NOT_IGNORED_LINE =
+  "BLOCKED — worktree: .orkeon/dev/prune is not ignored by git in app/, whose batch worktrees are seeded with it: add a line .orkeon/ to app/.git/info/exclude";
+export const APP_SETTINGS_NOT_SEEDED_LINE =
+  "⚠ .claude/settings.local.json not seeded into the batch worktrees of app/: git does not ignore it there (a line .claude/settings.local.json in app/.git/info/exclude seeds it)";
+export const APP_KEPT_LINES: readonly string[] = [
+  "  worktree app/.orkeon/worktrees/prune-F2 kept: a test suite run on the checkout may find its files until it is removed (git -C app worktree remove .orkeon/worktrees/prune-F2)",
+  "→ F2's code, sheet and verdict stay in app/.orkeon/worktrees/prune-F2: /dev-batches prune --concurrency 2 relaunches it there",
+];
+
+/** The refusal of app's existing branch of F2 whose worktree is not on it, and the removal of app's worktree of F2,
+ *  each naming the worktree from the opened folder. */
+export const APP_NOT_ON_BRANCH_START = "BLOCKED — worktree: branch batches/prune/F2 exists but app/.orkeon/worktrees/prune-F2 is not on it";
+export const APP_REMOVED_LINE = "✓ worktree app/.orkeon/worktrees/prune-F2 and branch batches/prune/F2 removed";
+
+/** The VFS path of a repository whose name holds a space, and the line naming its kept worktree of F2. */
+export const SPACED = `${WORKSPACE}/my app`;
+export const SPACED_KEPT_LINE =
+  "  worktree my app/.orkeon/worktrees/prune-F2 kept: a test suite run on the checkout may find its files until it is removed (git -C 'my app' worktree remove .orkeon/worktrees/prune-F2)";
+
+/** A batch agent's BLOCKED answer. */
+export const blocked = (batch: string): BatchOutcome => ({ batch, verdict: "BLOCKED", lines: ["BLOCKED — tests red"], spent: 5 });

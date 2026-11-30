@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — the dev chain on a folder of several repositories
+
+- A folder that is no git work tree but whose direct subfolders are repositories is read as a set of checkouts ([ADR
+  0054](docs/adr/0054-repositories-under-the-workspace.md)). The first 50 visible subfolders, in name order, are probed,
+  among the first 1000 entries listed; a symlinked or nested repository is not counted. The work folder and the dev
+  state stay in the opened folder, and each repository's pack is read under its own folder.
+- `/dev-spec`, `/dev-change`, `/dev-plan` and `/dev-learn` run from such a folder, and each repository's build outputs
+  are left out of the inventories. `/dev-change` from an issue needs its repository: `app#12` or `owner/repo#12`, a bare
+  `#12` is refused. `owner/repo#12` (read through `gh -R`) is new in a single checkout too. `/dev-plan` shows the
+  planner each repository with its commands and layout, writes them per repository in the plan, gives every batch one
+  repository on a `**Repository**:` line, and refuses a batch that names none, names one the folder does not hold, or
+  anchors a file or a test project outside it, a file under a repository's `.claude/` or `.orkeon/`, or a test project
+  through `..`; a second `**Repository**:` line in a batch or a sheet's Intent is a format problem. A repository is
+  named by its folder's name as it is (a space or a leading `_` included) in `app x#12` and before a repro command.
+  `/dev-learn` offers the opened folder's guidance files and each repository's, shared out up to its cap, and reads a
+  harness owner through the deployed copy of the repository that holds it.
+- A batch sheet writes its paths relative to its repository, where the batch runs. In such a folder `/dev-implement` and
+  `/dev-verify` are refused and name `/dev-batches <code>`, as are `/dev-batches <code> F<n>` and its `--audit`.
+  `/dev-status` cannot check what git ignores there.
+- `/dev-batches` in such a folder runs every batch under a worktree of its repository
+  (`<repository>/.orkeon/worktrees/<code>-F<n>`), even at `--concurrency 1`: a typed run first hands itself on with the
+  budget of a wave. A wave's batches, `--concurrency` at most in all, run at the same time whatever their repository;
+  each is seeded with its repository's pack and merged into that repository's work branch. A sheet whose repository
+  differs from the plan's stops the preflight, which checks git in each repository whose batches remain. Each repository
+  must ignore `.orkeon/` and the work folder (a line each in `<repository>/.git/info/exclude`); a local setting or
+  memory it does not ignore is not seeded, with a ⚠ line. The close pushes each repository the plan changes and opens,
+  or hands over, one pull request per repository, its body under `<work>/pr-<repository>-<branch>/` (the branch's `/` as
+  `-`); a run again after a close that failed part way skips the repositories already closed. Each repository's close
+  follows its batches' branch pattern (its pack's, else the opened folder's), and the close stops (BLOCKED) while a
+  batch names no repository or an unknown one.
+
 ### Changed — the pin moves to Orkeon `3673423` (#513)
 
 - The pin is Orkeon `main` after Orkeon #513, fifteen commits past `1.4.0`

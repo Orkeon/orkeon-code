@@ -12,8 +12,6 @@ export const PLAN_REVIEW_TASK = "review of the plan";
 export const END_LINE = "→ Read and validate the plan. Then implement batch by batch: {command}";
 export const BAD_INPUT_SOURCE = "dev-plan: invalid crew input: source";
 export const BAD_INPUT_REPLACE = "dev-plan: invalid crew input: replace";
-export const planRunFromCheckout = (workspace: string, top: string): string =>
-  `dev-plan: run from the checkout at ${workspace} (git reports ${top === "" ? "no work tree" : top})`;
 
 // ── An existing plan ────────────────────────────────────────────────────
 

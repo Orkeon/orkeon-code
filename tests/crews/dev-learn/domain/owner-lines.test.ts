@@ -4,8 +4,8 @@
 import { describe, it } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert";
 
-import { matchOwner, ownerSummary, reviewOwner } from "../../../../src/crews/dev-learn/domain/owner-lines.ts";
-import { LABEL, LONG_OWNER, OWNER_TEXT, PATH, REVIEW_CASES, SUMMARY, reviewed } from "./owner-lines.fixtures.ts";
+import { fairShare, matchOwner, ownerSummary, reviewOwner } from "../../../../src/crews/dev-learn/domain/owner-lines.ts";
+import { FAIR_SHARE_CASES, LABEL, LONG_OWNER, OWNER_TEXT, PATH, REVIEW_CASES, SUMMARY, reviewed } from "./owner-lines.fixtures.ts";
 import { assertLinesCut } from "./owner-lines.assertions.ts";
 
 describe("matchOwner", () => {
@@ -56,6 +56,21 @@ describe("reviewOwner", () => {
     // Assert
     assertLinesCut(review.block, PATH);
   });
+});
+
+describe("fairShare", () => {
+  for (const c of FAIR_SHARE_CASES) {
+    it(c.name, () => {
+      // Arrange
+      const { lists, max } = c;
+
+      // Act
+      const shared = fairShare(lists, max);
+
+      // Assert
+      deepStrictEqual(shared, c.shared);
+    });
+  }
 });
 
 describe("ownerSummary", () => {

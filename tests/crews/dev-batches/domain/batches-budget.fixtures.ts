@@ -44,3 +44,11 @@ export const DRIVER_CONCURRENCIES: readonly { name: string; concurrency: unknown
 
 /** Concurrencies above the most a wave runs at once. */
 export const ABOVE_A_WAVE: readonly number[] = [5, 1e303, Infinity];
+
+/** The concurrencies a run in a folder of several repositories may be built with, each driving a wave of one batch
+ *  under a worktree (ADR 0054). */
+export const ONE_BATCH_WAVES: readonly { name: string; concurrency: unknown; wave: unknown }[] = [
+  { name: "a concurrency of 1", concurrency: 1, wave: true },
+  { name: "no concurrency given", concurrency: undefined, wave: true },
+  { name: "the wave flag given as text", concurrency: 1, wave: "true" },
+];

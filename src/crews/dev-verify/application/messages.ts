@@ -99,9 +99,6 @@ export const NO_EXIT_CODE_REPORTED = "no exit code reported";
 export const suiteRed = (exitText: string, counted: string): string => `the whole fast suite is red: ${exitText}${counted}`;
 export const MAKE_SUITE_GREEN = "make the suite green";
 export const wholeSuite = (exitText: string): string => `whole fast suite — ${exitText}`;
-export const VERIFY_NOT_IN_WORK_TREE = "dev-verify: not inside a git work tree";
-export const wrongWorkTree = (top: string, workspace: string): string =>
-  `dev-verify: the git work tree is ${top}, not ${workspace}: run Orkeon Code at the top of the repository`;
 export const workInMainWorktree = (work: string): string =>
   `dev-verify: the work folder ${work} is in the main worktree, outside the mounts: run the audit from the main checkout`;
 export const runHeader = (batch: string, sheet: string, mode: string, work: string): string =>
