@@ -38,6 +38,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The result of the main loop's eighth read of its own in one act carries a reminder, once: brief what is left to
   `explore_parallel` and send independent reads in one message. A second trial made one model call per tool call,
   some thirty reads in a turn, though the header already said both.
+- The `[tools]` trace reads a result inside the envelope the runtime wraps it in: a read is `ok`, a grep its matches,
+  a refused `explore_parallel` or `verify_claims` `refused: …`, where every call read `3 lines`. The console also
+  warns with the reason when either tool starts no agent.
 
 ### Fixed — the fan-out after review
 

@@ -22,7 +22,8 @@ export type VerifyClaimsDeps = ExploreParallelDeps;
 /** The verdicts on the claims `input` names, or the refusal of a call whose claims cannot be read. */
 export async function verifyClaims(input: unknown, deps: VerifyClaimsDeps): Promise<ExploreParallelResult> {
   const parsed = parseClaims(input);
-  if (!parsed.ok) return parsed;
+  // The operator sees why a call started no verifier; the model reads it in the result.
+  if (!parsed.ok) { deps.log.warn(parsed.refused); return parsed; }
   const plan = planVerification(splitClaims(parsed.claims, CLAIMS_PER_VERIFIER), turnSpawnsLeft(deps), deps.rules);
   const settled = await settlePlanned(deps, plan, {
     agent: VERIFIER_CHARTER.name, prefix: VERIFY_KEY_PREFIX, inputOf: (p) => claimsText(p.claims),

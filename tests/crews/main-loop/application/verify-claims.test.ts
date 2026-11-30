@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 import { deepStrictEqual } from "node:assert";
 
 import { verifyClaims } from "../../../../src/crews/main-loop/application/verify-claims.ts";
+import { FakeLogger } from "../../../support/doubles/fake-logger.ts";
 import { VERIFY_KEY_PREFIX } from "../../../../src/crews/main-loop/domain/verify-claims.ts";
 import { MAIN_LOOP_BUDGET } from "../../../../src/crews/main-loop/domain/turn-budget.ts";
 import { NO_SPAWN_LEFT, VERIFY_CLAIMS_NO_CLAIMS, verifyClaimsDenied } from "../../../../src/crews/main-loop/domain/prompts.ts";
@@ -82,5 +83,16 @@ describe("verifyClaims", () => {
 
     // Assert
     deepStrictEqual([result, runtime.spawned.length], [{ ok: false, refused: VERIFY_CLAIMS_NO_CLAIMS }, 0]);
+  });
+
+  it("tells the operator why a call without claims started no verifier", async () => {
+    // Arrange
+    const { deps } = verifySetup(0);
+
+    // Act
+    await verifyClaims({ claims: [] }, deps);
+
+    // Assert
+    deepStrictEqual((deps.log as FakeLogger).lines, [`warn: ${VERIFY_CLAIMS_NO_CLAIMS}`]);
   });
 });

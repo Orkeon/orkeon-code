@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 import { deepStrictEqual } from "node:assert";
 
 import { exploreParallel } from "../../../../src/crews/main-loop/application/explore-parallel.ts";
+import { FakeLogger } from "../../../support/doubles/fake-logger.ts";
 import { EXPLORE_PARALLEL_NO_BRIEFS } from "../../../../src/crews/main-loop/domain/prompts.ts";
 import { MAIN_LOOP_BUDGET } from "../../../../src/crews/main-loop/domain/turn-budget.ts";
 import {
@@ -65,5 +66,16 @@ describe("exploreParallel", () => {
 
     // Assert
     deepStrictEqual([result, runtime.spawned.length], [{ ok: false, refused: EXPLORE_PARALLEL_NO_BRIEFS }, 0]);
+  });
+
+  it("tells the operator why a call without briefs started no explorer", async () => {
+    // Arrange
+    const { deps } = exploreSetup(0);
+
+    // Act
+    await exploreParallel({ briefs: [] }, deps);
+
+    // Assert
+    deepStrictEqual((deps.log as FakeLogger).lines, [`warn: ${EXPLORE_PARALLEL_NO_BRIEFS}`]);
   });
 });

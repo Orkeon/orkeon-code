@@ -70,7 +70,8 @@ export async function settlePlanned<T extends { refusal?: string }>(
 /** The joined reports of the briefs `input` names, or the refusal of a call whose briefs cannot be read. */
 export async function exploreParallel(input: unknown, deps: ExploreParallelDeps): Promise<ExploreParallelResult> {
   const parsed = parseBriefs(input, MAX_BRIEF_CHARS);
-  if (!parsed.ok) return parsed;
+  // The operator sees why a call started no explorer; the model reads it in the result.
+  if (!parsed.ok) { deps.log.warn(parsed.refused); return parsed; }
   const plan = planFanOut(parsed.briefs, turnSpawnsLeft(deps), deps.rules);
   const settled = await settlePlanned(deps, plan, {
     agent: EXPLORER_CHARTER.name, prefix: EXPLORE_KEY_PREFIX, inputOf: (p) => briefText(p.brief),
