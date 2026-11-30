@@ -45,6 +45,10 @@ export const STEP_BOX = /^- \[( |x|X)\] (\d+)\. (.*)$/;
 export const SHEET_TITLE = /^# (\S+)-PLAN-(F\d+) — (.+?)( — done \((\d{4}-\d{2}-\d{2})\))?$/;
 
 export const DEPENDS_ON = /\*\*Depends on\*\*: (.+)$/;
+// The repository a batch runs in, in a folder of several (ADR 0054): a line of the batch in the plan, of `## Intent` in
+// its sheet. The writer prints the label, the parser reads the line.
+export const REPOSITORY_LABEL = "**Repository**: ";
+export const REPOSITORY_LINE = /^\*\*Repository\*\*: (.+)$/;
 
 export const STEP_HEADING = /^### Step (\d+) — (.+)$/;
 

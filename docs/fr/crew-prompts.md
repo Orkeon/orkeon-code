@@ -183,6 +183,10 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
   réponse refusée.
 - Un plan qui porte une question Blocking garde chaque ligne de lot à `— blocked`, si bien qu'aucun lot ne
   s'exécute, jusqu'à ce que `/dev-plan <code> --replace` la réécrive `— open`.
+- Dans un dossier dont les sous-dossiers sont des dépôts ([ADR 0054](../adr/0054-repositories-under-the-workspace.md)),
+  chaque lot nomme le seul dépôt qu'il modifie sur une ligne `**Repository**: <nom>`, la même ligne dans le
+  `## Intent` de sa fiche ; un changement qui touche plusieurs dépôts est découpé en lots, un dépôt chacun. Avec un
+  seul dépôt, aucun lot ne porte la ligne.
 
 ## Spécification (`dev-spec`)
 

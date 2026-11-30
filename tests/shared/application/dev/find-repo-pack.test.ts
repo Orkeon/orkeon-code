@@ -5,7 +5,8 @@ import { deepStrictEqual, strictEqual } from "node:assert";
 
 import { FakeFiles } from "../../../support/doubles/fake-files.ts";
 import { HARNESS_PACKS_DIR, ORKEON_PACK_PATH, findRepoPack } from "../../../../src/shared/application/dev/find-repo-pack.ts";
-import { besideHarnessPack, harnessPack } from "./find-repo-pack.fixtures.ts";
+import { besideHarnessPack, harnessPack, packsOfParentAndApp } from "./find-repo-pack.fixtures.ts";
+import { subfolderRoot } from "../../../../src/shared/domain/dev/checkouts.ts";
 
 describe("findRepoPack", () => {
   it("prefers .orkeon/repo.yaml over a harness pack", async () => {
@@ -118,5 +119,17 @@ describe("findRepoPack", () => {
     // Assert
     deepStrictEqual(r.found?.issues, [{ key: "commands.test", message: "expected a string, found a list" }]);
     deepStrictEqual(r.warnings, [".orkeon/repo.yaml: commands.test: expected a string, found a list"]);
+  });
+
+  it("reads the pack of the repository it is given rather than the opened folder's", async () => {
+    // Arrange
+    const files = packsOfParentAndApp();
+
+    // Act
+    const r = await findRepoPack(files, subfolderRoot("app"));
+
+    // Assert
+    strictEqual(r.found?.path, "/workspace/app/.orkeon/repo.yaml");
+    strictEqual(r.found?.pack.layout.work, "app/tasks");
   });
 });

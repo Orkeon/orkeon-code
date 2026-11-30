@@ -1,0 +1,47 @@
+// Which checkouts the opened folder holds (ADR 0054): the folder itself when git reports it as the top of a work
+// tree; else, when git reports no work tree there, the direct subfolders that are each the top of their own. A
+// folder inside a larger work tree is refused as before. It lists one folder and runs git; it writes nothing.
+import type { Files, Shell } from "../ports.ts";
+import type { CheckoutRoot, Checkouts } from "../../domain/dev/checkouts.ts";
+import { WORKSPACE_ROOT, subfolderRoot } from "../../domain/dev/checkouts.ts";
+import { shellQuote } from "../../domain/git/close.ts";
+import { WORKSPACE } from "../../domain/vfs.ts";
+import { GIT_TOPLEVEL } from "./resolve-work-folder.ts";
+import { NO_WORK_TREE, noRepositoryInSubfolders, runFromCheckout } from "./messages.ts";
+
+/** At most this many subfolders are probed: a parent of repositories, not a home folder. */
+export const MAX_PROBED_FOLDERS = 50;
+
+/** `git -C '<sub>' rev-parse --show-toplevel`, run from the opened folder. */
+export const gitToplevelOf = (subfolder: string): string => `git -C ${shellQuote(subfolder)} rev-parse --show-toplevel`;
+
+async function toplevel(shell: Pick<Shell, "run">, command: string): Promise<string> {
+  try {
+    const r = await shell.run(command);
+    return r.exitCode === 0 ? r.stdout.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
+/** The checkouts of the opened folder, or the refusal naming why none applies. */
+export async function resolveCheckouts(
+  step: string, shell: Pick<Shell, "run">, files: Pick<Files, "folders">,
+): Promise<Checkouts | { refused: string }> {
+  const top = await toplevel(shell, GIT_TOPLEVEL);
+  if (top === WORKSPACE) return { kind: "single", roots: [WORKSPACE_ROOT] };
+  if (top !== "") return { refused: runFromCheckout(step, WORKSPACE, top) };
+  let names: string[];
+  try {
+    names = await files.folders(WORKSPACE, MAX_PROBED_FOLDERS);
+  } catch {
+    names = [];
+  }
+  const roots: CheckoutRoot[] = [];
+  for (const name of names.map((n) => n.replace(/\/+$/, "")).filter((n) => n !== "" && !n.startsWith(".")).sort()) {
+    const root = subfolderRoot(name);
+    if (await toplevel(shell, gitToplevelOf(name)) === root.vfs) roots.push(root);
+  }
+  if (roots.length === 0) return { refused: noRepositoryInSubfolders(step, WORKSPACE, NO_WORK_TREE) };
+  return { kind: "multi", roots };
+}

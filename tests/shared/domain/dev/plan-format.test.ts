@@ -3,8 +3,11 @@
 import { describe, it } from "node:test";
 import { strictEqual, deepStrictEqual } from "node:assert";
 
-import { parseGlobalPlan, parseBatchSheet, sheetProgress } from "../../../../src/shared/domain/dev/plan-format.ts";
-import { ASSUMPTIONS_SHEET, demoFile, EMPTY_ASSUMPTIONS_SHEET } from "./plan-format.fixtures.ts";
+import { batchRepositoryProblems, parseGlobalPlan, parseBatchSheet, sheetProgress } from "../../../../src/shared/domain/dev/plan-format.ts";
+import {
+  ASSUMPTIONS_SHEET, demoFile, EMPTY_ASSUMPTIONS_SHEET, PLAN_WITH_REPOSITORIES, REPOSITORY_PROBLEM_CASES, SHEET_WITH_REPOSITORY,
+  batchesNaming,
+} from "./plan-format.fixtures.ts";
 
 describe("parseGlobalPlan over DEMO-PLAN.md", () => {
   it("reads the title", () => {
@@ -296,4 +299,52 @@ describe("parseBatchSheet inline", () => {
     // Assert
     deepStrictEqual(s.steps[0].tdd, { red: true, green: true, cost: false, line: 3 });
   });
+});
+
+describe("the repository of a batch", () => {
+  it("reads the repository line of a batch in the plan", () => {
+    // Arrange
+    const text = PLAN_WITH_REPOSITORIES;
+
+    // Act
+    const plan = parseGlobalPlan(text);
+
+    // Assert
+    deepStrictEqual(plan.batches.map((b) => b.repository), ["app", undefined]);
+  });
+
+  it("keeps the batch's steps after its repository line", () => {
+    // Arrange
+    const text = PLAN_WITH_REPOSITORIES;
+
+    // Act
+    const plan = parseGlobalPlan(text);
+
+    // Assert
+    deepStrictEqual(plan.batches.map((b) => b.steps.length), [1, 1]);
+  });
+
+  it("reads the repository line of a sheet's intent", () => {
+    // Arrange
+    const text = SHEET_WITH_REPOSITORY;
+
+    // Act
+    const sheet = parseBatchSheet(text);
+
+    // Assert
+    strictEqual(sheet.repository, "lib");
+  });
+
+  for (const c of REPOSITORY_PROBLEM_CASES) {
+    it(c.name, () => {
+      // Arrange
+      const plan = { batches: batchesNaming(c.repositories) };
+
+      // Act
+      const problems = batchRepositoryProblems(plan, c.names);
+
+      // Assert
+      deepStrictEqual(problems.map((p) => p.message), c.expected);
+    });
+  }
 });

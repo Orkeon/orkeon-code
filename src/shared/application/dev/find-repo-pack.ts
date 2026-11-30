@@ -1,4 +1,4 @@
-// Finds the repository pack of the checkout: `.orkeon/repo.yaml` first, else the first
+// Finds the repository pack of a checkout (the opened folder's, or a repository's under it, ADR 0054): `.orkeon/repo.yaml` first, else the first
 // `repo-*` pack the harness deployed under `.claude/harness/packs/`, in sorted order. The
 // first file that exists decides: one that cannot be read or does not parse gives a
 // warning and no pack, and no other file is tried after it.
@@ -7,6 +7,7 @@ import { parseRepoPack } from "../../domain/dev/repo-pack.ts";
 import type { RepoPack, RepoPackIssue } from "../../domain/dev/repo-pack.ts";
 import { formatYamlError } from "../../domain/dev/yaml-subset.ts";
 import { WORKSPACE, workspaceRelative } from "../../domain/vfs.ts";
+import type { CheckoutRoot } from "../../domain/dev/checkouts.ts";
 import { packIgnored, packUnreadable, severalPacks } from "./messages.ts";
 
 export const ORKEON_PACK_PATH = `${WORKSPACE}/.orkeon/repo.yaml`;
@@ -53,20 +54,23 @@ function decide(path: string, origin: FoundPack["origin"], a: Exclude<Attempt, {
   return { found: { path, shown, origin, pack: parsed.pack, issues: parsed.issues }, warnings };
 }
 
-export async function findRepoPack(files: Pick<Files, "read" | "list">): Promise<PackLookup> {
+export async function findRepoPack(files: Pick<Files, "read" | "list">, root?: CheckoutRoot): Promise<PackLookup> {
   const warnings: string[] = [];
-  const own = await attempt(files, ORKEON_PACK_PATH);
-  if (own.kind !== "absent") return decide(ORKEON_PACK_PATH, "orkeon", own, warnings);
+  const base = root?.vfs ?? WORKSPACE;
+  const ownPath = `${base}/.orkeon/repo.yaml`;
+  const packsDir = `${base}/.claude/harness/packs`;
+  const own = await attempt(files, ownPath);
+  if (own.kind !== "absent") return decide(ownPath, "orkeon", own, warnings);
 
   let entries: string[];
   try {
-    entries = await files.list(HARNESS_PACKS_DIR, LIST_CAP);
+    entries = await files.list(packsDir, LIST_CAP);
   } catch {
     entries = [];
   }
   const packs = entries.filter((e) => /^repo-/.test(e)).sort();
   for (const entry of packs) {
-    const path = `${HARNESS_PACKS_DIR}/${entry}/references/repo.yaml`;
+    const path = `${packsDir}/${entry}/references/repo.yaml`;
     const a = await attempt(files, path);
     if (a.kind === "absent") continue;
     if (packs.length > 1) {

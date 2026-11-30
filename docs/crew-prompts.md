@@ -165,6 +165,10 @@ Every system prompt below ends with the runtime's `## File system` section when 
   refused answer.
 - A plan with a Blocking question keeps every batch line at `— blocked`, so no batch runs, until `/dev-plan <code>
   --replace` rewrites it `— open`.
+- In a folder whose subfolders are repositories ([ADR 0054](adr/0054-repositories-under-the-workspace.md)), each
+  batch names the one repository it changes on a `**Repository**: <name>` line, the same line in its sheet's
+  `## Intent`; a change that spans repositories is split into batches, one repository each. With one checkout no
+  batch carries the line.
 
 ## Spec (`dev-spec`)
 

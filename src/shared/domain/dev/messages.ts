@@ -1,6 +1,8 @@
 // The messages of shared/domain/dev: the problems a parser or a check reports and the stops the user reads
 // (ADR 0026).
 
+import { REPOSITORY_LABEL } from "./markers.ts";
+
 // ── Parse problems of the dev files ─────────────────────────────────────
 
 export const unknownBatchLine = (line: string): string => `unknown batch line '${line}'`;
@@ -8,6 +10,12 @@ export const malformedSummaryRow = (row: string): string => `malformed summary r
 export const malformedTddLine = (line: string): string => `malformed TDD line '${line}'`;
 export const tddLineOutsideStep = (line: string): string => `TDD line outside a step '${line}'`;
 export const twoTddLines = (step: number): string => `step ${step} has two TDD: lines`;
+export const batchWithoutRepository = (batch: string, names: readonly string[]): string =>
+  `batch ${batch} names no repository: add a ${REPOSITORY_LABEL.trim()} line, one of ${names.join(", ")}`;
+export const unknownRepository = (batch: string, name: string, names: readonly string[]): string =>
+  `batch ${batch} names repository '${name}', not one of ${names.join(", ")}`;
+export const repositoryInSingleCheckout = (batch: string): string =>
+  `batch ${batch} names a repository, but the opened folder is one checkout: remove the line`;
 export const unknownVerdictTitle = (title: string): string => `unknown verdict title '${title}'`;
 export const unknownVerdictLine = (line: string): string => `unknown verdict line '${line}'`;
 export const unknownSeverity = (severity: string): string => `unknown severity '${severity}'`;

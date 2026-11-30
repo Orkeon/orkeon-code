@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — the dev chain on a folder of several repositories
+
+- A folder that is no git work tree but whose direct subfolders are repositories is read as a set of checkouts
+  ([ADR 0054](docs/adr/0054-repositories-under-the-workspace.md)): in that folder each batch of a plan names its
+  repository on a `**Repository**:` line, and a repository's pack is read under its own folder. This first step lays
+  the detection, the line and its check; the steps take them up next.
+
 ### Changed — a turn in plan mode can spawn the explorer
 
 - The main loop's explorer is declared read-only (`.readOnly()`, Orkeon #500): the runtime holds its acts to `plan`
