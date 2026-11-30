@@ -634,6 +634,24 @@ layout:
 refusés dans ce dossier, et la lecture du pack le signale comme un problème (⚠ au début de
 `/dev-batches`).
 
+### Un dossier de plusieurs dépôts
+
+La chaîne dev tourne aussi depuis un dossier qui n'est pas lui-même un dépôt mais en contient plusieurs, chacun un
+sous-dossier direct dont il est la racine git ([ADR 0054](../adr/0054-repositories-under-the-workspace.md)). Un
+dossier que git place dans un dépôt plus grand reste refusé.
+
+- Le dossier de travail et l'état dev restent dans le dossier ouvert : `<work>/<code>/` et `.orkeon/dev/<code>/`.
+- Chaque dépôt garde son pack, lu sous son dossier (`app/.orkeon/repo.yaml`, sinon `app/.claude/harness/packs/`).
+- `/dev-spec`, `/dev-change`, `/dev-plan` et `/dev-learn` tournent depuis le dossier ouvert. Le plan donne à chaque
+  lot un dépôt sur une ligne `**Repository**: <nom>`, et sa fiche écrit ses chemins relatifs à ce dépôt.
+- `/dev-implement` et `/dev-verify` tapés là sont refusés : `/dev-batches <code>` lance chaque lot sous un worktree
+  de son dépôt (`app/.orkeon/worktrees/<code>-F<n>`), même en `--concurrency 1`, amorcé avec le pack de ce dépôt et
+  fusionné dans la branche de travail de ce dépôt.
+- Le contrôle préalable vérifie git dans chaque dépôt que le plan modifie. La clôture pousse chacun et ouvre, ou
+  transmet, une pull request par dépôt, son corps sous `<work>/pr-<dépôt>-<branche>/PR.md`.
+- Chaque dépôt doit ignorer `.orkeon/` et le dossier de travail, dont les copies amorcent ses worktrees : une ligne
+  chacun dans `<dépôt>/.git/info/exclude` suffit, sans toucher à son `.gitignore`.
+
 ## Outils supplémentaires : serveurs MCP et plugins
 
 Le REPL connecte les serveurs MCP des settings `MCP:Servers` d'Orkeon et charge les plugins de sa section `Plugins`

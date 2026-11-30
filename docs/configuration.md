@@ -592,6 +592,24 @@ layout:
 `layout.tests` never names a source root (`tests: src` beside `domain: src`): both roles would be refused that folder,
 and reading the pack reports it as an issue (⚠ at the start of `/dev-batches`).
 
+### A folder of several repositories
+
+The dev chain also runs from a folder that is not a repository itself but holds several, each a direct subfolder
+whose own git root it is ([ADR 0054](adr/0054-repositories-under-the-workspace.md)). A folder git places inside a
+larger repository is still refused.
+
+- The work folder and the dev state stay in the opened folder: `<work>/<code>/` and `.orkeon/dev/<code>/`.
+- Each repository keeps its own pack, read under its folder (`app/.orkeon/repo.yaml`, else `app/.claude/harness/packs/`).
+- `/dev-spec`, `/dev-change`, `/dev-plan` and `/dev-learn` run from the opened folder. The plan gives every batch
+  one repository on a `**Repository**: <name>` line, and its sheet writes its paths relative to that repository.
+- `/dev-implement` and `/dev-verify` typed there are refused: `/dev-batches <code>` runs each batch under a worktree
+  of its repository (`app/.orkeon/worktrees/<code>-F<n>`), even at `--concurrency 1`, seeded with that repository's
+  pack and merged into that repository's work branch.
+- The preflight checks git in each repository the plan changes. The close pushes each one and opens, or hands over,
+  one pull request per repository, its body under `<work>/pr-<repository>-<branch>/PR.md`.
+- Each repository must ignore `.orkeon/` and the work folder, whose copies seed its worktrees: one line each in
+  `<repository>/.git/info/exclude` does it without touching its `.gitignore`.
+
 ## Extra tools: MCP servers and plugins
 
 The REPL connects the MCP servers of Orkeon's `MCP:Servers` settings and loads the plugins of its `Plugins` section

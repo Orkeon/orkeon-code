@@ -37,10 +37,13 @@ every command in `/workspace`, batch worktrees under `/workspace/.orkeon/worktre
    anchor lies inside it, then the sheet drops the folder). `/dev-implement` and `/dev-verify` typed in the parent
    are refused and name `/dev-batches`, which makes the worktree.
 5. **Worktrees, branches and pushes by repository.** A batch's worktree sits under
-   `<repository>/.orkeon/worktrees/<code>-<Fn>`; the work branch has the same name in every repository; a `VALID`
-   batch is merged (`--ff-only`) into its repository's branch; the close pushes each repository it touched and opens
-   one pull request per repository. The work folder lies outside every repository: it is seeded into the worktree
-   and harvested back, as the untracked files already are.
+   `<repository>/.orkeon/worktrees/<code>-<Fn>`, made even at concurrency 1 since no batch runs on the parent; the
+   work branch is named after the code in every repository, by that repository's pack; a `VALID` batch is merged
+   (`--ff-only`) into its repository's branch; the preflight checks git in each repository the plan changes; the
+   close pushes each repository it touched and opens one pull request per repository, its body named after the
+   repository. The work folder lies outside every repository: it is seeded into the worktree, with the repository's
+   own pack, and harvested back, as the untracked files already are; each repository ignores it, as it ignores
+   `.orkeon/`.
 
 ## Consequences
 
