@@ -68,13 +68,19 @@ export const SHEETS_OK = "preflight ✓ sheets: one for every batch not done";
 export const identityMissing = (detail: string): string =>
   `git identity: ${detail} (each batch's close commits): git config user.name and user.email in the repository ` +
   "(a confined shell reads no --global file)";
-export const identityOk = (name: string, email: string): string => `preflight ✓ git identity: ${name} <${email}>`;
+/** The repository a line of git's preflight names, in a folder of several (ADR 0054): `app/ `; none in one checkout. */
+const preflightIn = (repository: string | undefined): string => (repository === undefined ? "" : `${repository}/ `);
+/** A failed check of git's preflight, in `repository` when the folder holds several. */
+export const gitPreflightFailed = (line: string, repository?: string): string => `preflight ✗ ${preflightIn(repository)}${line}`;
+export const identityOk = (name: string, email: string, repository?: string): string =>
+  `preflight ✓ ${preflightIn(repository)}git identity: ${name} <${email}>`;
 export const BRANCH_NONE = "branch: none checked out (a detached HEAD?): check out the work branch";
-export const changesOutsideWorkFolder = (count: number, paths: string): string =>
-  `preflight ⚠ tree: ${count} change(s) outside the work folder (${paths}): a close commits only its batch's files`;
+export const branchOk = (name: string, repository?: string): string => `preflight ✓ ${preflightIn(repository)}branch: ${name}`;
+export const changesOutsideWorkFolder = (count: number, paths: string, repository?: string): string =>
+  `preflight ⚠ ${preflightIn(repository)}tree: ${count} change(s) outside the work folder (${paths}): a close commits only its batch's files`;
 /** A status git could not give: the tree is not known clean, and each batch's close will stop on the same failure. */
-export const treeStatusFailed = (reason: string): string =>
-  `preflight ⚠ tree: git status failed: ${reason} (a batch's close stops while git cannot read the tree)`;
+export const treeStatusFailed = (reason: string, repository?: string): string =>
+  `preflight ⚠ ${preflightIn(repository)}tree: git status failed: ${reason} (a batch's close stops while git cannot read the tree)`;
 
 // question-round.ts, settle-questions.ts
 export const REWRITE_REFUSED = "the rewrite was refused";

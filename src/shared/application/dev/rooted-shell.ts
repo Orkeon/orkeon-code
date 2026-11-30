@@ -3,10 +3,7 @@
 // checkout gets the shell as it is.
 import type { Shell } from "../ports.ts";
 import type { CheckoutRoot } from "../../domain/dev/checkouts.ts";
-import { shellQuote } from "../../domain/git/close.ts";
-
-/** `cd -- '<sub>' && <command>`. */
-export const inSubfolder = (subfolder: string, command: string): string => `cd -- ${shellQuote(subfolder)} && ${command}`;
+import { inSubfolder } from "../../domain/git/close.ts";
 
 export function rootedShell<S extends Pick<Shell, "run">>(shell: S, root: CheckoutRoot): Pick<Shell, "run"> {
   if (root.name === "") return shell;

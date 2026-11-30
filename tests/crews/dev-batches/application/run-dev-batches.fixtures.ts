@@ -20,7 +20,9 @@ import { ACTIVE_RECORD, runDevBatches } from "../../../../src/crews/dev-batches/
 import type { BatchesAnswer, DevBatchesDeps } from "../../../../src/crews/dev-batches/application/run-dev-batches.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
 import { gitToplevelOf } from "../../../../src/shared/application/dev/resolve-checkouts.ts";
-import { inSubfolder } from "../../../../src/shared/application/dev/rooted-shell.ts";
+import { gitShowNamesCommand, gitShowPatchCommand, inSubfolder } from "../../../../src/shared/domain/git/close.ts";
+import { appendToLog, eventLine } from "../../../../src/crews/dev-batches/domain/batches-log.ts";
+import { PROJECT_FILES_COMMAND } from "../../../../src/shared/application/dev/project-files.ts";
 import { GIT_TOPLEVEL } from "../../../../src/shared/application/dev/resolve-work-folder.ts";
 
 const DEMO_DIR = fileURLToPath(new URL("../../../fixtures/dev/workbench/demo/", import.meta.url));
@@ -277,4 +279,68 @@ export function twoRepositoriesSetup(repositoryOfF3 = "lib"): ReturnType<typeof 
     at.shell.results[gitToplevelOf(repository)] = { stdout: `${WORKSPACE}/${repository}\n` };
   }
   return at;
+}
+
+/** The input of a hop of a run in a folder of several repositories, the crew built with a wave's budget. */
+export const WAVE_HOP = { wave: true, permissionMode: "bypassPermissions" };
+
+/** twoRepositoriesSetup(), the batches whose ids are given marked done in the plan. */
+export function twoRepositoriesDone(...batches: string[]): ReturnType<typeof twoRepositoriesSetup> {
+  const at = twoRepositoriesSetup();
+  for (const batch of batches) markDone(at.files, batch);
+  return at;
+}
+
+/** The push of the work branch as a folder of several sends it into `repository`. */
+export const pushIn = (repository: string): string => inSubfolder(repository, gitPushCommand("feat/demo"));
+
+/** twoRepositoriesSetup(), F1 merged as 1111111 in the log, app answering what that commit changed and its files:
+ *  F2's review reads them through app's shell. The reviewer is recorded in `llm`. */
+export function reviewedInApp(): ReturnType<typeof twoRepositoriesSetup> & { llm: FakeLlm } {
+  const at = twoRepositoriesSetup();
+  at.files.files.set(LOG, appendToLog(null, "demo", [eventLine(new Date(Date.UTC(2026, 9, 24, 7, 0)), "F1", "merged", "1111111")]));
+  at.shell.results[inSubfolder("app", gitShowNamesCommand("1111111"))] = { stdout: "src/parsers.ts\n" };
+  at.shell.results[inSubfolder("app", gitShowPatchCommand("1111111", "app"))] = APP_F1_SHOW;
+  at.shell.results[inSubfolder("app", PROJECT_FILES_COMMAND)] = { stdout: "src/parsers.ts\nsrc/status.ts\n" };
+  const llm = clearReviewer();
+  at.deps.reviewerFor = () => llm;
+  return { ...at, llm };
+}
+
+const APP_F1_SHOW = { stdout: "diff --git a/app/src/parsers.ts b/app/src/parsers.ts\n+export const parse = 1;\n" };
+
+/** What F2's reviewer is handed in a folder of several: F1's files and change as the opened folder reads them. */
+export const APP_F2_REVIEW_BRIEF: readonly string[] = [
+  "F1 1111111: app/src/parsers.ts",
+  "diff --git a/app/src/parsers.ts b/app/src/parsers.ts",
+  "- app/src/status.ts",
+];
+
+/** app's pack asking for a work branch, app on main and its run's branch absent. */
+export function appPackedOnMain(pattern = "feat|fix/<slug>"): ReturnType<typeof twoRepositoriesSetup> {
+  const at = twoRepositoriesSetup();
+  at.files.files.set(`${WORKSPACE}/app/.orkeon/repo.yaml`, `contrib:\n  branch: ${pattern}\n`);
+  at.shell.results[inSubfolder("app", GIT_CURRENT_BRANCH_COMMAND)] = { stdout: "main\n" };
+  at.shell.results[inSubfolder("app", "git rev-parse --verify --quiet 'refs/heads/feat/demo'")] = { exitCode: 1 };
+  return at;
+}
+
+export const APP_BRANCH_LINE = "app/ ✓ branch feat/demo created from main (contrib.branch feat|fix/<slug>)";
+export const APP_NO_BRANCH_LINE =
+  "BLOCKED — branch: app/ no branch name can be made from contrib.branch '<slug>' (<prefix>/<slug>): create the work branch, then /dev-batches demo";
+
+/** twoRepositoriesSetup(), each batch agent waiting until both have started: run one repository after the other,
+ *  the first would never end. The batches started, in order, in `started`. */
+export function gatedRepositories(): ReturnType<typeof twoRepositoriesSetup> & { started: string[] } {
+  const at = twoRepositoriesSetup();
+  const started: string[] = [];
+  let open: () => void = () => undefined;
+  const bothStarted = new Promise<void>((resolve) => { open = resolve; });
+  at.deps.runBatch = async (r) => {
+    started.push(r.batch);
+    if (started.length === 2) open();
+    await bothStarted;
+    return { batch: r.batch, verdict: "VALID", hash: "1111111", lines: [], spent: 10 };
+  };
+  return { ...at, started };
 }

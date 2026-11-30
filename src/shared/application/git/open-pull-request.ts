@@ -10,8 +10,8 @@ import type { CreatePrArgs } from "../../domain/git/pull-request.ts";
 import { GITHUB_CREATE_PR, GIT_REMOTE_URL_COMMAND, parseGitHubRemote, pullRequestPermission } from "../../domain/git/pull-request.ts";
 import type { PullRequest, PullRequestOpener } from "./commit-files.ts";
 import { gitReason, runGit } from "./commit-files.ts";
+import { inSubfolder } from "../../domain/git/close.ts";
 import { BASE_BRANCH_UNKNOWN, notAGitHubRepository, originUrlUnreadable } from "./messages.ts";
-import { inSubfolder } from "../dev/rooted-shell.ts";
 
 /** The `create_pr` call of the github tool: the url of the pull request opened, or a throw with GitHub's reason. */
 export interface GitHubPullRequests {

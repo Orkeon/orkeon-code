@@ -28,6 +28,9 @@ export interface SeedTarget {
   /** In a folder of several repositories, the VFS path of the batch's: its pack is seeded from there, the work
    *  folder and the dev state from the opened folder (ADR 0054). Absent: /workspace for both. */
   repository?: string;
+  /** Sources of `optionalSources` left out of this seed: in a folder of several, those git does not ignore in the
+   *  batch's repository (run-wave.ts). */
+  unseeded?: readonly string[];
 }
 
 /** The main checkout's copies of the files a batch owns, at its seed: path (relative) → content, absent ones left out. */
@@ -39,9 +42,16 @@ const LIST_CAP = 1000;
 
 const reasonOf = (e: unknown): string => String((e as Error)?.message ?? e).split("\n")[0];
 
+/** What the opened folder holds for the run beside the work and the dev state, which the batch's chain needs: the
+ *  config, the session's settings, the memory. */
+export function optionalSources(memoryDir: string): string[] {
+  return [".orkeon/config.json", ".claude/settings.local.json", memoryDir];
+}
+
 /** What the opened folder holds for the run: the work, the dev state, the settings, the memory. */
 function sources(target: SeedTarget): string[] {
-  return [`${target.work}/${target.code}`, `.orkeon/dev/${target.code}`, ".orkeon/config.json", ".claude/settings.local.json", target.memoryDir];
+  const left = target.unseeded ?? [];
+  return [`${target.work}/${target.code}`, `.orkeon/dev/${target.code}`, ...optionalSources(target.memoryDir).filter((s) => !left.includes(s))];
 }
 
 /** The repository's pack, read from the batch's repository. */

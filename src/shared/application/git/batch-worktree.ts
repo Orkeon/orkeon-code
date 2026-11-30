@@ -1,4 +1,5 @@
-// A batch's worktree over the Shell port: created on its own branch under /workspace/.orkeon/worktrees/<name>,
+// A batch's worktree over the Shell port: created on its own branch under <checkout>/.orkeon/worktrees/<name> (the
+// opened folder's, or in a folder of several repositories the batch's repository's: ADR 0054),
 // removed with its branch once its work is merged, and its branch merged into the work branch by fast-forward
 // once its audit is VALID. The removal is refused while the worktree holds uncommitted or untracked files or
 // its branch commits the work branch lacks, as the harness's `worktree-create.sh --remove`. Never `--force`,

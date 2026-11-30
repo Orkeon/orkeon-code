@@ -11,7 +11,7 @@ import type { WorkFolder } from "../../../../src/shared/application/dev/resolve-
 import type { RepoPack } from "../../../../src/shared/domain/dev/repo-pack.ts";
 import type { PermissionRule } from "../../../../src/shared/domain/agent-policy/permission.ts";
 import {
-  GIT_CURRENT_BRANCH_COMMAND, GIT_DEFAULT_BRANCH_COMMAND, gitPushCommand, gitPushedCheckCommand, shellQuote,
+  GIT_CURRENT_BRANCH_COMMAND, GIT_DEFAULT_BRANCH_COMMAND, gitPushCommand, gitPushedCheckCommand, inSubfolder, shellQuote,
 } from "../../../../src/shared/domain/git/close.ts";
 import type { MergedBatch, PlanCloseInput } from "../../../../src/crews/dev-batches/application/plan-close.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
@@ -100,6 +100,12 @@ export const SUMMARY_CASES: readonly SummaryCase[] = [
 /** A session rule denying the push of BRANCH. */
 export const DENY_PUSH: PermissionRule[] = [
   { effect: "deny", tool: "shell_command", argument: "command", pattern: gitPushCommand(BRANCH) },
+];
+
+/** A session rule denying the push of BRANCH as a folder of several repositories sends it: from the opened folder,
+ *  into the repository app. */
+export const DENY_PUSH_IN_APP: PermissionRule[] = [
+  { effect: "deny", tool: "shell_command", argument: "command", pattern: inSubfolder("app", gitPushCommand(BRANCH)) },
 ];
 
 /** The close's world: a shell on `branch`, origin's default branch main, the commit of F1 touching two files. */

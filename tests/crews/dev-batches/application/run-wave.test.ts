@@ -10,6 +10,8 @@ import { outcomeOf, runBatchChain, runWave } from "../../../../src/crews/dev-bat
 import type { BatchOutcome, BatchRun } from "../../../../src/crews/dev-batches/application/run-wave.ts";
 import { FakeFiles } from "../../../support/doubles/fake-files.ts";
 import {
+  APP, APP_KEPT_LINES, APP_SETTINGS_NOT_SEEDED_LINE, APP_STATE_NOT_IGNORED_LINE, APP_WORK_NOT_IGNORED_LINE, SETTINGS, SETTINGS_IGNORED,
+  SETTINGS_IN_APP_F2, WORK_IGNORED, blocked,
   AUDIT_GAPS, AUDIT_VALID, Book, F2_DONE_PLAN, F2_HUMAN_LINE, F2_RELAUNCH_LINE, GapsRuns, PRUNE_FINDING, F3_GAPS, F3_RELAUNCH_LINE, FailingClose, GATE_RED, IGNORED,
   LAUNCH, MERGED, NOT_IGNORED_LINE, OPEN_PLAN, PROBE_REFUSED_LINE, RUN, SHEET, VERIFY_INPUT, WORKTREE_ROOT_REFUSED, WT, add,
   ahead, batchWrites, bookOf, deferred, head, implemented, mainFiles, merge, rebase, refuseFirstMerge, remove, request, shellFor,
@@ -239,6 +241,68 @@ describe("runWave", () => {
     strictEqual(ran, false);
     assertNotRan(shell, add("F2"));
     strictEqual(out.lines.at(-1), NOT_IGNORED_LINE);
+  });
+
+  it("refuses a repository's wave when its git does not ignore the work folder: nothing made", async () => {
+    // Arrange
+    const shell = shellFor(["F2"]);
+    shell.results[WORK_IGNORED] = { exitCode: 1 };
+
+    // Act
+    const out = await runWave(request(["F2"], new Book(), { repository: APP }), { files: mainFiles(), shell, runBatch: async () => valid("F2") });
+
+    // Assert
+    assertNotRan(shell, add("F2"));
+    strictEqual(out.lines.at(-1), APP_WORK_NOT_IGNORED_LINE);
+  });
+
+  it("names the repository and the exclude line when its git does not ignore the dev state", async () => {
+    // Arrange
+    const shell = shellFor(["F2"]);
+    shell.results[IGNORED] = { exitCode: 1 };
+
+    // Act
+    const out = await runWave(request(["F2"], new Book(), { repository: APP }), { files: mainFiles(), shell, runBatch: async () => valid("F2") });
+
+    // Assert
+    strictEqual(out.lines.at(-1), APP_STATE_NOT_IGNORED_LINE);
+  });
+
+  it("leaves the session's settings out of a repository's worktree when its git does not ignore them", async () => {
+    // Arrange
+    const files = mainFiles();
+    files.files.set(SETTINGS, "{}");
+    const shell = shellFor(["F2"]);
+    shell.results[SETTINGS_IGNORED] = { exitCode: 1 };
+
+    // Act
+    await runWave(request(["F2"], new Book(), { repository: APP }), { files, shell, runBatch: async () => valid("F2") });
+
+    // Assert
+    strictEqual(files.files.has(SETTINGS_IN_APP_F2), false);
+  });
+
+  it("says which file a repository's worktrees are not seeded with, and the exclude line that seeds it", async () => {
+    // Arrange
+    const shell = shellFor(["F2"]);
+    shell.results[SETTINGS_IGNORED] = { exitCode: 1 };
+
+    // Act
+    const out = await runWave(request(["F2"], new Book(), { repository: APP }), { files: mainFiles(), shell, runBatch: async () => valid("F2") });
+
+    // Assert
+    deepStrictEqual(out.lines.filter((l) => l.startsWith("⚠")), [APP_SETTINGS_NOT_SEEDED_LINE]);
+  });
+
+  it("names a stopped batch's kept worktree as typed from the opened folder, in a repository of a folder of several", async () => {
+    // Arrange
+    const shell = shellFor(["F2"]);
+
+    // Act
+    const out = await runWave(request(["F2"], new Book(), { repository: APP }), { files: mainFiles(), shell, runBatch: async () => blocked("F2") });
+
+    // Assert
+    deepStrictEqual(out.lines.slice(-2), APP_KEPT_LINES);
   });
 
   it("stops on a rebase conflict: logged BLOCKED — merge, the worktree kept and named", async () => {

@@ -33,3 +33,9 @@ export function assertMergedIn(commands: readonly string[], merges: ReadonlyArra
       `no merge of ${batch} in ${repository}/:\n${commands.join("\n")}`);
   }
 }
+
+/** Each of `heads` is a line of `lines`, in that order. */
+export function assertLineOrder(lines: readonly string[], heads: readonly string[]): void {
+  const at = heads.map((h) => lines.indexOf(h));
+  ok(at.every((i, n) => i >= 0 && (n === 0 || i > at[n - 1])), `not the lines ${heads.join(", ")} in order:\n${lines.join("\n")}`);
+}

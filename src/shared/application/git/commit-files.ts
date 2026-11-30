@@ -9,10 +9,9 @@ import type { GitIdent, PrSummary } from "../../domain/git/close.ts";
 import {
   COMMIT_MESSAGE_FALLBACK, COMMIT_MESSAGE_FILE, GIT_COMMITTER_IDENT_COMMAND, GIT_IN_PROGRESS_PROBES, GIT_DEFAULT_BRANCH_COMMAND, GIT_HEAD_COMMAND, GIT_IDENT_COMMAND,
   ghPrCreateCommand, gitAddCommand, gitCommitCommand, gitPushCommand, indexDeletedPaths, parseDefaultBranch,
-  parseGitIdent, prBodyPath, prSlug, renderPrBody, shellUnsafe,
+  inSubfolder, parseGitIdent, prBodyPath, prSlug, renderPrBody, shellUnsafe,
 } from "../../domain/git/close.ts";
 import { WORKSPACE } from "../../domain/vfs.ts";
-import { inSubfolder } from "../dev/rooted-shell.ts";
 import {
   MERGE_IN_PROGRESS, NOTHING_TO_COMMIT, NOT_PUSHED_DETACHED, NO_GITHUB_TOOL, TO_OPEN_IN_A_TERMINAL, bodyNotWritten, bodyOutsideMounts,
   cannotGoThroughShell, commitMessageNotWritten, gitAddFailed, gitCommitFailed, noEmailInAnswer, notPushedUnsafeBranch,

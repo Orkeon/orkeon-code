@@ -15,9 +15,10 @@ import {
   PR_ASSUMPTIONS, REPO_YAML, THREE_BATCH_RUNS, VALID_F2, VERDICT_F2,
   addGapsAudit, addUnfinishedAudit, beforeTheClose, blockingReviewer, clearReviewer, events, majorReviewer, markDone, mergedDetails,
   packedOnMain, parallelRecord, parallelSetup, prBody, pushes, record, reopenF1, run, setup, threeBatchesAfter, twoRepositoriesSetup, unparsableReviewer,
-  FRESH_SESSION,
+  FRESH_SESSION, APP_BRANCH_LINE, APP_F2_REVIEW_BRIEF, APP_NO_BRANCH_LINE, WAVE_HOP, appPackedOnMain, gatedRepositories, pushIn,
+  reviewedInApp, twoRepositoriesDone,
 } from "./run-dev-batches.fixtures.ts";
-import { assertHasLine, assertLastLineStarting, assertLastLineWith, assertLineWith, assertMergedIn, assertNoLineWith } from "./run-dev-batches.assertions.ts";
+import { assertHasLine, assertLastLineStarting, assertLineOrder, assertLastLineWith, assertLineWith, assertMergedIn, assertNoLineWith } from "./run-dev-batches.assertions.ts";
 import { assertLineStarting, assertMentions } from "../../../support/assertions/text.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
 import { NEXT_BATCH_REVIEWER_CHARTER } from "../../../../src/shared/domain/dev/reviewer-charter.ts";
@@ -789,7 +790,7 @@ describe("runDevBatches — a folder of several repositories", () => {
     const { deps, runs } = twoRepositoriesSetup();
 
     // Act
-    await run({ code: "demo", concurrency: 2, permissionMode: "bypassPermissions" }, deps);
+    await run({ code: "demo", concurrency: 2, ...WAVE_HOP }, deps);
 
     // Assert
     deepStrictEqual(runs.map((r) => r.root), [`${WORKSPACE}/app/.orkeon/worktrees/demo-F2`, `${WORKSPACE}/lib/.orkeon/worktrees/demo-F3`]);
@@ -800,7 +801,7 @@ describe("runDevBatches — a folder of several repositories", () => {
     const { deps, runs } = twoRepositoriesSetup();
 
     // Act
-    await run({ code: "demo", concurrency: 1, permissionMode: "bypassPermissions" }, deps);
+    await run({ code: "demo", concurrency: 1, ...WAVE_HOP }, deps);
 
     // Assert
     deepStrictEqual(runs.map((r) => r.root), [`${WORKSPACE}/app/.orkeon/worktrees/demo-F2`]);
@@ -811,7 +812,7 @@ describe("runDevBatches — a folder of several repositories", () => {
     const { shell, deps } = twoRepositoriesSetup();
 
     // Act
-    await run({ code: "demo", concurrency: 2, permissionMode: "bypassPermissions" }, deps);
+    await run({ code: "demo", concurrency: 2, ...WAVE_HOP }, deps);
 
     // Assert
     assertMergedIn(shell.commands, [["app", "F2"], ["lib", "F3"]]);
@@ -822,11 +823,127 @@ describe("runDevBatches — a folder of several repositories", () => {
     const { deps, runs } = twoRepositoriesSetup("");
 
     // Act
-    const out = await run({ code: "demo", concurrency: 2, permissionMode: "bypassPermissions" }, deps);
+    const out = await run({ code: "demo", concurrency: 2, ...WAVE_HOP }, deps);
 
     // Assert
     assertLineStarting(out.lines, "preflight ✗ plan:");
     deepStrictEqual(runs, []);
+  });
+  it("hands a typed run on with a wave's budget before any batch, the probe kept", async () => {
+    // Arrange
+    const { deps, runs } = twoRepositoriesSetup();
+
+    // Act
+    const out = await run({ code: "demo", concurrency: 1, permissionMode: "bypassPermissions" }, deps);
+
+    // Assert
+    deepStrictEqual(out.next, { crew: "dev-batches", input: { concurrency: 1, wave: true, probe: true } }, out.lines.join("\n"));
+    deepStrictEqual(runs, []);
+  });
+
+  it("names itself next with a wave's budget once a wave is merged", async () => {
+    // Arrange
+    const { deps } = twoRepositoriesSetup();
+
+    // Act
+    const out = await run({ code: "demo", concurrency: 2, ...WAVE_HOP }, deps);
+
+    // Assert
+    deepStrictEqual(out.next, { crew: "dev-batches", input: { concurrency: 2, wave: true } }, out.lines.join("\n"));
+  });
+
+  it("runs the batches of its repositories at once, not one repository after the other", async () => {
+    // Arrange
+    const { deps, started } = gatedRepositories();
+
+    // Act
+    await run({ code: "demo", concurrency: 2, ...WAVE_HOP }, deps);
+
+    // Assert
+    deepStrictEqual(started, ["F2", "F3"]);
+  });
+
+  it("hands the next batch's reviewer the closed batch's files and change through its repository, from the opened folder", async () => {
+    // Arrange
+    const { deps, llm } = reviewedInApp();
+
+    // Act
+    await run({ code: "demo", concurrency: 2, ...WAVE_HOP }, deps);
+
+    // Assert
+    assertMentions(llm.acts[0].prompt, APP_F2_REVIEW_BRIEF);
+  });
+
+  it("makes the work branch of a repository from its own pack, the line naming it", async () => {
+    // Arrange
+    const { deps } = appPackedOnMain();
+
+    // Act
+    const out = await run({ code: "demo", concurrency: 2, ...WAVE_HOP }, deps);
+
+    // Assert
+    assertHasLine(out.lines, APP_BRANCH_LINE);
+  });
+
+  it("stops when a repository's pack names no work branch, the BLOCKED line naming the repository", async () => {
+    // Arrange
+    const { deps, runs } = appPackedOnMain("<slug>");
+
+    // Act
+    const out = await run({ code: "demo", concurrency: 2, ...WAVE_HOP }, deps);
+
+    // Assert
+    strictEqual(out.lines.at(-1), APP_NO_BRANCH_LINE);
+    deepStrictEqual(runs, []);
+  });
+
+  it("closes each repository on its own once every batch is done: one push in each", async () => {
+    // Arrange
+    const { shell, deps } = twoRepositoriesDone("F2", "F3");
+
+    // Act
+    await run({ code: "demo", ...WAVE_HOP }, deps);
+
+    // Assert
+    deepStrictEqual(shell.commands.filter((c) => c === pushIn("app") || c === pushIn("lib")), [pushIn("app"), pushIn("lib")]);
+  });
+
+  it("heads each repository's part of the close with its name, and closes the run", async () => {
+    // Arrange
+    const { deps } = twoRepositoriesDone("F2", "F3");
+
+    // Act
+    const out = await run({ code: "demo", ...WAVE_HOP }, deps);
+
+    // Assert
+    assertLineOrder(out.lines, ["app/:", "lib/:"]);
+    assertLastLineStarting(out.lines, "→ demo: every batch done, the run closed");
+  });
+
+  it("keeps the run open and records the repository closed when another one's push fails", async () => {
+    // Arrange
+    const { files, shell, deps } = twoRepositoriesDone("F2", "F3");
+    shell.results[pushIn("lib")] = { exitCode: 1, stderr: "fatal: could not read from remote repository\n" };
+
+    // Act
+    await run({ code: "demo", ...WAVE_HOP }, deps);
+
+    // Assert
+    deepStrictEqual({ code: record(files).code, closed: record(files).closedRepositories }, { code: "demo", closed: ["app"] });
+  });
+
+  it("does not push again a repository an earlier close of the run closed", async () => {
+    // Arrange
+    const { shell, deps } = twoRepositoriesDone("F2", "F3");
+    shell.results[pushIn("lib")] = { exitCode: 1, stderr: "fatal: could not read from remote repository\n" };
+    await run({ code: "demo", ...WAVE_HOP }, deps);
+    delete shell.results[pushIn("lib")];
+
+    // Act
+    const out = await run({ code: "demo", ...WAVE_HOP }, deps);
+
+    // Assert
+    deepStrictEqual(shell.commands.filter((c) => c === pushIn("app")).length, 1, out.lines.join("\n"));
   });
 });
 
@@ -910,7 +1027,7 @@ describe("runDevBatches — a parallel run", () => {
     const out = await run({ code: "demo", permissionMode: "bypassPermissions" }, deps);
 
     // Assert
-    deepStrictEqual(out.next, { crew: "dev-batches", input: { concurrency: 2 } }, out.lines.join("\n"));
+    deepStrictEqual(out.next, { crew: "dev-batches", input: { concurrency: 2, probe: true } }, out.lines.join("\n"));
     strictEqual(out.lines.at(-1), "→ the run of demo goes on, 2 batches at once");
     strictEqual(record(files).context.concurrency, 2);
   });

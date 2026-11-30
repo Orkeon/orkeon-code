@@ -102,6 +102,16 @@ export function shellQuote(s: string): string {
   return `'${s.replace(/'/g, "'\\''")}'`;
 }
 
+/** `git show` of a commit's patch; with `subfolder`, the commit of the repository in that subfolder of the opened
+ *  folder, its paths written from the opened folder (`a/<sub>/…`, `b/<sub>/…`). */
+export const gitShowPatchCommand = (hash: string, subfolder?: string): string =>
+  `git show --format=${subfolder === undefined ? "" : ` --src-prefix=${shellQuote(`a/${subfolder}/`)} --dst-prefix=${shellQuote(`b/${subfolder}/`)}`} ${shellQuote(hash)}`;
+/** `git show` of the files a commit changed. */
+export const gitShowNamesCommand = (hash: string): string => `git show --name-only --format= ${shellQuote(hash)}`;
+
+/** `cd -- '<sub>' && <command>`: a command run in a subfolder of the folder where the shell starts (ADR 0054). */
+export const inSubfolder = (subfolder: string, command: string): string => `cd -- ${shellQuote(subfolder)} && ${command}`;
+
 function under(path: string, folder: string): boolean {
   return folder.length > 0 && (path === folder || path.startsWith(folder + "/"));
 }

@@ -7,7 +7,7 @@ import { deepStrictEqual, strictEqual } from "node:assert";
 
 import { closePlan, filesPerLayer, planSummary } from "../../../../src/crews/dev-batches/application/plan-close.ts";
 import {
-  BRANCH, DENIED_LINE, DENY_PUSH, LAYER_CASES, NO_BRANCH_LINE, ON_DEFAULT_LINE, PACK, PACK_WITH_BRANCH, PATHS, SUMMARY_CASES,
+  BRANCH, DENIED_LINE, DENY_PUSH, DENY_PUSH_IN_APP, LAYER_CASES, NO_BRANCH_LINE, ON_DEFAULT_LINE, PACK, PACK_WITH_BRANCH, PATHS, SUMMARY_CASES,
   WITH_ASSUMPTION, WORK_BRANCH_LINE, closeInput, closing, prAuto, pushRefused, pushedByHand,
 } from "./plan-close.fixtures.ts";
 import { assertClose } from "./plan-close.assertions.ts";
@@ -154,6 +154,17 @@ describe("closePlan — the push and the pull request", () => {
 
     // Act
     const close = await closePlan(world.deps, closeInput({ rules: DENY_PUSH }));
+
+    // Assert
+    strictEqual(close.lines[0], DENIED_LINE);
+  });
+
+  it("keeps the commits local when a session rule denies the push a folder of several really sends", async () => {
+    // Arrange
+    const world = closing();
+
+    // Act
+    const close = await closePlan(world.deps, closeInput({ rules: DENY_PUSH_IN_APP, repository: "app" }));
 
     // Assert
     strictEqual(close.lines[0], DENIED_LINE);

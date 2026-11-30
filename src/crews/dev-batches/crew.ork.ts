@@ -14,6 +14,7 @@
 // Input (globalThis.inputs): { code?: string (absent: the run .orkeon/dev/batches-active.json names),
 //                              pr?: boolean, after?: string[] (the last lines the batch's chain answered),
 //                              concurrency?: 1 to 4 (absent: 1, or the record's; above 1 in bypassPermissions),
+//                              wave?: true (a wave's budget: a folder of several repositories), probe?: true,
 //                              permissionMode?, permissionRules?, githubTool?, hooks?, effort?, memoryRecall? }
 // Answer: JSON { lines: string[], next?: { crew: "dev-implement" | "dev-batches", input } }, read by the command's
 //   completed: dev-implement for the next batch of a sequential run, dev-batches for a parallel run's next wave.
@@ -144,7 +145,7 @@ const driver = (effort === undefined ? builder : builder.effort(effort)).build()
 const crew = CrewBuilder()
   .name("dev-batches")
   .process("sequential")
-  .budget(driverBudget(inputs().concurrency))
+  .budget(driverBudget(inputs().concurrency, inputs().wave))
   .withAgent(driver)
   .build();
 
