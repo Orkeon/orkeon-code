@@ -12,7 +12,7 @@ import { runDevLearn } from "../../../../src/crews/dev-learn/application/run-dev
 import {
   AXIS_TEST_LIST, BACKLOG_LIST, BAD_AXES, CODE_DROPS, HEAD, HEAD_TWO_TREATED, OUT, OWNER_LINES_REASK, REMOVED_LINE_PROBLEM, T,
   THREE, badThenGoodAnswer, diskFull, earlierRunKeptNoMotif, motifsDroppedByCode, motifsRemovingAKeptLine,
-  motifsWithAbsentOwners, newMotifFoundInOwner, noAxisOverThree, oneMotifProposed, ownerLinesThenBadAnswer, recorded,
+  motifsWithAbsentOwners, newMotifFoundInOwner, oneMotifProposedInRepositories, noAxisOverThree, oneMotifProposed, ownerLinesThenBadAnswer, recorded,
   removedLineNotInOwner, setup, twoFailedAnswers, MOTIF_1, ownerLinesThenRefusedAnswer, HARNESS_OWNER_LINES,
   UNSEEN_REFINES_REASK, MIXED_REFINES_REASK, mixedRefinesBeforeOwnerLines, harnessOwnerHoldsKeyTerm, orkeonCodeOwnerInCheckout, refinesBeforeOwnerLines, REFUSED_LISTED,
 } from "./run-dev-learn.fixtures.ts";
@@ -415,8 +415,7 @@ describe("runDevLearn — refusals", () => {
     const text = await runDevLearn({}, f.deps);
 
     // Assert
-    strictEqual(text,
-      `dev-learn: the git work tree is ${WORKSPACE}/sub, not ${WORKSPACE}: run Orkeon Code at the top of the repository`);
+    strictEqual(text, `dev-learn: run from the checkout at ${WORKSPACE} (git reports ${WORKSPACE}/sub)`);
   });
 
   it("refuses a work folder in the main worktree", async () => {
@@ -443,5 +442,18 @@ describe("runDevLearn — refusals", () => {
 
     // Assert
     strictEqual(text, "dev-learn: no work folder workbench/: nothing to learn from");
+  });
+});
+
+describe("runDevLearn — a folder of several repositories (ADR 0054)", () => {
+  it("offers each repository's guidance files as owners, named under its folder", async () => {
+    // Arrange
+    const f = oneMotifProposedInRepositories();
+
+    // Act
+    await runDevLearn({}, f.deps);
+
+    // Assert
+    assertMentions(f.llm.extracts[0].prompt, ["- app/CONTRIBUTING.md"]);
   });
 });

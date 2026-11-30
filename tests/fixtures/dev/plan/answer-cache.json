@@ -32,6 +32,7 @@
       "reason": "one behaviour, pinned first",
       "documentation": false,
       "dependsOn": [],
+      "repository": "",
       "design": {
         "appliedRules": ["DDD-01", "APP-01", "PERF-01"],
         "aggregate": "none — an adapter keeps the map",

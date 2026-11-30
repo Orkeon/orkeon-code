@@ -6,7 +6,7 @@ import { deepStrictEqual } from "node:assert";
 import { gitToplevelOf, resolveCheckouts } from "../../../../src/shared/application/dev/resolve-checkouts.ts";
 import { noRepositoryInSubfolders, runFromCheckout } from "../../../../src/shared/application/dev/messages.ts";
 import { WORKSPACE_ROOT, subfolderRoot } from "../../../../src/shared/domain/dev/checkouts.ts";
-import { openedFolder, parentOf } from "./resolve-checkouts.fixtures.ts";
+import { openedFolder, parentOf } from "../../../support/fixtures/opened-folders.ts";
 
 describe("resolveCheckouts", () => {
   it("gives the opened folder as the one checkout when git reports it as the top", async () => {

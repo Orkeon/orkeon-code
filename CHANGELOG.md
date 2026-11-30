@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ([ADR 0054](docs/adr/0054-repositories-under-the-workspace.md)): in that folder each batch of a plan names its
   repository on a `**Repository**:` line, and a repository's pack is read under its own folder. This first step lays
   the detection, the line and its check; the steps take them up next.
+- `/dev-spec`, `/dev-change`, `/dev-plan` and `/dev-learn` run from such a folder. `/dev-plan` lists each repository
+  to the planner with its own commands and layout, asks one repository per batch, and refuses a batch that names
+  none, names one the folder does not hold, or anchors a file outside it; the plan and each batch sheet carry the
+  line. `/dev-learn` offers each repository's guidance files, named under its folder.
 
 ### Changed — a turn in plan mode can spawn the explorer
 

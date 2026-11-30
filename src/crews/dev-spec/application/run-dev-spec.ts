@@ -95,7 +95,7 @@ export async function runDevSpec(input: DevSpecInputs, deps: DevSpecDeps): Promi
   if (typeof code !== "string") return code.refused;
   const typed = inputText(STEP, "request", input.request);
   if (typeof typed !== "string") return typed.refused;
-  const top = await toplevelRefusal(STEP, deps.shell);
+  const top = await toplevelRefusal(STEP, deps.shell, deps.files);
   if (top !== null) return top;
   const ctx = await loadDevContext(deps);
   const folder = await codeFolder(STEP, deps.files, ctx.work, code);

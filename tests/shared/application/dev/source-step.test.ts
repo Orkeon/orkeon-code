@@ -12,6 +12,8 @@ import {
 } from "./source-step.fixtures.ts";
 import { assertNames, assertTextLength, folderOf } from "./source-step.assertions.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
+import { FakeFiles } from "../../../support/doubles/fake-files.ts";
+import { parentOf } from "../../../support/fixtures/opened-folders.ts";
 
 describe("inputCode", () => {
   for (const c of CODE_CASES) {
@@ -50,12 +52,25 @@ describe("toplevelRefusal", () => {
       const shell = c.shell();
 
       // Act
-      const refusal = await toplevelRefusal(STEP, shell);
+      const refusal = await toplevelRefusal(STEP, shell, new FakeFiles());
 
       // Assert
       strictEqual(refusal, c.expected);
     });
   }
+});
+
+describe("toplevelRefusal on a parent of checkouts", () => {
+  it("lets a run from a folder whose subfolders are checkouts go on", async () => {
+    // Arrange
+    const { shell, files } = parentOf(["app", "lib"]);
+
+    // Act
+    const refusal = await toplevelRefusal(STEP, shell, files);
+
+    // Assert
+    strictEqual(refusal, null);
+  });
 });
 
 describe("codeFolder", () => {

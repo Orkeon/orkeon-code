@@ -4,7 +4,7 @@
 // TDD lines - which plan-format.ts and sheet-facts.ts read back by the patterns of
 // shared/domain/dev/markers.ts. It never checks the answer: checkPlanAnswer did.
 
-import { BLOCKED_STATE } from "../../../shared/domain/dev/markers.ts";
+import { BLOCKED_STATE, REPOSITORY_LABEL } from "../../../shared/domain/dev/markers.ts";
 import { DESIGN_RULE_IDS } from "../../../shared/domain/dev/design-rules.ts";
 import { packValue } from "../../../shared/domain/dev/repo-pack.ts";
 import type { RepoPack } from "../../../shared/domain/dev/repo-pack.ts";
@@ -130,6 +130,7 @@ function globalPlan(input: RenderInput, sheetNames: readonly string[], review: R
   const state = review.blocked ? BLOCKED_STATE : "open";
   const batchBlocks = a.batches.map((b, k) => [
     `### Batch F${k + 1} — ${b.name} — ${state}`,
+    ...(b.repository === "" ? [] : [`${REPOSITORY_LABEL}${b.repository}`]),
     ...b.steps.map((s, j) => `- [ ] ${j + 1}. ${s.title}`),
     `- [ ] ${b.steps.length + 1}. ${BUILD_STEP} — scope: ${b.buildScope}`,
   ].join("\n"));
@@ -272,7 +273,8 @@ function sheet(input: RenderInput, b: PlanBatch, k: number, review: ReviewPlacem
   return blocks([
     `# ${p}-PLAN-${id} — ${b.name}`,
     `> Batch ${id} of ${code(`${p}-PLAN.md`)}. ${source}: ${code(input.sourceShown)}.`,
-    `## Intent\n${noDot(b.intent)}. **Ids**: ${batchIds(b)}. **Depends on**: ${deps}`,
+    `## Intent\n${noDot(b.intent)}. **Ids**: ${batchIds(b)}. **Depends on**: ${deps}` +
+      (b.repository === "" ? "" : `\n${REPOSITORY_LABEL}${b.repository}`),
     [
       "## Design",
       "| Point | Decision |",

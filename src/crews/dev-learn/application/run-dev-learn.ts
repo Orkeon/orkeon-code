@@ -15,7 +15,7 @@ import type { ConfigStore } from "../../../shared/application/config-store.ts";
 import { loadDevContext } from "../../../shared/application/dev/load-dev-context.ts";
 import { decideMotifs } from "../../../shared/application/dev/learn-decision.ts";
 import { readMemoryDir } from "../../../shared/application/shared-memory/memory-settings.ts";
-import { GIT_TOPLEVEL, workFolderLabel } from "../../../shared/application/dev/resolve-work-folder.ts";
+import { workFolderLabel } from "../../../shared/application/dev/resolve-work-folder.ts";
 import type { WorkFolder } from "../../../shared/application/dev/resolve-work-folder.ts";
 import {
   MIN_MOTIF_BATCHES, axisListing, backlogByAxis, canonicalAxis, foldText,
@@ -37,13 +37,17 @@ import { MAX_LEARN_PROMPT_CHARS, buildLearnPrompt } from "./learn-prompt-fit.ts"
 import type { LearnPromptInput } from "./learn-prompt-fit.ts";
 import { readBacklog } from "./learn-backlog.ts";
 import type { Backlog } from "./learn-backlog.ts";
-import { AXIS_TABLE_HEADER, BAD_INPUT_AXIS, BAD_INPUT_LIST, NOTHING_TO_DECIDE_UNTIL_NEW_GAPS, NOTHING_UNTREATED, LEARN_NOT_IN_WORK_TREE, REFUSED_IN_HARNESS, REFUSE_EACH, REMOVED_LINE_KEPT, axisUnchanged, decideQuestion, learnHead, motifsProposed, noAxisEligible, noMotifKept, noProposalOnAxis, notAtTop, nothingUntreatedOnAxis, orkeonCodeOwnerNotRead, ownerAbsent, proposalsWritten, underThreeBatches } from "./messages.ts";
+import { AXIS_TABLE_HEADER, BAD_INPUT_AXIS, BAD_INPUT_LIST, NOTHING_TO_DECIDE_UNTIL_NEW_GAPS, NOTHING_UNTREATED, REFUSED_IN_HARNESS, REFUSE_EACH, REMOVED_LINE_KEPT, axisUnchanged, decideQuestion, learnHead, motifsProposed, noAxisEligible, noMotifKept, noProposalOnAxis, nothingUntreatedOnAxis, orkeonCodeOwnerNotRead, ownerAbsent, proposalsWritten, underThreeBatches } from "./messages.ts";
 import { answerDidNotParse } from "../../../shared/application/agents/messages.ts";
 import { errorText } from "../../../shared/domain/error-text.ts";
 import {
   learnBlockedNotWritten as blockedCannotWrite, learnNoWorkFolder as noWorkFolder, learnOutsideMounts as workFolderOutsideMounts,
 } from "../../../shared/application/dev/messages.ts";
 import { WORKSPACE, workspaceRelative } from "../../../shared/domain/vfs.ts";
+import { WORKSPACE_ROOT } from "../../../shared/domain/dev/checkouts.ts";
+import type { CheckoutRoot, Checkouts } from "../../../shared/domain/dev/checkouts.ts";
+import { resolveCheckouts } from "../../../shared/application/dev/resolve-checkouts.ts";
+import { findRepoPack } from "../../../shared/application/dev/find-repo-pack.ts";
 
 export interface DevLearnInputs { axis?: unknown; list?: unknown }
 export interface DevLearnDeps {
@@ -102,21 +106,6 @@ function checkInputs(input: DevLearnInputs): Checked | string {
   return { axis: checkedAxis, list: list === true };
 }
 
-async function toplevelRefusal(shell: Pick<Shell, "run">): Promise<string | null> {
-  let top: string;
-  try {
-    const r = await shell.run(GIT_TOPLEVEL);
-    if (r.exitCode !== 0) return LEARN_NOT_IN_WORK_TREE;
-    top = r.stdout.trim();
-  } catch {
-    return LEARN_NOT_IN_WORK_TREE;
-  }
-  if (top === "") return LEARN_NOT_IN_WORK_TREE;
-  return top === WORKSPACE
-    ? null
-    : notAtTop(top, WORKSPACE);
-}
-
 function warningLines(warnings: readonly string[]): string[] {
   const lines = warnings.slice(0, MAX_WARNINGS).map((w) => `warning: ${w}`);
   if (warnings.length > MAX_WARNINGS) lines.push(`… ${warnings.length - MAX_WARNINGS} more warnings`);
@@ -163,8 +152,10 @@ function listLines(backlog: Backlog, axes: readonly AxisBacklog[], axis: string 
 
 // ---- the material ----
 
-/** The repository's guidance files that exist, then the architecture tests of the pack's tests folder (12 at most). */
-async function ownerFiles(files: Pick<Files, "list">, testsFolder: string | undefined): Promise<string[]> {
+/** The guidance files that exist under `root`, then the architecture tests of its pack's tests folder, each path
+ *  relative to the opened folder (12 at most). */
+async function ownerFiles(files: Pick<Files, "list">, root: CheckoutRoot, testsFolder: string | undefined): Promise<string[]> {
+  const shown = (path: string): string => (root.name === "" ? path : `${root.name}/${path}`);
   const listings = new Map<string, string[]>();
   const listing = async (dir: string, cap: number): Promise<string[]> => {
     const known = listings.get(dir);
@@ -181,13 +172,24 @@ async function ownerFiles(files: Pick<Files, "list">, testsFolder: string | unde
   const out: string[] = [];
   for (const path of OWNER_CANDIDATES) {
     const slash = path.lastIndexOf("/");
-    const dir = slash < 0 ? WORKSPACE : `${WORKSPACE}/${path.slice(0, slash)}`;
-    if ((await listing(dir, LIST_CAP)).includes(path.slice(slash + 1))) out.push(path);
+    const dir = slash < 0 ? root.vfs : `${root.vfs}/${path.slice(0, slash)}`;
+    if ((await listing(dir, LIST_CAP)).includes(path.slice(slash + 1))) out.push(shown(path));
   }
   const tests = testsFolder?.trim().replace(/^\.\//, "").replace(/\/+$/, "");
   if (tests && !tests.startsWith("/") && !tests.split("/").includes("..")) {
-    const names = (await listing(`${WORKSPACE}/${tests}`, TESTS_LIST_CAP)).filter((n) => n.includes("architecture")).sort();
-    out.push(...names.map((n) => `${tests}/${n}`));
+    const names = (await listing(`${root.vfs}/${tests}`, TESTS_LIST_CAP)).filter((n) => n.includes("architecture")).sort();
+    out.push(...names.map((n) => shown(`${tests}/${n}`)));
+  }
+  return out.slice(0, MAX_OWNERS);
+}
+
+/** The owner files of the one checkout, or of each repository under its own pack (ADR 0054), 12 at most. */
+async function ownersOf(files: Files, checkouts: Checkouts, testsFolder: string | undefined): Promise<string[]> {
+  if (checkouts.kind === "single") return ownerFiles(files, WORKSPACE_ROOT, testsFolder);
+  const out: string[] = [];
+  for (const root of checkouts.roots) {
+    const lookup = await findRepoPack(files, root);
+    out.push(...await ownerFiles(files, root, lookup.found?.pack.layout.tests));
   }
   return out.slice(0, MAX_OWNERS);
 }
@@ -430,8 +432,8 @@ async function askDecisions(
 export async function runDevLearn(input: DevLearnInputs, deps: DevLearnDeps): Promise<string> {
   const args = checkInputs(input);
   if (typeof args === "string") return args;
-  const top = await toplevelRefusal(deps.shell);
-  if (top !== null) return top;
+  const checkouts = await resolveCheckouts("dev-learn", deps.shell, deps.files);
+  if ("refused" in checkouts) return checkouts.refused;
 
   const ctx = await loadDevContext(deps);
   const work = ctx.work;
@@ -470,7 +472,7 @@ export async function runDevLearn(input: DevLearnInputs, deps: DevLearnDeps): Pr
   const date = dateOf(deps.clock());
   const folder = learnFolderName(date);
   const previous = await earlierProposals(deps.files, work, folder);
-  const owners = await ownerFiles(deps.files, ctx.pack?.pack.layout.tests);
+  const owners = await ownersOf(deps.files, checkouts, ctx.pack?.pack.layout.tests);
   const refused = refusedForPrompt(backlog);
   const readOwner = ownerReader(deps.files);
 

@@ -39,6 +39,14 @@ export function render(over: Partial<RenderInput> = {}, edit?: (a: PlanAnswer) =
 
 export const linesOf = (text: string): string[] => text.split("\n");
 export const lineStarting = (text: string, start: string): string | undefined => linesOf(text).find((l) => l.startsWith(start));
+/** The line right after the first one starting with `start`. */
+export const lineAfter = (text: string, start: string): string | undefined => {
+  const lines = linesOf(text);
+  const at = lines.findIndex((l) => l.startsWith(start));
+  return at < 0 ? undefined : lines[at + 1];
+};
+/** The edit giving F1 the repository `name` (ADR 0054). */
+export const firstBatchIn = (name: string) => (a: PlanAnswer): void => { a.batches[0].repository = name; };
 export const row = (severity: "Blocking" | "Major", target: string, question: string, evidence = "workbench/prune/SPEC-prune.md:31"): ReviewAnswer["rows"][number] =>
   ({ severity, question, evidence, target });
 

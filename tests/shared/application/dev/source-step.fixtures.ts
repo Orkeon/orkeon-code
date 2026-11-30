@@ -60,11 +60,11 @@ export const TOPLEVEL_CASES: readonly ToplevelCase[] = [
   },
   {
     name: "refuses a run outside any git work tree", shell: () => toplevel({ exitCode: 128, stdout: "" }),
-    expected: `dev-spec: run from the checkout at ${WORKSPACE} (git reports no work tree)`,
+    expected: `dev-spec: run from a checkout at ${WORKSPACE}, or from a folder whose subfolders are checkouts (git reports no work tree there, and none below)`,
   },
   {
     name: "refuses a run whose git command the runtime refuses", shell: () => toplevel(new Error("shell refused")),
-    expected: `dev-spec: run from the checkout at ${WORKSPACE} (git reports no work tree)`,
+    expected: `dev-spec: run from a checkout at ${WORKSPACE}, or from a folder whose subfolders are checkouts (git reports no work tree there, and none below)`,
   },
 ];
 

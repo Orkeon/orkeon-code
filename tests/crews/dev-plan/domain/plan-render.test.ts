@@ -5,11 +5,12 @@ import { describe, it } from "node:test";
 import { deepStrictEqual, ok, strictEqual } from "node:assert";
 
 import { repoLines } from "../../../../src/crews/dev-plan/domain/plan-render.ts";
+import { parseBatchSheet } from "../../../../src/shared/domain/dev/plan-format.ts";
 import type { ReviewAnswer } from "../../../../src/shared/domain/dev/review-answer.ts";
 import {
   BLOCKING_AND_MAJOR_ON_F1, BLOCKING_QUESTION_ROW, LABELLED_REVIEW, LISTS, MAJOR_ON_F2, MAJOR_ON_F2_DECISION, MAJOR_ON_PLAN,
   MAJOR_ON_PLAN_SECTION, MAJOR_THEN_BLOCKING_ON_PLAN, NO_ID_AND_LAYERS, NO_PACK_COMMANDS, PACK, PACK_COMMANDS, PACK_LAYOUT,
-  REVERSED_NON_APPLICABLE, STEP_NOTE, THREE_KINDS, THREE_KINDS_ROW, UNORDERED_IDS, json, lineStarting, linesOf, pack, render,
+  REVERSED_NON_APPLICABLE, STEP_NOTE, THREE_KINDS, THREE_KINDS_ROW, UNORDERED_IDS, firstBatchIn, json, lineAfter, lineStarting, linesOf, pack, render
 } from "./plan-render.fixtures.ts";
 import { assertOneBulletEach, assertTidyFile } from "./plan-render.assertions.ts";
 import { assertMentions } from "../../../support/assertions/text.ts";
@@ -268,5 +269,40 @@ describe("renderPlan: the review", () => {
 
     // Assert
     assertOneBulletEach(text, ["Blocked by question", "review (Major)"]);
+  });
+});
+
+describe("the repository of a batch (ADR 0054)", () => {
+  it("writes the batch's repository line under its heading in the plan", () => {
+    // Arrange
+    const edit = firstBatchIn("app");
+
+    // Act
+    const r = render({}, edit);
+
+    // Assert
+    strictEqual(lineAfter(r.plan.text, "### Batch F1"), "**Repository**: app");
+  });
+
+  it("writes the batch's repository line in its sheet's intent", () => {
+    // Arrange
+    const edit = firstBatchIn("app");
+
+    // Act
+    const r = render({}, edit);
+
+    // Assert
+    strictEqual(parseBatchSheet(r.sheets[0].text).repository, "app");
+  });
+
+  it("writes no repository line for a batch of one checkout", () => {
+    // Arrange
+    const over = {};
+
+    // Act
+    const r = render(over);
+
+    // Assert
+    strictEqual(lineStarting(r.plan.text, "**Repository**"), undefined);
   });
 });

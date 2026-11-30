@@ -115,7 +115,7 @@ export async function runDevChange(input: DevChangeInputs, deps: DevChangeDeps):
   if (typeof given !== "string") return given.refused;
   const typed = inputText(STEP, "text", input.text);
   if (typeof typed !== "string") return typed.refused;
-  const top = await toplevelRefusal(STEP, deps.shell);
+  const top = await toplevelRefusal(STEP, deps.shell, deps.files);
   if (top !== null) return top;
   const ctx = await loadDevContext(deps);
   const folder = await codeFolder(STEP, deps.files, ctx.work, code);

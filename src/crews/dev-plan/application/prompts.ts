@@ -14,6 +14,8 @@ export interface PlanMaterial {
   pinned: readonly string[];                   // brief: "Pinned by" values
   unpinned: ReadonlyArray<{ key: string; behaviour: string }>;   // brief: U1..Un
   repoCommands: string; repoLayout: string;    // repoLines(...)
+  /** The repositories of the opened folder, each with its own pack's lines (ADR 0054); absent or [] in one checkout. */
+  repositories?: ReadonlyArray<{ name: string; commands: string; layout: string }>;
   workShown: string;                           // the folder a created path may not use
   precedents?: string;                         // the "## Precedents" block the step recalled (T2), "" or absent when none
 }
@@ -130,10 +132,19 @@ export function materialHead(input: PlanMaterial): string[] {
         ...(input.unpinned.length === 0 ? ["(none)"] : input.unpinned.map((u) => `${u.key} — ${u.behaviour}`)),
       ]
       : []),
-    "", `Repository commands: ${input.repoCommands}`, `Repository layout: ${input.repoLayout}`,
+    ...((input.repositories ?? []).length === 0
+      ? ["", `Repository commands: ${input.repoCommands}`, `Repository layout: ${input.repoLayout}`]
+      : ["", REPOSITORIES_HEAD, ...(input.repositories ?? []).map((r) => repositoryLine(r.name, r.commands, r.layout))]),
     ...(precedents !== "" ? ["", precedents] : []),
   ];
 }
+
+/** The material line over the repositories of a folder of several (ADR 0054): one per batch, its anchors inside. */
+export const REPOSITORIES_HEAD =
+  "Repositories (each batch changes exactly one, named in its repository field; every path it anchors starts with " +
+  "that repository's folder; a change across repositories is split into batches, one repository each):";
+export const repositoryLine = (name: string, commands: string, layout: string): string =>
+  `- ${name}/ — commands: ${commands}; layout: ${layout}`;
 
 /** The whole prompt: the head, then the inventory, then the source text. */
 export function assemble(head: readonly string[], inventory: string, source: string): string {

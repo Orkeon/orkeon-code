@@ -468,3 +468,31 @@ export const LABEL_CASES: readonly RuleCase[] = [
   },
   { name: "names a design row by its number alone when it holds no id", problems: ["design row 1: batch 3 is not a batch of the plan"], edit: (a) => { a.design[0].ids = []; a.design[0].batch = 3; } },
 ];
+
+/** The spec context in a folder whose subfolders are the repositories src, tests and docs (ADR 0054). */
+const REPOSITORIES_CTX: PlanCheckContext = { ...CTX, repositories: ["src", "tests", "docs"] };
+const outside = (batch: string, path: string, name: string): string =>
+  `${batch}: ${path} lies outside the batch's repository ${name}/; a batch changes one repository, split it or name another`;
+
+export const REPOSITORY_CASES: readonly RuleCase[] = [
+  {
+    name: "refuses a repository named when the opened folder is one checkout",
+    problems: [`${F1}: repository 'src' given, but no repositories are listed: leave it empty`],
+    edit: (a) => { a.batches[0].repository = "src"; },
+  },
+  {
+    name: "refuses a batch that names no repository when the folder holds several",
+    problems: [`${F1}: repository is empty; name the one repository it changes, one of src, tests, docs`, `${F2}: repository is empty; name the one repository it changes, one of src, tests, docs`],
+    edit: () => {}, ctx: REPOSITORIES_CTX,
+  },
+  {
+    name: "refuses a repository the folder does not hold",
+    problems: [`${F1}: repository 'web' is not one of src, tests, docs`],
+    edit: (a) => { a.batches[0].repository = "web"; a.batches[1].repository = "docs"; }, ctx: REPOSITORIES_CTX,
+  },
+  {
+    name: "refuses an anchor, created or shown, outside the batch's repository",
+    problems: [outside(F1, "tests/commands-memory.test.ts", "src"), outside(F1, "tests/support/fake-memory-store.ts", "src")],
+    edit: (a) => { a.batches[0].repository = "src"; a.batches[1].repository = "docs"; }, ctx: REPOSITORIES_CTX,
+  },
+];

@@ -1,9 +1,9 @@
 // The opened folders the checkout resolution is tested on: a checkout, a folder inside a larger one, and a parent
 // whose subfolders hold two repositories beside a plain folder and a hidden one.
-import { FakeFiles } from "../../../support/doubles/fake-files.ts";
-import { FakeShell } from "../../../support/doubles/fake-shell.ts";
-import { GIT_TOPLEVEL } from "../../../../src/shared/application/dev/resolve-work-folder.ts";
-import { gitToplevelOf } from "../../../../src/shared/application/dev/resolve-checkouts.ts";
+import { FakeFiles } from "../doubles/fake-files.ts";
+import { FakeShell } from "../doubles/fake-shell.ts";
+import { GIT_TOPLEVEL } from "../../../src/shared/application/dev/resolve-work-folder.ts";
+import { gitToplevelOf } from "../../../src/shared/application/dev/resolve-checkouts.ts";
 
 export interface OpenedFolder { shell: FakeShell; files: FakeFiles }
 

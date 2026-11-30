@@ -9,6 +9,7 @@ import type { Checked } from "../../../shared/domain/agents/charter.ts";
 import { DESIGN_RULE_IDS } from "../../../shared/domain/dev/design-rules.ts";
 import type { ChangeKind, SourceKind } from "../../../shared/domain/dev/spec-format.ts";
 import { BUILD_STEP } from "../../../shared/domain/dev/markers.ts";
+import { anchorOutsideRepository, batchNamesNoRepository, batchRepositoryInOneCheckout, batchRepositoryUnknown } from "./messages.ts";
 import { ANCHOR_KINDS, DESIGN_RULE_ID, ELEMENT_LAYERS, FEATURE_EMPTY, LAYERS_EMPTY, NOT_RELATIVE, TEST_LEVELS, TOOLS_FOLDER, WORK_FOLDER, anchorNeedsPath, anchorNotShown, anchorPathColon, appliedAndNa, batchCount, cannotBeAnchored, docsAndCode, elementHoldsBody, elementTooLong, featureTooLong, holdsBreak, holdsCodeBreak, holdsLabel, inInventory, memberIsNot, missingOrNot, moreProblems, naTwice, naWithoutReason, nameEmpty, nameRepeats, nameTooLong, namesNoId, neitherAppliedNorNa, noCharacterisation, noCodeElement, noCodeOwner, noProductionAnchor, noTest, noTestAnchor, noTestCarries, notBatchOfPlan, notDesignRuleId, notEarlierBatch, notInFirstStep, notUnpinnedRow, ownerIsPath, pinnedNotInPlan, projectEmpty, refAnchorNeedsRef, reuseNotShown, shareUnordered, startsWithMarker, stepCount, titleEmpty, titleIsBuildStep, titleRepeats, titleTooLong, traceNotSourceId, traceTwice } from "./messages.ts";
 import {
   ANSWER_NOT_AN_OBJECT as NOT_AN_OBJECT, fieldEmpty, notASourceId as notSourceId,
@@ -32,6 +33,7 @@ export interface PlanBatch {
   name: string; intent: string; reason: string;  // reason: the summary's Reason cell
   documentation: boolean;
   dependsOn: string[];                            // "F<n>" of earlier batches
+  repository: string;                             // the repository folder it changes (ADR 0054); "" in one checkout
   design: { appliedRules: string[]; aggregate: string; invariants: string; consistency: string; events: string; accessCost: string };
   decisions: string[];
   declarative: string[];                          // artefacts written without a red test first; [] = none
@@ -56,6 +58,8 @@ export interface PlanCheckContext {
   shownRefs: ReadonlySet<string>;        // the inventory refs the prompt showed
   refPaths: ReadonlyMap<string, string>; // ref → relative path (shared-anchor check)
   refNames: ReadonlyMap<string, string>; // ref → entry name (a production ref anchor's member)
+  /** The repositories of the opened folder (ADR 0054); absent or empty when it is one checkout. */
+  repositories?: readonly string[];
   kind: SourceKind; changeKind?: ChangeKind;
   pinned: readonly string[];             // pinnedBy of "what must not change" rows
   unpinned: readonly string[];           // "U1".."Un"
@@ -138,6 +142,7 @@ export const PLAN_ANSWER_SCHEMA: object = objectOf({
     reason: text(PLAN_FIELDS.reason),
     documentation: said({ type: "boolean" }, PLAN_FIELDS.documentation),
     dependsOn: texts(PLAN_FIELDS.dependsOn),
+    repository: text(PLAN_FIELDS.repository),
     design: objectOf({
       appliedRules: STRINGS,
       aggregate: STRING,
@@ -298,6 +303,7 @@ function readAnswer(value: Obj, r: Reader): PlanAnswer {
       reason: r.str(b, "reason", at),
       documentation: r.bool(b, "documentation", at),
       dependsOn: r.strings(b, "dependsOn", at),
+      repository: r.optStr(b, "repository", at) ?? "",
       design: {
         appliedRules: r.strings(design, "appliedRules", d),
         aggregate: r.str(design, "aggregate", d),
@@ -407,7 +413,7 @@ function trimmed(a: PlanAnswer): PlanAnswer {
     })),
     batches: a.batches.map((b) => ({
       name: b.name.trim(), intent: b.intent.trim(), reason: b.reason.trim(), documentation: b.documentation,
-      dependsOn: trimAll(b.dependsOn),
+      dependsOn: trimAll(b.dependsOn), repository: b.repository.trim(),
       design: {
         appliedRules: trimAll(b.design.appliedRules), aggregate: b.design.aggregate.trim(), invariants: b.design.invariants.trim(),
         consistency: b.design.consistency.trim(), events: b.design.events.trim(), accessCost: b.design.accessCost.trim(),
@@ -592,9 +598,31 @@ function stepProblems(b: PlanBatch, k: number, ctx: PlanCheckContext, inventoryP
   return out;
 }
 
+/**
+ * The batch's repository against the opened folder's (ADR 0054): with repositories listed, it names one and every
+ * anchor of its steps lies in that repository's folder; with none, it names none.
+ */
+function repositoryProblems(b: PlanBatch, at: string, ctx: PlanCheckContext): string[] {
+  const names = ctx.repositories ?? [];
+  if (names.length === 0) return b.repository === "" ? [] : [batchRepositoryInOneCheckout(at, b.repository)];
+  if (b.repository === "") return [batchNamesNoRepository(at, names)];
+  if (!names.includes(b.repository)) return [batchRepositoryUnknown(at, b.repository, names)];
+  const out: string[] = [];
+  for (const s of b.steps) {
+    for (const a of [...s.anchors.tests, ...s.anchors.doubles, ...s.anchors.production]) {
+      const path = a.kind === "ref" ? (a.ref === undefined ? undefined : ctx.refPaths.get(a.ref)) : a.path;
+      if (path !== undefined && path !== "" && !within(path, b.repository)) {
+        out.push(anchorOutsideRepository(at, path, b.repository));
+      }
+    }
+  }
+  return out;
+}
+
 function batchProblems(b: PlanBatch, k: number, ctx: PlanCheckContext, inventoryPaths: ReadonlySet<string>): string[] {
   const out: string[] = [];
   const at = batchLabel(b, k);
+  out.push(...repositoryProblems(b, at, ctx));
   // 3: the fields a sheet prints.
   const fields: Array<[string, string]> = [
     ["name", b.name], ["intent", b.intent], ["reason", b.reason], ["buildScope", b.buildScope],

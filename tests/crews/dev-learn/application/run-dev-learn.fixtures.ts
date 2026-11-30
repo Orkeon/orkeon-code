@@ -13,6 +13,7 @@ import { createConfigStore } from "../../../../src/shared/application/config-sto
 import { motifLabel } from "../../../../src/crews/dev-learn/domain/learn-answer.ts";
 import { SEEN_LINES_ONLY } from "../../../../src/crews/dev-learn/domain/messages.ts";
 import { GIT_TOPLEVEL } from "../../../../src/shared/application/dev/resolve-work-folder.ts";
+import { gitToplevelOf } from "../../../../src/shared/application/dev/resolve-checkouts.ts";
 import { ORKEON_IGNORE_PROBE, checkIgnoreCommand } from "../../../../src/shared/application/dev/load-dev-context.ts";
 import type { ProposalsFile } from "../../../../src/shared/domain/dev/learn-proposals.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
@@ -92,6 +93,21 @@ export function oneMotifProposed() {
   f.llm.extractions = [{
     motifs: [motif({ key_term: "refusal test" })], dropped: [{ title: "Vague", filter: "prevention", reason: "says nothing" }],
   }];
+  return f;
+}
+
+/** oneMotifProposed in a folder with no work tree whose subfolders app and lib are repositories, app holding its
+ *  CONTRIBUTING.md (ADR 0054). */
+export function oneMotifProposedInRepositories() {
+  const f = oneMotifProposed();
+  f.shell.results[GIT_TOPLEVEL] = { stdout: "", exitCode: 128 };
+  f.files.folderListings.set(WORKSPACE, ["app", "lib", "workbench"]);
+  for (const name of ["app", "lib"]) f.shell.results[gitToplevelOf(name)] = { stdout: `${WORKSPACE}/${name}\n` };
+  f.shell.results[gitToplevelOf("workbench")] = { stdout: "", exitCode: 128 };
+  f.files.listings.set(WORKSPACE, ["workbench/", "app/", "lib/"]);
+  f.files.listings.set(`${WORKSPACE}/app`, ["CONTRIBUTING.md", "src/"]);
+  f.files.files.set(`${WORKSPACE}/app/CONTRIBUTING.md`, f.files.files.get(`${WORKSPACE}/CONTRIBUTING.md`) ?? "");
+  f.files.files.delete(`${WORKSPACE}/CONTRIBUTING.md`);
   return f;
 }
 
