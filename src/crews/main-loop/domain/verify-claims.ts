@@ -14,6 +14,7 @@ import { WORKSPACE } from "../../../shared/domain/vfs.ts";
 import { parseVerdicts, refCitation } from "./verdict.ts";
 import type { Verdict } from "./verdict.ts";
 import type { DecisionAnswers, DecisionQuestions } from "../../../shared/domain/decision/questions.ts";
+import { DECISION_REQUEST_CHARS } from "../../../shared/domain/decision/questions.ts";
 import {
   CLAIM_WEIGHT_INSTRUCTIONS, NO_REQUEST_STATE, VERIFY_CLAIMS_NO_CLAIMS, claimLine, spotCheckLine, claimsBrief, verdictLine, verifyClaimBadId, verifyClaimBadRefs,
   verifyClaimBadText, verifyClaimNotAClaim, verifyClaimsDenied, verifyClaimsTooMany, verifySummary,
@@ -28,7 +29,7 @@ export const MAX_CLAIM_REFS = 4;
 /** The claims one verifier checks: a few reads each within its iterations. */
 export const CLAIMS_PER_VERIFIER = 6;
 /** The most verifiers one call runs at once, one per slot. */
-export const VERIFIER_CONCURRENCY = 4;
+const VERIFIER_CONCURRENCY = 4;
 
 /** The slots the verifiers of verify_claims run on (`verifier-1` …): the runtime runs the instances of one agent one at
  *  a time, so each slot is an agent of its own, built as the verifier `spawn_agent` reaches; the turn waiting on them
@@ -170,15 +171,13 @@ export function confirmedClaims(claims: readonly Claim[], verdicts: readonly Ver
   return claims.filter((c) => confirmed.has(c.id));
 }
 
-/** The request as the decision model reads it. */
-export const WEIGHT_REQUEST_CHARS = 2_000;
 /** The name of the question that weighs the confirmed claims. */
-export const WEIGHT_QUESTION = "carries";
+const WEIGHT_QUESTION = "carries";
 
 /** What the decision model reads to weigh the confirmed claims: the turn's request, or a line that stands for it. */
 export function weightState(request: string): string {
   const text = request.trim();
-  return text === "" ? NO_REQUEST_STATE : text.slice(0, WEIGHT_REQUEST_CHARS);
+  return text === "" ? NO_REQUEST_STATE : text.slice(0, DECISION_REQUEST_CHARS);
 }
 
 /** One choice among the confirmed claims, each by its id. */

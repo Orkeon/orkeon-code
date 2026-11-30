@@ -2,6 +2,9 @@
 // typed questions about a state with calibrated numbers: one option among described ones, a level on a scale, the
 // probability of a yes. Which model answers (the host's settings name it) is no concern of this module.
 
+/** The request a state carries (the turn's, a brief's question) as the decision model reads it: its head is enough. */
+export const DECISION_REQUEST_CHARS = 2_000;
+
 /** One option among described ones: `criteria` maps each option to what it means. */
 export interface ChoiceDecision {
   type: "choice";

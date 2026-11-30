@@ -5,7 +5,7 @@
 // section stays whole, so its citations stay; a report keeps one section at least, and says what was cut.
 
 import type { DecisionAnswers, DecisionQuestions } from "../../../shared/domain/decision/questions.ts";
-import { yesNo } from "../../../shared/domain/decision/questions.ts";
+import { DECISION_REQUEST_CHARS, yesNo } from "../../../shared/domain/decision/questions.ts";
 import { FILE_READ_CUT_CHARS } from "../../../shared/domain/compaction-thresholds.ts";
 import { reportCitations } from "./report.ts";
 import { reportSectionsCut, sectionBlock, sectionHelps, sectionsState } from "./prompts.ts";
@@ -16,11 +16,9 @@ export const JOINED_REPORTS_PRUNE_CHARS = FILE_READ_CUT_CHARS;
 /** The sections of one report judged in one request; the sections past them are kept as they are. */
 export const MAX_SECTIONS_JUDGED = 24;
 /** A section as the decision model reads it: its head is enough to judge it. */
-export const SECTION_STATE_CHARS = 1_200;
-/** The brief's question as the decision model reads it. */
-export const QUESTION_STATE_CHARS = 2_000;
+const SECTION_STATE_CHARS = 1_200;
 /** The citations of the cut sections the mark names at most; it counts the others as `+N more`. */
-export const MAX_CUT_CITATIONS = 12;
+const MAX_CUT_CITATIONS = 12;
 
 const HEADING = /^#{1,6}\s/;
 const FENCE = /^\s*```/gm;
@@ -54,7 +52,7 @@ const sectionName = (n: number): string => `s${n}`;
 /** What the decision model reads for one report: its brief's question and its first MAX_SECTIONS_JUDGED sections. */
 export function relevanceState(question: string, sections: readonly string[]): string {
   const blocks = sections.slice(0, MAX_SECTIONS_JUDGED).map((s, i) => sectionBlock(sectionName(i + 1), cut(s, SECTION_STATE_CHARS)));
-  return sectionsState(cut(question.trim(), QUESTION_STATE_CHARS), blocks);
+  return sectionsState(cut(question.trim(), DECISION_REQUEST_CHARS), blocks);
 }
 
 /** One yes or no per section judged: whether it helps answer the question. */
