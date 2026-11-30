@@ -200,7 +200,7 @@ Every system prompt below ends with the runtime's `## File system` section when 
 - In a folder whose subfolders are repositories ([ADR 0054](adr/0054-repositories-under-the-workspace.md)), the
   command comes from each repository's own commands and starts with the name of the repository it runs in and a
   colon (`app: <command>`); an issue is named with its repository (`app#12`, or `<owner>/<repo>#12`), a bare `#12`
-  is refused, and the issue's repository alone is offered.
+  is refused, and `app#12` offers the commands of `app` alone (`<owner>/<repo>#12` offers every repository's).
 - No design (no new type, file, pattern or library).
 - Each criterion has its proof.
 - What must not change names the test the index shows, or `unpinned`, never an invented one.

@@ -498,8 +498,10 @@ before any batch:
 In a folder of several repositories ([ADR 0054](adr/0054-repositories-under-the-workspace.md)) every batch runs in
 a worktree of its repository (`<repository>/.orkeon/worktrees/<code>-F<n>`), even at `--concurrency 1`, where the
 mode condition does not apply. Each repository must also ignore the work folder, which its worktrees are seeded
-with: a line `<work>/` and a line `.orkeon/` in `<repository>/.git/info/exclude`. The plan's close pushes each
-repository and opens, or hands over, one pull request per repository.
+with: a line `<work>/` and a line `.orkeon/` in `<repository>/.git/info/exclude`. Git must work in a repository's
+worktree: lowering the concurrency does not help there. The plan's close pushes each repository the plan changes and
+opens, or hands over, one pull request per repository. A rule that denies the push matches either form the close
+sends: `cd -- '<repository>' && git push …` from the opened folder, or the bare push run in the repository.
 
 ## Rule sets of the dev steps
 

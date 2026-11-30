@@ -225,7 +225,8 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
 - Dans un dossier dont les sous-dossiers sont des dépôts ([ADR 0054](../adr/0054-repositories-under-the-workspace.md)),
   la commande vient des commandes propres à chaque dépôt et commence par le nom du dépôt où elle s'exécute suivi
   de deux-points (`app: <commande>`) ; une issue est nommée avec son dépôt (`app#12`, ou `<owner>/<repo>#12`), un
-  `#12` nu est refusé, et seul le dépôt de l'issue est proposé.
+  `#12` nu est refusé, et `app#12` ne propose que les commandes de `app` (`<owner>/<repo>#12` propose celles
+  de chaque dépôt).
 - Aucune conception (ni type, ni fichier, ni patron, ni bibliothèque nouveaux).
 - Chaque critère a sa preuve.
 - Ce qui ne doit pas changer nomme le test que l'index montre, ou `unpinned`, jamais un test inventé.

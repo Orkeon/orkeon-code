@@ -531,8 +531,10 @@ une ligne, avant tout lot :
 Dans un dossier de plusieurs dépôts ([ADR 0054](../adr/0054-repositories-under-the-workspace.md)), chaque lot
 tourne dans un worktree de son dépôt (`<dépôt>/.orkeon/worktrees/<code>-F<n>`), même en `--concurrency 1`, où la
 condition sur le mode ne s'applique pas. Chaque dépôt doit aussi ignorer le dossier de travail, dont ses worktrees
-sont amorcés : une ligne `<work>/` et une ligne `.orkeon/` dans `<dépôt>/.git/info/exclude`. La clôture du plan
-pousse chaque dépôt et ouvre, ou vous remet, une pull request par dépôt.
+sont amorcés : une ligne `<work>/` et une ligne `.orkeon/` dans `<dépôt>/.git/info/exclude`. Git doit fonctionner dans le
+worktree d'un dépôt : baisser la concurrence n'y change rien. La clôture du plan pousse chaque dépôt que le plan
+change et ouvre, ou vous remet, une pull request par dépôt. Une règle qui refuse le push vaut pour les deux formes
+que la clôture envoie : `cd -- '<dépôt>' && git push …` depuis le dossier ouvert, ou le push nu lancé dans le dépôt.
 
 ## Jeux de règles des étapes dev
 

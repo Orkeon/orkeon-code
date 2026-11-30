@@ -521,7 +521,7 @@ publishCrew(CrewBuilder().name("analyze").process("sequential").withAgent(analys
     auditor's read tools, `run_tests`, `run_build`, `run_validation`, `memory_recall`), each under its worktree's
     working root.
   - In a folder of several repositories (ADR 0054), the same batch agents even at `--concurrency 1`, each under
-    a worktree of its batch's repository; the waves of different repositories run at the same time.
+    a worktree of its batch's repository; a wave's batches run at the same time whatever their repository.
 - **`dev-batches`**, what it does:
   - Logs each batch in `batches-state.md`.
   - Sequential, the command's `completed` drives `/dev-batches`, each close committed without a push.

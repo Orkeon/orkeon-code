@@ -263,7 +263,8 @@ models, backends and how the model calls the tools itself: [Speech](speech.md#sp
   track it; in a linked worktree, whose `.git` is a file, the message goes to `.orkeon/ORKEON_COMMITMSG`, removed
   after the commit).
 - The dev workflow adds `.orkeon/dev/` (each work's state files and logs), the work folder (`workbench/` by default,
-  `dev.workDir`: specs, plans, batch sheets, verdicts), `.orkeon/worktrees/` (the worktrees of the batches),
+  `dev.workDir`: specs, plans, batch sheets, verdicts), `.orkeon/worktrees/` (the worktrees of the batches; `<repository>/.orkeon/worktrees/` in a folder of several
+  repositories),
   `.orkeon/dev-learn-state.json` (`/dev-learn`) and the [shared memory](shared-memory.md)'s folder
   (`.orkeon/memory/` unless `memory.dir` names another).
 - The runtime records the embedding model the RAG's vectors came from, and refuses to start when it changes until
@@ -275,7 +276,8 @@ models, backends and how the model calls the tools itself: [Speech](speech.md#sp
 - Add `.orkeon/` and `workbench/` to the project's `.gitignore` if you do not want to share them: `/dev-status`
   warns while they are not ignored. In a folder of several repositories, each repository must ignore both, since
   its batch worktrees are seeded with them: a line `.orkeon/` and a line `workbench/` in
-  `<repository>/.git/info/exclude` ([configuration](configuration.md#a-folder-of-several-repositories)).
+  `<repository>/.git/info/exclude` ([configuration](configuration.md#a-folder-of-several-repositories)). `/dev-status`
+  cannot check it there; `/dev-batches` stops until each repository ignores both.
 - A shared memory meant for the team goes in a tracked folder (`memory.dir`, `docs/memory` for instance).
 - Transcriptions go to the state directory (`.crew-output/transcripts` in a clone,
   `~/.orkeon-code/projects/<project>/transcripts` once installed), never to the project.

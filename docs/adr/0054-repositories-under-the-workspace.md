@@ -22,7 +22,7 @@ every command in `/workspace`, batch worktrees under `/workspace/.orkeon/worktre
    so. A folder inside a larger work tree is refused as before. One function (`resolveCheckouts`) answers for every
    step.
 2. **The steps before the code run from the parent.** Spec, change, plan and learn read the whole folder. The work
-   folder is the parent's (`/workspace/<work>/<code>/`, from the parent's optional pack, else the default). Each
+   folder is the parent's (`/workspace/<work>/<code>/`, from `dev.workDir`, else the parent's optional pack, else the default). Each
    repository has its own pack, found under its own root; the plan's prompt receives the repositories with their
    commands and layout.
 3. **A batch belongs to one repository.** In a folder of several, each batch of the plan carries a
@@ -44,7 +44,7 @@ every command in `/workspace`, batch worktrees under `/workspace/.orkeon/worktre
    close pushes each repository it touched and opens one pull request per repository, its body named after the
    repository. The work folder lies outside every repository: it is seeded into the worktree, with the repository's
    own pack, and harvested back, as the untracked files already are; each repository ignores it, as it ignores
-   `.orkeon/`. The batches of different repositories run at the same time, and a close that failed part way skips,
+   `.orkeon/`. A wave's batches run at the same time whatever their repository (`--concurrency` at most in all), and a close that failed part way skips,
    on the next run, the repositories it already closed.
 
 ## Consequences

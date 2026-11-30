@@ -544,7 +544,7 @@ publishCrew(CrewBuilder().name("analyze").process("sequential").withAgent(analys
     les outils de lecture de l'auditeur, `run_tests`, `run_build`, `run_validation`, `memory_recall`), chacun sous
     la racine de travail de son worktree.
   - Dans un dossier de plusieurs dépôts (ADR 0054), les mêmes agents de lot même en `--concurrency 1`, chacun sous
-    un worktree du dépôt de son lot ; les vagues de dépôts différents tournent en même temps.
+    un worktree du dépôt de son lot ; les lots d'une vague tournent en même temps, quel que soit leur dépôt.
 - **`dev-batches`**, ce qu'il fait :
   - Consigne chaque lot dans `batches-state.md`.
   - En séquentiel, le `completed` de la commande enchaîne `/dev-batches`, chaque clôture commitée sans push.

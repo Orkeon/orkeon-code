@@ -638,29 +638,32 @@ refusés dans ce dossier, et la lecture du pack le signale comme un problème (�
 
 La chaîne dev tourne aussi depuis un dossier qui n'est pas lui-même un dépôt mais en contient plusieurs, chacun un
 sous-dossier direct dont il est la racine git ([ADR 0054](../adr/0054-repositories-under-the-workspace.md)). Les 50
-premiers sous-dossiers visibles, dans l'ordre des noms, sont sondés ; un dépôt par lien symbolique ou imbriqué ne
+premiers sous-dossiers visibles, dans l'ordre des noms, parmi les 1000 premières entrées listées, sont sondés ; un dépôt par lien symbolique ou imbriqué ne
 compte pas, et un dossier que git place dans un dépôt plus grand reste refusé.
 
 - Le dossier de travail et l'état dev restent dans le dossier ouvert : `<work>/<code>/` et `.orkeon/dev/<code>/`, le
-  dossier de travail étant nommé par le pack du dossier ouvert quand il en a un.
+  dossier de travail venant de `dev.workDir`, sinon du pack du dossier ouvert, sinon `workbench/`.
 - Chaque dépôt garde son pack, lu sous son dossier (`app/.orkeon/repo.yaml`, sinon `app/.claude/harness/packs/`) ;
   ses sorties de build sont écartées des inventaires, sous son dossier.
 - `/dev-spec`, `/dev-change`, `/dev-plan` et `/dev-learn` tournent depuis le dossier ouvert. `/dev-change` depuis une
-  issue nomme son dépôt : `app#12`, ou `owner/repo#12` ; un `#12` seul est refusé. Le plan écrit les commandes et le
+  issue nomme son dépôt : `app#12`, ou `owner/repo#12` ; un `#12` seul est refusé, et `app#12` ne propose
+  que les commandes de repro de `app`. Le plan écrit les commandes et le
   layout de chaque dépôt, donne à chaque lot un dépôt sur une ligne `**Repository**: <nom>`, et sa fiche écrit ses
   chemins relatifs à ce dépôt.
-- `/dev-implement` et `/dev-verify` tapés là sont refusés : `/dev-batches <code>` lance chaque lot sous un worktree
+- `/dev-implement` et `/dev-verify` tapés là sont refusés, comme `/dev-batches <code> F<n>` et son `--audit` : `/dev-batches <code>` lance chaque lot sous un worktree
   de son dépôt (`app/.orkeon/worktrees/<code>-F<n>`), même en `--concurrency 1`, amorcé avec le pack de ce dépôt et
   fusionné dans la branche de travail de ce dépôt. Son motif de branche est celui du pack du dépôt, sinon celui du
-  dossier ouvert. Les lots de dépôts différents tournent en même temps.
+  dossier ouvert. Les lots d'une vague, `--concurrency` au plus en tout, tournent en même temps quel que soit
+  leur dépôt.
 - Le contrôle préalable vérifie git dans chaque dépôt dont des lots restent, et s'arrête sur une fiche dont le dépôt
-  n'est pas celui de son lot dans le plan. La clôture pousse chaque dépôt et ouvre, ou transmet, une pull request
-  par dépôt, son corps sous `<work>/pr-<dépôt>-<branche>/PR.md` ; relancée après une clôture qui a échoué en partie,
+  n'est pas celui de son lot dans le plan. La clôture pousse chaque dépôt que le plan change et ouvre, ou transmet,
+  une pull request par dépôt, son corps sous `<work>/pr-<dépôt>-<branche>/PR.md` (le `/` de la branche en `-`) ; relancée après une clôture qui a échoué en partie,
   elle saute les dépôts déjà clos.
 - Chaque dépôt doit ignorer `.orkeon/` et le dossier de travail, dont les copies amorcent ses worktrees : une ligne
   `.orkeon/` et une ligne `<work>/` dans `<dépôt>/.git/info/exclude` suffisent, sans toucher à son `.gitignore`. Les
   réglages locaux et la mémoire qu'un dépôt n'ignore pas ne sont pas amorcés dans ses worktrees, et une ligne ⚠ le
-  dit.
+  dit. `/dev-status` ne peut pas le vérifier depuis le dossier ouvert : `/dev-batches` s'arrête (BLOCKED) tant
+  que chaque dépôt n'ignore pas les deux.
 
 ## Outils supplémentaires : serveurs MCP et plugins
 
