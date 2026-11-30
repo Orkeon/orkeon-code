@@ -1,6 +1,6 @@
 # ADR 0048: Nested fan-out: a deadlock guard and a tree-wide spawn count, no sub-orchestrator
 
-- **Status**: accepted
+- **Status**: accepted, amended 2026-11-30: `verify_claims` shares the tree-wide count
 - **Date**: 2026-11-29
 - **Builds on**: [ADR 0046](0046-main-loop-delegates-by-default.md), [ADR 0047](0047-profile-per-agent-kind.md),
   [ADR 0050](0050-brief-and-report-contract.md)
@@ -40,7 +40,9 @@ A probe with no model call, run on the pinned runtime, measured what the runtime
 - **The spawns are counted for the tree.** `treeSpawnsLeft` counts the turn's spawns from the crew's instance rows,
   numbered across the whole tree, so the explorers of earlier calls and the turn's `spawn_agent` calls count against the
   8 that gates `explore_parallel`. It gates that tool only: `spawn_agent` stays capped per spawner by the runtime.
-  (ADR 0051 raised the budget to 12, so a fan-out, a verification and the writer fit in one turn.)
+  (ADR 0051 raised the budget to 12, so a fan-out, a verification and the writer fit in one turn. *Amended
+  2026-11-30*: `verify_claims`, added by ADR 0051, is gated by the same count, through `turnSpawnsLeft`; only
+  `spawn_agent` stays outside it.)
 
 ## Consequences
 

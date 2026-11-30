@@ -1,6 +1,6 @@
 # ADR 0046: the main loop delegates by default, and keeps only what a handful of reads settle
 
-- **Status**: accepted
+- **Status**: accepted, amended 2026-11-30 by [ADR 0051](0051-verifier-kind.md): the check of the reports
 - **Date**: 2026-11-29
 - **Builds on**: [ADR 0003](0003-prompts-from-a-behaviour-specification.md),
   [ADR 0038](0038-agents-profile.md), [ADR 0039](0039-route-effort-and-explorer.md)
@@ -25,7 +25,9 @@ the whole context of the turn.
 - **A change is searched the same way**: past a handful of reads the turn briefs the search, then reads and edits
   only the ranges the reports cite.
 - **The reports are checked**: the turn reads a few of the `path:line` a conclusion rests on. The explorer's line
-  still says a change re-reads the lines it rests on.
+  still says a change re-reads the lines it rests on. (*Amended 2026-11-30*: where the verifier is reachable, the
+  claims go to `verify_claims` and the turn reads one confirmed `path:line` itself, a spot-check of the verifier,
+  [ADR 0051](0051-verifier-kind.md); the few reads stay where it is not.)
 - **What stays**: one orienting call at most, every independent brief in one `explore_parallel` call, never two, a
   brief per boundary between repositories that call each other, `spawn_agent` for a lone brief or a follow-up.
 - **The header does not grow.** The step was rewritten within its length, the change clause paid for by shorter

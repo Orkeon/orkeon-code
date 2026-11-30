@@ -151,6 +151,10 @@ on the Ollama service, or the model silently loses its instructions and its tool
   `llm.profile`, else the host's default model. The crews the commands launch never read it. The launch log of a
   turn shows it as `agentKindProfiles`. With `route.agents` on, the kind's profile is the ceiling of its pick: a
   `crews` rule of `route-rules.json` naming a higher rung is held at it.
+- `/model show` lists, under its override line, `agents.profile` when it names one
+  (`agents          : the profile 'subscription' (agents.profile)`), then a line per kind whose
+  `agents.<kind>.profile` is set (`explorer agents: the profile 'haiku' (agents.explorer.profile)`). With neither set,
+  the agents follow the turns and no line is added.
 - A name the host does not declare fails the crew's load, its error listing the profiles the host knows.
 - A plain LLM profile works the same way, with no decision model in front.
 - The per-call model of `/advisor` (`advisor.model`) still applies on top of the profile.
@@ -537,6 +541,11 @@ else the host's own model.
 - Under an `agents.profile` the dev steps and the sub-agents run on that profile: the second line judges it and names
   it, `⚠ effort, dev steps and sub-agents (the profile '<name>'): …`, whenever it is not the profile the turns run on.
   `/config set agents.profile <name>` gives the warning as `/config set llm.profile` does.
+- A kind whose `agents.<kind>.profile` names a profile is judged on that profile. `/effort show` gives it a line of
+  its own under the thinking line, whether the level goes as asked there or not
+  (`explorer agents (the profile 'haiku'): the level goes as asked`); setting a level adds
+  `⚠ effort, explorer agents (the profile 'haiku'): …` when it does not go as asked there and not the way the first
+  line says.
 - The panel of a bare `/effort` marks each level that would be sent as another one, or not at all.
 - `/model` gives the same warnings after a switch or a reset, and `/config unset llm.profile` when the turns go
   back to that model. When the panel of `/model` changes the model and the effort together, only the new level is
