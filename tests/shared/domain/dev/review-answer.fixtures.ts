@@ -72,3 +72,6 @@ export const REPEATED_ROWS = [
   row(), row({ question: "Is the date in UTC?" }),
   row({ question: "does the  refund keep the ORIGINAL currency?" }),
 ];
+
+/** A question written in Chinese, closed by the full-width question mark (U+FF1F). */
+export const FULL_WIDTH_QUESTION = "\u4FDD\u7559\u7F13\u5B58\u5417\uFF1F";

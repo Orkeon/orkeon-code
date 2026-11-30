@@ -13,6 +13,7 @@ import {
   severityMustBe, topicOneLine, twoOptionsSame,
 } from "./messages.ts";
 import type { FormQuestion } from "../human-form.ts";
+import { endsWithQuestionMark } from "./question-mark.ts";
 
 export type QuestionSeverity = "Blocking" | "Major";
 export const QUESTION_SEVERITIES: readonly QuestionSeverity[] = ["Blocking", "Major"];
@@ -223,7 +224,7 @@ export function draftQuestionProblems(q: DraftQuestion, k: number): string[] {
   const problems: string[] = [];
   if (!QUESTION_SEVERITIES.includes(q.severity as QuestionSeverity)) problems.push(severityMustBe(k));
   const text = q.question.trim();
-  if (text === "" || breaksCell(text) || text.length > MAX_QUESTION_CHARS || !text.endsWith("?")) {
+  if (text === "" || breaksCell(text) || text.length > MAX_QUESTION_CHARS || !endsWithQuestionMark(text)) {
     problems.push(questionOneLine(k, MAX_QUESTION_CHARS));
   }
   if (breaksCell(q.topic) || q.topic.length > MAX_TOPIC_CHARS) problems.push(topicOneLine(k, MAX_TOPIC_CHARS));

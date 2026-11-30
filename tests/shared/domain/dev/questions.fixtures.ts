@@ -125,3 +125,6 @@ export const TIDY_TOPIC: ReadonlyArray<{ name: string; topic: string; expected: 
   { name: "cuts a topic at 12 characters", topic: "Retention policy", expected: "Retention po" },
   { name: "puts a topic on one line without a bar", topic: "a|b\nc", expected: "a b c" },
 ];
+
+/** A question written in Chinese, closed by the full-width question mark (U+FF1F). */
+export const FULL_WIDTH_QUESTION = "\u4FDD\u7559\u7F13\u5B58\u5417\uFF1F";

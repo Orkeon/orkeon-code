@@ -11,6 +11,7 @@ export interface LearnPromptInput {
   rows: readonly LearnRow[];          // the shown rows (≤ 40), oldest first
   refused: readonly string[];         // "<topic> — <motif>" (Orkeon Code) and "<text>" (harness), each once
   owners: readonly string[];          // repository guidance files that exist (§ 2.3), relative paths
+  language: string;                   // the session's `answer.language`, "" when unset
 }
 
 /** One budget with the sub-agent briefs: MAX_BRIEF_CHARS of the charter. */
@@ -42,7 +43,7 @@ function fittedBlocks(blocks: readonly OwnerLinesBlock[], room: number): OwnerLi
 }
 
 function headOf(input: LearnPromptInput, problems: readonly string[]): string {
-  return learnHead({ axis: input.axis, table: renderRowsTable(input.rows), refused: input.refused, owners: input.owners }, problems);
+  return learnHead({ axis: input.axis, table: renderRowsTable(input.rows), refused: input.refused, owners: input.owners, language: input.language }, problems);
 }
 
 /** ownerLines: on the re-ask, the owner lines code found for the problems. The last rows are cut until the head,

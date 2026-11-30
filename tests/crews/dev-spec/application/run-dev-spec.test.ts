@@ -12,7 +12,10 @@ import { runDevSpec } from "../../../../src/crews/dev-spec/application/run-dev-s
 import { DEV_SPEC_NEXT } from "../../../../src/crews/dev-spec/application/messages.ts";
 import { LEFT_OPEN } from "../../../support/doubles/fake-human-input.ts";
 import { FakePrecedents, PRECEDENTS_SAMPLE } from "../../../support/doubles/fake-precedents.ts";
-import { assertMentions } from "../../../support/assertions/text.ts";
+import { assertEachMentions, assertMentions } from "../../../support/assertions/text.ts";
+import { FakeConfigStore } from "../../../support/doubles/fake-config-store.ts";
+import { ANSWER_LANGUAGE_CONFIG_KEY } from "../../../../src/shared/domain/agent-policy/output-styles.ts";
+import { REVIEW_LANGUAGE, SPEC_LANGUAGE, freeTextLanguageLine } from "../../../../src/shared/domain/dev/prompts/answer-language.ts";
 import {
   ANSWER, CLEAR, CODE, GAPS_REVIEW, REQUEST, SPEC, SPEC_TIMING, devSpecSetup, folded, run, specWithQ1Decided, timedSetup,
 } from "./run-dev-spec.fixtures.ts";
@@ -311,3 +314,50 @@ describe("runDevSpec — refusals", () => {
     ok(!text.includes("precedents recalled"), text);
   });
 });
+
+describe("runDevSpec — the language of the free text", () => {
+  it("reads answer.language once and asks the draft and the fold in it", async () => {
+    // Arrange
+    const f = devSpecSetup(["No", LEFT_OPEN]);
+    f.llm.extractions = [ANSWER, CLEAR, folded()];
+    const config = new FakeConfigStore();
+    config.values[ANSWER_LANGUAGE_CONFIG_KEY] = "French";
+
+    // Act
+    await runDevSpec({ code: "prune", request: REQUEST }, { ...f.deps, config });
+
+    // Assert
+    strictEqual(config.reads.filter((k) => k === ANSWER_LANGUAGE_CONFIG_KEY).length, 1);
+    const writes = f.llm.extracts.filter((e) => e.prompt.startsWith("You write a business specification"));
+    assertEachMentions(writes.map((w) => w.prompt), freeTextLanguageLine("French", SPEC_LANGUAGE), 2);
+  });
+
+  it("hands the reviewer answer.language", async () => {
+    // Arrange
+    const f = devSpecSetup(["No", LEFT_OPEN]);
+    f.llm.extractions = [ANSWER, CLEAR, folded()];
+    const config = new FakeConfigStore();
+    config.values[ANSWER_LANGUAGE_CONFIG_KEY] = "French";
+
+    // Act
+    await runDevSpec({ code: "prune", request: REQUEST }, { ...f.deps, config });
+
+    // Assert
+    const reviews = f.llm.acts.filter((a) => a.prompt.startsWith("mode: spec"));
+    assertEachMentions(reviews.map((r) => r.prompt), freeTextLanguageLine("French", REVIEW_LANGUAGE), 1);
+  });
+
+  it("asks the draft and the fold in the request's language when answer.language is unset", async () => {
+    // Arrange
+    const f = devSpecSetup(["No", LEFT_OPEN]);
+    f.llm.extractions = [ANSWER, CLEAR, folded()];
+
+    // Act
+    await run(f);
+
+    // Assert
+    const writes = f.llm.extracts.filter((e) => e.prompt.startsWith("You write a business specification"));
+    assertEachMentions(writes.map((w) => w.prompt), freeTextLanguageLine("", SPEC_LANGUAGE), 2);
+  });
+});
+

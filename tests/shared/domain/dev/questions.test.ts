@@ -11,7 +11,7 @@ import {
 } from "../../../../src/shared/domain/dev/questions.ts";
 import { blockingRows } from "../../../../src/shared/domain/dev/spec-format.ts";
 import {
-  CONTEXT_ONLY, DRAFTS, H, HAND_WRITTEN_ROWS, OLDER_ROWS, ONE_PROBLEM_DRAFTS, Q1, Q1_Q2_TABS, Q2, REPEATED_IDS, REVIEW_ROWS,
+  CONTEXT_ONLY, DRAFTS, FULL_WIDTH_QUESTION, H, HAND_WRITTEN_ROWS, OLDER_ROWS, ONE_PROBLEM_DRAFTS, Q1, Q1_Q2_TABS, Q2, REPEATED_IDS, REVIEW_ROWS,
   TIDY_OPTIONS, TIDY_TOPIC, draft, option, rewrittenSections, writtenSections,
 } from "./questions.fixtures.ts";
 import { assertRewrittenInPlace } from "./questions.assertions.ts";
@@ -204,6 +204,17 @@ describe("questions — drafts", () => {
 
     // Act
     const problems = draftQuestionProblems(sound, 1);
+
+    // Assert
+    deepStrictEqual(problems, []);
+  });
+
+  it("finds no problem in a draft question closed by a full-width question mark", () => {
+    // Arrange
+    const asked = draft({ question: FULL_WIDTH_QUESTION });
+
+    // Act
+    const problems = draftQuestionProblems(asked, 1);
 
     // Assert
     deepStrictEqual(problems, []);

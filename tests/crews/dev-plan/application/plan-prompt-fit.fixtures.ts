@@ -17,7 +17,7 @@ export const INPUT: PlanPromptInput = {
   pinned: [], unpinned: [],
   repoCommands: "build `npm run build` · test `npm test`", repoLayout: "domain `src/shared/domain`",
   inventory: "I1 · src/shared/domain/memory.ts:18 · interface MemoryEntry · layer domain",
-  workShown: "workbench",
+  workShown: "workbench", language: "",
 };
 
 export const BRIEF: PlanPromptInput = {

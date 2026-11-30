@@ -16,6 +16,7 @@ import { assertWithinBrief } from "./audit-brief.assertions.ts";
 import { assertBefore, assertMentions, assertOmits } from "../../../support/assertions/text.ts";
 import { PROJECT_FILES_HEADING } from "../../../../src/shared/domain/dev/prompts/brief-blocks.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
+import { AUDIT_LANGUAGE, freeTextLanguageLine } from "../../../../src/shared/domain/dev/prompts/answer-language.ts";
 
 describe("buildAuditBrief — the material", () => {
   it("leaves the material to the brief", () => {
@@ -325,5 +326,29 @@ describe("buildAnswerPrompt", () => {
 
     // Assert
     assertOmits(p, ["[earlier text cut]"]);
+  });
+});
+
+describe("buildAuditBrief / buildValidationFollowUp — the language of the findings", () => {
+  it("names the session's language in the brief", () => {
+    // Arrange
+    const input = briefInput({ language: "French" });
+
+    // Act
+    const brief = buildAuditBrief(input);
+
+    // Assert
+    ok(brief.split("\n").includes(freeTextLanguageLine("French", AUDIT_LANGUAGE)), brief);
+  });
+
+  it("names the session's language again in the follow-up", () => {
+    // Arrange
+    const input = briefInput({ language: "French" });
+
+    // Act
+    const p = buildValidationFollowUp(input, FIRST, []);
+
+    // Assert
+    ok(p.split("\n").includes(freeTextLanguageLine("French", AUDIT_LANGUAGE)), p);
   });
 });

@@ -20,6 +20,10 @@ import {
 } from "./run-dev-change.fixtures.ts";
 import { assertContinuedAsSpec, assertEndWithPrecedents, assertNoPromptMentions } from "./run-dev-change.assertions.ts";
 import { assertAllUnder } from "../../../support/assertions/paths.ts";
+import { assertEachMentions } from "../../../support/assertions/text.ts";
+import { FakeConfigStore } from "../../../support/doubles/fake-config-store.ts";
+import { ANSWER_LANGUAGE_CONFIG_KEY } from "../../../../src/shared/domain/agent-policy/output-styles.ts";
+import { REVIEW_LANGUAGE, SPEC_LANGUAGE, freeTextLanguageLine } from "../../../../src/shared/domain/dev/prompts/answer-language.ts";
 import { assertMentions } from "../../../support/assertions/text.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
 
@@ -337,6 +341,52 @@ describe("runDevChange — other kinds and origins", () => {
     // Assert
     assertNoPromptMentions(f.llm.extracts.map((e) => e.prompt), "## Precedents");
     ok(!text.includes("precedents recalled"), text);
+  });
+});
+
+describe("runDevChange — the language of the free text", () => {
+  it("reads answer.language once and asks the brief and its fold in it", async () => {
+    // Arrange
+    const f = devChangeSetup(["Yes"]);
+    f.llm.extractions = [answer(), answer({ questions: [] }), CLEAR];
+    const config = new FakeConfigStore();
+    config.values[ANSWER_LANGUAGE_CONFIG_KEY] = "French";
+
+    // Act
+    await runDevChange(bug, { ...f.deps, config });
+
+    // Assert
+    strictEqual(config.reads.filter((k) => k === ANSWER_LANGUAGE_CONFIG_KEY).length, 1);
+    const briefs = f.llm.extracts.filter((e) => e.prompt.includes("What the code index found for the change"));
+    assertEachMentions(briefs.map((b) => b.prompt), freeTextLanguageLine("French", SPEC_LANGUAGE), 2);
+  });
+
+  it("hands the reviewer answer.language", async () => {
+    // Arrange
+    const f = devChangeSetup(["Yes"]);
+    f.llm.extractions = [answer(), answer({ questions: [] }), CLEAR];
+    const config = new FakeConfigStore();
+    config.values[ANSWER_LANGUAGE_CONFIG_KEY] = "French";
+
+    // Act
+    await runDevChange(bug, { ...f.deps, config });
+
+    // Assert
+    const reviews = f.llm.acts.filter((a) => a.prompt.startsWith("mode: change"));
+    assertEachMentions(reviews.map((r) => r.prompt), freeTextLanguageLine("French", REVIEW_LANGUAGE), 1);
+  });
+
+  it("asks the brief and its fold in the request's language when answer.language is unset", async () => {
+    // Arrange
+    const f = devChangeSetup(["Yes"]);
+    f.llm.extractions = [answer(), answer({ questions: [] }), CLEAR];
+
+    // Act
+    await run(f);
+
+    // Assert
+    const briefs = f.llm.extracts.filter((e) => e.prompt.includes("What the code index found for the change"));
+    assertEachMentions(briefs.map((b) => b.prompt), freeTextLanguageLine("", SPEC_LANGUAGE), 2);
   });
 });
 

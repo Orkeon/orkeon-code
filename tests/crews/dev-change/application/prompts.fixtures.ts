@@ -7,3 +7,4 @@ export const QUESTION_MARKERS: ReadonlyArray<[rule: string, marker: string]> = [
   ["an option's form", "each on one line without ';' nor '|', and no long dash in a label"],
   ["no option to leave the question open", "Never list an option to leave the question open"],
 ];
+

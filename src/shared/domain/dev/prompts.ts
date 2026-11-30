@@ -8,6 +8,7 @@ import { BOUNDED_READ_RULE, KNOWN_TOOLS_RULE, NODE_READ_RULE } from "./reading-r
 import { NEXT_BATCH_REVIEWER_CHARTER, REVIEWER_LOOKUPS, REVIEWER_TOOLS } from "./reviewer-charter.ts";
 import { describeCodeIntelRouting } from "../code-intel-routing.ts";
 import { PROJECT_LIST_RULE } from "./prompts/brief-blocks.ts";
+import { REVIEW_LANGUAGE, freeTextLanguageLine } from "./prompts/answer-language.ts";
 
 export type ReviewMode = "plan" | "spec" | "change" | "next-batch";
 
@@ -176,6 +177,8 @@ export interface ReviewBriefView {
   /** The lines of the project's files, none when there is no list. */
   project: readonly string[];
   targets: readonly string[];
+  /** The session's `answer.language`, "" when unset: the language of the questions and the evidence. */
+  language: string;
 }
 
 const NO_ENTRY = "(no entry)";
@@ -202,7 +205,7 @@ function reviewBriefModeLines(view: ReviewBriefView): string[] {
   ];
 }
 
-/** The brief that names the files to review, the source, the inventory and the targets. */
+/** The brief that names the files to review, the source, the inventory, the targets and the language of the rows. */
 export function reviewBrief(view: ReviewBriefView): string {
   return [
     `mode: ${view.mode} ${view.folder}`,
@@ -213,6 +216,7 @@ export function reviewBrief(view: ReviewBriefView): string {
     ...reviewBriefModeLines(view),
     ...(view.project.length > 0 ? ["", ...view.project] : []),
     `A row targets one of: ${view.targets.join(", ")}.`,
+    freeTextLanguageLine(view.language, REVIEW_LANGUAGE),
   ].join("\n");
 }
 

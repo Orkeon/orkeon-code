@@ -6,6 +6,7 @@
 import type { CostIndex, Files, Llm, Logger, Shell } from "../../../shared/application/ports.ts";
 import type { ActRoute } from "../../../shared/application/agents/route-agent.ts";
 import type { ConfigStore } from "../../../shared/application/config-store.ts";
+import { readLanguage } from "../../../shared/application/answer-language.ts";
 import { loadDevContext } from "../../../shared/application/dev/load-dev-context.ts";
 import { resolveCheckouts } from "../../../shared/application/dev/resolve-checkouts.ts";
 import { batchRunsInItsRepository } from "../../../shared/application/dev/messages.ts";
@@ -345,6 +346,8 @@ export async function runDevVerify(input: DevVerifyInputs, deps: DevVerifyDeps):
       previousGaps,
       ...(suite?.brief === undefined ? {} : { suite: suite.brief }),
       precedents: recalled.block,
+      // The language of the findings (answer.language): the same line in the brief and its follow-up.
+      language: await readLanguage(deps.config),
     };
     // One runner for the tool and for code: a command the auditor ran through run_validation is not run again.
     // The step's rules apply to a validation as to the auditor's own shell_command (the gate does not see it).

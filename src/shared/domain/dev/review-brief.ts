@@ -30,6 +30,8 @@ export interface ReviewBriefInput {
   /** The project's files (tracked and untracked, the work folder left out), listed so that the reviewer guesses no
    *  name; absent or empty: no list. */
   projectFiles?: readonly string[];
+  /** The session's `answer.language`, "" when unset: the language of the questions and the evidence. */
+  language: string;
 }
 
 export function buildReviewBrief(input: ReviewBriefInput): string {
@@ -45,6 +47,7 @@ export function buildReviewBrief(input: ReviewBriefInput): string {
     blocks,
     project: projectFileLines(input.projectFiles ?? []),
     targets: input.targets,
+    language: input.language,
   });
 }
 

@@ -6,6 +6,7 @@
 // still cites nothing is kept, marked NO_CITATION, rather than one row dropping the whole review (reviewChecks).
 
 import type { Checked } from "../agents/charter.ts";
+import { endsWithQuestionMark } from "./question-mark.ts";
 import {
   ANSWER_NOT_AN_OBJECT, atMostRows, NO_CITATION, QUESTION_EMPTY, QUESTION_NO_MARK, questionLongerThan, ROWS_MUST_BE_A_LIST,
   rowEvidenceCitesNothing, rowEvidenceEmpty, rowOneClosedQuestion, rowRepeats, rowSeverityMustBe, rowTargetNotOneOf,
@@ -99,7 +100,7 @@ export function targetId(target: string, targets: readonly string[]): { id: stri
 function questionFault(question: string): string | undefined {
   if (question === "") return QUESTION_EMPTY;
   if (question.length > MAX_QUESTION_CHARS) return questionLongerThan(MAX_QUESTION_CHARS);
-  if (!question.endsWith("?")) return QUESTION_NO_MARK;
+  if (!endsWithQuestionMark(question)) return QUESTION_NO_MARK;
   return undefined;
 }
 

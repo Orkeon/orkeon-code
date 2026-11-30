@@ -388,7 +388,7 @@ Inside the REPL, `/config` lists, reads and writes the session keys, stored in t
 | `permissions.fallback` | `default` | the mode used when neither a prefix nor `/mode` chose one |
 | `tools.extra` | | the extra tools offered to the model ([below](#extra-tools-mcp-servers-and-plugins)) |
 | `voice.reply` | | reads each answer aloud ([speech output](speech.md#speech-output)) |
-| `answer.language` | | the language the assistant answers in, unless a request is written in another one |
+| `answer.language` | | the language the assistant answers in (the main loop follows a request written in another one), the one `/analyze` writes its synthesis in, and the one the `/dev-*` commands (`/dev-spec`, `/dev-change`, `/dev-learn`, `/dev-plan`, `/dev-implement`, `/dev-verify`, `/dev-batches`) write their questions, files, review questions and audit findings in; unset, each of them falls back on the language its [prompts](crew-prompts.md) name |
 | `compaction.trigger` | the window minus the room one turn needs | the token count at which the automatic compaction runs |
 | `compaction.prune` | `off` | the host's decision model prunes the stale tool results of a turn in progress and of the acts of the dev crews, and the least relevant sections of the joined reports of `explore_parallel` past 32 000 characters |
 | `route.agents` | `off` | at each launch of a crew, the host's decision model picks the cheapest profile of `route.ladder` that fits the command; inside a crew, the same for the act of a reviewer or of the auditor, and for the agents a turn spawns (the explorer, the writer, the verifier), each under its kind's `agents.<kind>.profile` |

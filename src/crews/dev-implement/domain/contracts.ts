@@ -7,6 +7,7 @@ import type { CarriedText } from "../../../shared/domain/dev/carried-text.ts";
 import type { RepoPackCommands, RepoPackLayout } from "../../../shared/domain/dev/repo-pack.ts";
 import { PLACEHOLDER, plainWords, valueProblem } from "../../../shared/domain/dev/test-commands.ts";
 import { BOUNDED_READ_RULE, NODE_EDIT_RULE, NODE_READ_RULE } from "../../../shared/domain/dev/reading-rule.ts";
+import { CODE_KEEPS_REPOSITORY_CONVENTIONS, IMPLEMENT_LANGUAGE, freeTextLanguageLine } from "../../../shared/domain/dev/prompts/answer-language.ts";
 import type { AnchorRef, ImplementSheet, ImplementStep } from "./step-section.ts";
 import { CORRECTION_LABEL as CORRECTION, STALE_HEADING } from "./markers.ts";
 import { PACK_HAS_NO_CLASS_OR_PROJECT_TEST, PACK_HAS_NO_TEST_PROJECT, stepNamesNoTestFile } from "./messages.ts";
@@ -77,6 +78,8 @@ export interface ContractInput {
   carried?: readonly CarriedText[];
   /** The files open to RED as signature stubs: `stubsOf(step)`, and the stubs an earlier RED of the cycle wrote. */
   stubs?: readonly string[];
+  /** The session's `answer.language`, "" when unset: the language of the answer's reasons and assumptions. */
+  language: string;
 }
 
 /** The production files a RED step may write as signature stubs: its Anchors' `to create` production paths. */
@@ -150,6 +153,11 @@ function testsTable(step: ImplementStep): string[] {
   return step.tests.map((t, i) => testRow(i + 1, t.name, t.level, t.project, t.ids.join(", ") || NO_ID));
 }
 
+/** The language of a role's free text (its reasons, its assumptions), and the code that keeps the repository's. */
+function languageRules(input: ContractInput): string[] {
+  return [`- ${freeTextLanguageLine(input.language, IMPLEMENT_LANGUAGE)}`, `- ${CODE_KEEPS_REPOSITORY_CONVENTIONS}`];
+}
+
 /** The test author's brief: write the step's tests, all red, test files only. */
 /** The most carried text a role's brief holds, in characters. */
 export const CARRIED_CONTRACT_CHARS = 12_000;
@@ -199,6 +207,7 @@ export function redContract(input: ContractInput): string {
     `- ${BOUNDED_READ_RULE}`,
     `- ${NODE_EDIT_RULE}`,
     `- ${ASSUMPTION_RULE}`,
+    ...languageRules(input),
     "",
     RED_ANSWER,
   ].join("\n");
@@ -242,6 +251,7 @@ export function greenContract(input: ContractInput, red: { tail: string; log: st
     `- ${BOUNDED_READ_RULE}`,
     `- ${NODE_EDIT_RULE}`,
     `- ${ASSUMPTION_RULE}`,
+    ...languageRules(input),
     "",
     GREEN_ANSWER,
   ].join("\n");

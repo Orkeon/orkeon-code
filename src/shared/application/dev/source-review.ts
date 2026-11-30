@@ -23,6 +23,8 @@ export interface SourceReviewRequest {
   inventory: string;
   ids: readonly string[];
   headings: { questions: string; decisions: string };
+  /** The session's `answer.language`, "" when unset: the language of the reviewer's questions. */
+  language: string;
 }
 
 export type SourceReviewOutcome =
@@ -39,7 +41,7 @@ export async function reviewSource(
     system: reviewSystem(request.mode),
     brief: buildReviewBrief({
       mode: request.mode, folder: request.folder, files: [request.fileShown], source: request.origin,
-      inventory: request.inventory, targets,
+      inventory: request.inventory, targets, language: request.language,
     }),
     schema: REVIEW_ANSWER_SCHEMA,
     answerPrompt: (reply, problems) => buildReviewAnswerPrompt(reply, problems, targets),

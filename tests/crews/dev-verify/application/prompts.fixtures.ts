@@ -79,3 +79,4 @@ export const HOST_WORDS: readonly string[] = ["SendMessage", "subagent_type", "H
 
 /** The material of an audit: carried by the brief, never by the system prompt. */
 export const MATERIAL: readonly string[] = [TABLE, "DEMO-PLAN-F2.md", "capture-F2/index.txt", "DDD-01", "dotnet test"];
+

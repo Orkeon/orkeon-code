@@ -10,6 +10,7 @@ import { BOUNDED_READ_RULE, KNOWN_TOOLS_RULE } from "../../../shared/domain/dev/
 import { PROJECT_LIST_RULE } from "../../../shared/domain/dev/prompts/brief-blocks.ts";
 import { describeCodeIntelRouting } from "../../../shared/domain/code-intel-routing.ts";
 import { AUDITOR_TOOLS } from "../domain/auditor-charter.ts";
+import { AUDIT_LANGUAGE, freeTextLanguageLine } from "../../../shared/domain/dev/prompts/answer-language.ts";
 
 export const AUDITOR_SYSTEM = [
   "You audit one batch of a development plan once it has been implemented. You read; you change nothing.",
@@ -94,8 +95,9 @@ export const AUDITOR_SYSTEM = [
 export const auditRowLine = (row: AuditRow): string =>
   `- ${row.severity} · ${row.axis} · ${row.gap} · evidence: ${row.evidence} · fix: ${row.fix}`;
 
-/** The scope of an audit: the batch, the mode, the sheet and the rules applied. */
-export const auditScopeLines = (batch: string, mode: string, sheetPath: string, appliedRules: string): string[] => [
+/** The scope of an audit: the batch, the mode, the sheet, the rules applied and the language of the findings
+ *  (`answer.language`, "" when unset). */
+export const auditScopeLines = (batch: string, mode: string, sheetPath: string, appliedRules: string, language: string): string[] => [
   `Audit of batch ${batch}, mode ${mode}.`,
   "",
   mode === "resume"
@@ -103,6 +105,7 @@ export const auditScopeLines = (batch: string, mode: string, sheetPath: string, 
     : "Scope: the whole batch.",
   `Sheet: ${sheetPath}`,
   `Applied rules: ${appliedRules}`,
+  freeTextLanguageLine(language, AUDIT_LANGUAGE),
 ];
 
 /** The repository's commands a validation may be built from. */

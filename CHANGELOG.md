@@ -20,6 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A decision records the option picked with its description (`Label — description`), every pick when several are.
 - The open-questions table gains a Topic column and writes each option as `Label — description`; a file written before
   still reads, its questions without topic and their options without description.
+- `/dev-spec`, `/dev-change`, `/dev-learn`, `/dev-plan`, `/dev-implement`, `/dev-verify` and `/dev-batches` write
+  their questions, options, files, review questions and audit findings in the session's `answer.language` when one is
+  set, else in the language of the request or of the file they work from (the spec, the sheet, the files under
+  review); ids, severities, verdicts, `TBD` and the labels code reads back (`Cost:`, `Assumption:`) stay as they are,
+  the code a batch writes and the names of its tests follow the repository's conventions, and the lines `/dev-learn`
+  proposes follow their owner file. A question may close with the full-width (`？`) or the Arabic (`؟`) question mark.
 
 ### Added — the dev chain on a folder of several repositories
 

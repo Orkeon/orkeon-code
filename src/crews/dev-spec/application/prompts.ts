@@ -2,6 +2,7 @@
 // pieces ./spec-material.ts assembles - on a re-ask the problems of the refused answer, the decisions a person made,
 // the material (the request, the current spec on a revision or a fold, the code index's rows, the precedents).
 import type { Decision } from "../../../shared/domain/dev/questions.ts";
+import { SPEC_LANGUAGE, freeTextLanguageLine } from "../../../shared/domain/dev/prompts/answer-language.ts";
 
 export type SpecPromptMode = "draft" | "revision" | "fold";
 
@@ -70,12 +71,14 @@ export const NO_INVENTORY = "(nothing)";
 
 const decisionLines = (ds: readonly Decision[]): string[] => ds.map((d) => `- ${d.id}: ${d.question} → ${d.answer}`);
 
-/** The head of the prompt: the instructions, the code, the mode, then the problems and the decisions when any. */
+/** The head of the prompt: the instructions, the code, the mode, the language (`answer.language`, "" when unset),
+ *  then the problems and the decisions when any. */
 export function specPromptHead(
   code: string, mode: SpecPromptMode, problems: readonly string[], decisions: readonly Decision[], fresh: readonly Decision[],
+  language: string,
 ): string[] {
   return [
-    SPEC_INSTRUCTIONS, "", `Code: ${code}.`, ...MODE_LINES[mode],
+    SPEC_INSTRUCTIONS, "", `Code: ${code}.`, ...MODE_LINES[mode], freeTextLanguageLine(language, SPEC_LANGUAGE),
     ...(problems.length > 0 ? ["", "The previous answer was refused; fix each of these:", ...problems.map((p) => `- ${p}`)] : []),
     ...(decisions.length > 0 ? ["", "Decisions, settled by the person:", ...decisionLines(decisions)] : []),
     ...(fresh.length > 0 ? ["", "Decisions of this run, to write into the body:", ...decisionLines(fresh)] : []),

@@ -17,7 +17,10 @@ import {
   UNSEEN_REFINES_REASK, MIXED_REFINES_REASK, mixedRefinesBeforeOwnerLines, harnessOwnerHoldsKeyTerm, harnessOwnerInRepository, orkeonCodeOwnerInCheckout, refinesBeforeOwnerLines, REFUSED_LISTED,
 } from "./run-dev-learn.fixtures.ts";
 import { assertNoClaudeWrite, writtenTestAxis } from "./run-dev-learn.assertions.ts";
-import { assertMentions } from "../../../support/assertions/text.ts";
+import { assertEachMentions, assertMentions } from "../../../support/assertions/text.ts";
+import { FakeConfigStore } from "../../../support/doubles/fake-config-store.ts";
+import { ANSWER_LANGUAGE_CONFIG_KEY } from "../../../../src/shared/domain/agent-policy/output-styles.ts";
+import { LEARN_LANGUAGE, freeTextLanguageLine } from "../../../../src/shared/domain/dev/prompts/answer-language.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
 
 describe("runDevLearn — --list", () => {
@@ -479,3 +482,31 @@ describe("runDevLearn — a folder of several repositories (ADR 0054)", () => {
     assertMentions(f.llm.extracts[1].prompt, [HARNESS_OWNER_LINES]);
   });
 });
+
+describe("runDevLearn — the language of the free text", () => {
+  it("reads answer.language once and asks the motifs in it", async () => {
+    // Arrange
+    const f = oneMotifProposed();
+    const config = new FakeConfigStore();
+    config.values[ANSWER_LANGUAGE_CONFIG_KEY] = "French";
+
+    // Act
+    await runDevLearn({}, { ...f.deps, config });
+
+    // Assert
+    strictEqual(config.reads.filter((k) => k === ANSWER_LANGUAGE_CONFIG_KEY).length, 1);
+    assertEachMentions(f.llm.extracts.map((e) => e.prompt), freeTextLanguageLine("French", LEARN_LANGUAGE), 1);
+  });
+
+  it("asks the motifs in the language of the rows when answer.language is unset", async () => {
+    // Arrange
+    const f = oneMotifProposed();
+
+    // Act
+    await runDevLearn({}, f.deps);
+
+    // Assert
+    assertEachMentions(f.llm.extracts.map((e) => e.prompt), freeTextLanguageLine("", LEARN_LANGUAGE), 1);
+  });
+});
+

@@ -21,7 +21,7 @@ export const brief: AuditBriefInput = {
   mode: "fast", batch: "F2", sheetPath: "workbench/demo/DEMO-PLAN-F2.md",
   captureFiles: [`${FOLDER}/index.txt`, `${FOLDER}/table.md`],
   table: "| Axis | Check | Result | Evidence |\n|---|---|---|---|\n", appliedRules: "DDD-01",
-  commands: { testClass: COMMANDS.testClass }, previousGaps: null,
+  commands: { testClass: COMMANDS.testClass }, previousGaps: null, language: "",
 };
 
 const row = { severity: "Minor", axis: "Simplification", gap: "A loop could be a map", evidence: "src/Order.cs:4", fix: "Use map" };

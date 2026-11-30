@@ -9,9 +9,10 @@ import { MAX_BRIEF_CHARS } from "../../../../src/shared/domain/agents/charter.ts
 import { PROJECT_FILES_HEADING } from "../../../../src/shared/domain/dev/prompts/brief-blocks.ts";
 import { assertBefore, assertMentions, assertOmits } from "../../../support/assertions/text.ts";
 import { assertNoMarker } from "./review-brief.assertions.ts";
+import { REVIEW_LANGUAGE, freeTextLanguageLine } from "../../../../src/shared/domain/dev/prompts/answer-language.ts";
 import {
   ANSWER_ASKS, BARE_INPUT, CARRIED_PIECES, CARRYING_INPUT, INPUT, MARK, NEXT_BATCH_INPUT, OVERFULL_INPUT, PLAN_BRIEF,
-  PLAN_PAST_THE_ROOM, PROBLEM, REVIEW, SPEC_INPUT, TARGETS, promptMarkers,
+  PLAN_PAST_THE_ROOM, PROBLEM, REVIEW, SPEC_INPUT, TARGETS, promptMarkers, LANGUAGE_CASES, MODE_INPUTS,
 } from "./review-brief.fixtures.ts";
 
 describe("buildReviewBrief — the material", () => {
@@ -174,7 +175,7 @@ describe("buildReviewBrief — spec and change modes", () => {
       "Origin of the request: docs/brief.md",
       "What the code index found for the request (path:line):\n- src/memory.ts:12 — prune",
     ]);
-    ok(brief.endsWith("A row targets one of: spec, UC-01."));
+    ok(brief.endsWith(`A row targets one of: spec, UC-01.\n${freeTextLanguageLine("", REVIEW_LANGUAGE)}`));
   });
 
   it("names no origin in a change's brief without a source", () => {
@@ -253,4 +254,21 @@ describe("buildReviewBrief — what it says is in the brief", () => {
     // Assert
     ok(brief.includes("The plan: workbench/prune/PRUNE-PLAN.md\n"), brief.slice(0, 600));
   });
+});
+
+describe("buildReviewBrief — the language of the questions and the evidence", () => {
+  for (const [mode, input] of MODE_INPUTS) {
+    for (const c of LANGUAGE_CASES) {
+      it(`${c.name}, in a ${mode} brief`, () => {
+        // Arrange
+        const withLanguage = { ...input, language: c.language };
+
+        // Act
+        const brief = buildReviewBrief(withLanguage);
+
+        // Assert
+        ok(brief.split("\n").includes(freeTextLanguageLine(c.language, REVIEW_LANGUAGE)), brief);
+      });
+    }
+  }
 });

@@ -5,7 +5,7 @@ import { deepStrictEqual, ok, strictEqual } from "node:assert";
 
 import { MAX_REVIEW_ROWS, REVIEW_ANSWER_SCHEMA, checkReviewAnswer, reviewChecks } from "../../../../src/shared/domain/dev/review-answer.ts";
 import {
-  answer, BACKSLASHED_ROW, BAD_QUESTIONS, CITING_EVIDENCE, CTX, distinctRows, PIPED_ROW, problemsOf, QUALIFIED_TARGETS,
+  answer, BACKSLASHED_ROW, BAD_QUESTIONS, CITING_EVIDENCE, CTX, distinctRows, FULL_WIDTH_QUESTION, PIPED_ROW, problemsOf, QUALIFIED_TARGETS,
   REFUSED_QUESTION, REPEATED_ROWS, row,
 } from "./review-answer.fixtures.ts";
 import type { SchemaShape } from "./review-answer.fixtures.ts";
@@ -41,6 +41,17 @@ describe("checkReviewAnswer", () => {
       ok: true,
       value: { verdict: "GAPS", rows: [{ severity: "Major", question: "Does the refund keep the original currency?", evidence: "src/pay/Refund.ts:14", target: "F1" }] },
     });
+  });
+
+  it("accepts a question closed by a full-width question mark", () => {
+    // Arrange
+    const value = answer({ rows: [row({ question: FULL_WIDTH_QUESTION })] });
+
+    // Act
+    const checked = checkReviewAnswer(value, CTX);
+
+    // Assert
+    strictEqual(checked.ok, true, JSON.stringify(checked));
   });
 
   it("accepts CLEAR with no row", () => {
