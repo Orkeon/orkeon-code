@@ -11,7 +11,7 @@ import { inSubfolder } from "../../../../src/shared/domain/git/close.ts";
 import { FakeFiles } from "../../../support/doubles/fake-files.ts";
 import { FakeLlm } from "../../../support/doubles/fake-llm.ts";
 import { FakeShell } from "../../../support/doubles/fake-shell.ts";
-import { ACCEPTED_COMMANDS, BUG_STOPS, ISSUE_12, ONE_CHECKOUT, PACK, REFUSED_COMMANDS, TWO_ROOTS, TWO_TARGETS, ran } from "./evidence.fixtures.ts";
+import { ACCEPTED_COMMANDS, BUG_STOPS, ISSUE_12, ODD_ROOTS, ODD_TARGETS, ONE_CHECKOUT, PACK, REFUSED_COMMANDS, TWO_ROOTS, TWO_TARGETS, ran } from "./evidence.fixtures.ts";
 import { assertSecondPromptMentions } from "./evidence.assertions.ts";
 import { assertMentions } from "../../../support/assertions/text.ts";
 
@@ -108,6 +108,30 @@ describe("pickCommand — a folder of several repositories (ADR 0054)", () => {
     // Assert
     deepStrictEqual(picked, { target: TWO_TARGETS[0], command: given });
   });
+
+  it("runs the command in a repository whose name starts with an underscore", async () => {
+    // Arrange
+    const llm = new FakeLlm();
+    llm.extractions = [{ command: "_lib: make test-one T=Parser" }];
+
+    // Act
+    const picked = await pickCommand("dev-change", llm, "bug", "", "the failing case", ODD_TARGETS);
+
+    // Assert
+    deepStrictEqual(picked, { target: ODD_TARGETS[2], command: "make test-one T=Parser" });
+  });
+
+  it("runs the command in a repository named with a space, not in the one its name starts with", async () => {
+    // Arrange
+    const llm = new FakeLlm();
+    llm.extractions = [{ command: "app x: node --test tests/a.test.ts" }];
+
+    // Act
+    const picked = await pickCommand("dev-change", llm, "bug", "", "the failing case", ODD_TARGETS);
+
+    // Assert
+    deepStrictEqual(picked, { target: ODD_TARGETS[1], command: "node --test tests/a.test.ts" });
+  });
 });
 
 describe("readOrigin — an issue in a folder of several repositories (ADR 0054)", () => {
@@ -141,6 +165,30 @@ describe("readOrigin — an issue in a folder of several repositories (ADR 0054)
 
     // Act
     const origin = await readOrigin("dev-change", { shell, files: new FakeFiles() }, "acme/app#12", TWO_ROOTS);
+
+    // Assert
+    deepStrictEqual(origin, { text: "#12 Crash on start\nhttps://x/12\n\nIt crashes.", from: "issue acme/app#12" });
+  });
+
+  it("reads <repository>#<n> for a repository named with a space", async () => {
+    // Arrange
+    const shell = new FakeShell();
+    shell.results[inSubfolder("app x", issueCommand("12"))] = { stdout: ISSUE_12 };
+
+    // Act
+    const origin = await readOrigin("dev-change", { shell, files: new FakeFiles() }, "app x#12", ODD_ROOTS);
+
+    // Assert
+    deepStrictEqual(origin, { text: "#12 Crash on start\nhttps://x/12\n\nIt crashes.", from: "issue app x#12", repository: "app x" });
+  });
+
+  it("reads <owner>/<repo>#<n> by gh -R in one checkout", async () => {
+    // Arrange
+    const shell = new FakeShell();
+    shell.results[issueCommand("12", "acme/app")] = { stdout: ISSUE_12 };
+
+    // Act
+    const origin = await readOrigin("dev-change", { shell, files: new FakeFiles() }, "acme/app#12");
 
     // Assert
     deepStrictEqual(origin, { text: "#12 Crash on start\nhttps://x/12\n\nIt crashes.", from: "issue acme/app#12" });

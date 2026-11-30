@@ -39,6 +39,7 @@ import { buildChangePrompt } from "./change-material.ts";
 import type { ChangePromptInput } from "./change-material.ts";
 import { factLines, pickCommand, readOrigin, reproFile, runEvidence, runStop } from "./evidence.ts";
 import type { EvidenceTarget } from "./evidence.ts";
+import { targetedCommand } from "./markers.ts";
 import {
   DEV_CHANGE_NEXT, FEATURE_LINE, ROUTED_TO_SPEC, answerBriefQuestions, briefBlockedUnanswered, briefKeepsKind, deniedNothingWritten, evidenceLine,
   invalidKind, mustNotChangeLine, nameTheKind, newBriefNeedsOrigin, newPromiseKept, briefRefusedTwice, briefRendererDefect,
@@ -182,7 +183,7 @@ export async function runDevChange(input: DevChangeInputs, deps: DevChangeDeps):
     const root = repositories.find((r) => r.root.name === picked.target.name)?.root;
     const shell = root === undefined ? deps.shell : rootedShell(deps.shell, root);
     const evidence = await runEvidence(shell, picked.command, deps.clock);
-    const result = root === undefined ? evidence : { ...evidence, command: `${root.name}: ${evidence.command}` };
+    const result = root === undefined ? evidence : { ...evidence, command: targetedCommand(root.name, evidence.command) };
     const repro = folder.file(reproFileName(code));
     try {
       await deps.files.write(repro.vfs, reproFile(result, today));

@@ -555,7 +555,9 @@ function anchorProblems(a: AnchorRef, at: string, ctx: PlanCheckContext, invento
   if (path === "" || path.startsWith("/") || /^[A-Za-z]:/.test(path) || path.includes("\\") || path.split("/").includes("..")) {
     return [cannotBeAnchored(at, path, NOT_RELATIVE)];
   }
-  if (TOOLS_FOLDERS.some((f) => within(path, f))) return [cannotBeAnchored(at, path, TOOLS_FOLDER)];
+  // The tools' folders sit at the top of the opened folder and of each of its repositories (ADR 0054).
+  const roots = ["", ...(ctx.repositories ?? []).map((r) => `${folderOf(r)}/`)];
+  if (roots.some((root) => TOOLS_FOLDERS.some((f) => within(path, `${root}${f}`)))) return [cannotBeAnchored(at, path, TOOLS_FOLDER)];
   if (work && within(path, work)) return [cannotBeAnchored(at, path, WORK_FOLDER)];
   if (path.includes(":")) return [anchorPathColon(at, path)];
   if (a.kind === "existing" && inventoryPaths.has(path)) return [inInventory(at, path)];
@@ -620,10 +622,10 @@ function repositoryProblems(b: PlanBatch, k: number, at: string, ctx: PlanCheckC
         out.push(anchorOutsideRepository(at, path, b.repository));
       }
     }
-    // A test runs where its batch runs: its project lies in the batch's repository too.
+    // A test runs where its batch runs: its project lies in the batch's repository too, never through a `..`.
     s.tests.forEach((t, m) => {
       const project = folderOf(t.project);
-      if (project !== "" && !within(project, b.repository)) {
+      if (project !== "" && (project.split("/").includes("..") || !within(project, b.repository))) {
         out.push(projectOutsideRepository(testLabel(b, k, j, m), t.project, b.repository));
       }
     });

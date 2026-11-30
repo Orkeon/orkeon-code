@@ -10,6 +10,8 @@ export const malformedSummaryRow = (row: string): string => `malformed summary r
 export const malformedTddLine = (line: string): string => `malformed TDD line '${line}'`;
 export const tddLineOutsideStep = (line: string): string => `TDD line outside a step '${line}'`;
 export const twoTddLines = (step: number): string => `step ${step} has two TDD: lines`;
+/** A second **Repository**: line in a batch of the plan or a sheet's Intent: the first is kept, the second said. */
+export const twoRepositoryLines = (where: string, line: string): string => `${where} has two **Repository**: lines; keep one, not '${line}'`;
 // The same rules as the plan answer's (crews/dev-plan/domain/messages.ts), said of the plan file's line.
 export const batchWithoutRepository = (batch: string, names: readonly string[]): string =>
   `batch ${batch} names no repository: name the one it changes on a ${REPOSITORY_LABEL.trim()} line, one of ${names.join(", ")}`;

@@ -5,7 +5,8 @@ import { strictEqual, deepStrictEqual } from "node:assert";
 
 import { batchRepositoryProblems, parseGlobalPlan, parseBatchSheet, sheetProgress } from "../../../../src/shared/domain/dev/plan-format.ts";
 import {
-  ASSUMPTIONS_SHEET, demoFile, EMPTY_ASSUMPTIONS_SHEET, PLAN_WITH_REPOSITORIES, REPOSITORY_PROBLEM_CASES, SHEET_REPOSITORY_CASES, SHEET_WITH_REPOSITORY,
+  ASSUMPTIONS_SHEET, demoFile, EMPTY_ASSUMPTIONS_SHEET, PLAN_WITH_REPOSITORIES, PLAN_WITH_TWO_REPOSITORY_LINES, REPOSITORY_PROBLEM_CASES, SHEET_REPOSITORY_CASES, SHEET_WITH_REPOSITORY,
+  SHEET_WITH_TWO_REPOSITORY_LINES,
   batchesNaming,
 } from "./plan-format.fixtures.ts";
 
@@ -333,6 +334,32 @@ describe("the repository of a batch", () => {
 
     // Assert
     strictEqual(sheet.repository, "lib");
+  });
+
+  it("reports a second repository line in a batch of the plan and keeps the first", () => {
+    // Arrange
+    const text = PLAN_WITH_TWO_REPOSITORY_LINES;
+
+    // Act
+    const plan = parseGlobalPlan(text);
+
+    // Assert
+    deepStrictEqual([plan.batches[0].repository, plan.problems], [
+      "app", [{ line: 7, message: "batch F1 has two **Repository**: lines; keep one, not '**Repository**: lib'" }],
+    ]);
+  });
+
+  it("reports a second repository line in a sheet's intent and keeps the first", () => {
+    // Arrange
+    const text = SHEET_WITH_TWO_REPOSITORY_LINES;
+
+    // Act
+    const sheet = parseBatchSheet(text);
+
+    // Assert
+    deepStrictEqual([sheet.repository, sheet.problems], [
+      "lib", [{ line: 5, message: "the Intent has two **Repository**: lines; keep one, not '**Repository**: app'" }],
+    ]);
   });
 
   for (const c of REPOSITORY_PROBLEM_CASES) {

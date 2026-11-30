@@ -14,7 +14,7 @@ import {
   THREE, badThenGoodAnswer, diskFull, earlierRunKeptNoMotif, motifsDroppedByCode, motifsRemovingAKeptLine,
   motifsWithAbsentOwners, newMotifFoundInOwner, oneMotifProposedInRepositories, oneMotifProposedInRepositoriesWithGuidance, noAxisOverThree, oneMotifProposed, ownerLinesThenBadAnswer, recorded,
   removedLineNotInOwner, setup, twoFailedAnswers, MOTIF_1, ownerLinesThenRefusedAnswer, HARNESS_OWNER_LINES,
-  UNSEEN_REFINES_REASK, MIXED_REFINES_REASK, mixedRefinesBeforeOwnerLines, harnessOwnerHoldsKeyTerm, orkeonCodeOwnerInCheckout, refinesBeforeOwnerLines, REFUSED_LISTED,
+  UNSEEN_REFINES_REASK, MIXED_REFINES_REASK, mixedRefinesBeforeOwnerLines, harnessOwnerHoldsKeyTerm, harnessOwnerInRepository, orkeonCodeOwnerInCheckout, refinesBeforeOwnerLines, REFUSED_LISTED,
 } from "./run-dev-learn.fixtures.ts";
 import { assertNoClaudeWrite, writtenTestAxis } from "./run-dev-learn.assertions.ts";
 import { assertMentions } from "../../../support/assertions/text.ts";
@@ -466,5 +466,16 @@ describe("runDevLearn — a folder of several repositories (ADR 0054)", () => {
 
     // Assert
     assertMentions(f.llm.extracts[0].prompt, ["- CLAUDE.md", "- app/CONTRIBUTING.md"]);
+  });
+
+  it("reads a harness owner through the deployed copy of the repository whose pack holds it", async () => {
+    // Arrange
+    const f = harnessOwnerInRepository();
+
+    // Act
+    await runDevLearn({}, f.deps);
+
+    // Assert
+    assertMentions(f.llm.extracts[1].prompt, [HARNESS_OWNER_LINES]);
   });
 });

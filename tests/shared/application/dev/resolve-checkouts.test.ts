@@ -1,13 +1,13 @@
 // Which checkouts the opened folder holds (ADR 0054). Run:
 //   node --test tests/shared/application/dev/resolve-checkouts.test.ts
 import { describe, it } from "node:test";
-import { deepStrictEqual } from "node:assert";
+import { deepStrictEqual, strictEqual } from "node:assert";
 
-import { MAX_LISTED_ENTRIES, MAX_PROBED_FOLDERS, gitToplevelOf, resolveCheckouts } from "../../../../src/shared/application/dev/resolve-checkouts.ts";
+import { MAX_LISTED_ENTRIES, MAX_PROBED_FOLDERS, batchStepRefusal, gitToplevelOf, resolveCheckouts } from "../../../../src/shared/application/dev/resolve-checkouts.ts";
 import { noRepositoryInSubfolders, runFromCheckout } from "../../../../src/shared/application/dev/messages.ts";
 import { WORKSPACE_ROOT, subfolderRoot } from "../../../../src/shared/domain/dev/checkouts.ts";
 import { openedFolder, parentOf } from "../../../support/fixtures/opened-folders.ts";
-import { MORE_THAN_PROBED } from "./resolve-checkouts.fixtures.ts";
+import { BATCH_STEP_CASES, MORE_THAN_PROBED, ODD_NAME, ODD_NAME_PROBE } from "./resolve-checkouts.fixtures.ts";
 import { GIT_TOPLEVEL } from "../../../../src/shared/application/dev/resolve-work-folder.ts";
 
 describe("resolveCheckouts", () => {
@@ -99,4 +99,32 @@ describe("resolveCheckouts", () => {
     // Assert
     deepStrictEqual("kind" in checkouts ? checkouts.roots.map((r) => r.name) : checkouts, MORE_THAN_PROBED.slice(0, MAX_PROBED_FOLDERS));
   });
+
+  it("probes a subfolder named with a space and a quote through its name quoted for the shell", async () => {
+    // Arrange
+    const { shell, files } = parentOf([], []);
+    files.folderListings.set("/workspace", [ODD_NAME]);
+    shell.results[ODD_NAME_PROBE] = { stdout: `/workspace/${ODD_NAME}\n` };
+
+    // Act
+    const checkouts = await resolveCheckouts("dev-spec", shell, files);
+
+    // Assert
+    deepStrictEqual(checkouts, { kind: "multi", roots: [subfolderRoot(ODD_NAME)] });
+  });
+});
+
+describe("batchStepRefusal", () => {
+  for (const c of BATCH_STEP_CASES) {
+    it(c.name, async () => {
+      // Arrange
+      const { shell, files } = c.folder();
+
+      // Act
+      const refusal = await batchStepRefusal("dev-implement", shell, files, c.code);
+
+      // Assert
+      strictEqual(refusal, c.expected);
+    });
+  }
 });

@@ -249,6 +249,14 @@ export function harnessOwnerHoldsKeyTerm() {
   return f;
 }
 
+/** In the folder of app and lib, a new motif owned by a harness file deployed under lib's pack alone. */
+export function harnessOwnerInRepository() {
+  const f = oneMotifProposedInRepositories();
+  f.files.files.set(`${WORKSPACE}/lib/.claude/rules/audits.md`, "# Audit axes\n\nA refusal path has a test.\n");
+  f.llm.extractions = [{ motifs: [motif({ owner_kind: "harness", owner_path: HARNESS_OWNER })] }];
+  return f;
+}
+
 /** What the re-ask of harnessOwnerHoldsKeyTerm shows: the owner lines under the orkeon-workshop path. */
 export const HARNESS_OWNER_LINES = `\nOwner lines found for ${motifLabel(1, "Refusal paths go untested")} (${HARNESS_OWNER}):\n` +
   `${HARNESS_OWNER}:3: A refusal path has a test.`;

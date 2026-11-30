@@ -6,7 +6,7 @@ import {
   REPOSITORY_LINE, STEP_BOX, STEP_HEADING, SUMMARY_HEADING, TDD_LINE,
 } from "./markers.ts";
 import {
-  batchWithoutRepository, malformedSummaryRow, malformedTddLine, repositoryInSingleCheckout, sheetRepositoryDiffers, tddLineOutsideStep, twoTddLines,
+  batchWithoutRepository, malformedSummaryRow, malformedTddLine, repositoryInSingleCheckout, sheetRepositoryDiffers, tddLineOutsideStep, twoRepositoryLines, twoTddLines,
   unknownBatchLine, unknownRepository,
 } from "./messages.ts";
 
@@ -102,7 +102,11 @@ export function parseGlobalPlan(text: string): GlobalPlan {
     }
     if (batch) {
       const repo = REPOSITORY_LINE.exec(t);
-      if (repo) { batch.repository = repo[1].trim(); continue; }
+      if (repo) {
+        if (batch.repository !== undefined) plan.problems.push({ line, message: twoRepositoryLines(`batch ${batch.id}`, t) });
+        else batch.repository = repo[1].trim();
+        continue;
+      }
       const box = STEP_BOX.exec(t);
       if (box) { batch.steps.push({ number: Number(box[2]), text: box[3], done: tick(box[1]), line }); continue; }
     }
@@ -153,7 +157,11 @@ export function parseBatchSheet(text: string): BatchSheet {
       const d = DEPENDS_ON.exec(t);
       if (d) { sheet.dependsOn = dependsList(d[1]); continue; }
       const repo = REPOSITORY_LINE.exec(t);
-      if (repo) { sheet.repository = repo[1].trim(); continue; }
+      if (repo) {
+        if (sheet.repository !== undefined) sheet.problems.push({ line, message: twoRepositoryLines("the Intent", t) });
+        else sheet.repository = repo[1].trim();
+        continue;
+      }
     }
     if (t.startsWith("TDD:")) {
       const m = TDD_LINE.exec(t);

@@ -605,9 +605,13 @@ inside a larger repository is still refused.
   its build outputs are left out of the inventories, under its folder.
 - `/dev-spec`, `/dev-change`, `/dev-plan` and `/dev-learn` run from the opened folder. `/dev-change` from an issue
   names its repository: `app#12`, or `owner/repo#12`; a bare `#12` is refused, and `app#12` offers the
-  repro commands of `app` alone. The plan writes each repository's
-  commands and layout, gives every batch one repository on a `**Repository**: <name>` line, and its sheet writes its
-  paths relative to that repository.
+  repro commands of `app` alone. A repository is named by its folder's name as it is, a space or a leading `_`
+  included, as is the one before a repro command (`app x: npm test`). The plan writes each repository's
+  commands and layout, gives every batch one repository on a single `**Repository**: <name>` line (a second one is
+  a format problem), and its sheet writes its paths relative to that repository. A plan never anchors a file under a
+  repository's `.claude/` or `.orkeon/`, nor a test project through `..`.
+- `/dev-learn` reads a harness owner through the deployed copy of the repository that holds it
+  (`lib/.claude/rules/<file>`), after the opened folder's own.
 - `/dev-implement` and `/dev-verify` typed there are refused, as are `/dev-batches <code> F<n>` and its `--audit`: `/dev-batches <code>` runs each batch under a worktree
   of its repository (`app/.orkeon/worktrees/<code>-F<n>`), even at `--concurrency 1`, seeded with that repository's
   pack and merged into that repository's work branch. Its branch pattern is the repository's pack's, else the opened

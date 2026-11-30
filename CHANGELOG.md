@@ -18,7 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `owner/repo#12`, a bare `#12` is refused. `owner/repo#12` (read through `gh -R`) is new in a single checkout too. `/dev-plan` shows the planner each repository with its commands and
   layout, writes them per repository in the plan, gives every batch one repository on a `**Repository**:` line, and
   refuses a batch that names none, names one the folder does not hold, or anchors a file or a test project outside
-  it. `/dev-learn` offers the opened folder's guidance files and each repository's, shared out up to its cap.
+  it, a file under a repository's `.claude/` or `.orkeon/`, or a test project through `..`; a second
+  `**Repository**:` line in a batch or a sheet's Intent is a format problem. A repository is named by its folder's
+  name as it is (a space or a leading `_` included) in `app x#12` and before a repro command. `/dev-learn` offers the
+  opened folder's guidance files and each repository's, shared out up to its cap, and reads a harness owner through
+  the deployed copy of the repository that holds it.
 - A batch sheet writes its paths relative to its repository, where the batch runs. In such a folder `/dev-implement`
   and `/dev-verify` are refused and name `/dev-batches <code>`, as are `/dev-batches <code> F<n>` and its `--audit`.
   `/dev-status` cannot check what git ignores there.

@@ -647,9 +647,13 @@ compte pas, et un dossier que git place dans un dépôt plus grand reste refusé
   ses sorties de build sont écartées des inventaires, sous son dossier.
 - `/dev-spec`, `/dev-change`, `/dev-plan` et `/dev-learn` tournent depuis le dossier ouvert. `/dev-change` depuis une
   issue nomme son dépôt : `app#12`, ou `owner/repo#12` ; un `#12` seul est refusé, et `app#12` ne propose
-  que les commandes de repro de `app`. Le plan écrit les commandes et le
-  layout de chaque dépôt, donne à chaque lot un dépôt sur une ligne `**Repository**: <nom>`, et sa fiche écrit ses
-  chemins relatifs à ce dépôt.
+  que les commandes de repro de `app`. Un dépôt est nommé par le nom de son dossier tel quel, espace ou `_` initial
+  compris, comme celui qui précède une commande de repro (`app x: npm test`). Le plan écrit les commandes et le
+  layout de chaque dépôt, donne à chaque lot un dépôt sur une seule ligne `**Repository**: <nom>` (une seconde est
+  un problème de format), et sa fiche écrit ses chemins relatifs à ce dépôt. Un plan n'ancre jamais un fichier sous
+  le `.claude/` ou le `.orkeon/` d'un dépôt, ni un projet de test à travers `..`.
+- `/dev-learn` lit un propriétaire du harnais par la copie déployée du dépôt qui le porte
+  (`lib/.claude/rules/<fichier>`), après celle du dossier ouvert.
 - `/dev-implement` et `/dev-verify` tapés là sont refusés, comme `/dev-batches <code> F<n>` et son `--audit` : `/dev-batches <code>` lance chaque lot sous un worktree
   de son dépôt (`app/.orkeon/worktrees/<code>-F<n>`), même en `--concurrency 1`, amorcé avec le pack de ce dépôt et
   fusionné dans la branche de travail de ce dépôt. Son motif de branche est celui du pack du dépôt, sinon celui du

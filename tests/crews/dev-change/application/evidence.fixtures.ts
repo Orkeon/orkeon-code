@@ -16,6 +16,15 @@ export const TWO_TARGETS: readonly EvidenceTarget[] = [
 ];
 export const TWO_ROOTS: readonly CheckoutRoot[] = [subfolderRoot("app"), subfolderRoot("lib")];
 
+/** A folder of repositories named as folders may be: with a space, starting with an underscore, one name starting
+ *  another. */
+export const ODD_TARGETS: readonly EvidenceTarget[] = [
+  { name: "app", commands: { testClass: "node --test <Class>" } },
+  { name: "app x", commands: { testClass: "node --test <Class>" } },
+  { name: "_lib", commands: { testClass: "make test-one T=<Class>" } },
+];
+export const ODD_ROOTS: readonly CheckoutRoot[] = ODD_TARGETS.map((t) => subfolderRoot(t.name));
+
 /** What gh prints for issue 12. */
 export const ISSUE_12 = JSON.stringify({ number: 12, title: "Crash on start", body: "It crashes.", url: "https://x/12" });
 

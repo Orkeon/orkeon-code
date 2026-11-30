@@ -9,6 +9,7 @@ import { firstLine, readRequest } from "../../../shared/application/dev/source-s
 import type { RepoPackCommands } from "../../../shared/domain/dev/repo-pack.ts";
 import { checkValidation, plainWords } from "../../../shared/domain/dev/test-commands.ts";
 import { REPRO_SCHEMA } from "./prompts.ts";
+import { ISSUE_MARK, REPOSITORY_MARK, targetedCommand } from "./markers.ts";
 import { buildReproPrompt } from "./change-material.ts";
 import { rootedShell } from "../../../shared/application/dev/rooted-shell.ts";
 import type { CheckoutRoot } from "../../../shared/domain/dev/checkouts.ts";
@@ -21,12 +22,22 @@ export const REPRO_TIMEOUT_SECONDS = 600;
 const MAX_COMMAND_CHARS = 400;
 const MAX_OUTPUT_CHARS = 200_000;
 const TAIL_LINES = 15;
-const ISSUE = /^#(\d{1,7})$/;
-/** An issue a reference names the repository of: `<folder>#<n>` (a repository of the opened folder) or
- *  `<owner>/<repo>#<n>` (gh's own -R). */
-const NAMED_ISSUE = /^([A-Za-z0-9][A-Za-z0-9._-]*)(?:\/([A-Za-z0-9][A-Za-z0-9._-]*))?#(\d{1,7})$/;
-/** `<repository>: <command>`, a command of a folder of several repositories. */
-const TARGETED = /^([A-Za-z0-9][A-Za-z0-9._-]*):\s+(\S.*)$/;
+const ISSUE_NUMBER = /^\d{1,7}$/;
+/** `<owner>/<repo>#<n>`: gh's own -R, read in one checkout as in a folder of several. */
+const OWNER_REPO_ISSUE = new RegExp(`^([A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*)${ISSUE_MARK}(\\d{1,7})$`);
+/** `<word>#<n>` naming no repository of the opened folder: refused in a folder of several. */
+const UNKNOWN_ISSUE = new RegExp(`^([A-Za-z0-9][A-Za-z0-9._-]*)${ISSUE_MARK}(\\d{1,7})$`);
+
+/** The names longest first, so a name that starts another is tried after it. */
+const longestFirst = (names: readonly string[]): string[] => [...names].sort((a, b) => b.length - a.length);
+
+/** What follows `<name><mark>` in `text` for the first name it starts with, longest first; null when none. */
+function afterName(text: string, names: readonly string[], mark: string): { name: string; rest: string } | null {
+  for (const name of longestFirst(names)) {
+    if (name !== "" && text.startsWith(`${name}${mark}`)) return { name, rest: text.slice(name.length + mark.length) };
+  }
+  return null;
+}
 /** Exits of a shell that never ran the command: 126 not executable, 127 not found. */
 const NOT_RUN_EXITS = new Set([126, 127]);
 
@@ -44,22 +55,28 @@ type IssueRead = { n: string; command: string; shell: Pick<Shell, "run">; from: 
  *  folder of several, ADR 0054), a bare `#<n>` is refused: gh would run where no repository is. */
 function issueOf(step: string, shell: Pick<Shell, "run">, origin: string, repositories: readonly CheckoutRoot[]): IssueRead | { refused: string } | null {
   const names = repositories.map((r) => r.name);
-  const bare = ISSUE.exec(origin);
-  if (bare !== null) {
-    if (names.length > 0) return { refused: issueNamesNoRepository(step, bare[1], names) };
-    return { n: bare[1], command: issueCommand(bare[1]), shell, from: `issue #${bare[1]}` };
+  if (origin.startsWith(ISSUE_MARK) && ISSUE_NUMBER.test(origin.slice(ISSUE_MARK.length))) {
+    const n = origin.slice(ISSUE_MARK.length);
+    if (names.length > 0) return { refused: issueNamesNoRepository(step, n, names) };
+    return { n, command: issueCommand(n), shell, from: `issue #${n}` };
   }
-  const named = NAMED_ISSUE.exec(origin);
-  if (named === null) return null;
-  const [, first, second, n] = named;
-  if (second !== undefined) {
-    const ownerRepo = `${first}/${second}`;
-    return { n, command: issueCommand(n, ownerRepo), shell, from: `issue ${ownerRepo}#${n}` };
+  const ownerRepo = OWNER_REPO_ISSUE.exec(origin);
+  if (ownerRepo !== null) {
+    const [, repo, n] = ownerRepo;
+    return { n, command: issueCommand(n, repo), shell, from: `issue ${repo}#${n}` };
   }
   if (names.length === 0) return null;
-  const root = repositories.find((r) => r.name === first);
-  if (root === undefined) return { refused: issueRepositoryUnknown(step, first, n, names) };
-  return { n, command: issueCommand(n), shell: rootedShell(shell, root), from: `issue ${first}#${n}`, repository: first };
+  // A repository is matched by its folder's name as it is, any visible name (ADR 0054).
+  const named = afterName(origin, names, ISSUE_MARK);
+  if (named !== null && ISSUE_NUMBER.test(named.rest)) {
+    const root = repositories.find((r) => r.name === named.name);
+    if (root !== undefined) {
+      const n = named.rest;
+      return { n, command: issueCommand(n), shell: rootedShell(shell, root), from: `issue ${named.name}#${n}`, repository: named.name };
+    }
+  }
+  const unknown = UNKNOWN_ISSUE.exec(origin);
+  return unknown === null ? null : { refused: issueRepositoryUnknown(step, unknown[1], unknown[2], names) };
 }
 
 /** The origin read whole: an issue by gh, else a file of the checkout or the text typed. `repositories` are those
@@ -136,7 +153,7 @@ export interface EvidenceTarget { name: string; commands: RepoPackCommands }
 
 /** The listed commands: bare in one checkout, each after its repository's name in a folder of several. */
 function commandList(targets: readonly EvidenceTarget[]): string[] {
-  return targets.flatMap((t) => packCommandList(t.commands).map((c) => (t.name === "" ? c : `${t.name}: ${c}`)));
+  return targets.flatMap((t) => packCommandList(t.commands).map((c) => (t.name === "" ? c : targetedCommand(t.name, c))));
 }
 
 /** The target a command names and the command alone; one target that is the opened folder takes it whole, and a
@@ -144,9 +161,10 @@ function commandList(targets: readonly EvidenceTarget[]): string[] {
 function targetOf(command: string, targets: readonly EvidenceTarget[]): { target: EvidenceTarget; command: string } | { problem: string } {
   const c = command.trim();
   if (targets.length === 1 && targets[0].name === "") return { target: targets[0], command: c };
-  const m = TARGETED.exec(c);
-  const named = m === null ? undefined : targets.find((t) => t.name === m[1]);
-  if (m !== null && named !== undefined) return { target: named, command: m[2].trim() };
+  // `<repository>: <command>`, the repository matched by its folder's name as it is (ADR 0054).
+  const m = afterName(c, targets.map((t) => t.name), REPOSITORY_MARK);
+  const named = m === null ? undefined : targets.find((t) => t.name === m.name);
+  if (m !== null && named !== undefined && /^\s+\S/.test(m.rest)) return { target: named, command: m.rest.trim() };
   if (targets.length === 1) return { target: targets[0], command: c };
   return { problem: commandNamesNoRepository(targets.map((t) => t.name)) };
 }

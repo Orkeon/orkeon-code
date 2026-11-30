@@ -516,4 +516,19 @@ export const REPOSITORY_CASES: readonly RuleCase[] = [
     problems: [...SRC_ANCHORS_OUTSIDE, `${F1S3} T1: project tests lies outside the batch's repository src/; a test runs in its batch's repository`],
     edit: (a) => naming(a, "src"), ctx: REPOSITORIES_CTX,
   },
+  ...["src/.orkeon/repo.yaml", "src/.claude/hooks/x.sh"].map((path): RuleCase => ({
+    name: `refuses a tools' folder at the top of a repository: ${path}`,
+    problems: [...SRC_ANCHORS_OUTSIDE, `${F1S1}: ${path} cannot be anchored there (${TOOLS_FOLDER})`],
+    edit: (a) => { inSrc(a, "src"); a.batches[0].steps[0].anchors.production[0].path = path; }, ctx: REPOSITORIES_CTX,
+  })),
+  {
+    name: "refuses an anchor in a folder whose name only starts with the repository's",
+    problems: [outside(F1, "src2/x.ts", "src"), ...SRC_ANCHORS_OUTSIDE],
+    edit: (a) => { inSrc(a, "src"); a.batches[0].steps[0].anchors.production[0].path = "src2/x.ts"; }, ctx: REPOSITORIES_CTX,
+  },
+  {
+    name: "refuses a test project that leaves the batch's repository through ..",
+    problems: [`${F1S1} T1: project src/../tests/x lies outside the batch's repository src/; a test runs in its batch's repository`, ...SRC_ANCHORS_OUTSIDE],
+    edit: (a) => { inSrc(a, "src"); a.batches[0].steps[0].tests[0].project = "src/../tests/x"; }, ctx: REPOSITORIES_CTX,
+  },
 ];

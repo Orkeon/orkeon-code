@@ -335,13 +335,12 @@ function filterMotifs(
 // ---- reconcile ----
 
 /** Reads a motif's owner file in the checkout (a harness owner through its deployed copy; an Orkeon Code owner is
- *  not a file of the checkout, so never read), each path once a run; path: the file read. */
-function ownerReader(files: Pick<Files, "read">): (motif: AnswerMotif) => Promise<{ path: string; text: string | null }> {
+ *  not a file of the checkout, so never read), each path once a run; path: the file read. In a folder of several
+ *  (ADR 0054) a harness owner is deployed under the repository whose pack holds it: the opened folder's copy first,
+ *  then each repository's, the first found read. */
+function ownerReader(files: Pick<Files, "read">, checkouts: Checkouts): (motif: AnswerMotif) => Promise<{ path: string; text: string | null }> {
   const texts = new Map<string, string | null>();
-  return async (motif) => {
-    const path = motif.owner.kind === "harness" ? deployedHarnessPath(motif.owner.path)
-      : motif.owner.kind === "orkeon-code" ? null : motif.owner.path;
-    if (path === null) return { path: motif.owner.path, text: null };
+  const readOnce = async (path: string): Promise<string | null> => {
     if (!texts.has(path)) {
       let text: string | null;
       try {
@@ -351,7 +350,19 @@ function ownerReader(files: Pick<Files, "read">): (motif: AnswerMotif) => Promis
       }
       texts.set(path, text);
     }
-    return { path, text: texts.get(path) ?? null };
+    return texts.get(path) ?? null;
+  };
+  return async (motif) => {
+    const path = motif.owner.kind === "harness" ? deployedHarnessPath(motif.owner.path)
+      : motif.owner.kind === "orkeon-code" ? null : motif.owner.path;
+    if (path === null) return { path: motif.owner.path, text: null };
+    const candidates = motif.owner.kind === "harness" && checkouts.kind === "multi"
+      ? [path, ...checkouts.roots.map((r) => `${r.name}/${path}`)] : [path];
+    for (const candidate of candidates) {
+      const text = await readOnce(candidate);
+      if (text !== null) return { path: candidate, text };
+    }
+    return { path, text: null };
   };
 }
 
@@ -476,7 +487,7 @@ export async function runDevLearn(input: DevLearnInputs, deps: DevLearnDeps): Pr
   const previous = await earlierProposals(deps.files, work, folder);
   const owners = await ownersOf(deps.files, checkouts, ctx.pack?.pack.layout.tests);
   const refused = refusedForPrompt(backlog);
-  const readOwner = ownerReader(deps.files);
+  const readOwner = ownerReader(deps.files, checkouts);
 
   const proposals: AxisProposal[] = [];
   for (const entry of handled) {

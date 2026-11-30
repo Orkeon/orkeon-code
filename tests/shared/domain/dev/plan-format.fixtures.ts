@@ -26,6 +26,17 @@ export const SHEET_WITH_REPOSITORY = [
   "# DEMO-PLAN-F2 — Server", "", "## Intent", "**Depends on**: none", "**Repository**: lib", "",
 ].join("\n");
 
+/** A plan whose batch F1 has two repository lines, app then lib. */
+export const PLAN_WITH_TWO_REPOSITORY_LINES = [
+  "# DEMO-PLAN — Two repositories", "", "## 2. Batches", "",
+  "### Batch F1 — Client — open", "**Repository**: app", "**Repository**: lib", "- [ ] 1. Add the call", "",
+].join("\n");
+
+/** A batch sheet whose `## Intent` has two repository lines, lib then app. */
+export const SHEET_WITH_TWO_REPOSITORY_LINES = [
+  "# DEMO-PLAN-F2 — Server", "", "## Intent", "**Repository**: lib", "**Repository**: app", "",
+].join("\n");
+
 export interface RepositoryProblemCase { name: string; repositories: Array<string | undefined>; names: string[]; expected: string[] }
 export const REPOSITORY_PROBLEM_CASES: RepositoryProblemCase[] = [
   { name: "accepts a plan of one checkout whose batches name no repository", repositories: [undefined], names: [], expected: [] },
