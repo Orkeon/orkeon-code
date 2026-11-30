@@ -18,6 +18,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which goes further than the gate under an allow rule and covers the path lists, the writer's target and the shared
   memory.
 
+### Fixed — the fan-out after review
+
+- The main loop puts the follow-ups that the reports raise in a second `explore_parallel` call, one call per
+  message, rather than one `spawn_agent` after another; `spawn_agent` stays for a lone or dependent brief. A change
+  starts at the ranges the reports cite instead of being confined to them, the `verify_claims` description no
+  longer states a condition that was wrong with the explorer reached, and the writer is handed the turn's findings
+  when no explorer runs.
+- A slot of `explore_parallel` or `verify_claims` stopped by its ceiling or a cancel ends silently instead of
+  posting a completion line to the turn, and the keys of a fan-out that found no slot are retired.
+- A verifier's confirmation counts only when it cites the claim's own file, not a file whose path merely ends the
+  same way.
+- Permission rules read an argument name as the runtime does, in any case or spelling (`Agent`, `filePath`): a
+  stored `deny spawn_agent Agent=explorer` removes the explorer, and calls are no longer refused as ambiguous
+  because a rule spelled the argument otherwise.
+- A `spawn_agent` that names a slot (`explorer-1`, `verifier-2`, …) is refused before it costs one of the turn's
+  spawns.
+- The writer refuses a target under `.git` spelled `.GIT`, `.git.` or `.git ` (a trailing dot or space).
+
 ### Added — the decision model judges what the fan-out brings back
 
 - With `compaction.prune` on, the joined reports of `explore_parallel` past 32 000 characters (one `file_read`'s cut)
