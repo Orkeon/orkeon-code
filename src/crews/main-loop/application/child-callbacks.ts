@@ -5,13 +5,16 @@
 // argument since Orkeon #506; the guard still refuses a key spelled twice or otherwise outright, which the gate leaves
 // to the mode under an allow rule, and holds the shared memory, which no rule of the gate covers. The turn's own act
 // gets the same guard, a spawn of a slot refused before it costs a spawn, and a second spawn of an agent still
-// running refused, where the runtime would make it wait for the first (turnCallbacks).
+// running refused, where the runtime would make it wait for the first, and its eighth read of its own in an act
+// followed by a reminder to brief the rest and group its reads (turnCallbacks).
 
 import type { ActCallbacks, ToolCallbacks } from "../../../shared/application/dev/tool-callbacks.ts";
-import { memoryGuardCallbacks } from "../../../shared/application/dev/tool-callbacks.ts";
+import { memoryGuardCallbacks, shownText } from "../../../shared/application/dev/tool-callbacks.ts";
 import type { PermissionRule } from "../../../shared/domain/agent-policy/permission.ts";
 import { writerCallRefusal } from "../domain/writer-guard.ts";
+import { isOwnRead, remindsAt } from "../domain/own-reads.ts";
 import { spawnedAgent, spawnedSlot } from "../domain/slot-spawn.ts";
+import { ownReadsReminder } from "./prompts.ts";
 import { slotSpawnRefused, spawnRunning } from "./messages.ts";
 
 /**
@@ -34,9 +37,14 @@ export function childCallbacks(
  * too: the runtime judges every call of a message before it runs any (onToolCall in call order), then runs the
  * read-only spawns together, where the second of one agent waits for the first (one instance of an agent at a time):
  * explore_parallel runs such briefs at once. An agent counts as running from the call let through to its result; a spawn refused after this callback
- * (the gate, the operator) leaves it counted for the act, and the refusal then names explore_parallel.
+ * (the gate, the operator) leaves it counted for the act, and the refusal then names explore_parallel. The turn's own
+ * reads are counted per act (own-reads.ts): the result of the one that reaches the threshold carries a reminder, once,
+ * to brief what is left (where the `explorer` is offered) and send independent reads in one message, added to what
+ * the guard showed for that result.
  */
-export function turnCallbacks(memoryDir: () => Promise<string>, rules: readonly PermissionRule[]): Pick<ToolCallbacks, "forAct"> {
+export function turnCallbacks(
+  memoryDir: () => Promise<string>, rules: readonly PermissionRule[], explorer: boolean,
+): Pick<ToolCallbacks, "forAct"> {
   const guarded = memoryGuardCallbacks(memoryDir, rules, (tool, input) => {
     const slot = spawnedSlot(tool, input);
     return slot === null ? null : slotSpawnRefused(slot);
@@ -45,6 +53,7 @@ export function turnCallbacks(memoryDir: () => Promise<string>, rules: readonly 
     forAct(mode, gateEnabled): ActCallbacks {
       const act = guarded.forAct(mode, gateEnabled);
       const running = new Map<string, number>();
+      let reads = 0;
       return {
         async onToolCall(call) {
           const verdict = await act.onToolCall(call);
@@ -57,7 +66,10 @@ export function turnCallbacks(memoryDir: () => Promise<string>, rules: readonly 
         async onToolResult(call, result) {
           const agent = spawnedAgent(call.name, call.input);
           if (agent !== null) running.delete(agent);
-          return await act.onToolResult(call, result);
+          const shown = await act.onToolResult(call, result);
+          if (!isOwnRead(call.name) || !remindsAt(++reads)) return shown;
+          const text = shown ? shown.context : shownText(result);
+          return { context: `${text}\n\n${ownReadsReminder(reads, explorer)}` };
         },
       };
     },

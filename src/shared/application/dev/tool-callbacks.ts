@@ -161,7 +161,7 @@ async function runHook(deps: ToolCallbackDeps, hook: ToolHook, tool: string, inp
 }
 
 /** The text the model was shown for a result, as the runtime passes it: a string as is, else its JSON. */
-function shownText(result: unknown): string {
+export function shownText(result: unknown): string {
   if (typeof result === "string") return result;
   try {
     return JSON.stringify(result) ?? String(result);

@@ -35,6 +35,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and refused a second spawn of the explorer in the same message as a recursion (Orkeon #512, fixed by #513). The turn's callback now refuses
   that spawn first, naming `explore_parallel` for independent briefs, and lets it through again once the first one
   returned; the header says one a message.
+- The result of the main loop's eighth read of its own in one act carries a reminder, once: brief what is left to
+  `explore_parallel` and send independent reads in one message. A second trial made one model call per tool call,
+  some thirty reads in a turn, though the header already said both.
 
 ### Fixed — the fan-out after review
 

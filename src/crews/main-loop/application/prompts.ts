@@ -94,3 +94,11 @@ export const VERIFIER_SYSTEM =
   "relative to /workspace, " +
   `e.g. \`c1 ${VERDICT_REFUTED} ${VERDICT_SEPARATOR} ${CITATION_EXAMPLE} returns null, not an empty list\`.\n` +
   "- Write the evidence in the language of the claims.";
+
+/** The line added to the result of the turn's eighth read of its own in one act (own-reads.ts): brief what is left
+ *  where the explorer is offered, and send the reads that do not depend on each other in one message. */
+export function ownReadsReminder(reads: number, explorer: boolean): string {
+  return `[${reads} reads of your own this turn: ` +
+    (explorer ? "brief what is left to `explore_parallel`, the independent briefs in one call; " : "") +
+    "send the reads that do not depend on each other in one message, each call resends the whole context]";
+}

@@ -170,7 +170,7 @@ const coder = orkeonAgent()
     const trace = createToolTrace();
     // The session's rules too: a call whose keys the host's gate would read otherwise than the tool is refused.
     // A spawn_agent naming a slot of explore_parallel or verify_claims is refused before it costs a spawn.
-    const llm = agentLlm(ctx, tracedCallbacks(turnCallbacks(memoryDirOf(ports.config), loaded.rules), trace));
+    const llm = agentLlm(ctx, tracedCallbacks(turnCallbacks(memoryDirOf(ports.config), loaded.rules, loaded.explorer), trace));
     const log = ctx.log;
     // The spawns the turn starts from here on, spawn_agent's, explore_parallel's and verify_claims', count toward
     // the room of both tools.

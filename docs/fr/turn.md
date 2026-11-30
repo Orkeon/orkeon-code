@@ -297,7 +297,10 @@ est offerte :
     rapport, un par message (un brief qui dépend du rapport d'un autre ne peut partir avec lui, et le runtime, qui
     n'exécute qu'une instance d'un agent à la fois, ferait attendre le premier à un second lancement de l'explorateur
     dans le message : le callback du tour le refuse, en nommant `explore_parallel`, et laisse de nouveau
-    passer un lancement une fois le premier revenu) ; puis seul ce que les rapports désignent est lu. La règle est la même dans tous les modes qui offrent l'explorateur ; en `plan`, c'est
+    passer un lancement une fois le premier revenu) ; puis seul ce que les rapports désignent est lu. Le résultat de la huitième lecture du tour lui-même dans un act
+    porte un rappel, une fois : confier le reste à `explore_parallel` et envoyer dans un même message les lectures
+    qui ne dépendent pas l'une de l'autre (un essai réel a vu un tour lire une trentaine de fichiers un appel à la fois,
+    malgré la règle de l'en-tête). La règle est la même dans tous les modes qui offrent l'explorateur ; en `plan`, c'est
     ainsi que se fait le survol qui précède un plan. Le tour n'apprend pas combien de dépôts le dossier contient
     (l'environnement ne donne que le dossier et son état git) : le déclencheur lit la demande.
   - Des dépôts qui s'appellent l'un l'autre reçoivent, en plus de ces briefs, un brief par frontière, le

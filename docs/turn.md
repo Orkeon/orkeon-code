@@ -262,7 +262,9 @@ crew. Where the family is offered, the tools section carries its rules, those of
     message (a brief that depends on another's report cannot go out with it, and the runtime, which runs one instance
     of an agent at a time, would make a second spawn of the explorer in the message wait for the first: the turn's
     callback refuses it, naming `explore_parallel`, and lets a spawn through again once the first one returned); then only
-    what the reports point to is read. The rule is
+    what the reports point to is read. The result of the turn's eighth read of its own in an act carries a reminder,
+    once: brief what is left to `explore_parallel` and send the reads that do not depend on each other in one message
+    (a live trial saw a turn read some thirty files one call at a time, the header's rule notwithstanding). The rule is
     the same in every mode that offers the explorer; in `plan` it is how the survey before a plan is made. The turn
     is not told how many repositories the folder holds (the environment gives the folder and its git status
     alone): the trigger reads the request.

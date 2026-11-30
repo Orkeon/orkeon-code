@@ -30,3 +30,17 @@ export const PLAIN_READ = { name: "file_read", input: { path: "/workspace/src/a.
 /** A spawn_agent of the explorer, and one of the verifier, as the turn calls them. */
 export const EXPLORER_SPAWN = { name: "spawn_agent", input: { agent: "explorer", input: "survey" } };
 export const VERIFIER_SPAWN = { name: "spawn_agent", input: { agent: "verifier", input: "c1: a" } };
+
+/** An explore_parallel call of the turn: a fan-out, never one of its own reads. */
+export const FAN_OUT_CALL = { name: "explore_parallel", input: { briefs: [{ question: "q" }] } };
+
+/** The text a read returns in these tests. */
+export const READ_RESULT = "--- BEGIN Tool Result: file_read ---\n{}\n--- END Tool Result: file_read ---";
+
+/** Runs `count` calls of `call` through an act, each with READ_RESULT: the reads before the one under test. */
+export async function resultsBefore(
+  act: { onToolResult: (call: { name: string; input: unknown }, result: unknown) => Promise<unknown> },
+  call: { name: string; input: unknown }, count: number,
+): Promise<void> {
+  for (let i = 0; i < count; i++) await act.onToolResult(call, READ_RESULT);
+}
