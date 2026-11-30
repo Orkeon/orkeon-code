@@ -21,7 +21,7 @@ export const TARGET_CASES: readonly TargetCase[] = [
   { name: "names no target under a .git folder spelled with a trailing dot", brief: "Target: /workspace/.git./hooks/pre-commit", target: null },
   { name: "names no target under a .git folder spelled with a trailing space", brief: "Target: /workspace/.git /hooks/pre-commit", target: null },
   { name: "names no target under a .GIT folder spelled with trailing dots and spaces", brief: "Target: src/.GIT. ./config", target: null },
-  { name: "reads a target whose name only starts with .git",brief: "Target: .github/notes.md", target: "/workspace/.github/notes.md" },
+  { name: "reads a target whose name only starts with .git", brief: "Target: .github/notes.md", target: "/workspace/.github/notes.md" },
   { name: "reads an absolute target as given", brief: "Target: /workspace/out/a.md", target: "/workspace/out/a.md" },
   { name: "reads a target in backticks", brief: "\n  \nTarget: `docs/r.md`\n", target: "/workspace/docs/r.md" },
   { name: "names no target when the first line is not a Target line", brief: "Write it.\nTarget: docs/r.md", target: null },

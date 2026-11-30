@@ -256,9 +256,10 @@ crew. Where the family is offered, the tools section carries its rules, those of
     that so that orienting does not slide into reading; then one `explore_parallel` call per message that holds every
     independent brief, one per repository or folder instead of the model's own reads, eight at most (`MAX_BRIEFS`,
     a call over them is refused), folders grouped past that, and its explorers run together (two calls in one message
-    would run one after the other, the runtime running two script tools of a message in turn). The follow-ups the
-    reports raise go, once read, in a later call, a second wave whose explorers run together too; `spawn_agent` with
-    `agent: "explorer"` stays for a lone brief or a dependent one (a brief that depends on another's report cannot go
+    would run one after the other, the runtime running two script tools of a message in turn). The independent
+    follow-ups the reports raise go, once read, in a later `explore_parallel` call, a second wave whose explorers run
+    together too; `spawn_agent` with `agent: "explorer"` stays for a lone brief or one that waits on a report (a brief
+    that depends on another's report cannot go
     out with it, and several `spawn_agent` calls of the explorer in one message run one after another); then only
     what the reports point to is read. The rule is
     the same in every mode that offers the explorer; in `plan` it is how the survey before a plan is made. The turn
@@ -450,11 +451,16 @@ of them at once, below.
   per slot at once; the rest wait for a slot to free (`assignSlots` of `shared/domain/agents/fan-out.ts`). The crew's
   concurrency is a permit per slot and one for the turn (`MAIN_LOOP_CONCURRENCY`, 5). A slot takes the briefs the
   tool issued alone (a key from the runtime's `nextKey`): a `spawn_agent` naming it, with any input, a fan-out input
-  written by hand included, is refused, so no spawn escapes a rule on the explorer through a slot's name. A key runs
+  written by hand included, is refused, so no spawn escapes a rule on the explorer through a slot's name; the turn's
+  callback refuses it before the runtime spawns (`spawnedSlot`), so it costs none of the turn's spawns. A key runs
   one body: the body that takes it retires it, so a `spawn_agent` that copies a used key, with its own text, is
   refused too. A key carries a part no model can guess from the ones it saw, the fan-out retires it when its spawn is
   refused and once the fan-out settles (done, at its ceiling, cancelled), and a body whose key was retired leaves
-  nothing in the crew's memory: a child stopped late writes no stale outcome. The `explorer` and the `verifier` a `spawn_agent` reaches by name never take a key: whatever input
+  nothing in the crew's memory: a child stopped late writes no stale outcome. Such a body, or one whose run was
+  cancelled, rejects instead of answering its short line (`slotRetired`, `child-act.ts`): the runtime keeps the
+  rejection of a stopped child to itself, so nothing reaches the turn. Whether the key was retired is what the write
+  of the outcome found: the last outcome a fan-out waits for lets it settle and retire every key before the body that
+  wrote it goes on, and that body still answers its short line. The `explorer` and the `verifier` a `spawn_agent` reaches by name never take a key: whatever input
   they get is their brief, so a pending key copied into a spawn cannot take a slot's brief. A fan-out runs no more children at once than the permits the waiting bodies leave it
   (`orchestratorRoom`, [ADR 0048](adr/0048-nested-fan-out.md)): the turn waits on its explorers holding its permit
   (it polls from a tool handler inside its act, where `ctx.waitForChildren()`, which hands the permit back, rejects),

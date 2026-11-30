@@ -52,5 +52,5 @@ The third kind, the read-only verifier, is decided in [ADR 0051](0051-verifier-k
 - **Amended 2026-11-30**: the target is read on the brief's first non-blank line alone (`writerTargetOf`). A brief
   that does not open with `Target: <path>` is refused; a later line that opens with the field, in a quoted report, is
   material, never a second target, so a brief is not refused for naming two. The guard also refuses a target that
-  runs through a `.git` folder, in any case, and a write that asks for `create_backup` other than `false`, a second
+  runs through a `.git` folder, in any case and with a trailing dot or space ignored (`.git.`, `.git `), and a write that asks for `create_backup` other than `false`, a second
   file beside the target ([permissions](../permissions.md)).

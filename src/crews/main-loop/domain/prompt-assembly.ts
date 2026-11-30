@@ -83,7 +83,8 @@ import { MAX_BRIEFS } from "./explore-parallel.ts";
  *  the follow-ups the reports raise to a later explore_parallel call, spawn_agent kept for a lone or dependent brief,
  *  and a change started at the cited ranges rather than being confined to them, the explorer's line re-reading only
  *  what the turn checks or changes (13 000, writing modes with the chat tools, the explorer, the writer and the
- *  verifier reachable). */
+ *  verifier reachable); the follow-ups then said independent and spawn_agent's brief one awaiting a report, paid for
+ *  by a shorter route-by-file-type line (12 997, the same variants). */
 export const MAX_STATIC_HEADER_CHARS = 13_000;
 
 /** What the session lets the turn deliver — chosen from the catalogue, so stable per mode. A read-only session that

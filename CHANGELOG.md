@@ -21,20 +21,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed — the fan-out after review
 
 - The main loop puts the follow-ups that the reports raise in a second `explore_parallel` call, one call per
-  message, rather than one `spawn_agent` after another; `spawn_agent` stays for a lone or dependent brief. A change
+  message, rather than one `spawn_agent` after another; `spawn_agent` stays for a lone brief or one that waits on a
+  report. A change
   starts at the ranges the reports cite instead of being confined to them, the `verify_claims` description no
   longer states a condition that was wrong with the explorer reached, and the writer is handed the turn's findings
   when no explorer runs.
 - A slot of `explore_parallel` or `verify_claims` stopped by its ceiling or a cancel ends silently instead of
-  posting a completion line to the turn, and the keys of a fan-out that found no slot are retired.
+  posting a completion line to the turn, and the keys of a fan-out that found no slot are retired. A slot whose
+  outcome was stored answers even when its fan-out settles on that outcome and retires its key at once, so the
+  runtime no longer reports it failed.
 - A verifier's confirmation counts only when it cites the claim's own file, not a file whose path merely ends the
   same way.
 - Permission rules read an argument name as the runtime does, in any case or spelling (`Agent`, `filePath`): a
   stored `deny spawn_agent Agent=explorer` removes the explorer, and calls are no longer refused as ambiguous
-  because a rule spelled the argument otherwise.
+  because a rule spelled the argument otherwise. On a tool whose arguments are not known here (an MCP or plugin
+  tool), a call whose key folds like the rule's argument but that the gate reads as another one (`filepath` under a
+  rule on `file_path`) is still refused.
 - A `spawn_agent` that names a slot (`explorer-1`, `verifier-2`, …) is refused before it costs one of the turn's
   spawns.
-- The writer refuses a target under `.git` spelled `.GIT`, `.git.` or `.git ` (a trailing dot or space).
+- The writer refuses a target under `.git` spelled with a trailing dot or space (`.git.`, `.git `), as it already
+  refused `.GIT`.
 
 ### Added — the decision model judges what the fan-out brings back
 
@@ -136,7 +142,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository included, goes to explorers in one `explore_parallel` call, and the turn splits the question, checks the
   reports and writes the answer: their claims go to `verify_claims` and the turn reads one confirmed line itself
   (the verifier, above), or, where the verifier cannot be reached, it reads a few of the lines the reports cite. The turn's model, often the dearest, no longer does most of
-  the reading; a change is searched the same way, and the turn reads and edits only the ranges the reports cite
+  the reading; a change is searched the same way, and it starts at the ranges the reports cite
   ([ADR 0046](docs/adr/0046-main-loop-delegates-by-default.md)).
 
 ### Added — a profile per kind of spawned agent

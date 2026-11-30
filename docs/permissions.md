@@ -184,7 +184,8 @@ What the table does not say, tool by tool:
   ([turn](turn.md#the-writer)): once for the spawn, then once per write, so a document written in one `file_write`
   asks twice and one written in three parts (`append: true`) four times, which is why the writer writes it in one
   call when it fits. A deny rule `deny spawn_agent agent=writer` takes it out of every mode. Its guard compares paths
-  as text, after resolving `.` and `..`: a target that leaves `/workspace` or runs through a `.git` folder is refused,
+  as text, after resolving `.` and `..`: a target that leaves `/workspace` or runs through a `.git` folder (in any
+  case, a trailing dot or space ignored: `.GIT`, `.git.`) is refused,
   a write whose `path` is spelled otherwise (`Path`, `PATH`, or beside one) is refused, since the runtime would read
   that one, and so is a write that asks for `create_backup`, a second file beside the target; a symbolic link
   under the project is not followed (no tool tells one apart without a read), so a link named as the target writes
@@ -308,8 +309,11 @@ A rule names a tool, built in or [extra](#extra-tools), and optionally an argume
   `command=npm test*`.
 - The argument is named as Orkeon binds it, in snake_case. For a built-in tool, `/permissions add` refuses an
   argument the tool does not take and lists the ones it does.
-- The arguments of an extra tool are its server's or plugin's. The rule is accepted with a warning, and matches only
-  if the tool takes an argument of exactly that name.
+- The arguments of an extra tool are its server's or plugin's. The rule is accepted with a warning, and matches the
+  argument in its snake_case or camelCase spelling, in any case (`file_path`, `filePath`, `FILE_PATH`), as the gate
+  folds it. Since the tool's own spelling is not known here, the main loop and its children refuse a call whose key
+  folds like the rule's argument but that the gate reads as another one (`filepath` or `file-path` under a rule on
+  `file_path`): the rule would miss it.
 
 | Tool | Arguments a rule may name |
 |---|---|
@@ -335,7 +339,9 @@ The callback of the main loop, and that of each child of its turn (the explorer,
 `explore_parallel` and `verify_claims`), goes further: before the gate, it refuses a call that spells an argument a
 rule reads, a path argument the [path lists](#the-path-lists) read, or a `spawn_agent`'s `agent` or `input`, in
 another way than the tool names it or twice, whatever the mode, since the path lists and the guards of the crew read
-an argument by its name. The crew holds the explorer and the verifier only where no rule denies a spawn of them.
+an argument by its name. The crew holds the explorer and the verifier only where no rule denies a spawn of them. The
+main loop's callback also refuses a `spawn_agent` that names a slot (`explorer-1`, `verifier-2`, …) before the
+runtime spawns it, so it costs none of the turn's spawns.
 
 Adding a rule replaces the rule of the opposite effect on the same calls; rules on other calls of the same tool stay.
 

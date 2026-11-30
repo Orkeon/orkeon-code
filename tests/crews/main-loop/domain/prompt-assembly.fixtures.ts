@@ -139,8 +139,8 @@ export const EXPLORER_FIRST_STEP_RULE: readonly string[] = [
   "One orienting call at most (`codebase_map` or `directory_read` of the root)",
   "then one `explore_parallel` call per message holding every independent brief",
   "one per repository or folder (eight at most, folders grouped)",
-  "follow-ups in a later one",
-  '`spawn_agent` with `agent: "explorer"` for a lone or dependent brief',
+  "independent follow-ups in a later one",
+  '`spawn_agent` with `agent: "explorer"` for a lone brief or one awaiting a report',
   "Check a few `path:line` a conclusion rests on",
   "Past a handful of reads or index calls, brief the rest",
 ];

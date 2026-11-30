@@ -191,7 +191,8 @@ function explorerLine(spawns: string, writer: boolean, verifier: boolean): strin
  *  keeps only what one call or a handful of reads settle and orchestrates the rest (ADR 0046), one call at most
  *  orients, every independent brief goes out in one explore_parallel call per message (two in one message would run
  *  one after the other), at most `briefs` (a word), folders grouped past them (one per boundary between repositories
- *  that call each other), the follow-ups the reports raise in a later call, spawn_agent for a lone or dependent brief,
+ *  that call each other), the independent follow-ups the reports raise in a later call, spawn_agent for a lone brief
+ *  or one that waits on a report,
  *  the reports' claims an answer rests on handed to the verifier where it can be reached (`verifier`), a few cited
  *  lines checked otherwise, and the stop rule, after which a change starts at the ranges the reports cite. */
 function explorerFirstStep(verifier: boolean, briefs: string): string {
@@ -199,8 +200,8 @@ function explorerFirstStep(verifier: boolean, briefs: string): string {
   "files already read); all else, one repository or several, goes to explorers: you split and answer. " +
   "One orienting call at most (`codebase_map` or `directory_read` of the root), then one `explore_parallel` call " +
   `per message holding every independent brief, one per repository or folder (${briefs} at most, folders grouped), ` +
-  "follow-ups in a later one; `spawn_agent` " +
-  `with \`agent: "${EXPLORER_CHARTER.name}"\` for a lone or dependent brief. ` +
+  "independent follow-ups in a later one; `spawn_agent` " +
+  `with \`agent: "${EXPLORER_CHARTER.name}"\` for a lone brief or one awaiting a report. ` +
   "Repositories that call each other get one brief per boundary, consumer and service named: the calls, the fields " +
   "sent against those read, the SDK version against the service's, any " +
   "mismatch. " +
@@ -334,8 +335,7 @@ export function searchPlaybook(p: {
   return (
     "## How to search\n" +
     (p.explorer ? explorerFirstStep(p.verifier, p.briefs) + "\n" : p.verifier ? claimsToVerifier(false) + "\n" : "") +
-    "Route by FILE TYPE: the indexes cover disjoint ground, and the wrong one returns an empty " +
-    "answer that reads as \"not found\":\n" +
+    "Route by FILE TYPE: the indexes are disjoint; the wrong one's empty answer reads as \"not found\":\n" +
     p.searchRouting + "\n" +
     lastResort +
     p.codeIntelRouting + "\n" +

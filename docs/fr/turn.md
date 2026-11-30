@@ -291,9 +291,10 @@ est offerte :
     `explore_parallel` par message, qui tient tous les briefs indépendants, un par dépôt ou par dossier au lieu de ses
     propres lectures, huit au plus (`MAX_BRIEFS`, un appel au-delà est refusé), les dossiers regroupés au-delà, et ses
     explorateurs tournent ensemble (deux appels d'un même message tourneraient l'un après l'autre, le runtime
-    exécutant tour à tour deux outils de script d'un message). Les suites que les rapports soulèvent partent, une fois
-    lus, dans un appel ultérieur, une seconde vague dont les explorateurs tournent ensemble eux aussi ; `spawn_agent`
-    avec `agent: "explorer"` reste pour un brief seul ou dépendant (un brief qui dépend du rapport d'un autre ne peut
+    exécutant tour à tour deux outils de script d'un message). Les suites indépendantes que les rapports soulèvent
+    partent, une fois lus, dans un appel `explore_parallel` ultérieur, une seconde vague dont les explorateurs tournent
+    ensemble eux aussi ; `spawn_agent` avec `agent: "explorer"` reste pour un brief seul ou pour un brief qui attend un
+    rapport (un brief qui dépend du rapport d'un autre ne peut
     partir avec lui, et plusieurs appels `spawn_agent` de l'explorateur dans un message s'exécutent l'un après
     l'autre) ; puis seul ce que les rapports désignent est lu. La règle est la même dans tous les modes qui offrent l'explorateur ; en `plan`, c'est
     ainsi que se fait le survol qui précède un plan. Le tour n'apprend pas combien de dépôts le dossier contient
@@ -502,11 +503,17 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
   permis par emplacement et un pour le tour (`MAIN_LOOP_CONCURRENCY`, 5). Un emplacement ne prend que les briefs
   émis par l'outil (une clé de `nextKey` du runtime) : un `spawn_agent` qui le nomme, quelle que soit l'entrée, y
   compris une entrée de répartition écrite à la main, est refusé, si bien qu'aucun lancement n'échappe à une règle sur
-  l'explorateur par le nom d'un emplacement. Une clé ne fait tourner qu'un corps : celui qui la prend la retire, si
+  l'explorateur par le nom d'un emplacement ; le callback du tour le refuse avant que le runtime ne lance
+  (`spawnedSlot`), si bien qu'il ne coûte aucun des lancements du tour. Une clé ne fait tourner qu'un corps : celui qui la prend la retire, si
   bien qu'un `spawn_agent` qui recopie une clé déjà prise, avec son propre texte, est refusé aussi. Une clé porte une
   part qu'aucun modèle ne devine à partir de celles qu'il a vues, la répartition la retire quand son lancement est
   refusé et une fois la répartition réglée (terminée, à son plafond, annulée), et un corps dont la clé a été retirée
-  ne laisse rien dans la mémoire du crew : un enfant arrêté tard n'écrit aucun résultat périmé. L'`explorer` et le
+  ne laisse rien dans la mémoire du crew : un enfant arrêté tard n'écrit aucun résultat périmé. Un tel corps, ou
+  celui dont l'exécution a été annulée, rejette au lieu de répondre sa ligne courte (`slotRetired`, `child-act.ts`) :
+  le runtime garde pour lui le rejet d'un enfant arrêté, si bien que rien n'atteint le tour. Que la clé ait été
+  retirée, c'est l'écriture du résultat qui le constate : le dernier résultat qu'attend une répartition la laisse se
+  régler et retirer toutes les clés avant que le corps qui l'a écrit ne reprenne, et ce corps répond quand même sa
+  ligne courte. L'`explorer` et le
   `verifier` qu'un `spawn_agent` atteint par leur nom ne prennent jamais de clé : toute entrée qu'ils reçoivent est leur
   brief, si bien qu'une clé en attente recopiée dans un lancement ne peut pas prendre le brief d'un emplacement. Une répartition ne lance pas plus d'enfants à la fois que les permis que
   lui laissent les corps qui attendent (`orchestratorRoom`, [ADR 0048](../adr/0048-nested-fan-out.md)) : le tour attend

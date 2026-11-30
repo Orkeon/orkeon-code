@@ -1,6 +1,7 @@
 # ADR 0046: the main loop delegates by default, and keeps only what a handful of reads settle
 
-- **Status**: accepted, amended 2026-11-30 by [ADR 0051](0051-verifier-kind.md): the check of the reports
+- **Status**: accepted, amended 2026-11-30 by [ADR 0051](0051-verifier-kind.md): the check of the reports; amended
+  again 2026-11-30: where a change starts, the follow-ups in a later `explore_parallel` call
 - **Date**: 2026-11-29
 - **Builds on**: [ADR 0003](0003-prompts-from-a-behaviour-specification.md),
   [ADR 0038](0038-agents-profile.md), [ADR 0039](0039-route-effort-and-explorer.md)
@@ -23,13 +24,17 @@ the whole context of the turn.
 - **The threshold of about ten is retired** from the first step, from its stop rule (past a handful of reads or index calls,
   brief the rest) and from the read-only session's pointer (a survey past a handful of reads goes to the explorers).
 - **A change is searched the same way**: past a handful of reads the turn briefs the search, then reads and edits
-  only the ranges the reports cite.
+  only the ranges the reports cite. (*Amended 2026-11-30*: a change starts at the ranges the reports cite rather than
+  being confined to them, and the explorer's line has the turn re-read only what it checks or changes.)
 - **The reports are checked**: the turn reads a few of the `path:line` a conclusion rests on. The explorer's line
   still says a change re-reads the lines it rests on. (*Amended 2026-11-30*: where the verifier is reachable, the
   claims go to `verify_claims` and the turn reads one confirmed `path:line` itself, a spot-check of the verifier,
   [ADR 0051](0051-verifier-kind.md); the few reads stay where it is not.)
 - **What stays**: one orienting call at most, every independent brief in one `explore_parallel` call, never two, a
   brief per boundary between repositories that call each other, `spawn_agent` for a lone brief or a follow-up.
+  (*Amended 2026-11-30*: one `explore_parallel` call per message, since two in one message run one after the other;
+  the independent follow-ups the reports raise go, once read, in a later `explore_parallel` call, a second wave run
+  together; `spawn_agent` keeps a lone brief or one that waits on a report.)
 - **The header does not grow.** The step was rewritten within its length, the change clause paid for by shorter
   wording elsewhere in the step, and the ceiling stays at 13 000.
 

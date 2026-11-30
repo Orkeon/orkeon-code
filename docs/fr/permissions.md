@@ -201,7 +201,7 @@ Ce que le tableau ne dit pas, outil par outil :
   un document écrit en trois parties (`append: true`) quatre fois ; c'est pourquoi le rédacteur l'écrit en un seul
   appel quand il tient. Une règle `deny spawn_agent agent=writer` le retire de tous les modes. Sa garde compare les
   chemins comme du texte, après avoir résolu `.` et `..` : une cible qui sort de `/workspace` ou passe par un dossier
-  `.git` est refusée, une écriture dont le `path` est écrit autrement (`Path`, `PATH`, ou à côté d'un autre) est
+  `.git` (sans tenir compte de la casse, ni d'un point ou d'une espace final : `.GIT`, `.git.`) est refusée, une écriture dont le `path` est écrit autrement (`Path`, `PATH`, ou à côté d'un autre) est
   refusée, puisque le runtime lirait celui-là, et de même une écriture qui demande `create_backup`, un second fichier à
   côté de la cible ; un lien symbolique du projet n'est pas suivi (aucun outil ne le distingue sans lecture), si bien
   qu'un lien nommé comme cible écrit là où il pointe. Nommez un fichier ordinaire comme cible. Les autres enfants
@@ -332,7 +332,11 @@ Une règle nomme un outil, intégré ou [supplémentaire](#outils-supplémentair
 - L'argument porte le nom sous lequel Orkeon le lie, en snake_case. Pour un outil intégré, `/permissions add` refuse
   un argument que l'outil ne prend pas et liste ceux qu'il prend.
 - Les arguments d'un outil supplémentaire sont ceux de son serveur ou de son plugin. La règle est acceptée avec un
-  avertissement, et ne s'applique que si l'outil prend un argument de ce nom exact.
+  avertissement, et rencontre l'argument écrit en snake_case ou en camelCase, sans tenir compte de la casse
+  (`file_path`, `filePath`, `FILE_PATH`), comme la garde le replie. Puisque l'écriture propre de l'outil n'est pas
+  connue ici, la boucle principale et ses enfants refusent un appel dont la clé se replie comme l'argument de la règle
+  mais que la garde lit comme un autre (`filepath` ou `file-path` sous une règle sur `file_path`) : la règle le
+  manquerait.
 
 | Outil | Arguments qu'une règle peut nommer |
 |---|---|
@@ -361,6 +365,8 @@ loin : avant la garde, il refuse un appel qui écrit autrement que l'outil, ou d
 un argument de chemin que lisent les [listes de chemins](#les-listes-de-chemins), ou l'`agent` ou l'`input` d'un
 `spawn_agent`, quel que soit le mode, puisque les listes de chemins et les gardes de l'équipage lisent un argument
 par son nom. L'équipage ne contient l'explorateur et le vérificateur que là où aucune règle n'en refuse le lancement.
+Le callback de la boucle principale refuse aussi un `spawn_agent` qui nomme un slot (`explorer-1`, `verifier-2`, …)
+avant que le runtime ne le lance, si bien qu'il ne coûte aucun des lancements du tour.
 
 Ajouter une règle remplace la règle d'effet contraire sur les mêmes appels ; les règles portant sur d'autres appels
 du même outil restent.
