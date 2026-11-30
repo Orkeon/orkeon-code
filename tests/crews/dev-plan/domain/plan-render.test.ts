@@ -295,6 +295,17 @@ describe("the repository of a batch (ADR 0054)", () => {
     strictEqual(parseBatchSheet(r.sheets[0].text).repository, "app");
   });
 
+  it("writes a batch's anchors relative to its repository in its sheet", () => {
+    // Arrange
+    const edit = firstBatchIn("src");
+
+    // Act
+    const r = render({}, edit);
+
+    // Assert
+    assertMentions(r.sheets[0].text, ["`shared/domain/memory-prune.ts` — to create"]);
+  });
+
   it("writes no repository line for a batch of one checkout", () => {
     // Arrange
     const over = {};

@@ -167,8 +167,9 @@ Every system prompt below ends with the runtime's `## File system` section when 
   --replace` rewrites it `— open`.
 - In a folder whose subfolders are repositories ([ADR 0054](adr/0054-repositories-under-the-workspace.md)), each
   batch names the one repository it changes on a `**Repository**: <name>` line, the same line in its sheet's
-  `## Intent`; a change that spans repositories is split into batches, one repository each. With one checkout no
-  batch carries the line.
+  `## Intent`; a change that spans repositories is split into batches, one repository each. The planner sees each
+  repository's commands and layout; every path a batch anchors starts with its repository's folder, and its sheet
+  writes them relative to that folder, where the batch runs. With one checkout no batch carries the line.
 
 ## Spec (`dev-spec`)
 

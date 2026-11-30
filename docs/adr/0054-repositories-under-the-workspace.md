@@ -29,9 +29,13 @@ every command in `/workspace`, batch worktrees under `/workspace/.orkeon/worktre
    `**Repository**: <name>` line, and its sheet the same line in `## Intent`. A batch without one, or naming a
    folder that is not a repository, is a problem of the plan. With one checkout the line is absent, and present it is
    a problem. A spec may touch several repositories: the plan splits it into batches, one repository each.
-4. **A batch runs against its checkout.** Implement, verify and batches take the batch's root (`CheckoutRoot`)
-   where they took `/workspace`: their shell runs each command from the repository's subfolder (`rootedShell`, so the
-   `Shell` port is unchanged), and the pack, the capture, the gate, the commit and the close are relative to it.
+4. **A batch runs under a worktree of its repository.** Implement and verify already run a parallel batch under a
+   working root, its worktree, where `/workspace` names that root at every boundary (`path-rebase.ts`: the files,
+   the shell and its jobs, the tools of the roles, their briefs). A batch of a folder of several runs the same way,
+   under a worktree of its repository: the steps' code is unchanged, and the repository's pack, capture, gate and
+   commit come with the root. A sheet therefore writes its paths relative to its repository (the plan checks every
+   anchor lies inside it, then the sheet drops the folder). `/dev-implement` and `/dev-verify` typed in the parent
+   are refused and name `/dev-batches`, which makes the worktree.
 5. **Worktrees, branches and pushes by repository.** A batch's worktree sits under
    `<repository>/.orkeon/worktrees/<code>-<Fn>`; the work branch has the same name in every repository; a `VALID`
    batch is merged (`--ff-only`) into its repository's branch; the close pushes each repository it touched and opens
@@ -42,7 +46,9 @@ every command in `/workspace`, batch worktrees under `/workspace/.orkeon/worktre
 
 - A single checkout behaves as before: every new line, field and check is absent or empty there.
 - Paths in a spec, a plan and an inventory stay relative to the opened folder, so in a folder of several they start
-  with the repository's folder; a step that runs in a repository makes them relative to it.
+  with the repository's folder; a batch sheet's paths are relative to its repository, where its batch runs.
+- In a folder of several, a batch is run, audited and closed by `/dev-batches` only: there is no typed
+  `/dev-implement` nor `/dev-verify` on the parent.
 - The detection runs one `git rev-parse` per subfolder, fifty subfolders at most.
-- The work lands in steps: the detection and the plan's line first, then the steps before the code, then implement
-  and verify on a root, then the batches by repository.
+- The work lands in steps: the detection and the plan's line first, then the steps before the code, then the sheet's
+  paths and the refusal of a typed batch step, then the batches by repository.

@@ -20,6 +20,8 @@ import {
 import { assertBlockedSaying, assertBlockedStarting, assertLine, assertLineStarting, assertNoPrecedents, assertNotBlocked, assertPromptsEndWith, assertTicked } from "./run-dev-implement.assertions.ts";
 import { assertMentions } from "../../../support/assertions/text.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
+import { GIT_TOPLEVEL } from "../../../../src/shared/application/dev/resolve-work-folder.ts";
+import { gitToplevelOf } from "../../../../src/shared/application/dev/resolve-checkouts.ts";
 
 describe("runDevImplement — the steps", () => {
   it("runs every step RED then GREEN, ticks each box once seen, and hands over to the audit", async () => {
@@ -197,6 +199,20 @@ describe("runDevImplement — the steps", () => {
 
     // Assert
     assertBlockedSaying(a, "layout.tests");
+  });
+
+  it("sends a batch of a folder of several repositories to /dev-batches, before anything is read", async () => {
+    // Arrange
+    const t = setup([], []);
+    t.shell.results[GIT_TOPLEVEL] = { stdout: "", exitCode: 128 };
+    t.files.folderListings.set(WORKSPACE, ["app", "lib"]);
+    for (const name of ["app", "lib"]) t.shell.results[gitToplevelOf(name)] = { stdout: `${WORKSPACE}/${name}\n` };
+
+    // Act
+    const a = parse(await runDevImplement(F1, t.deps));
+
+    // Assert
+    assertBlockedSaying(a, "run /dev-batches <code> from here");
   });
 });
 

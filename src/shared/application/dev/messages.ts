@@ -105,6 +105,8 @@ export const runFromCheckout = (step: string, workspace: string, top: string): s
   `${step}: run from the checkout at ${workspace} (git reports ${top})`;
 export const noRepositoryInSubfolders = (step: string, workspace: string, top: string): string =>
   `${step}: run from a checkout at ${workspace}, or from a folder whose subfolders are checkouts (git reports ${top} there, and none below)`;
+export const batchRunsInItsRepository = (step: string): string =>
+  `${step}: this folder holds several repositories, and a batch runs in a worktree of its own: run /dev-batches <code> from here`;
 export const workFolderOutsideCheckoutMounts = (step: string, folder: string): string =>
   `${step}: the work folder ${folder} is outside the checkout's mounts: run from the main worktree`;
 export const outsideCheckout = (step: string, request: string, workspace: string): string =>

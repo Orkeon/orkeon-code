@@ -16,6 +16,7 @@ import { isoDay } from "../../../shared/domain/iso-day.ts";
 import type { ConfigStore } from "../../../shared/application/config-store.ts";
 import type { PullRequestOpener } from "../../../shared/application/git/commit-files.ts";
 import { loadDevContext } from "../../../shared/application/dev/load-dev-context.ts";
+import { batchStepRefusal } from "../../../shared/application/dev/resolve-checkouts.ts";
 import { createWrappedTools } from "../../../shared/application/dev/wrapped-tools.ts";
 import { measureAccessCost } from "../../../shared/application/dev/measure-access-cost.ts";
 import type { CostFile } from "../../../shared/application/dev/measure-access-cost.ts";
@@ -692,6 +693,8 @@ export async function runDevImplement(input: DevImplementInputs, deps: DevImplem
     return blocked([], readOnlyMode(mode));
   }
 
+  const several = await batchStepRefusal("dev-implement", deps.shell, deps.files);
+  if (several !== null) return blocked([], several);
   const context = await loadDevContext({ files: deps.files, shell: deps.shell, config: deps.config });
   const lines = context.warnings.slice(0, 5).map((w) => `⚠ ${w}`);
   if (context.pack === null) return blocked(lines, NO_REPOSITORY_PACK);

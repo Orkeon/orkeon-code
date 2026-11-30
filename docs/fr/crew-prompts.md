@@ -185,8 +185,10 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
   s'exécute, jusqu'à ce que `/dev-plan <code> --replace` la réécrive `— open`.
 - Dans un dossier dont les sous-dossiers sont des dépôts ([ADR 0054](../adr/0054-repositories-under-the-workspace.md)),
   chaque lot nomme le seul dépôt qu'il modifie sur une ligne `**Repository**: <nom>`, la même ligne dans le
-  `## Intent` de sa fiche ; un changement qui touche plusieurs dépôts est découpé en lots, un dépôt chacun. Avec un
-  seul dépôt, aucun lot ne porte la ligne.
+  `## Intent` de sa fiche ; un changement qui touche plusieurs dépôts est découpé en lots, un dépôt chacun. Le
+  planificateur voit les commandes et l'organisation de chaque dépôt ; chaque chemin qu'un lot ancre commence par le
+  dossier de son dépôt, et sa fiche les écrit relatifs à ce dossier, là où le lot s'exécute. Avec un seul dépôt,
+  aucun lot ne porte la ligne.
 
 ## Spécification (`dev-spec`)
 

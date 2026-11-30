@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to the planner with its own commands and layout, asks one repository per batch, and refuses a batch that names
   none, names one the folder does not hold, or anchors a file outside it; the plan and each batch sheet carry the
   line. `/dev-learn` offers each repository's guidance files, named under its folder.
+- A batch sheet writes its paths relative to its repository, where the batch runs. In such a folder `/dev-implement`
+  and `/dev-verify` are refused and name `/dev-batches`, which runs each batch under a worktree of its repository.
 
 ### Changed — a turn in plan mode can spawn the explorer
 

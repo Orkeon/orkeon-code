@@ -9,6 +9,7 @@ import { FakeSessionStore } from "../../../support/doubles/fake-session-store.ts
 import { FakeShell } from "../../../support/doubles/fake-shell.ts";
 import { createConfigStore } from "../../../../src/shared/application/config-store.ts";
 import { GIT_TOPLEVEL } from "../../../../src/shared/application/dev/resolve-work-folder.ts";
+import { gitToplevelOf } from "../../../../src/shared/application/dev/resolve-checkouts.ts";
 import { ORKEON_IGNORE_PROBE, checkIgnoreCommand } from "../../../../src/shared/application/dev/load-dev-context.ts";
 import type { ScriptToolSlot } from "../../../../src/shared/application/dev/script-tool-slot.ts";
 import { COST_NOT_WIRED, costSummary } from "../../../../src/shared/domain/dev/access-cost.ts";
@@ -153,13 +154,23 @@ export const REFUSAL_CASES: RefusalCase[] = [
     name: `refuses a work tree whose top is not ${WORKSPACE}`,
     arrange: (f) => { f.shell.results[GIT_TOPLEVEL] = { stdout: `${WORKSPACE}/sub\n` }; },
     input: { batch: "F2" },
-    expected: `dev-verify: the git work tree is ${WORKSPACE}/sub, not ${WORKSPACE}: run Orkeon Code at the top of the repository`,
+    expected: `dev-verify: run from the checkout at ${WORKSPACE} (git reports ${WORKSPACE}/sub)`,
   },
   {
     name: "refuses to run outside a git work tree",
     arrange: (f) => { f.shell.results[GIT_TOPLEVEL] = { exitCode: 128, stdout: "" }; },
     input: { batch: "F2" },
-    expected: "dev-verify: not inside a git work tree",
+    expected: `dev-verify: run from a checkout at ${WORKSPACE}, or from a folder whose subfolders are checkouts (git reports no work tree there, and none below)`,
+  },
+  {
+    name: "sends a batch of a folder of several repositories to /dev-batches",
+    arrange: (f) => {
+      f.shell.results[GIT_TOPLEVEL] = { exitCode: 128, stdout: "" };
+      f.files.folderListings.set(WORKSPACE, ["app", "lib"]);
+      for (const name of ["app", "lib"]) f.shell.results[gitToplevelOf(name)] = { stdout: `${WORKSPACE}/${name}\n` };
+    },
+    input: { batch: "F2" },
+    expected: "dev-verify: this folder holds several repositories, and a batch runs in a worktree of its own: run /dev-batches <code> from here",
   },
   {
     name: "refuses several sheets for one batch",

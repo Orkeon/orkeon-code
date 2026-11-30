@@ -204,30 +204,37 @@ function globalPlan(input: RenderInput, sheetNames: readonly string[], review: R
 
 type Column = "tests" | "doubles" | "production";
 
-function anchorText(a: AnchorRef, column: Column, inventory: ReadonlyMap<string, InventoryEntry>): string {
-  if (a.kind === "create") return `${code(a.path ?? "")} — to create`;
+/** A path of a batch as its sheet writes it: relative to the batch's repository when it names one (ADR 0054), the
+ *  commands of the batch running there. */
+export function inRepository(repository: string, path: string): string {
+  return repository !== "" && path.startsWith(`${repository}/`) ? path.slice(repository.length + 1) : path;
+}
+
+function anchorText(a: AnchorRef, column: Column, inventory: ReadonlyMap<string, InventoryEntry>, repository: string): string {
+  const local = (path: string): string => inRepository(repository, path);
+  if (a.kind === "create") return `${code(local(a.path ?? ""))} — to create`;
   const member = a.member === undefined || a.member === "" ? null : a.member;
   if (a.kind === "existing") {
-    const base = `${code(a.path ?? "")} — existing`;
+    const base = `${code(local(a.path ?? ""))} — existing`;
     if (column === "tests" || member === null) return base;
     return column === "doubles" ? `${base} (${code(member)} to add)` : `${base} — ${code(member)}`;
   }
   const e = a.ref === undefined ? undefined : inventory.get(a.ref);
-  const at = code(e === undefined ? (a.ref ?? "") : `${e.path}:${e.line}`);
+  const at = code(e === undefined ? (a.ref ?? "") : `${local(e.path)}:${e.line}`);
   if (column === "tests") return `${at} — existing`;
   if (member === null) return at;
   return column === "doubles" ? `${at} (${code(member)} to add)` : `${at} — ${code(member)}`;
 }
 
-function anchorCell(anchors: readonly AnchorRef[], column: Column, inventory: ReadonlyMap<string, InventoryEntry>): string {
-  return anchors.length === 0 ? NONE_DASH : anchors.map((a) => anchorText(a, column, inventory)).join("; ");
+function anchorCell(anchors: readonly AnchorRef[], column: Column, inventory: ReadonlyMap<string, InventoryEntry>, repository: string): string {
+  return anchors.length === 0 ? NONE_DASH : anchors.map((a) => anchorText(a, column, inventory, repository)).join("; ");
 }
 
-function stepBlocks(s: PlanStep, j: number): string[] {
+function stepBlocks(s: PlanStep, j: number, repository: string): string[] {
   const table = [
     `### Step ${j + 1} — ${s.title}`,
     ...STEP_TESTS_TABLE_HEAD,
-    ...s.tests.map((t, m) => row([String(m + 1), code(t.name), t.level, code(t.project), t.ids.length === 0 ? NONE_DASH : t.ids.join(", ")])),
+    ...s.tests.map((t, m) => row([String(m + 1), code(t.name), t.level, code(inRepository(repository, t.project)), t.ids.length === 0 ? NONE_DASH : t.ids.join(", ")])),
   ].join("\n");
   const note = s.note === "" ? [] : [s.note.split("\n").map((l) => l.trimEnd()).join("\n")];
   return [table, ...note, OPEN_TDD_LINE];
@@ -262,9 +269,9 @@ function sheet(input: RenderInput, b: PlanBatch, k: number, review: ReviewPlacem
     "|------|----------------------|-----------------------------|------------------------------|",
     ...b.steps.map((st, j) => row([
       `${j + 1} — ${st.title}`,
-      anchorCell(st.anchors.tests, "tests", input.inventory),
-      anchorCell(st.anchors.doubles, "doubles", input.inventory),
-      anchorCell(st.anchors.production, "production", input.inventory),
+      anchorCell(st.anchors.tests, "tests", input.inventory, b.repository),
+      anchorCell(st.anchors.doubles, "doubles", input.inventory, b.repository),
+      anchorCell(st.anchors.production, "production", input.inventory, b.repository),
     ])),
     row([`${s + 1} — ${BUILD_STEP}`, NONE_DASH, NONE_DASH, NONE_DASH]),
   ].join("\n");
@@ -288,7 +295,7 @@ function sheet(input: RenderInput, b: PlanBatch, k: number, review: ReviewPlacem
     ].join("\n"),
     decisions.length === 0 ? null : [DECISIONS_SECTION, ...decisions].join("\n"),
     ["## TDD sequence", ...TDD_PREAMBLE, `${DECLARATIVE_LEAD}: ${declarative}.`].join("\n"),
-    ...b.steps.flatMap(stepBlocks),
+    ...b.steps.flatMap((st, j) => stepBlocks(st, j, b.repository)),
     `### Step ${s + 1} — ${BUILD_STEP}\n${BUILD_STEP_BODY}`,
     testPolicyBlock(noDot(b.testPolicy.fast), noDot(b.testPolicy.integration), noDot(b.testPolicy.notRun)),
     ["## Code elements", ...elements].join("\n"),

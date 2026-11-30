@@ -7,7 +7,7 @@ import { WORKSPACE_ROOT, subfolderRoot } from "../../domain/dev/checkouts.ts";
 import { shellQuote } from "../../domain/git/close.ts";
 import { WORKSPACE } from "../../domain/vfs.ts";
 import { GIT_TOPLEVEL } from "./resolve-work-folder.ts";
-import { NO_WORK_TREE, noRepositoryInSubfolders, runFromCheckout } from "./messages.ts";
+import { NO_WORK_TREE, batchRunsInItsRepository, noRepositoryInSubfolders, runFromCheckout } from "./messages.ts";
 
 /** At most this many subfolders are probed: a parent of repositories, not a home folder. */
 export const MAX_PROBED_FOLDERS = 50;
@@ -44,4 +44,14 @@ export async function resolveCheckouts(
   }
   if (roots.length === 0) return { refused: noRepositoryInSubfolders(step, WORKSPACE, NO_WORK_TREE) };
   return { kind: "multi", roots };
+}
+
+/** The refusal of a step that runs one batch (/dev-implement, /dev-verify) typed in a folder of several
+ *  repositories: there a batch runs under a worktree of its repository, which /dev-batches makes (ADR 0054). Null
+ *  in one checkout, and wherever the step's own checks decide. */
+export async function batchStepRefusal(
+  step: string, shell: Pick<Shell, "run">, files: Pick<Files, "folders">,
+): Promise<string | null> {
+  const checkouts = await resolveCheckouts(step, shell, files);
+  return "kind" in checkouts && checkouts.kind === "multi" ? batchRunsInItsRepository(step) : null;
 }
