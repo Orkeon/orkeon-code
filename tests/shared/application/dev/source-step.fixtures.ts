@@ -3,9 +3,7 @@
 import { readFileSync } from "node:fs";
 
 import { FakeFiles } from "../../../support/doubles/fake-files.ts";
-import { FakeShell } from "../../../support/doubles/fake-shell.ts";
 import { MAX_CODE_CHARS, MAX_REQUEST_CHARS } from "../../../../src/shared/application/dev/source-step.ts";
-import { GIT_TOPLEVEL } from "../../../../src/shared/application/dev/resolve-work-folder.ts";
 import type { WorkFolder } from "../../../../src/shared/application/dev/resolve-work-folder.ts";
 import type { Decision, Question } from "../../../../src/shared/domain/dev/questions.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
@@ -39,32 +37,6 @@ export const TEXT_CASES: readonly InputCase[] = [
   {
     name: "refuses a text one character over the limit", value: "x".repeat(MAX_REQUEST_CHARS + 1),
     expected: { refused: "dev-spec: invalid crew input: request" },
-  },
-];
-
-export interface ToplevelCase { name: string; shell: () => FakeShell; expected: string | null }
-
-/** A shell whose `git rev-parse --show-toplevel` answers `answer`, or throws when `answer` is an Error. */
-export function toplevel(answer: { exitCode?: number; stdout?: string } | Error): FakeShell {
-  const shell = new FakeShell();
-  if (answer instanceof Error) shell.errors[GIT_TOPLEVEL] = answer;
-  else shell.results[GIT_TOPLEVEL] = answer;
-  return shell;
-}
-
-export const TOPLEVEL_CASES: readonly ToplevelCase[] = [
-  { name: "lets a run from the checkout go on", shell: () => toplevel({ stdout: `${WORKSPACE}\n` }), expected: null },
-  {
-    name: "refuses a run from another work tree, naming it", shell: () => toplevel({ stdout: "/tmp/other\n" }),
-    expected: `dev-spec: run from the checkout at ${WORKSPACE} (git reports /tmp/other)`,
-  },
-  {
-    name: "refuses a run outside any git work tree", shell: () => toplevel({ exitCode: 128, stdout: "" }),
-    expected: `dev-spec: run from a checkout at ${WORKSPACE}, or from a folder whose subfolders are checkouts (git reports no work tree there, and none below)`,
-  },
-  {
-    name: "refuses a run whose git command the runtime refuses", shell: () => toplevel(new Error("shell refused")),
-    expected: `dev-spec: run from a checkout at ${WORKSPACE}, or from a folder whose subfolders are checkouts (git reports no work tree there, and none below)`,
   },
 ];
 

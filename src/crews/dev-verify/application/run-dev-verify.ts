@@ -12,7 +12,7 @@ import { batchRunsInItsRepository } from "../../../shared/application/dev/messag
 import type { DevContext } from "../../../shared/application/dev/load-dev-context.ts";
 import { workFolderLabel } from "../../../shared/application/dev/resolve-work-folder.ts";
 import { costSummary } from "../../../shared/domain/dev/access-cost.ts";
-import { classifyArtefact, isCode } from "../../../shared/domain/dev/artefacts.ts";
+import { classifyArtefact, codeOfPlanInput, isCode } from "../../../shared/domain/dev/artefacts.ts";
 import type { RepoPack } from "../../../shared/domain/dev/repo-pack.ts";
 import {
   auditCommand, closeLine, correctionLine, isAuditUnfinishedGap, isUnfinishedSection, lastFinishedVerdict,
@@ -279,7 +279,7 @@ export async function runDevVerify(input: DevVerifyInputs, deps: DevVerifyDeps):
   // The opened folder: one checkout, or a folder of several repositories, where a batch runs under /dev-batches.
   const checkouts = await resolveCheckouts("dev-verify", deps.shell, deps.files);
   if ("refused" in checkouts) return checkouts.refused;
-  if (checkouts.kind === "multi") return batchRunsInItsRepository("dev-verify");
+  if (checkouts.kind === "multi") return batchRunsInItsRepository("dev-verify", codeOfPlanInput(args.plan));
 
   const ctx = await loadDevContext(deps);
   const out = warningLines(ctx.warnings);

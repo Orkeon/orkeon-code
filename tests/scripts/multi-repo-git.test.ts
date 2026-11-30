@@ -9,8 +9,9 @@ import { resolveCheckouts } from "../../src/shared/application/dev/resolve-check
 import { rootedShell } from "../../src/shared/application/dev/rooted-shell.ts";
 import { createBatchWorktree, mergeValidBatch, removeBatchWorktree } from "../../src/shared/application/git/batch-worktree.ts";
 import { subfolderRoot } from "../../src/shared/domain/dev/checkouts.ts";
+import { batchRepositoryProblems, parseGlobalPlan } from "../../src/shared/domain/dev/plan-format.ts";
 import { batchBranch, batchWorktreeName } from "../../src/shared/domain/git/worktree.ts";
-import { CODE, REPOSITORIES, committedBatch, filesOnMain, mergedBatch, twoRepositories, worktreesOf } from "./multi-repo-git.fixtures.ts";
+import { CODE, PLAN_OF_TWO_REPOSITORIES, REPOSITORIES, committedBatch, filesOnMain, mergedBatch, twoRepositories, worktreesOf } from "./multi-repo-git.fixtures.ts";
 import type { World } from "./multi-repo-git.fixtures.ts";
 
 const worlds: World[] = [];
@@ -31,6 +32,20 @@ describe("a folder of several repositories, over real git", () => {
 
     // Assert
     deepStrictEqual(checkouts, { kind: "multi", roots: REPOSITORIES.map(subfolderRoot) });
+  });
+
+  it("accepts a plan whose batches each name a repository git finds under the folder", async () => {
+    // Arrange
+    const w = world();
+    const checkouts = await resolveCheckouts("dev-batches", w.shell, w.files);
+    const names = "roots" in checkouts ? checkouts.roots.map((r) => r.name) : [];
+    const plan = parseGlobalPlan(PLAN_OF_TWO_REPOSITORIES);
+
+    // Act
+    const problems = batchRepositoryProblems(plan, names);
+
+    // Assert
+    deepStrictEqual({ repositories: plan.batches.map((b) => b.repository), problems }, { repositories: ["lib", "app"], problems: [] });
   });
 
   for (const repository of REPOSITORIES) {

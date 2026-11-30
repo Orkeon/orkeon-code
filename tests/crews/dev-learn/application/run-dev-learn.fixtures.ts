@@ -111,6 +111,13 @@ export function oneMotifProposedInRepositories() {
   return f;
 }
 
+/** The folder of app and lib, the opened folder holding a CLAUDE.md of its own beside them. */
+export function oneMotifProposedInRepositoriesWithGuidance() {
+  const f = oneMotifProposedInRepositories();
+  f.files.listings.set(WORKSPACE, ["workbench/", "app/", "lib/", "CLAUDE.md"]);
+  return f;
+}
+
 /** The refused motifs the prompt lists: the harness refusal under the slug code matches it by, the kept line as it is. */
 export const REFUSED_LISTED: readonly string[] = [
   "- rounding-inside-handlers — Rounding inside handlers", "- keep: Each command returns a CommandView.",

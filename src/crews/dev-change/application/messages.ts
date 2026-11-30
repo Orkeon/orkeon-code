@@ -51,6 +51,13 @@ export const issueViewFailed = (step: string, command: string, why: string): str
   `${step}: ${command} failed (${why}): sign gh in (gh auth login), or give the issue's text or a file instead`;
 export const issuePrintedNoJson = (step: string, command: string): string =>
   `${step}: ${command} printed no JSON: give the issue's text or a file instead`;
+export const issueNamesNoRepository = (step: string, n: string, names: readonly string[]): string =>
+  `${step}: #${n} names no repository, and this folder holds several (${names.join(", ")}): ` +
+  `give ${names[0] ?? "<repository>"}#${n}, or <owner>/<repo>#${n}`;
+export const issueRepositoryUnknown = (step: string, name: string, n: string, names: readonly string[]): string =>
+  `${step}: ${name}#${n} names no repository of this folder: one of ${names.join(", ")}, or <owner>/<repo>#${n}`;
+export const commandNamesNoRepository = (names: readonly string[]): string =>
+  `it names no repository: start it with one of ${names.join(", ")} and a colon, as listed`;
 export const SHELL_OPERATOR_AFTER_CLI = "a shell operator after the CLI";
 export const GLOB_OR_EXPANSION = "a glob or an expansion after the CLI";
 export const PATH_OUT_OF_CHECKOUT = "a path out of the checkout";

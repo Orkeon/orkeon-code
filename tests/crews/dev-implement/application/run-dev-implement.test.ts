@@ -201,7 +201,7 @@ describe("runDevImplement — the steps", () => {
     assertBlockedSaying(a, "layout.tests");
   });
 
-  it("sends a batch of a folder of several repositories to /dev-batches, before anything is read", async () => {
+  it("sends a batch of a folder of several repositories to /dev-batches with its code, before anything is read", async () => {
     // Arrange
     const t = setup([], []);
     t.shell.results[GIT_TOPLEVEL] = { stdout: "", exitCode: 128 };
@@ -212,7 +212,7 @@ describe("runDevImplement — the steps", () => {
     const a = parse(await runDevImplement(F1, t.deps));
 
     // Assert
-    assertBlockedSaying(a, "run /dev-batches <code> from here");
+    assertBlockedSaying(a, "run /dev-batches demo from here");
   });
 });
 

@@ -474,25 +474,46 @@ const REPOSITORIES_CTX: PlanCheckContext = { ...CTX, repositories: ["src", "test
 const outside = (batch: string, path: string, name: string): string =>
   `${batch}: ${path} lies outside the batch's repository ${name}/; a batch changes one repository, split it or name another`;
 
+const noRepository = (batch: string): string =>
+  `${batch} names no repository: name the one it changes in its repository field, one of src, tests, docs`;
+
+/** The golden answer, its first batch naming the repository src although the opened folder is one checkout. */
+export function answerNamingRepositoryInOneCheckout(): PlanAnswer {
+  const a = copy(ANSWER);
+  a.batches[0].repository = "src";
+  return a;
+}
+
+/** F1 in `first`, F2 in docs with its test project there too: F1 alone is under check. */
+const naming = (a: PlanAnswer, first: string): void => {
+  a.batches[0].repository = first;
+  a.batches[1].repository = "docs";
+  a.batches[1].steps[0].tests[0].project = "docs";
+};
+/** F1 in src with every test project there: its anchors alone are under check. */
+const inSrc = (a: PlanAnswer, spelling: string): void => {
+  naming(a, spelling);
+  for (const s of a.batches[0].steps) for (const t of s.tests) t.project = "src/shared/domain";
+};
+const SRC_ANCHORS_OUTSIDE = [outside(F1, "tests/commands-memory.test.ts", "src"), outside(F1, "tests/support/fake-memory-store.ts", "src")];
+
 export const REPOSITORY_CASES: readonly RuleCase[] = [
   {
-    name: "refuses a repository named when the opened folder is one checkout",
-    problems: [`${F1}: repository 'src' given, but no repositories are listed: leave it empty`],
-    edit: (a) => { a.batches[0].repository = "src"; },
-  },
-  {
     name: "refuses a batch that names no repository when the folder holds several",
-    problems: [`${F1}: repository is empty; name the one repository it changes, one of src, tests, docs`, `${F2}: repository is empty; name the one repository it changes, one of src, tests, docs`],
+    problems: [noRepository(F1), noRepository(F2)],
     edit: () => {}, ctx: REPOSITORIES_CTX,
   },
   {
     name: "refuses a repository the folder does not hold",
-    problems: [`${F1}: repository 'web' is not one of src, tests, docs`],
-    edit: (a) => { a.batches[0].repository = "web"; a.batches[1].repository = "docs"; }, ctx: REPOSITORIES_CTX,
+    problems: [`${F1} names repository 'web', which is not one of src, tests, docs`],
+    edit: (a) => naming(a, "web"), ctx: REPOSITORIES_CTX,
   },
+  { name: "refuses an anchor, created or shown, outside the batch's repository", problems: SRC_ANCHORS_OUTSIDE, edit: (a) => inSrc(a, "src"), ctx: REPOSITORIES_CTX },
+  { name: "reads a repository written with a trailing slash as its name", problems: SRC_ANCHORS_OUTSIDE, edit: (a) => inSrc(a, "src/"), ctx: REPOSITORIES_CTX },
+  { name: "reads a repository written with a leading ./ as its name", problems: SRC_ANCHORS_OUTSIDE, edit: (a) => inSrc(a, "./src"), ctx: REPOSITORIES_CTX },
   {
-    name: "refuses an anchor, created or shown, outside the batch's repository",
-    problems: [outside(F1, "tests/commands-memory.test.ts", "src"), outside(F1, "tests/support/fake-memory-store.ts", "src")],
-    edit: (a) => { a.batches[0].repository = "src"; a.batches[1].repository = "docs"; }, ctx: REPOSITORIES_CTX,
+    name: "refuses a test whose project lies outside the batch's repository",
+    problems: [...SRC_ANCHORS_OUTSIDE, `${F1S3} T1: project tests lies outside the batch's repository src/; a test runs in its batch's repository`],
+    edit: (a) => naming(a, "src"), ctx: REPOSITORIES_CTX,
   },
 ];

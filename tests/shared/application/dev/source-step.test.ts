@@ -1,19 +1,17 @@
-// The steps /dev-spec and /dev-change share around their draft: the inputs' code and text, the checkout check, the
-// code's folder, the request read from a file, and the self-check of the written source. Over FakeFiles and
-// FakeShell. Run:
+// The steps /dev-spec and /dev-change share around their draft: the inputs' code and text, the
+// code's folder, the request read from a file, and the self-check of the written source. Over FakeFiles. Run:
 //   node --test tests/shared/application/dev/source-step.test.ts
 import { describe, it } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert";
 
-import { MAX_REQUEST_CHARS, codeFolder, inputCode, inputText, readRequest, sourceSelfCheck, toplevelRefusal } from "../../../../src/shared/application/dev/source-step.ts";
+import { MAX_REQUEST_CHARS, codeFolder, inputCode, inputText, readRequest, sourceSelfCheck } from "../../../../src/shared/application/dev/source-step.ts";
 import {
-  CODE_CASES, LONG_BRIEF, REQUEST_CASES, SELF_CHECK_CASES, SPEC_PRUNE, STEP, TEXT_CASES, TOPLEVEL_CASES, WORK, WORK_OUTSIDE,
+  CODE_CASES, LONG_BRIEF, REQUEST_CASES, SELF_CHECK_CASES, SPEC_PRUNE, STEP, TEXT_CASES, WORK, WORK_OUTSIDE,
   checkoutFile, pruneFolder,
 } from "./source-step.fixtures.ts";
 import { assertNames, assertTextLength, folderOf } from "./source-step.assertions.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
 import { FakeFiles } from "../../../support/doubles/fake-files.ts";
-import { parentOf } from "../../../support/fixtures/opened-folders.ts";
 
 describe("inputCode", () => {
   for (const c of CODE_CASES) {
@@ -43,34 +41,6 @@ describe("inputText", () => {
       deepStrictEqual(text, c.expected);
     });
   }
-});
-
-describe("toplevelRefusal", () => {
-  for (const c of TOPLEVEL_CASES) {
-    it(c.name, async () => {
-      // Arrange
-      const shell = c.shell();
-
-      // Act
-      const refusal = await toplevelRefusal(STEP, shell, new FakeFiles());
-
-      // Assert
-      strictEqual(refusal, c.expected);
-    });
-  }
-});
-
-describe("toplevelRefusal on a parent of checkouts", () => {
-  it("lets a run from a folder whose subfolders are checkouts go on", async () => {
-    // Arrange
-    const { shell, files } = parentOf(["app", "lib"]);
-
-    // Act
-    const refusal = await toplevelRefusal(STEP, shell, files);
-
-    // Assert
-    strictEqual(refusal, null);
-  });
 });
 
 describe("codeFolder", () => {

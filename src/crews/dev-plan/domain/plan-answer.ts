@@ -9,7 +9,7 @@ import type { Checked } from "../../../shared/domain/agents/charter.ts";
 import { DESIGN_RULE_IDS } from "../../../shared/domain/dev/design-rules.ts";
 import type { ChangeKind, SourceKind } from "../../../shared/domain/dev/spec-format.ts";
 import { BUILD_STEP } from "../../../shared/domain/dev/markers.ts";
-import { anchorOutsideRepository, batchNamesNoRepository, batchRepositoryInOneCheckout, batchRepositoryUnknown } from "./messages.ts";
+import { anchorOutsideRepository, batchNamesNoRepository, batchRepositoryUnknown, projectOutsideRepository } from "./messages.ts";
 import { ANCHOR_KINDS, DESIGN_RULE_ID, ELEMENT_LAYERS, FEATURE_EMPTY, LAYERS_EMPTY, NOT_RELATIVE, TEST_LEVELS, TOOLS_FOLDER, WORK_FOLDER, anchorNeedsPath, anchorNotShown, anchorPathColon, appliedAndNa, batchCount, cannotBeAnchored, docsAndCode, elementHoldsBody, elementTooLong, featureTooLong, holdsBreak, holdsCodeBreak, holdsLabel, inInventory, memberIsNot, missingOrNot, moreProblems, naTwice, naWithoutReason, nameEmpty, nameRepeats, nameTooLong, namesNoId, neitherAppliedNorNa, noCharacterisation, noCodeElement, noCodeOwner, noProductionAnchor, noTest, noTestAnchor, noTestCarries, notBatchOfPlan, notDesignRuleId, notEarlierBatch, notInFirstStep, notUnpinnedRow, ownerIsPath, pinnedNotInPlan, projectEmpty, refAnchorNeedsRef, reuseNotShown, shareUnordered, startsWithMarker, stepCount, titleEmpty, titleIsBuildStep, titleRepeats, titleTooLong, traceNotSourceId, traceTwice } from "./messages.ts";
 import {
   ANSWER_NOT_AN_OBJECT as NOT_AN_OBJECT, fieldEmpty, notASourceId as notSourceId,
@@ -81,6 +81,8 @@ const KINDS: readonly AnchorKind[] = ["ref", "create", "existing"];
 const TOOLS_FOLDERS = [".claude", ".orkeon"];
 /** Whether `path` is `folder` or lies under it. */
 const within = (path: string, folder: string): boolean => path === folder || path.startsWith(`${folder}/`);
+/** A folder or a path as given, trimmed, without a leading `./` nor a trailing `/`: `./app/` reads `app`. */
+const folderOf = (text: string): string => text.trim().replace(/^\.\/+/, "").replace(/\/+$/, "");
 const DOC_PATH = /\.(md|mdx|rst|adoc|txt)$/i;
 const LABELS = /Applied rules|Non-applicable rules/;
 const LINE_BREAK = /\r\n|\r|\n/;
@@ -369,8 +371,10 @@ function trimAnchor(a: AnchorRef): AnchorRef {
 
 /** The slips a model makes in the shape, mended where they have a single reading: a source id
  *  written in a test's covers moves to its ids, a ref anchor's path equal to its ref's path is
- *  dropped, a reuse entry that starts with a shown ref ("I3 class Account") keeps the ref alone. */
+ *  dropped, a reuse entry that starts with a shown ref ("I3 class Account") keeps the ref alone, a repository named
+ *  in one checkout (no repositories listed) is blanked: there is none to name (ADR 0054). */
 function mended(a: PlanAnswer, ctx: PlanCheckContext): PlanAnswer {
+  const single = (ctx.repositories ?? []).length === 0;
   const test = (t: PlanTest): PlanTest => {
     const moved = t.covers.filter((u) => !ctx.unpinned.includes(u) && ctx.sourceIds.includes(u));
     if (moved.length === 0) return t;
@@ -390,6 +394,7 @@ function mended(a: PlanAnswer, ctx: PlanCheckContext): PlanAnswer {
     reuse: a.reuse.map(reuse),
     batches: a.batches.map((b) => ({
       ...b,
+      repository: single ? "" : b.repository,
       steps: b.steps.map((s) => ({
         ...s,
         tests: s.tests.map(test),
@@ -413,7 +418,7 @@ function trimmed(a: PlanAnswer): PlanAnswer {
     })),
     batches: a.batches.map((b) => ({
       name: b.name.trim(), intent: b.intent.trim(), reason: b.reason.trim(), documentation: b.documentation,
-      dependsOn: trimAll(b.dependsOn), repository: b.repository.trim(),
+      dependsOn: trimAll(b.dependsOn), repository: folderOf(b.repository),
       design: {
         appliedRules: trimAll(b.design.appliedRules), aggregate: b.design.aggregate.trim(), invariants: b.design.invariants.trim(),
         consistency: b.design.consistency.trim(), events: b.design.events.trim(), accessCost: b.design.accessCost.trim(),
@@ -602,27 +607,34 @@ function stepProblems(b: PlanBatch, k: number, ctx: PlanCheckContext, inventoryP
  * The batch's repository against the opened folder's (ADR 0054): with repositories listed, it names one and every
  * anchor of its steps lies in that repository's folder; with none, it names none.
  */
-function repositoryProblems(b: PlanBatch, at: string, ctx: PlanCheckContext): string[] {
+function repositoryProblems(b: PlanBatch, k: number, at: string, ctx: PlanCheckContext): string[] {
   const names = ctx.repositories ?? [];
-  if (names.length === 0) return b.repository === "" ? [] : [batchRepositoryInOneCheckout(at, b.repository)];
+  if (names.length === 0) return [];   // a repository given in one checkout was blanked by mended()
   if (b.repository === "") return [batchNamesNoRepository(at, names)];
   if (!names.includes(b.repository)) return [batchRepositoryUnknown(at, b.repository, names)];
   const out: string[] = [];
-  for (const s of b.steps) {
+  b.steps.forEach((s, j) => {
     for (const a of [...s.anchors.tests, ...s.anchors.doubles, ...s.anchors.production]) {
       const path = a.kind === "ref" ? (a.ref === undefined ? undefined : ctx.refPaths.get(a.ref)) : a.path;
       if (path !== undefined && path !== "" && !within(path, b.repository)) {
         out.push(anchorOutsideRepository(at, path, b.repository));
       }
     }
-  }
+    // A test runs where its batch runs: its project lies in the batch's repository too.
+    s.tests.forEach((t, m) => {
+      const project = folderOf(t.project);
+      if (project !== "" && !within(project, b.repository)) {
+        out.push(projectOutsideRepository(testLabel(b, k, j, m), t.project, b.repository));
+      }
+    });
+  });
   return out;
 }
 
 function batchProblems(b: PlanBatch, k: number, ctx: PlanCheckContext, inventoryPaths: ReadonlySet<string>): string[] {
   const out: string[] = [];
   const at = batchLabel(b, k);
-  out.push(...repositoryProblems(b, at, ctx));
+  out.push(...repositoryProblems(b, k, at, ctx));
   // 3: the fields a sheet prints.
   const fields: Array<[string, string]> = [
     ["name", b.name], ["intent", b.intent], ["reason", b.reason], ["buildScope", b.buildScope],

@@ -1,7 +1,7 @@
 // Two real git repositories, app and lib, side by side in a temporary folder that plays /workspace, with a plain
 // folder notes beside them; a FakeShell whose answer runs each command with bash there, /workspace spelled as that
 // folder both ways, as the runtime maps it.
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -18,6 +18,9 @@ const IDENTITY = "-c user.name=Ada -c user.email=ada@example.org";
 export interface World { dir: string; shell: FakeShell; files: FakeFiles; dispose(): void }
 
 const bash = (cwd: string, command: string) => spawnSync("bash", ["-c", command], { cwd, encoding: "utf-8" });
+
+/** A plan of two batches, F1 in lib then F2 in app, as `/dev-plan` writes it in a folder of several. */
+export const PLAN_OF_TWO_REPOSITORIES = readFileSync(new URL("../fixtures/dev/multi-repo/DEMO-PLAN.md", import.meta.url), "utf8");
 
 /** The folder: app and lib each a repository on main with one commit and .orkeon/ excluded, notes a plain folder. */
 export function twoRepositories(): World {

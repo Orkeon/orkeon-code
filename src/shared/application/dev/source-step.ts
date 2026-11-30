@@ -1,8 +1,7 @@
-// What /dev-spec and dev-change share before and after their own draft: the inputs' code, the checkout check,
+// What /dev-spec and dev-change share before and after their own draft: the inputs' code,
 // the code's folder under the work folder, a request given as a path read whole, the self-check of a written
 // source against the parser /dev-plan uses, and the end-message pieces. No model call here.
-import type { Files, Shell } from "../ports.ts";
-import { resolveCheckouts } from "./resolve-checkouts.ts";
+import type { Files } from "../ports.ts";
 import type { WorkFolder } from "./resolve-work-folder.ts";
 import { isCode } from "../../domain/dev/artefacts.ts";
 import { parseDecisions } from "../../domain/dev/questions.ts";
@@ -67,12 +66,6 @@ export function inputText(step: string, name: string, value: unknown): string | 
   return value.trim();
 }
 
-/** The refusal of an opened folder that is neither a checkout nor a parent of checkouts (ADR 0054); null when the
- *  step may run there. */
-export async function toplevelRefusal(step: string, shell: Pick<Shell, "run">, files: Pick<Files, "folders">): Promise<string | null> {
-  const checkouts = await resolveCheckouts(step, shell, files);
-  return "refused" in checkouts ? checkouts.refused : null;
-}
 
 export interface CodeFolder {
   /** "/workspace/workbench/prune". */

@@ -16,21 +16,11 @@ export const WORKSPACE_ROOT: CheckoutRoot = { vfs: WORKSPACE, name: "" };
 /** The checkout named by a direct subfolder of the opened folder. */
 export const subfolderRoot = (name: string): CheckoutRoot => ({ vfs: `${WORKSPACE}/${name}`, name });
 
-/** The names of the repositories, [] for a single checkout. */
-export const repositoryNames = (checkouts: Checkouts): string[] =>
-  checkouts.kind === "single" ? [] : checkouts.roots.map((r) => r.name);
-
-/** The checkout a path relative to the opened folder lies in: the single one, or the one its first segment names;
- *  null when no repository holds it. */
-export function repoOfPath(roots: readonly CheckoutRoot[], workspacePath: string): CheckoutRoot | null {
-  if (roots.length === 1 && roots[0].name === "") return roots[0];
-  const first = workspacePath.replace(/^\.\//, "").split("/")[0];
-  return roots.find((r) => r.name === first) ?? null;
-}
-
-/** A path relative to the opened folder made relative to `root`; a path outside it is left as given. */
-export function relativeToRoot(root: CheckoutRoot, workspacePath: string): string {
-  if (root.name === "") return workspacePath;
-  const p = workspacePath.replace(/^\.\//, "");
-  return p.startsWith(`${root.name}/`) ? p.slice(root.name.length + 1) : p;
+/** The build outputs of the repositories of a folder of several, each a path from the opened folder under its
+ *  repository's folder: `app/dist`. */
+export function repositoryBuildOutputs(repositories: ReadonlyArray<{ name: string; buildOutputs: readonly string[] }>): string[] {
+  return repositories.flatMap((r) => r.buildOutputs
+    .map((b) => b.replace(/^\.?\/+|\/+$/g, ""))
+    .filter((b) => b !== "")
+    .map((b) => `${r.name}/${b}`));
 }

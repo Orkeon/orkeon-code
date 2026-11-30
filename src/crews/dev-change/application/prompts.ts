@@ -83,8 +83,15 @@ export const REPRO_SCHEMA: object = {
   required: ["command", "why"],
 };
 
+/** The rule of a folder of several repositories (ADR 0054): the command names the one it runs in. */
+export const REPRO_SEVERAL_RULE =
+  "This folder holds several repositories: start the command with the name of the one it runs in and a colon, as " +
+  "each line below shows; it runs inside that repository.";
+
 /** The prompt asking for the one command that shows the bug or measures the cost; `origin` already cut. */
-export function reproPrompt(kind: "bug" | "perf", origin: string, commands: readonly string[], problems: readonly string[]): string {
+export function reproPrompt(
+  kind: "bug" | "perf", origin: string, commands: readonly string[], problems: readonly string[], several = false,
+): string {
   return [
     kind === "bug"
       ? "Give the one command that reproduces the bug below: it must fail (a non-zero exit) while the bug is there."
@@ -92,6 +99,7 @@ export function reproPrompt(kind: "bug" | "perf", origin: string, commands: read
     "It is one of the repository's commands below with each <placeholder> filled by one plain relative value (a test " +
       "class, a project path), nothing appended; or the product's command line followed by plain words. No shell " +
       "operator, no option of your own. Say in why what it shows.",
+    ...(several ? [REPRO_SEVERAL_RULE] : []),
     "",
     "The repository's commands:",
     ...(commands.length === 0 ? ["(none)"] : commands.map((c) => `- ${c}`)),

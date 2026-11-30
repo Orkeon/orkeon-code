@@ -187,8 +187,9 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
   chaque lot nomme le seul dépôt qu'il modifie sur une ligne `**Repository**: <nom>`, la même ligne dans le
   `## Intent` de sa fiche ; un changement qui touche plusieurs dépôts est découpé en lots, un dépôt chacun. Le
   planificateur voit les commandes et l'organisation de chaque dépôt ; chaque chemin qu'un lot ancre commence par le
-  dossier de son dépôt, et sa fiche les écrit relatifs à ce dossier, là où le lot s'exécute. Avec un seul dépôt,
-  aucun lot ne porte la ligne.
+  dossier de son dépôt, le projet de chacun de ses tests aussi, et sa fiche les écrit relatifs à ce dossier, là où
+  le lot s'exécute. Avec un seul dépôt, aucun lot ne porte la ligne, et un dépôt que le planificateur nomme malgré
+  tout est retiré.
 
 ## Spécification (`dev-spec`)
 
@@ -220,6 +221,10 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
 - Un bug est reproduit en exécutant une commande de test étroite du pack ou la CLI avant toute écriture, et un bug
   qui n'échoue pas arrête l'étape.
 - Un changement de performance est mesuré.
+- Dans un dossier dont les sous-dossiers sont des dépôts ([ADR 0054](../adr/0054-repositories-under-the-workspace.md)),
+  la commande vient des commandes propres à chaque dépôt et commence par le nom du dépôt où elle s'exécute suivi
+  de deux-points (`app: <commande>`) ; une issue est nommée avec son dépôt (`app#12`, ou `<owner>/<repo>#12`), un
+  `#12` nu est refusé, et seul le dépôt de l'issue est proposé.
 - Aucune conception (ni type, ni fichier, ni patron, ni bibliothèque nouveaux).
 - Chaque critère a sa preuve.
 - Ce qui ne doit pas changer nomme le test que l'index montre, ou `unpinned`, jamais un test inventé.

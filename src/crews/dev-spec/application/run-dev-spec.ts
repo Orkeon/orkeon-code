@@ -17,8 +17,10 @@ import { PhaseTimer } from "../../../shared/application/dev/phase-timer.ts";
 import type { SourceReviewOutcome } from "../../../shared/application/dev/source-review.ts";
 import {
   codeFolder, dateOf, firstLine, inputCode, inputText, openLine, plural, problemLines, readRequest, sourceSelfCheck,
-  SourceWriteFailure, sourceWriter, toplevelRefusal, warningLines,
+  SourceWriteFailure, sourceWriter, warningLines,
 } from "../../../shared/application/dev/source-step.ts";
+import { resolveCheckouts } from "../../../shared/application/dev/resolve-checkouts.ts";
+import { buildOutputsOf, repositoryPacks } from "../../../shared/application/dev/find-repo-pack.ts";
 import { numberQuestions, parseDecisions, parseOpenQuestions } from "../../../shared/domain/dev/questions.ts";
 import type { Decision, Question } from "../../../shared/domain/dev/questions.ts";
 import { errorText } from "../../../shared/domain/error-text.ts";
@@ -95,9 +97,10 @@ export async function runDevSpec(input: DevSpecInputs, deps: DevSpecDeps): Promi
   if (typeof code !== "string") return code.refused;
   const typed = inputText(STEP, "request", input.request);
   if (typeof typed !== "string") return typed.refused;
-  const top = await toplevelRefusal(STEP, deps.shell, deps.files);
-  if (top !== null) return top;
+  const checkouts = await resolveCheckouts(STEP, deps.shell, deps.files);
+  if ("refused" in checkouts) return checkouts.refused;
   const ctx = await loadDevContext(deps);
+  const repositories = await repositoryPacks(deps.files, checkouts, ctx.warnings);
   const folder = await codeFolder(STEP, deps.files, ctx.work, code);
   if ("refused" in folder) return folder.refused;
 
@@ -125,7 +128,7 @@ export async function runDevSpec(input: DevSpecInputs, deps: DevSpecDeps): Promi
   const shownPhrase = existing === null ? request.text : `${parsePlanSource(existing, "spec").name ?? ""}\n${request.text}`;
   const inventory = await timer.time("inventory", () => briefInventory(deps.index, {
     phrases: briefPhrases(code, shownPhrase),
-    excluded: [ctx.work.folder, ...(ctx.pack?.pack.layout.buildOutputs ?? [])],
+    excluded: [ctx.work.folder, ...buildOutputsOf(ctx.pack?.pack ?? null, repositories)],
   }));
   const inventoryText = renderBriefInventory(inventory);
   const warnings = [...ctx.warnings, ...inventory.warnings];

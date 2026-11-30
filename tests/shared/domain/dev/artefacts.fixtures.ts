@@ -38,3 +38,12 @@ export const REFUSED_CODES: readonly string[] = ["../x", "a/b", "-x", "a..b", ""
 /** Batch ids out of order: F ids by number, then the others by text. */
 export const UNSORTED_IDS: readonly string[] = ["F10", "zeta", "F2", "alpha", "F1"];
 export const SORTED_IDS: readonly string[] = ["F1", "F2", "F10", "alpha", "zeta"];
+
+/** Plan inputs and the work code each names. */
+export interface PlanCodeCase { name: string; plan: string | null; expected: string | null }
+export const PLAN_CODE_CASES: readonly PlanCodeCase[] = [
+  { name: "reads a code given as is", plan: "demo", expected: "demo" },
+  { name: "reads the folder of a plan path", plan: "todo/demo/DEMO-PLAN.md", expected: "demo" },
+  { name: "reads no code from a path that is not a plan", plan: "todo/demo/notes.md", expected: null },
+  { name: "reads no code when no plan is given", plan: null, expected: null },
+];

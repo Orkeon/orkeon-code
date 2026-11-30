@@ -118,11 +118,12 @@ export const doesNotExist = (at: string, path: string): string => `${at}: ${path
 export const existsAnchorIt = (at: string, path: string): string => `${at}: ${path} exists: anchor it as existing, or by its ref`;
 
 // ── The repository of a batch (ADR 0054) ──
+// The same rules as the plan file's (shared/domain/dev/messages.ts), said of the answer's repository field.
 export const batchNamesNoRepository = (at: string, names: readonly string[]): string =>
-  `${at}: repository is empty; name the one repository it changes, one of ${names.join(", ")}`;
+  `${at} names no repository: name the one it changes in its repository field, one of ${names.join(", ")}`;
 export const batchRepositoryUnknown = (at: string, name: string, names: readonly string[]): string =>
-  `${at}: repository '${name}' is not one of ${names.join(", ")}`;
-export const batchRepositoryInOneCheckout = (at: string, name: string): string =>
-  `${at}: repository '${name}' given, but no repositories are listed: leave it empty`;
+  `${at} names repository '${name}', which is not one of ${names.join(", ")}`;
 export const anchorOutsideRepository = (at: string, path: string, name: string): string =>
   `${at}: ${path} lies outside the batch's repository ${name}/; a batch changes one repository, split it or name another`;
+export const projectOutsideRepository = (at: string, project: string, name: string): string =>
+  `${at}: project ${project} lies outside the batch's repository ${name}/; a test runs in its batch's repository`;

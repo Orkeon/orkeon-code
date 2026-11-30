@@ -38,7 +38,10 @@ export function buildChangePrompt(input: ChangePromptInput, problems: readonly s
   return [...head, ...material].join("\n");
 }
 
-/** The prompt asking for the one command that shows the bug or measures the cost. */
-export function buildReproPrompt(kind: "bug" | "perf", origin: string, commands: readonly string[], problems: readonly string[]): string {
-  return reproPrompt(kind, cut(origin.trim(), MAX_REPRO_ORIGIN_CHARS), commands, problems);
+/** The prompt asking for the one command that shows the bug or measures the cost; `several` when the commands are
+ *  those of a folder of several repositories, each after its repository's name. */
+export function buildReproPrompt(
+  kind: "bug" | "perf", origin: string, commands: readonly string[], problems: readonly string[], several = false,
+): string {
+  return reproPrompt(kind, cut(origin.trim(), MAX_REPRO_ORIGIN_CHARS), commands, problems, several);
 }

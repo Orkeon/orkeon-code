@@ -142,7 +142,8 @@ export function materialHead(input: PlanMaterial): string[] {
 /** The material line over the repositories of a folder of several (ADR 0054): one per batch, its anchors inside. */
 export const REPOSITORIES_HEAD =
   "Repositories (each batch changes exactly one, named in its repository field; every path it anchors starts with " +
-  "that repository's folder; a change across repositories is split into batches, one repository each):";
+  "that repository's folder, the project of each of its tests too; a change across repositories is split into " +
+  "batches, one repository each):";
 export const repositoryLine = (name: string, commands: string, layout: string): string =>
   `- ${name}/ — commands: ${commands}; layout: ${layout}`;
 

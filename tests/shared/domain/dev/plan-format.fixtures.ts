@@ -29,10 +29,18 @@ export const SHEET_WITH_REPOSITORY = [
 export interface RepositoryProblemCase { name: string; repositories: Array<string | undefined>; names: string[]; expected: string[] }
 export const REPOSITORY_PROBLEM_CASES: RepositoryProblemCase[] = [
   { name: "accepts a plan of one checkout whose batches name no repository", repositories: [undefined], names: [], expected: [] },
-  { name: "refuses a repository line in a plan of one checkout", repositories: ["app"], names: [], expected: ["batch F1 names a repository, but the opened folder is one checkout: remove the line"] },
+  { name: "refuses a repository line in a plan of one checkout", repositories: ["app"], names: [], expected: ["batch F1 names a repository, but the opened folder is one checkout: remove the **Repository**: line"] },
   { name: "accepts batches that each name a repository of the folder", repositories: ["app", "lib"], names: ["app", "lib"], expected: [] },
-  { name: "refuses a batch that names no repository when the folder holds several", repositories: ["app", undefined], names: ["app", "lib"], expected: ["batch F2 names no repository: add a **Repository**: line, one of app, lib"] },
-  { name: "refuses a batch that names a repository the folder does not hold", repositories: ["web"], names: ["app", "lib"], expected: ["batch F1 names repository 'web', not one of app, lib"] },
+  { name: "refuses a batch that names no repository when the folder holds several", repositories: ["app", undefined], names: ["app", "lib"], expected: ["batch F2 names no repository: name the one it changes on a **Repository**: line, one of app, lib"] },
+  { name: "refuses a batch that names a repository the folder does not hold", repositories: ["web"], names: ["app", "lib"], expected: ["batch F1 names repository 'web', which is not one of app, lib"] },
+];
+
+export interface SheetRepositoryCase { name: string; sheet: string | undefined; expected: string[] }
+/** A plan whose F1 names `app`, against the repository its sheet names (none for undefined). */
+export const SHEET_REPOSITORY_CASES: SheetRepositoryCase[] = [
+  { name: "accepts a sheet that names its batch's repository", sheet: "app", expected: [] },
+  { name: "accepts a sheet that names no repository", sheet: undefined, expected: [] },
+  { name: "refuses a sheet whose repository is not its batch's in the plan", sheet: "lib", expected: ["batch F1's sheet names repository 'lib', which is not the plan's 'app': write the plan's on the sheet"] },
 ];
 
 /** The batches of a plan, F1, F2…, each with the repository given (none for undefined). */

@@ -5,7 +5,7 @@ import { strictEqual, deepStrictEqual } from "node:assert";
 
 import { batchRepositoryProblems, parseGlobalPlan, parseBatchSheet, sheetProgress } from "../../../../src/shared/domain/dev/plan-format.ts";
 import {
-  ASSUMPTIONS_SHEET, demoFile, EMPTY_ASSUMPTIONS_SHEET, PLAN_WITH_REPOSITORIES, REPOSITORY_PROBLEM_CASES, SHEET_WITH_REPOSITORY,
+  ASSUMPTIONS_SHEET, demoFile, EMPTY_ASSUMPTIONS_SHEET, PLAN_WITH_REPOSITORIES, REPOSITORY_PROBLEM_CASES, SHEET_REPOSITORY_CASES, SHEET_WITH_REPOSITORY,
   batchesNaming,
 } from "./plan-format.fixtures.ts";
 
@@ -342,6 +342,20 @@ describe("the repository of a batch", () => {
 
       // Act
       const problems = batchRepositoryProblems(plan, c.names);
+
+      // Assert
+      deepStrictEqual(problems.map((p) => p.message), c.expected);
+    });
+  }
+
+  for (const c of SHEET_REPOSITORY_CASES) {
+    it(c.name, () => {
+      // Arrange
+      const plan = { batches: batchesNaming(["app"]) };
+      const sheets = new Map([["F1", c.sheet === undefined ? {} : { repository: c.sheet }]]);
+
+      // Act
+      const problems = batchRepositoryProblems(plan, ["app", "lib"], sheets);
 
       // Assert
       deepStrictEqual(problems.map((p) => p.message), c.expected);

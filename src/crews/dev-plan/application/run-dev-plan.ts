@@ -11,8 +11,8 @@ import type { ActRoute } from "../../../shared/application/agents/route-agent.ts
 import type { ConfigStore } from "../../../shared/application/config-store.ts";
 import { loadDevContext } from "../../../shared/application/dev/load-dev-context.ts";
 import { resolveCheckouts } from "../../../shared/application/dev/resolve-checkouts.ts";
-import { findRepoPack } from "../../../shared/application/dev/find-repo-pack.ts";
-import type { Checkouts } from "../../../shared/domain/dev/checkouts.ts";
+import { buildOutputsOf, repositoryPacks } from "../../../shared/application/dev/find-repo-pack.ts";
+import type { RepositoryPack } from "../../../shared/application/dev/find-repo-pack.ts";
 import { readPlanSource, resolvePlanSource } from "../../../shared/application/dev/plan-source.ts";
 import type { ResolvedSource } from "../../../shared/application/dev/plan-source.ts";
 import { runSubAgent } from "../../../shared/application/agents/run-sub-agent.ts";
@@ -105,16 +105,11 @@ function checkInputs(input: DevPlanInputs): { source: string | null; replace: bo
 }
 
 /** The repositories of a folder of several, each with its own pack's lines (ADR 0054); [] in one checkout. */
-async function repositoriesOf(files: Files, checkouts: Checkouts, warnings: string[]): Promise<PlanRepository[]> {
-  if (checkouts.kind === "single") return [];
-  const out: PlanRepository[] = [];
-  for (const root of checkouts.roots) {
-    const lookup = await findRepoPack(files, root);
-    warnings.push(...lookup.warnings);
-    const lines = repoLines(lookup.found?.pack ?? null, lookup.found?.shown ?? null);
-    out.push({ name: root.name, commands: lines.commands, layout: lines.layout });
-  }
-  return out;
+function repositoriesOf(packs: readonly RepositoryPack[]): PlanRepository[] {
+  return packs.map((r) => {
+    const lines = repoLines(r.found?.pack ?? null, r.found?.shown ?? null);
+    return { name: r.root.name, commands: lines.commands, layout: lines.layout };
+  });
 }
 
 function warningLines(warnings: readonly string[]): string[] {
@@ -302,7 +297,8 @@ export async function runDevPlan(input: DevPlanInputs, deps: DevPlanDeps): Promi
   if ("refused" in checkouts) return checkouts.refused;
   // 3. Context.
   const ctx = await loadDevContext(deps);
-  const repositories = await repositoriesOf(deps.files, checkouts, ctx.warnings);
+  const packs = await repositoryPacks(deps.files, checkouts, ctx.warnings);
+  const repositories = repositoriesOf(packs);
   // 4. Source.
   const resolution = await resolvePlanSource(deps.files, ctx.work, checked.source);
   if (!resolution.ok) return resolution.text;
@@ -329,7 +325,7 @@ export async function runDevPlan(input: DevPlanInputs, deps: DevPlanDeps): Promi
     titles: parsed.ids.map((i) => ({ id: i.id, title: i.title })),
     workShown: ctx.work.folder,
     layout: pack?.pack.layout ?? null,
-    buildOutputs: pack?.pack.layout.buildOutputs ?? [],
+    buildOutputs: buildOutputsOf(pack?.pack ?? null, packs),
   }, deps.log));
   if (!built.ok) return built.text;
   const inventory = built.inventory;
@@ -366,7 +362,7 @@ export async function runDevPlan(input: DevPlanInputs, deps: DevPlanDeps): Promi
   const renderInput = (answer: PlanAnswer, review: ReviewAnswer | null): RenderInput => ({
     prefix: source.prefix, sourceShown: source.sourceShown, kind: source.kind,
     ...(parsed.changeKind === undefined ? {} : { changeKind: parsed.changeKind }),
-    sourceIds: parsed.ids, repo, inventory: byRef, answer, review, date,
+    sourceIds: parsed.ids, repo, repositories, inventory: byRef, answer, review, date,
   });
   const checkCtx: PlanCheckContext = {
     sourceIds, shownRefs: shownInventory.shown, refPaths: new Map(inventory.entries.map((e) => [e.ref, e.path])),
@@ -404,7 +400,9 @@ export async function runDevPlan(input: DevPlanInputs, deps: DevPlanDeps): Promi
   deps.log.info(planWritten(planShown, rendered.sheets.length));
 
   // 12. Review.
-  const warnings = [...ctx.warnings, ...inventory.warnings, ...absentWarning(repo.absent, rendered.plan.name, source.code)];
+  // In a folder of several the parent's pack holds no command: each repository's lines stand in the plan instead.
+  const absent = repositories.length === 0 ? absentWarning(repo.absent, rendered.plan.name, source.code) : [];
+  const warnings = [...ctx.warnings, ...inventory.warnings, ...absent];
   warnings.push(...asked.planned.repairs);
   if (deps.llm.permissionGateEnabled() === false) warnings.push(GATE_OFF);
   const targets = ["plan", ...answer.batches.map((_, k) => `F${k + 1}`)];

@@ -160,7 +160,7 @@ export const REFUSAL_CASES: RefusalCase[] = [
     name: "refuses to run outside a git work tree",
     arrange: (f) => { f.shell.results[GIT_TOPLEVEL] = { exitCode: 128, stdout: "" }; },
     input: { batch: "F2" },
-    expected: `dev-verify: run from a checkout at ${WORKSPACE}, or from a folder whose subfolders are checkouts (git reports no work tree there, and none below)`,
+    expected: `dev-verify: run from a checkout at ${WORKSPACE}, or from a folder whose subfolders are checkouts (git reports no work tree there, and none below; a symlinked or nested repository is not counted)`,
   },
   {
     name: "sends a batch of a folder of several repositories to /dev-batches",
@@ -171,6 +171,16 @@ export const REFUSAL_CASES: RefusalCase[] = [
     },
     input: { batch: "F2" },
     expected: "dev-verify: this folder holds several repositories, and a batch runs in a worktree of its own: run /dev-batches <code> from here",
+  },
+  {
+    name: "sends a batch of a folder of several repositories to /dev-batches with the code of the plan it names",
+    arrange: (f) => {
+      f.shell.results[GIT_TOPLEVEL] = { exitCode: 128, stdout: "" };
+      f.files.folderListings.set(WORKSPACE, ["app", "lib"]);
+      for (const name of ["app", "lib"]) f.shell.results[gitToplevelOf(name)] = { stdout: `${WORKSPACE}/${name}\n` };
+    },
+    input: { batch: "F2", plan: "demo" },
+    expected: "dev-verify: this folder holds several repositories, and a batch runs in a worktree of its own: run /dev-batches demo from here",
   },
   {
     name: "refuses several sheets for one batch",

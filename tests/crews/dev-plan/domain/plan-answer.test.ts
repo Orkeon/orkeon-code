@@ -10,10 +10,10 @@ import {
   ANCHOR_CASES, ANSWER, F1S1, BATCH_COUNT_CASES, BRIEF_ANSWER, BRIEF_CASES, BRIEF_CTX, CELL_CASES, CTX, DESCRIPTION_CASES, FIX_PASS_CASES,
   LABEL_CASES,
   RULES_18_TO_24_CASES, RULES_2_TO_7_CASES, RULES_8_TO_12_CASES, SHAPE_CASES, SIXTY_ONE_UNKNOWN_IDS, TOP_LEVEL_FIELDS,
-  answerWithIdInCovers, answerWithRefPathAndWordyReuse, copy, descriptionAt, edited, paddedAnswer, undescribedProperties, UNDESCRIBED_PROPERTIES, REPOSITORY_CASES
+  answerWithIdInCovers, answerWithRefPathAndWordyReuse, copy, descriptionAt, edited, paddedAnswer, undescribedProperties, UNDESCRIBED_PROPERTIES, REPOSITORY_CASES, answerNamingRepositoryInOneCheckout
 } from "./plan-answer.fixtures.ts";
 import type { SchemaView } from "./plan-answer.fixtures.ts";
-import { assertAccepted, assertHasProblem, assertProblems, assertSchemaHolds } from "./plan-answer.assertions.ts";
+import { assertAccepted, assertBatchRepositories, assertHasProblem, assertProblems, assertSchemaHolds } from "./plan-answer.assertions.ts";
 
 describe("checkPlanAnswer on the golden answers", () => {
   it("accepts answer.json (the plan of § 3)", () => {
@@ -338,6 +338,17 @@ describe("fix pass: what the plan's markdown and the harness would misread", () 
 });
 
 describe("the repository of a batch (ADR 0054)", () => {
+  it("blanks a repository named when the opened folder is one checkout", () => {
+    // Arrange
+    const answer = answerNamingRepositoryInOneCheckout();
+
+    // Act
+    const r = checkPlanAnswer(answer, CTX);
+
+    // Assert
+    assertBatchRepositories(r, ["", ""]);
+  });
+
   for (const c of REPOSITORY_CASES) {
     it(c.name, () => {
       // Arrange

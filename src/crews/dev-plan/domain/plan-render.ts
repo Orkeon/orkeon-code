@@ -29,6 +29,8 @@ export interface RenderInput {
   kind: SourceKind; changeKind?: ChangeKind;
   sourceIds: readonly SourceId[]; // for titles in ## 2. Traceability
   repo: RepoLines;
+  /** The repositories of a folder of several, each with its own pack's lines (ADR 0054); absent or [] in one checkout. */
+  repositories?: ReadonlyArray<RepoLines & { name: string }>;
   inventory: ReadonlyMap<string, InventoryEntry>; // ref → entry
   answer: PlanAnswer;             // checked
   review: ReviewAnswer | null;    // null before the review
@@ -123,6 +125,13 @@ export function repoLines(pack: RepoPack | null, packShown: string | null): Repo
 
 // ---- the global plan ---------------------------------------------------------------
 
+/** The Commands and Layout lines of the scope: the pack's, or one pair per repository of a folder of several. */
+function repositoryScope(input: RenderInput): string[] {
+  const repositories = input.repositories ?? [];
+  if (repositories.length === 0) return [`- **Commands**: ${input.repo.commands}`, `- **Layout**: ${input.repo.layout}`];
+  return repositories.flatMap((r) => [`- **Commands** (${r.name}/): ${r.commands}`, `- **Layout** (${r.name}/): ${r.layout}`]);
+}
+
 function globalPlan(input: RenderInput, sheetNames: readonly string[], review: ReviewPlacement): string {
   const { answer: a, prefix: p } = input;
   const ids = (b: PlanBatch): string => batchIds(b);
@@ -151,8 +160,7 @@ function globalPlan(input: RenderInput, sheetNames: readonly string[], review: R
     `- **Reuse**: ${listOrNone(reuse)}`,
     `- **Out of scope**: ${listOrNone(a.outOfScope)}`,
     `- **Assumptions**: ${listOrNone(a.assumptions)}`,
-    `- **Commands**: ${input.repo.commands}`,
-    `- **Layout**: ${input.repo.layout}`,
+    ...repositoryScope(input),
     `- **Non-applicable rules**: ${na.length === 0 ? "none" : na.join("; ")}`,
   ].join("\n");
 
@@ -205,9 +213,12 @@ function globalPlan(input: RenderInput, sheetNames: readonly string[], review: R
 type Column = "tests" | "doubles" | "production";
 
 /** A path of a batch as its sheet writes it: relative to the batch's repository when it names one (ADR 0054), the
- *  commands of the batch running there. */
+ *  commands of the batch running there; the repository's own folder is `.`. */
 export function inRepository(repository: string, path: string): string {
-  return repository !== "" && path.startsWith(`${repository}/`) ? path.slice(repository.length + 1) : path;
+  if (repository === "") return path;
+  const p = path.replace(/^\.\/+/, "").replace(/\/+$/, "");
+  if (p === repository) return ".";
+  return p.startsWith(`${repository}/`) ? p.slice(repository.length + 1) : path;
 }
 
 function anchorText(a: AnchorRef, column: Column, inventory: ReadonlyMap<string, InventoryEntry>, repository: string): string {

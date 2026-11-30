@@ -6,7 +6,7 @@ import {
   REPOSITORY_LINE, STEP_BOX, STEP_HEADING, SUMMARY_HEADING, TDD_LINE,
 } from "./markers.ts";
 import {
-  batchWithoutRepository, malformedSummaryRow, malformedTddLine, repositoryInSingleCheckout, tddLineOutsideStep, twoTddLines,
+  batchWithoutRepository, malformedSummaryRow, malformedTddLine, repositoryInSingleCheckout, sheetRepositoryDiffers, tddLineOutsideStep, twoTddLines,
   unknownBatchLine, unknownRepository,
 } from "./messages.ts";
 
@@ -171,8 +171,12 @@ export function parseBatchSheet(text: string): BatchSheet {
 /**
  * The repository of each batch against the checkouts of the opened folder (ADR 0054): with repositories (`names`
  * not empty) every batch names one of them; with the folder as its one checkout (`names` empty) none names any.
+ * `sheets`, by batch id, adds a check: a sheet that names a repository names its batch's in the plan.
  */
-export function batchRepositoryProblems(plan: Pick<GlobalPlan, "batches">, names: readonly string[]): FormatProblem[] {
+export function batchRepositoryProblems(
+  plan: Pick<GlobalPlan, "batches">, names: readonly string[],
+  sheets: ReadonlyMap<string, Pick<BatchSheet, "repository">> = new Map(),
+): FormatProblem[] {
   const problems: FormatProblem[] = [];
   for (const b of plan.batches) {
     if (names.length === 0) {
@@ -181,6 +185,10 @@ export function batchRepositoryProblems(plan: Pick<GlobalPlan, "batches">, names
       problems.push({ line: b.line, message: batchWithoutRepository(b.id, names) });
     } else if (!names.includes(b.repository)) {
       problems.push({ line: b.line, message: unknownRepository(b.id, b.repository, names) });
+    }
+    const onSheet = sheets.get(b.id)?.repository;
+    if (onSheet !== undefined && onSheet !== (b.repository ?? "")) {
+      problems.push({ line: b.line, message: sheetRepositoryDiffers(b.id, onSheet, b.repository ?? "") });
     }
   }
   return problems;

@@ -12,7 +12,7 @@ import { runDevLearn } from "../../../../src/crews/dev-learn/application/run-dev
 import {
   AXIS_TEST_LIST, BACKLOG_LIST, BAD_AXES, CODE_DROPS, HEAD, HEAD_TWO_TREATED, OUT, OWNER_LINES_REASK, REMOVED_LINE_PROBLEM, T,
   THREE, badThenGoodAnswer, diskFull, earlierRunKeptNoMotif, motifsDroppedByCode, motifsRemovingAKeptLine,
-  motifsWithAbsentOwners, newMotifFoundInOwner, oneMotifProposedInRepositories, noAxisOverThree, oneMotifProposed, ownerLinesThenBadAnswer, recorded,
+  motifsWithAbsentOwners, newMotifFoundInOwner, oneMotifProposedInRepositories, oneMotifProposedInRepositoriesWithGuidance, noAxisOverThree, oneMotifProposed, ownerLinesThenBadAnswer, recorded,
   removedLineNotInOwner, setup, twoFailedAnswers, MOTIF_1, ownerLinesThenRefusedAnswer, HARNESS_OWNER_LINES,
   UNSEEN_REFINES_REASK, MIXED_REFINES_REASK, mixedRefinesBeforeOwnerLines, harnessOwnerHoldsKeyTerm, orkeonCodeOwnerInCheckout, refinesBeforeOwnerLines, REFUSED_LISTED,
 } from "./run-dev-learn.fixtures.ts";
@@ -455,5 +455,16 @@ describe("runDevLearn — a folder of several repositories (ADR 0054)", () => {
 
     // Assert
     assertMentions(f.llm.extracts[0].prompt, ["- app/CONTRIBUTING.md"]);
+  });
+
+  it("offers the opened folder's own guidance files beside the repositories'", async () => {
+    // Arrange
+    const f = oneMotifProposedInRepositoriesWithGuidance();
+
+    // Act
+    await runDevLearn({}, f.deps);
+
+    // Assert
+    assertMentions(f.llm.extracts[0].prompt, ["- CLAUDE.md", "- app/CONTRIBUTING.md"]);
   });
 });

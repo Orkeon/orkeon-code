@@ -3,10 +3,12 @@
 import { describe, it } from "node:test";
 import { deepStrictEqual } from "node:assert";
 
-import { gitToplevelOf, resolveCheckouts } from "../../../../src/shared/application/dev/resolve-checkouts.ts";
+import { MAX_LISTED_ENTRIES, MAX_PROBED_FOLDERS, gitToplevelOf, resolveCheckouts } from "../../../../src/shared/application/dev/resolve-checkouts.ts";
 import { noRepositoryInSubfolders, runFromCheckout } from "../../../../src/shared/application/dev/messages.ts";
 import { WORKSPACE_ROOT, subfolderRoot } from "../../../../src/shared/domain/dev/checkouts.ts";
 import { openedFolder, parentOf } from "../../../support/fixtures/opened-folders.ts";
+import { MORE_THAN_PROBED } from "./resolve-checkouts.fixtures.ts";
+import { GIT_TOPLEVEL } from "../../../../src/shared/application/dev/resolve-work-folder.ts";
 
 describe("resolveCheckouts", () => {
   it("gives the opened folder as the one checkout when git reports it as the top", async () => {
@@ -62,5 +64,39 @@ describe("resolveCheckouts", () => {
 
     // Assert
     deepStrictEqual(checkouts, { refused: noRepositoryInSubfolders("dev-spec", "/workspace", "no work tree") });
+  });
+
+  it("refuses a folder whose git command the runtime refuses, as one with no checkout", async () => {
+    // Arrange
+    const { shell, files } = openedFolder("");
+    shell.errors[GIT_TOPLEVEL] = new Error("shell refused");
+
+    // Act
+    const checkouts = await resolveCheckouts("dev-spec", shell, files);
+
+    // Assert
+    deepStrictEqual(checkouts, { refused: noRepositoryInSubfolders("dev-spec", "/workspace", "no work tree") });
+  });
+
+  it("lists more entries than it probes, since the runtime counts the files first", async () => {
+    // Arrange
+    const { shell, files } = parentOf(["app"]);
+
+    // Act
+    await resolveCheckouts("dev-spec", shell, files);
+
+    // Assert
+    deepStrictEqual(files.listLimits, [MAX_LISTED_ENTRIES]);
+  });
+
+  it("probes the first subfolders by name, at most the cap, whatever order the runtime lists them in", async () => {
+    // Arrange
+    const { shell, files } = parentOf(MORE_THAN_PROBED, []);
+
+    // Act
+    const checkouts = await resolveCheckouts("dev-spec", shell, files);
+
+    // Assert
+    deepStrictEqual("kind" in checkouts ? checkouts.roots.map((r) => r.name) : checkouts, MORE_THAN_PROBED.slice(0, MAX_PROBED_FOLDERS));
   });
 });

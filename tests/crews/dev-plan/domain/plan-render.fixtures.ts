@@ -120,3 +120,22 @@ export const BLOCKING_AND_MAJOR_ON_F1: ReviewAnswer = {
   verdict: "GAPS",
   rows: [row("Blocking", "F1", "Is a cut-off required?", "§ 4"), row("Major", "F1", "Is the reason of F1 right?", "## 0. Summary")],
 };
+
+/** A path of a batch of the repository app, as the sheet writes it (ADR 0054). */
+export const IN_REPOSITORY_CASES: ReadonlyArray<{ name: string; repository: string; path: string; written: string }> = [
+  { name: "writes a path under the repository relative to it", repository: "app", path: "app/src/a.ts", written: "src/a.ts" },
+  { name: "writes a path given with a leading ./ relative to the repository", repository: "app", path: "./app/src/a.ts", written: "src/a.ts" },
+  { name: "writes the repository's own folder as .", repository: "app", path: "app", written: "." },
+  { name: "keeps a path of a folder that only starts like the repository", repository: "app", path: "apps/a.ts", written: "apps/a.ts" },
+  { name: "keeps a path as given in one checkout", repository: "", path: "./app/a.ts", written: "./app/a.ts" },
+];
+
+/** The repositories app and lib of a folder of several, each with its own pack's lines. */
+export const TWO_REPOSITORIES = [
+  { name: "app", commands: "build `make app`", layout: "domain `src/domain`" },
+  { name: "lib", commands: "build `make lib`", layout: "domain `core`" },
+];
+export const TWO_REPOSITORIES_SCOPE = [
+  "- **Commands** (app/): build `make app`", "- **Layout** (app/): domain `src/domain`",
+  "- **Commands** (lib/): build `make lib`", "- **Layout** (lib/): domain `core`",
+];

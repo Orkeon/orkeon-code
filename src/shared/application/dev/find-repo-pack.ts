@@ -7,7 +7,8 @@ import { parseRepoPack } from "../../domain/dev/repo-pack.ts";
 import type { RepoPack, RepoPackIssue } from "../../domain/dev/repo-pack.ts";
 import { formatYamlError } from "../../domain/dev/yaml-subset.ts";
 import { WORKSPACE, workspaceRelative } from "../../domain/vfs.ts";
-import type { CheckoutRoot } from "../../domain/dev/checkouts.ts";
+import type { CheckoutRoot, Checkouts } from "../../domain/dev/checkouts.ts";
+import { repositoryBuildOutputs } from "../../domain/dev/checkouts.ts";
 import { packIgnored, packUnreadable, severalPacks } from "./messages.ts";
 
 export const ORKEON_PACK_PATH = `${WORKSPACE}/.orkeon/repo.yaml`;
@@ -79,4 +80,29 @@ export async function findRepoPack(files: Pick<Files, "read" | "list">, root?: C
     return decide(path, "harness", a, warnings);
   }
   return { found: null, warnings };
+}
+
+/** One repository of a folder of several and its own pack (ADR 0054), null when it has none. */
+export interface RepositoryPack { root: CheckoutRoot; found: FoundPack | null }
+
+/** Each repository's pack in a folder of several, in the order of the checkouts, their warnings added to
+ *  `warnings`; [] in one checkout, whose pack the dev context already holds. */
+export async function repositoryPacks(
+  files: Pick<Files, "read" | "list">, checkouts: Checkouts, warnings: string[],
+): Promise<RepositoryPack[]> {
+  if (checkouts.kind === "single") return [];
+  const out: RepositoryPack[] = [];
+  for (const root of checkouts.roots) {
+    const lookup = await findRepoPack(files, root);
+    warnings.push(...lookup.warnings);
+    out.push({ root, found: lookup.found });
+  }
+  return out;
+}
+
+/** The build outputs a brief's inventory leaves out: the pack's in one checkout, each repository's under its folder
+ *  in a folder of several. */
+export function buildOutputsOf(single: RepoPack | null, repositories: readonly RepositoryPack[]): string[] {
+  if (repositories.length === 0) return single?.layout.buildOutputs ?? [];
+  return repositoryBuildOutputs(repositories.map((r) => ({ name: r.root.name, buildOutputs: r.found?.pack.layout.buildOutputs ?? [] })));
 }

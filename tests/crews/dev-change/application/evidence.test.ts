@@ -3,12 +3,17 @@
 // failed measurement, a timeout).
 // Run:  node --test tests/crews/dev-change/application/evidence.test.ts
 import { describe, it } from "node:test";
-import { ok, strictEqual } from "node:assert";
+import { deepStrictEqual, ok, strictEqual } from "node:assert";
 
-import { commandProblem, pickCommand, runStop } from "../../../../src/crews/dev-change/application/evidence.ts";
+import { commandProblem, issueCommand, pickCommand, readOrigin, runStop } from "../../../../src/crews/dev-change/application/evidence.ts";
+import { issueNamesNoRepository } from "../../../../src/crews/dev-change/application/messages.ts";
+import { inSubfolder } from "../../../../src/shared/application/dev/rooted-shell.ts";
+import { FakeFiles } from "../../../support/doubles/fake-files.ts";
 import { FakeLlm } from "../../../support/doubles/fake-llm.ts";
-import { ACCEPTED_COMMANDS, BUG_STOPS, PACK, REFUSED_COMMANDS, ran } from "./evidence.fixtures.ts";
+import { FakeShell } from "../../../support/doubles/fake-shell.ts";
+import { ACCEPTED_COMMANDS, BUG_STOPS, ISSUE_12, ONE_CHECKOUT, PACK, REFUSED_COMMANDS, TWO_ROOTS, TWO_TARGETS, ran } from "./evidence.fixtures.ts";
 import { assertSecondPromptMentions } from "./evidence.assertions.ts";
+import { assertMentions } from "../../../support/assertions/text.ts";
 
 describe("commandProblem", () => {
   for (const command of ACCEPTED_COMMANDS) {
@@ -45,10 +50,100 @@ describe("pickCommand", () => {
     llm.extractions = [new Error('not JSON. Raw: {\n  "command":\n    "node'), { command: "node --test tests/a.test.ts" }];
 
     // Act
-    await pickCommand("dev-change", llm, "bug", "", "the failing case", PACK);
+    await pickCommand("dev-change", llm, "bug", "", "the failing case", ONE_CHECKOUT);
 
     // Assert
     assertSecondPromptMentions(llm.extracts, 'the answer did not parse: not JSON. Raw: { "command": "node');
+  });
+});
+
+describe("pickCommand — a folder of several repositories (ADR 0054)", () => {
+  it("lists each repository's commands after its name, and asks the command to name its repository", async () => {
+    // Arrange
+    const llm = new FakeLlm();
+    llm.extractions = [{ command: "app: node --test tests/a.test.ts" }];
+
+    // Act
+    await pickCommand("dev-change", llm, "bug", "", "the failing case", TWO_TARGETS);
+
+    // Assert
+    assertMentions(llm.extracts[0].prompt, [
+      "start the command with the name of the one it runs in and a colon",
+      "- app: node --test <Class>",
+      "- lib: make test-one T=<Class>",
+    ]);
+  });
+
+  it("runs the command in the repository it names, without the name", async () => {
+    // Arrange
+    const llm = new FakeLlm();
+    llm.extractions = [{ command: "lib: make test-one T=Parser" }];
+
+    // Act
+    const picked = await pickCommand("dev-change", llm, "bug", "", "the failing case", TWO_TARGETS);
+
+    // Assert
+    deepStrictEqual(picked, { target: TWO_TARGETS[1], command: "make test-one T=Parser" });
+  });
+
+  it("asks again when the command names no repository", async () => {
+    // Arrange
+    const llm = new FakeLlm();
+    llm.extractions = [{ command: "node --test tests/a.test.ts" }, { command: "app: node --test tests/a.test.ts" }];
+
+    // Act
+    await pickCommand("dev-change", llm, "bug", "", "the failing case", TWO_TARGETS);
+
+    // Assert
+    assertSecondPromptMentions(llm.extracts, "it names no repository: start it with one of app, lib and a colon");
+  });
+
+  it("takes a command that names none when the issue named the one repository", async () => {
+    // Arrange
+    const given = "node --test tests/a.test.ts";
+
+    // Act
+    const picked = await pickCommand("dev-change", new FakeLlm(), "bug", given, "the failing case", TWO_TARGETS.slice(0, 1));
+
+    // Assert
+    deepStrictEqual(picked, { target: TWO_TARGETS[0], command: given });
+  });
+});
+
+describe("readOrigin — an issue in a folder of several repositories (ADR 0054)", () => {
+  it("refuses a bare #<n>, asking for the repository", async () => {
+    // Arrange
+    const shell = new FakeShell();
+
+    // Act
+    const origin = await readOrigin("dev-change", { shell, files: new FakeFiles() }, "#12", TWO_ROOTS);
+
+    // Assert
+    deepStrictEqual(origin, { refused: issueNamesNoRepository("dev-change", "12", ["app", "lib"]) });
+  });
+
+  it("reads <repository>#<n> by gh inside that repository", async () => {
+    // Arrange
+    const shell = new FakeShell();
+    shell.results[inSubfolder("app", issueCommand("12"))] = { stdout: ISSUE_12 };
+
+    // Act
+    const origin = await readOrigin("dev-change", { shell, files: new FakeFiles() }, "app#12", TWO_ROOTS);
+
+    // Assert
+    deepStrictEqual(origin, { text: "#12 Crash on start\nhttps://x/12\n\nIt crashes.", from: "issue app#12", repository: "app" });
+  });
+
+  it("reads <owner>/<repo>#<n> by gh -R from the opened folder", async () => {
+    // Arrange
+    const shell = new FakeShell();
+    shell.results[issueCommand("12", "acme/app")] = { stdout: ISSUE_12 };
+
+    // Act
+    const origin = await readOrigin("dev-change", { shell, files: new FakeFiles() }, "acme/app#12", TWO_ROOTS);
+
+    // Assert
+    deepStrictEqual(origin, { text: "#12 Crash on start\nhttps://x/12\n\nIt crashes.", from: "issue acme/app#12" });
   });
 });
 

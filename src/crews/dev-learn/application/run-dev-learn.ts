@@ -30,7 +30,7 @@ import type { AxisProposal, DroppedMotif, Motif, ProposalsFile } from "../../../
 import { sha1Hex } from "../../../shared/domain/sha1.ts";
 import { LEARN_ANSWER_SCHEMA, checkForOwnerReview, checkLearnAnswer, motifLabel } from "../domain/learn-answer.ts";
 import type { AnswerMotif, LearnAnswer } from "../domain/learn-answer.ts";
-import { matchOwner, reviewOwner } from "../domain/owner-lines.ts";
+import { fairShare, matchOwner, reviewOwner } from "../domain/owner-lines.ts";
 import type { OwnerLinesBlock, OwnerReview } from "../domain/owner-lines.ts";
 import { renderProposals } from "../domain/proposals-render.ts";
 import { MAX_LEARN_PROMPT_CHARS, buildLearnPrompt } from "./learn-prompt-fit.ts";
@@ -183,15 +183,17 @@ async function ownerFiles(files: Pick<Files, "list">, root: CheckoutRoot, testsF
   return out.slice(0, MAX_OWNERS);
 }
 
-/** The owner files of the one checkout, or of each repository under its own pack (ADR 0054), 12 at most. */
+/** The owner files of the one checkout, or of a folder of several (ADR 0054): the opened folder's guidance files
+ *  and each repository's under its own pack, shared in turn, 12 at most. */
 async function ownersOf(files: Files, checkouts: Checkouts, testsFolder: string | undefined): Promise<string[]> {
-  if (checkouts.kind === "single") return ownerFiles(files, WORKSPACE_ROOT, testsFolder);
-  const out: string[] = [];
+  const opened = await ownerFiles(files, WORKSPACE_ROOT, testsFolder);
+  if (checkouts.kind === "single") return opened;
+  const lists = [opened];
   for (const root of checkouts.roots) {
     const lookup = await findRepoPack(files, root);
-    out.push(...await ownerFiles(files, root, lookup.found?.pack.layout.tests));
+    lists.push(await ownerFiles(files, root, lookup.found?.pack.layout.tests));
   }
-  return out.slice(0, MAX_OWNERS);
+  return fairShare(lists, MAX_OWNERS);
 }
 
 /** Each refused motif under the slug code matches it by: its topic, or for a harness refusal the slug of its text

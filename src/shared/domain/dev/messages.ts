@@ -10,12 +10,15 @@ export const malformedSummaryRow = (row: string): string => `malformed summary r
 export const malformedTddLine = (line: string): string => `malformed TDD line '${line}'`;
 export const tddLineOutsideStep = (line: string): string => `TDD line outside a step '${line}'`;
 export const twoTddLines = (step: number): string => `step ${step} has two TDD: lines`;
+// The same rules as the plan answer's (crews/dev-plan/domain/messages.ts), said of the plan file's line.
 export const batchWithoutRepository = (batch: string, names: readonly string[]): string =>
-  `batch ${batch} names no repository: add a ${REPOSITORY_LABEL.trim()} line, one of ${names.join(", ")}`;
+  `batch ${batch} names no repository: name the one it changes on a ${REPOSITORY_LABEL.trim()} line, one of ${names.join(", ")}`;
 export const unknownRepository = (batch: string, name: string, names: readonly string[]): string =>
-  `batch ${batch} names repository '${name}', not one of ${names.join(", ")}`;
+  `batch ${batch} names repository '${name}', which is not one of ${names.join(", ")}`;
 export const repositoryInSingleCheckout = (batch: string): string =>
-  `batch ${batch} names a repository, but the opened folder is one checkout: remove the line`;
+  `batch ${batch} names a repository, but the opened folder is one checkout: remove the ${REPOSITORY_LABEL.trim()} line`;
+export const sheetRepositoryDiffers = (batch: string, sheet: string, plan: string): string =>
+  `batch ${batch}'s sheet names repository '${sheet}', which is not the plan's '${plan}': write the plan's on the sheet`;
 export const unknownVerdictTitle = (title: string): string => `unknown verdict title '${title}'`;
 export const unknownVerdictLine = (line: string): string => `unknown verdict line '${line}'`;
 export const unknownSeverity = (severity: string): string => `unknown severity '${severity}'`;

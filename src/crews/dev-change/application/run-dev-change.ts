@@ -20,8 +20,11 @@ import { reviewLine, reviewSource } from "../../../shared/application/dev/source
 import type { SourceReviewOutcome } from "../../../shared/application/dev/source-review.ts";
 import {
   codeFolder, dateOf, firstLine, inputCode, inputText, openLine, plural, problemLines, sourceSelfCheck,
-  SourceWriteFailure, sourceWriter, toplevelRefusal, warningLines,
+  SourceWriteFailure, sourceWriter, warningLines,
 } from "../../../shared/application/dev/source-step.ts";
+import { resolveCheckouts } from "../../../shared/application/dev/resolve-checkouts.ts";
+import { buildOutputsOf, repositoryPacks } from "../../../shared/application/dev/find-repo-pack.ts";
+import { rootedShell } from "../../../shared/application/dev/rooted-shell.ts";
 import { numberQuestions, parseDecisions, parseOpenQuestions } from "../../../shared/domain/dev/questions.ts";
 import type { Decision, Question } from "../../../shared/domain/dev/questions.ts";
 import { parsePlanSource } from "../../../shared/domain/dev/spec-format.ts";
@@ -35,6 +38,7 @@ import { runDevSpec } from "../../dev-spec/application/run-dev-spec.ts";
 import { buildChangePrompt } from "./change-material.ts";
 import type { ChangePromptInput } from "./change-material.ts";
 import { factLines, pickCommand, readOrigin, reproFile, runEvidence, runStop } from "./evidence.ts";
+import type { EvidenceTarget } from "./evidence.ts";
 import {
   DEV_CHANGE_NEXT, FEATURE_LINE, ROUTED_TO_SPEC, answerBriefQuestions, briefBlockedUnanswered, briefKeepsKind, deniedNothingWritten, evidenceLine,
   invalidKind, mustNotChangeLine, nameTheKind, newBriefNeedsOrigin, newPromiseKept, briefRefusedTwice, briefRendererDefect,
@@ -115,9 +119,10 @@ export async function runDevChange(input: DevChangeInputs, deps: DevChangeDeps):
   if (typeof given !== "string") return given.refused;
   const typed = inputText(STEP, "text", input.text);
   if (typeof typed !== "string") return typed.refused;
-  const top = await toplevelRefusal(STEP, deps.shell, deps.files);
-  if (top !== null) return top;
+  const checkouts = await resolveCheckouts(STEP, deps.shell, deps.files);
+  if ("refused" in checkouts) return checkouts.refused;
   const ctx = await loadDevContext(deps);
+  const repositories = await repositoryPacks(deps.files, checkouts, ctx.warnings);
   const folder = await codeFolder(STEP, deps.files, ctx.work, code);
   if ("refused" in folder) return folder.refused;
 
@@ -146,13 +151,15 @@ export async function runDevChange(input: DevChangeInputs, deps: DevChangeDeps):
   // 3. The origin (a new brief) or the request (a revision).
   let originText = "";
   let originFrom = "";
+  let originRepository: string | undefined;
   let request = "";
   if (existing === null) {
     if (typed === "") return newBriefNeedsOrigin(STEP, code, kind);
-    const origin = await readOrigin(STEP, deps, typed);
+    const origin = await readOrigin(STEP, deps, typed, repositories.map((r) => r.root));
     if ("refused" in origin) return origin.refused;
     originText = origin.text;
     originFrom = origin.from;
+    originRepository = origin.repository;
   } else {
     request = typed;
     originText = sectionBody(existing, ORIGIN_HEADING).map((l) => l.replace(/^> ?/, "")).join("\n");
@@ -160,15 +167,22 @@ export async function runDevChange(input: DevChangeInputs, deps: DevChangeDeps):
 
   // 4. Evidence by running, before anything else is written.
   const today = dateOf(deps.clock());
-  const commands = ctx.pack?.pack.commands ?? {};
+  // In a folder of several (ADR 0054) each repository's own commands, or only those of the one the issue names.
+  const targets: EvidenceTarget[] = repositories.length === 0
+    ? [{ name: "", commands: ctx.pack?.pack.commands ?? {} }]
+    : repositories.filter((r) => originRepository === undefined || r.root.name === originRepository)
+      .map((r) => ({ name: r.root.name, commands: r.found?.pack.commands ?? {} }));
   let facts: string[] = existing === null ? [] : sectionBody(existing, EVIDENCE_HEADING).filter((l) => !l.startsWith(SUSPECTED_CAUSE));
   let ran: { command: string; seconds: number } | null = null;
   if (kind !== "refactor" && (existing === null || given !== "")) {
-    const picked = await pickCommand(STEP, deps.llm, kind, given, originText, commands);
+    const picked = await pickCommand(STEP, deps.llm, kind, given, originText, targets);
     if ("refused" in picked) return picked.refused;
     const denied = shellRuleGuard(stepRules("dev-change"))(picked.command);
     if (denied !== null) return deniedNothingWritten(STEP, denied);
-    const result = await runEvidence(deps.shell, picked.command, deps.clock);
+    const root = repositories.find((r) => r.root.name === picked.target.name)?.root;
+    const shell = root === undefined ? deps.shell : rootedShell(deps.shell, root);
+    const evidence = await runEvidence(shell, picked.command, deps.clock);
+    const result = root === undefined ? evidence : { ...evidence, command: `${root.name}: ${evidence.command}` };
     const repro = folder.file(reproFileName(code));
     try {
       await deps.files.write(repro.vfs, reproFile(result, today));
@@ -184,7 +198,7 @@ export async function runDevChange(input: DevChangeInputs, deps: DevChangeDeps):
   // 5. Inventory by code.
   const inventory = await briefInventory(deps.index, {
     phrases: briefPhrases(code, `${originText}\n${request}`),
-    excluded: [ctx.work.folder, ...(ctx.pack?.pack.layout.buildOutputs ?? [])],
+    excluded: [ctx.work.folder, ...buildOutputsOf(ctx.pack?.pack ?? null, repositories)],
   });
   const inventoryText = renderBriefInventory(inventory);
   const warnings = [...ctx.warnings, ...inventory.warnings];

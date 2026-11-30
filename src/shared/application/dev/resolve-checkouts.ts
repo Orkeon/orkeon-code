@@ -12,6 +12,9 @@ import { NO_WORK_TREE, batchRunsInItsRepository, noRepositoryInSubfolders, runFr
 /** At most this many subfolders are probed: a parent of repositories, not a home folder. */
 export const MAX_PROBED_FOLDERS = 50;
 
+/** The entries listed to find them: the runtime counts the files first, so the cap is wider than the probe. */
+export const MAX_LISTED_ENTRIES = 1000;
+
 /** `git -C '<sub>' rev-parse --show-toplevel`, run from the opened folder. */
 export const gitToplevelOf = (subfolder: string): string => `git -C ${shellQuote(subfolder)} rev-parse --show-toplevel`;
 
@@ -33,12 +36,13 @@ export async function resolveCheckouts(
   if (top !== "") return { refused: runFromCheckout(step, WORKSPACE, top) };
   let names: string[];
   try {
-    names = await files.folders(WORKSPACE, MAX_PROBED_FOLDERS);
+    names = await files.folders(WORKSPACE, MAX_LISTED_ENTRIES);
   } catch {
     names = [];
   }
   const roots: CheckoutRoot[] = [];
-  for (const name of names.map((n) => n.replace(/\/+$/, "")).filter((n) => n !== "" && !n.startsWith(".")).sort()) {
+  const visible = names.map((n) => n.replace(/\/+$/, "")).filter((n) => n !== "" && !n.startsWith(".")).sort();
+  for (const name of visible.slice(0, MAX_PROBED_FOLDERS)) {
     const root = subfolderRoot(name);
     if (await toplevel(shell, gitToplevelOf(name)) === root.vfs) roots.push(root);
   }
@@ -48,10 +52,10 @@ export async function resolveCheckouts(
 
 /** The refusal of a step that runs one batch (/dev-implement, /dev-verify) typed in a folder of several
  *  repositories: there a batch runs under a worktree of its repository, which /dev-batches makes (ADR 0054). Null
- *  in one checkout, and wherever the step's own checks decide. */
+ *  in one checkout, and wherever the step's own checks decide. The refusal names the work code when it is known. */
 export async function batchStepRefusal(
-  step: string, shell: Pick<Shell, "run">, files: Pick<Files, "folders">,
+  step: string, shell: Pick<Shell, "run">, files: Pick<Files, "folders">, code: string | null = null,
 ): Promise<string | null> {
   const checkouts = await resolveCheckouts(step, shell, files);
-  return "kind" in checkouts && checkouts.kind === "multi" ? batchRunsInItsRepository(step) : null;
+  return "kind" in checkouts && checkouts.kind === "multi" ? batchRunsInItsRepository(step, code) : null;
 }

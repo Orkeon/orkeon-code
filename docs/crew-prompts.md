@@ -168,8 +168,9 @@ Every system prompt below ends with the runtime's `## File system` section when 
 - In a folder whose subfolders are repositories ([ADR 0054](adr/0054-repositories-under-the-workspace.md)), each
   batch names the one repository it changes on a `**Repository**: <name>` line, the same line in its sheet's
   `## Intent`; a change that spans repositories is split into batches, one repository each. The planner sees each
-  repository's commands and layout; every path a batch anchors starts with its repository's folder, and its sheet
-  writes them relative to that folder, where the batch runs. With one checkout no batch carries the line.
+  repository's commands and layout; every path a batch anchors starts with its repository's folder, the project of
+  each of its tests too, and its sheet writes them relative to that folder, where the batch runs. With one checkout
+  no batch carries the line, and a repository the planner names anyway is dropped.
 
 ## Spec (`dev-spec`)
 
@@ -196,6 +197,10 @@ Every system prompt below ends with the runtime's `## File system` section when 
 - A bug is reproduced by running a narrow test command of the pack or the CLI before anything is written, and one
   that does not fail stops the step.
 - A perf change is measured.
+- In a folder whose subfolders are repositories ([ADR 0054](adr/0054-repositories-under-the-workspace.md)), the
+  command comes from each repository's own commands and starts with the name of the repository it runs in and a
+  colon (`app: <command>`); an issue is named with its repository (`app#12`, or `<owner>/<repo>#12`), a bare `#12`
+  is refused, and the issue's repository alone is offered.
 - No design (no new type, file, pattern or library).
 - Each criterion has its proof.
 - What must not change names the test the index shows, or `unpinned`, never an invented one.
