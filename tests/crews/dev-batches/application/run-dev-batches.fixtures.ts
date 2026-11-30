@@ -344,3 +344,11 @@ export function gatedRepositories(): ReturnType<typeof twoRepositoriesSetup> & {
   };
   return { ...at, started };
 }
+
+/** twoRepositoriesSetup(), F3's sheet naming app while the plan gives F3 to lib. */
+export function sheetDisagreesSetup(): ReturnType<typeof parallelSetup> {
+  const at = twoRepositoriesSetup();
+  const sheet = `${DIR}/DEMO-PLAN-F3.md`;
+  at.files.files.set(sheet, at.files.files.get(sheet)!.replace(/(## Intent\n[^\n]*\n)/, "$1**Repository**: app\n"));
+  return at;
+}

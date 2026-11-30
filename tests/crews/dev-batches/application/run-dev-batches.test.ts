@@ -14,7 +14,7 @@ import {
   F2_REVIEW_BRIEF, F2_STALE_LINE, FEAT_DEMO_EXISTS, GAPS_HUMAN_LINE, IN_PROGRESS_LINE, KEPT_F2_LINE, LOG, NO_REVIEWER_LINE,
   PR_ASSUMPTIONS, REPO_YAML, THREE_BATCH_RUNS, VALID_F2, VERDICT_F2,
   addGapsAudit, addUnfinishedAudit, beforeTheClose, blockingReviewer, clearReviewer, events, majorReviewer, markDone, mergedDetails,
-  packedOnMain, parallelRecord, parallelSetup, prBody, pushes, record, reopenF1, run, setup, threeBatchesAfter, twoRepositoriesSetup, unparsableReviewer,
+  packedOnMain, parallelRecord, parallelSetup, prBody, pushes, record, reopenF1, run, setup, threeBatchesAfter, sheetDisagreesSetup, twoRepositoriesSetup, unparsableReviewer,
   FRESH_SESSION, APP_BRANCH_LINE, APP_F2_REVIEW_BRIEF, APP_NO_BRANCH_LINE, WAVE_HOP, appPackedOnMain, gatedRepositories, pushIn,
   reviewedInApp, twoRepositoriesDone,
 } from "./run-dev-batches.fixtures.ts";
@@ -816,6 +816,18 @@ describe("runDevBatches — a folder of several repositories", () => {
 
     // Assert
     assertMergedIn(shell.commands, [["app", "F2"], ["lib", "F3"]]);
+  });
+
+  it("stops at the preflight on a sheet whose repository is not its batch's in the plan", async () => {
+    // Arrange
+    const { deps, runs } = sheetDisagreesSetup();
+
+    // Act
+    const out = await run({ code: "demo", concurrency: 2, ...WAVE_HOP }, deps);
+
+    // Assert
+    assertLineWith(out.lines, "F3's sheet names repository 'app'");
+    deepStrictEqual(runs, []);
   });
 
   it("stops at the preflight on a batch that names no repository", async () => {

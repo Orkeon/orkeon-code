@@ -7,7 +7,7 @@ import { deepStrictEqual, ok, strictEqual } from "node:assert";
 
 import { commandProblem, issueCommand, pickCommand, readOrigin, runStop } from "../../../../src/crews/dev-change/application/evidence.ts";
 import { issueNamesNoRepository } from "../../../../src/crews/dev-change/application/messages.ts";
-import { inSubfolder } from "../../../../src/shared/application/dev/rooted-shell.ts";
+import { inSubfolder } from "../../../../src/shared/domain/git/close.ts";
 import { FakeFiles } from "../../../support/doubles/fake-files.ts";
 import { FakeLlm } from "../../../support/doubles/fake-llm.ts";
 import { FakeShell } from "../../../support/doubles/fake-shell.ts";

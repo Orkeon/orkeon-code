@@ -456,7 +456,7 @@ export async function runDevBatches(input: DevBatchesInputs, deps: DevBatchesDep
   const batchGit: BatchGit = { shellOf, subfolderOf: (batch) => (repos === null ? undefined : rootOf(batch).name || undefined) };
   const reposOf = (ids: readonly string[]): CheckoutRoot[] =>
     repos === null ? [] : repos.filter((r) => ids.some((id) => rootOf(id).name === r.name));
-  const repoProblems = dev.plan === null ? [] : batchRepositoryProblems(dev.plan.plan, repos?.map((r) => r.name) ?? []).map((p) => p.message);
+  const repoProblems = dev.plan === null ? [] : batchRepositoryProblems(dev.plan.plan, repos?.map((r) => r.name) ?? [], new Map(dev.sheets.map((s) => [s.batch, s.sheet]))).map((p) => p.message);
   const writeRecord = async (value: object): Promise<void> => {
     try {
       await deps.files.write(ACTIVE_RECORD, `${JSON.stringify(value, null, 2)}\n`);

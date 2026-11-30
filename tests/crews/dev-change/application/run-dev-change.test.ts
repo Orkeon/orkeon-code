@@ -12,7 +12,7 @@ import { parseDecisions, parseOpenQuestions } from "../../../../src/shared/domai
 import { parsePlanSource } from "../../../../src/shared/domain/dev/spec-format.ts";
 import { knownIn, runDevChange } from "../../../../src/crews/dev-change/application/run-dev-change.ts";
 import { DEV_CHANGE_NEXT, FEATURE_LINE, issueNamesNoRepository } from "../../../../src/crews/dev-change/application/messages.ts";
-import { inSubfolder } from "../../../../src/shared/application/dev/rooted-shell.ts";
+import { inSubfolder } from "../../../../src/shared/domain/git/close.ts";
 import { REPRO_TIMEOUT_SECONDS, issueCommand } from "../../../../src/crews/dev-change/application/evidence.ts";
 import {
   BRIEF, CLEAR, CMD, CODE, ISSUE_42, KNOWN_BY_NAME, KNOWN_INDEX, OTHER_CLASSES, PACK, PARTS_OF_NAMES, PERF_ANSWER, REPRO,
