@@ -68,3 +68,12 @@ commands (`src/commands/.orkeon/orkeon-cli.d.ts`) did not change between the two
 - The tool and docker modes still run `1.4.0`, which has none of this and on which the main loop does not run
   (ADR 0045).
 - The parallel spawns and the folded rule keys were measured without a model; no turn was run at a console.
+
+## Note (2026-11-30): two spawns of the explorer in one message
+
+A live turn sent three `spawn_agent` calls of the explorer in one message: the first ran, the second waited for it,
+the third failed with `Recursive invocation of agent 'explorer' is not supported`. The runtime's re-entrance check
+reads one crew-wide attribution (`JsCrew.Run.cs`, `ResolveAgent`), so a spawn of the explorer judged while another
+of the same message runs is taken for a recursion; "still run one after the other" above holds only when that check
+passes. The turn's callback now lets one spawn of an agent run at a time and refuses the next, naming
+`explore_parallel`, until the first one returned; the runtime's check is reported to Orkeon.

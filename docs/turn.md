@@ -258,9 +258,10 @@ crew. Where the family is offered, the tools section carries its rules, those of
     a call over them is refused), folders grouped past that, and its explorers run together (two calls in one message
     would run one after the other, the runtime running two script tools of a message in turn). The independent
     follow-ups the reports raise go, once read, in a later `explore_parallel` call, a second wave whose explorers run
-    together too; `spawn_agent` with `agent: "explorer"` stays for a lone brief or one that waits on a report (a brief
-    that depends on another's report cannot go
-    out with it, and several `spawn_agent` calls of the explorer in one message run one after another); then only
+    together too; `spawn_agent` with `agent: "explorer"` stays for a lone brief or one that waits on a report, one a
+    message (a brief that depends on another's report cannot go out with it, and the runtime, which runs one instance
+    of an agent at a time, refuses a second spawn of the explorer in the message as a recursion: the turn's callback
+    refuses it first, naming `explore_parallel`, and lets a spawn through again once the first one returned); then only
     what the reports point to is read. The rule is
     the same in every mode that offers the explorer; in `plan` it is how the survey before a plan is made. The turn
     is not told how many repositories the folder holds (the environment gives the folder and its git status

@@ -26,3 +26,7 @@ export const CRAFTED_KEY_CALLS: ReadonlyArray<{ name: string; call: { name: stri
 ];
 
 export const PLAIN_READ = { name: "file_read", input: { path: "/workspace/src/a.ts" } };
+
+/** A spawn_agent of the explorer, and one of the verifier, as the turn calls them. */
+export const EXPLORER_SPAWN = { name: "spawn_agent", input: { agent: "explorer", input: "survey" } };
+export const VERIFIER_SPAWN = { name: "spawn_agent", input: { agent: "verifier", input: "c1: a" } };

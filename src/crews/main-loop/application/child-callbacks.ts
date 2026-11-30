@@ -4,14 +4,15 @@
 // session's rules, the path arguments of the path lists), the writer its target's guard too. The gate folds a rule's
 // argument since Orkeon #506; the guard still refuses a key spelled twice or otherwise outright, which the gate leaves
 // to the mode under an allow rule, and holds the shared memory, which no rule of the gate covers. The turn's own act
-// gets the same guard, and a spawn of a slot refused before it costs a spawn (turnCallbacks).
+// gets the same guard, a spawn of a slot refused before it costs a spawn, and a second spawn of an agent still
+// running refused before the runtime refuses it as a recursion (turnCallbacks).
 
-import type { ToolCallbacks } from "../../../shared/application/dev/tool-callbacks.ts";
+import type { ActCallbacks, ToolCallbacks } from "../../../shared/application/dev/tool-callbacks.ts";
 import { memoryGuardCallbacks } from "../../../shared/application/dev/tool-callbacks.ts";
 import type { PermissionRule } from "../../../shared/domain/agent-policy/permission.ts";
 import { writerCallRefusal } from "../domain/writer-guard.ts";
-import { spawnedSlot } from "../domain/slot-spawn.ts";
-import { slotSpawnRefused } from "./messages.ts";
+import { spawnedAgent, spawnedSlot } from "../domain/slot-spawn.ts";
+import { slotSpawnRefused, spawnRunning } from "./messages.ts";
 
 /**
  * The callbacks of a child act: a key a session rule or a path list reads, spelled otherwise or twice, is refused
@@ -29,11 +30,36 @@ export function childCallbacks(
 /**
  * The callbacks of the turn's own act: those of a child act without a target, and a spawn_agent that names a slot of
  * explore_parallel or verify_claims (spawnedSlot) refused before the runtime spawns it, so it costs none of the turn's
- * spawns (the slot's body would refuse it anyway).
+ * spawns (the slot's body would refuse it anyway). A spawn_agent of an agent a spawn of the act still runs is refused
+ * too: the runtime judges every call of a message before it runs any (onToolCall in call order), then runs the
+ * read-only spawns together, where the second of one agent fails as a recursion (Orkeon's crew-wide re-entrance
+ * check). An agent counts as running from the call let through to its result; a spawn refused after this callback
+ * (the gate, the operator) leaves it counted for the act, and the refusal then names explore_parallel.
  */
 export function turnCallbacks(memoryDir: () => Promise<string>, rules: readonly PermissionRule[]): Pick<ToolCallbacks, "forAct"> {
-  return memoryGuardCallbacks(memoryDir, rules, (tool, input) => {
+  const guarded = memoryGuardCallbacks(memoryDir, rules, (tool, input) => {
     const slot = spawnedSlot(tool, input);
     return slot === null ? null : slotSpawnRefused(slot);
   });
+  return {
+    forAct(mode, gateEnabled): ActCallbacks {
+      const act = guarded.forAct(mode, gateEnabled);
+      const running = new Map<string, number>();
+      return {
+        async onToolCall(call) {
+          const verdict = await act.onToolCall(call);
+          const agent = spawnedAgent(call.name, call.input);
+          if (verdict !== "allow" || agent === null) return verdict;
+          if ((running.get(agent) ?? 0) > 0) return { deny: spawnRunning(agent) };
+          running.set(agent, 1);
+          return verdict;
+        },
+        async onToolResult(call, result) {
+          const agent = spawnedAgent(call.name, call.input);
+          if (agent !== null) running.delete(agent);
+          return await act.onToolResult(call, result);
+        },
+      };
+    },
+  };
 }

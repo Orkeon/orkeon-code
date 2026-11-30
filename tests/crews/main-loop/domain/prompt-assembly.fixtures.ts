@@ -133,14 +133,14 @@ export const RETIRED_EXPLORER_RULE: readonly string[] = [
 export const EXPLORER_FIRST_STEP_RULE: readonly string[] = [
   "Size the question first",
   "do yourself only what one call or a handful of reads settle",
-  "(a named file, a symbol, files already read)",
+  "(a named file, a symbol, a file read)",
   "all else, one repository or several, goes to explorers",
   "you split and answer",
-  "One orienting call at most (`codebase_map` or `directory_read` of the root)",
+  "One orienting call at most (`codebase_map` or a root `directory_read`)",
   "then one `explore_parallel` call per message holding every independent brief",
   "one per repository or folder (eight at most, folders grouped)",
   "independent follow-ups in a later one",
-  '`spawn_agent` with `agent: "explorer"` for a lone brief or one awaiting a report',
+  '`spawn_agent` with `agent: "explorer"`, one a message, for a lone brief or one awaiting a report',
   "Check a few `path:line` a conclusion rests on",
   "Past a handful of reads or index calls, brief the rest",
 ];
@@ -185,7 +185,7 @@ export const RETIRED_EXPLORER_THRESHOLDS: readonly string[] = ["about ten files"
 /** The briefs on the boundaries between repositories that call each other (docs/turn.md, "Searching the code"):
  *  what each covers, which no brief bound to one repository sees, and that they count toward the spawns. */
 export const EXPLORER_BOUNDARY_RULE: readonly string[] = [
-  "Repositories that call each other get one brief per boundary, consumer and service named",
+  "Repositories calling each other get one brief per boundary, consumer and service named",
   "the calls",
   "the fields sent against those read",
   "the SDK version against the service's",
@@ -194,7 +194,7 @@ export const EXPLORER_BOUNDARY_RULE: readonly string[] = [
 
 /** Where the first step sits: the playbook's heading, the step, then the routing by file type it comes before. */
 export const EXPLORER_FIRST_STEP_ORDER: readonly string[] = [
-  "## How to search", "Size the question first", "Repositories that call each other", "Route by FILE TYPE",
+  "## How to search", "Size the question first", "Repositories calling each other", "Route by FILE TYPE",
 ];
 
 /** The trigger said once: the tools section no longer holds it. */

@@ -5,11 +5,11 @@ import { describe, it } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert";
 
 import { childCallbacks, turnCallbacks } from "../../../../src/crews/main-loop/application/child-callbacks.ts";
-import { slotSpawnRefused } from "../../../../src/crews/main-loop/application/messages.ts";
+import { slotSpawnRefused, spawnRunning } from "../../../../src/crews/main-loop/application/messages.ts";
 import { EXPLORER_SLOTS } from "../../../../src/crews/main-loop/domain/explore-parallel.ts";
 import { ambiguousArgument } from "../../../../src/shared/domain/agent-policy/prompts.ts";
 import { assertDenied } from "./child-callbacks.assertions.ts";
-import { CHILD_KINDS, CRAFTED_KEY_CALLS, MEMORY_DIR, PLAIN_READ, SECRETS_RULES, WRITER_TARGET } from "./child-callbacks.fixtures.ts";
+import { CHILD_KINDS, CRAFTED_KEY_CALLS, EXPLORER_SPAWN, MEMORY_DIR, PLAIN_READ, SECRETS_RULES, VERIFIER_SPAWN, WRITER_TARGET } from "./child-callbacks.fixtures.ts";
 
 describe("childCallbacks", () => {
   for (const child of CHILD_KINDS) {
@@ -105,5 +105,54 @@ describe("turnCallbacks", () => {
 
     // Assert
     deepStrictEqual(verdict, { deny: ambiguousArgument("file_read", "Path") });
+  });
+
+  it("refuses a second spawn_agent of the explorer while the first one runs", async () => {
+    // Arrange
+    const act = turnCallbacks(async () => MEMORY_DIR, []).forAct("plan", true);
+    await act.onToolCall(EXPLORER_SPAWN);
+
+    // Act
+    const verdict = await act.onToolCall(EXPLORER_SPAWN);
+
+    // Assert
+    deepStrictEqual(verdict, { deny: spawnRunning("explorer") });
+  });
+
+  it("lets a spawn_agent of the explorer through once the first one returned", async () => {
+    // Arrange
+    const act = turnCallbacks(async () => MEMORY_DIR, []).forAct("plan", true);
+    await act.onToolCall(EXPLORER_SPAWN);
+    await act.onToolResult(EXPLORER_SPAWN, "report");
+
+    // Act
+    const verdict = await act.onToolCall(EXPLORER_SPAWN);
+
+    // Assert
+    strictEqual(verdict, "allow");
+  });
+
+  it("lets a spawn_agent of another agent through while the explorer runs", async () => {
+    // Arrange
+    const act = turnCallbacks(async () => MEMORY_DIR, []).forAct("plan", true);
+    await act.onToolCall(EXPLORER_SPAWN);
+
+    // Act
+    const verdict = await act.onToolCall(VERIFIER_SPAWN);
+
+    // Assert
+    strictEqual(verdict, "allow");
+  });
+
+  it("lets the first spawn_agent of the explorer through in a new act", async () => {
+    // Arrange
+    const callbacks = turnCallbacks(async () => MEMORY_DIR, []);
+    await callbacks.forAct("plan", true).onToolCall(EXPLORER_SPAWN);
+
+    // Act
+    const verdict = await callbacks.forAct("plan", true).onToolCall(EXPLORER_SPAWN);
+
+    // Assert
+    strictEqual(verdict, "allow");
   });
 });

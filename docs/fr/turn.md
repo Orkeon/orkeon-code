@@ -294,9 +294,10 @@ est offerte :
     exécutant tour à tour deux outils de script d'un message). Les suites indépendantes que les rapports soulèvent
     partent, une fois lus, dans un appel `explore_parallel` ultérieur, une seconde vague dont les explorateurs tournent
     ensemble eux aussi ; `spawn_agent` avec `agent: "explorer"` reste pour un brief seul ou pour un brief qui attend un
-    rapport (un brief qui dépend du rapport d'un autre ne peut
-    partir avec lui, et plusieurs appels `spawn_agent` de l'explorateur dans un message s'exécutent l'un après
-    l'autre) ; puis seul ce que les rapports désignent est lu. La règle est la même dans tous les modes qui offrent l'explorateur ; en `plan`, c'est
+    rapport, un par message (un brief qui dépend du rapport d'un autre ne peut partir avec lui, et le runtime, qui
+    n'exécute qu'une instance d'un agent à la fois, refuse comme une récursion un second lancement de l'explorateur
+    dans le message : le callback du tour le refuse avant lui, en nommant `explore_parallel`, et laisse de nouveau
+    passer un lancement une fois le premier revenu) ; puis seul ce que les rapports désignent est lu. La règle est la même dans tous les modes qui offrent l'explorateur ; en `plan`, c'est
     ainsi que se fait le survol qui précède un plan. Le tour n'apprend pas combien de dépôts le dossier contient
     (l'environnement ne donne que le dossier et son état git) : le déclencheur lit la demande.
   - Des dépôts qui s'appellent l'un l'autre reçoivent, en plus de ces briefs, un brief par frontière, le
