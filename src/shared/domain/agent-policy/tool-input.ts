@@ -8,17 +8,11 @@
 // mode, and also over the arguments our own checks read by name (the path lists' arguments, a spawn's agent and input
 // for the turn's child guards).
 
-import { ACT_TOOLS, sameToolName } from "./permission.ts";
+import { ACT_TOOLS, declaredArgument, foldedInputKey, sameToolName } from "./permission.ts";
 import type { PermissionRule } from "./permission.ts";
 
 /** The arguments of an act tool (spawn_agent) the runtime reads without regard to case: its agent and its input. */
 const ACT_ARGUMENTS: readonly string[] = ["agent", "input"];
-
-/** A key folded as far as the runtime could read two keys as one: its case, `_` and `-` dropped. Looser than the
- *  runtime's own matching, so a key it reads as an argument always folds to that argument's fold. */
-function foldedInputKey(key: string): string {
-  return key.toLowerCase().replace(/[_-]/g, "");
-}
 
 /**
  * The first key of `input` the runtime could read otherwise than a guard reading its keys as spelled: a key that folds
@@ -41,17 +35,23 @@ export function ambiguousInputKey(input: Readonly<Record<string, unknown>>, name
  * over the arguments the session's `rules` read for that tool, always over an act tool's agent and input, and over the
  * arguments `also` names (the path arguments the host's path lists read). The gate folds a rule's argument too (Orkeon
  * #506), but lets a doubled key under an allow rule fall to the mode: refusing it here holds whatever the mode, and
- * covers the checks of our own that read an argument by name. Null when every key reads one way, or when neither a rule
- * nor `also` names an argument of a tool that is not an act tool. Pure.
+ * covers the checks of our own that read an argument by name. A rule's argument is read as the gate folds it: it
+ * names the spelling the tool declares (declaredArgument: `Agent` stands for `agent`); on a tool whose arguments are
+ * not known here, it names none, and only two keys that fold alike are refused, since the gate meets either spelling
+ * of one key. Null when every key reads one way, or when neither a rule nor `also` names an argument of a tool that is
+ * not an act tool. Pure.
  */
 export function ruledInputKey(
   rules: readonly PermissionRule[], tool: string, input: unknown, also: readonly string[] = [],
 ): string | null {
+  const ruled = rules.flatMap((r) => (r.argument !== undefined && sameToolName(r.tool, tool) ? [r.argument] : []));
   const names = [
     ...also,
     ...(ACT_TOOLS.some((t) => sameToolName(t, tool)) ? ACT_ARGUMENTS : []),
-    ...rules.flatMap((r) => (r.argument !== undefined && sameToolName(r.tool, tool) ? [r.argument] : [])),
+    ...ruled.flatMap((argument) => declaredArgument(tool, argument) ?? []),
   ];
-  if (names.length === 0 || input === null || typeof input !== "object" || Array.isArray(input)) return null;
+  if ((names.length === 0 && ruled.length === 0) || input === null || typeof input !== "object" || Array.isArray(input)) {
+    return null;
+  }
   return ambiguousInputKey(input as Readonly<Record<string, unknown>>, names);
 }

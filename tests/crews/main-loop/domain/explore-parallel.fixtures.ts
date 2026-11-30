@@ -102,6 +102,11 @@ export const PLAN_CASES: readonly PlanCase[] = [
     expected: ["a", "b", "c"].map(() => exploreBriefDenied("deny spawn_agent agent=explorer")),
   },
   {
+    name: "refuses every brief under a stored deny rule spelling the spawn's agent Agent",
+    remaining: 5, rules: [{ effect: "deny", tool: "spawn_agent", argument: "Agent", pattern: "explorer" }],
+    expected: ["a", "b", "c"].map(() => exploreBriefDenied("deny spawn_agent Agent=explorer")),
+  },
+  {
     name: "runs a brief an allow rule or a rule on another tool covers",
     remaining: 5, rules: [{ effect: "allow", tool: "spawn_agent", argument: "input", pattern: "a*" }, { effect: "deny", tool: "grep" }],
     expected: [null, null, null],

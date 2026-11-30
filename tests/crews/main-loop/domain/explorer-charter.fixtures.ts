@@ -21,6 +21,11 @@ export const REACHABLE_CASES: readonly ReachableCase[] = [
     reachable: false,
   },
   {
+    name: "is not reachable under a stored deny rule spelling the spawn's agent Agent",
+    rules: [{ effect: "deny", tool: "spawn_agent", argument: "Agent", pattern: "explorer" }],
+    reachable: false,
+  },
+  {
     name: "is not reachable under a deny rule on the explorer's name, an allow rule beside it",
     rules: [{ effect: "allow", tool: "spawn_agent" }, { effect: "deny", tool: "spawn_agent", argument: "agent", pattern: "explorer" }],
     reachable: false,

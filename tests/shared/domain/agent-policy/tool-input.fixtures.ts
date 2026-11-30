@@ -33,6 +33,7 @@ export interface RuledKeyCase {
 const DENY_EXPLORER: PermissionRule = { effect: "deny", tool: "spawn_agent", argument: "agent", pattern: "explorer" };
 const DENY_TARGET: PermissionRule = { effect: "deny", tool: "spawn_agent", argument: "input", pattern: "Target: docs/*" };
 const DENY_WRITE: PermissionRule = { effect: "deny", tool: "file_write", argument: "path", pattern: "src/*" };
+const DENY_FILE_PATH: PermissionRule = { effect: "deny", tool: "mytool", argument: "filePath", pattern: "x" };
 
 /** Crafted keys of a call against the rules the gate reads them by: what the gate would miss, and what it reads. */
 export const RULED_KEY_CASES: readonly RuledKeyCase[] = [
@@ -45,4 +46,8 @@ export const RULED_KEY_CASES: readonly RuledKeyCase[] = [
   { name: "leaves a spawn spelled as named", rules: [DENY_EXPLORER], tool: "spawn_agent", input: { agent: "explorer", input: "a" }, key: null },
   { name: "leaves a Path of file_write no rule reads", rules: [DENY_EXPLORER], tool: "file_write", input: { Path: "src/a.ts" }, key: null },
   { name: "leaves an input that is not an object", rules: [DENY_WRITE], tool: "file_write", input: "src/a.ts", key: null },
+  { name: "leaves a spawn's agent under a stored rule spelling it Agent", rules: [{ ...DENY_EXPLORER, argument: "Agent" }], tool: "spawn_agent", input: { agent: "explorer" }, key: null },
+  { name: "finds a Path under a rule spelling file_write's path PATH", rules: [{ ...DENY_WRITE, argument: "PATH" }], tool: "file_write", input: { Path: "src/a.ts" }, key: "Path" },
+  { name: "leaves a file_path under a rule on an extra tool's filePath", rules: [DENY_FILE_PATH], tool: "mytool", input: { file_path: "x" }, key: null },
+  { name: "finds a filePath beside a file_path under a rule on an extra tool's filePath", rules: [DENY_FILE_PATH], tool: "mytool", input: { file_path: "x", filePath: "y" }, key: "filePath" },
 ];
