@@ -358,7 +358,8 @@ crew. Where the family is offered, the tools section carries its rules, those of
     `[compacted]` note saying that earlier turns were removed without one: its intro says a `[compacted]` message is
     either, and that the gap a note names is reported, never filled in.
   - It keeps what was said and, per turn, a `[tools]` message naming the calls made, not their results, so a file is
-    read again before it is edited or quoted, and a question about how an earlier answer was found is answered from
+    read again before it is edited or quoted (the turn that carries out an approved plan excepted: it quotes the
+    plan's `path:line`, checked when the plan was made), and a question about how an earlier answer was found is answered from
     that message, not guessed.
   - It is a window over the buffer (`windowHistory`): the last 50 requests and answers (`HISTORY_WINDOW`), with the
     `[tools]` and `[turn-context]` messages between them, which take no room in it, and the marked messages
@@ -377,7 +378,10 @@ crew. Where the family is offered, the tools section carries its rules, those of
   (`/summary`, `/verify`, `/voice`, `/transcribe --then`, a plain console) is promised no approval.
 - **The carry-out request**: the plan approved, the turn that follows asks, as its request, for the plan of the last
   answer, approved, to be carried out now and whole; says the session is no longer read-only, so the files the plan
-  names are written and its commands run; and asks for a report of what was done and what was checked. The plan
+  names are written and its commands run; and asks for a report of what was done and what was checked. It says the plan's `path:line`
+  were checked when the plan was made: they are not checked again, only the lines a change touches are read, a
+  document the plan outlines is written from the plan's own material (a long one by the writer, when the turn offers
+  it), and the report names what was not checked again. The plan
   itself is not repeated: it is the last answer of the history. The request is written by the program, in English,
   and stands in the history as a user message: it says the user approved the plan and that the program wrote the
   request, asks for the report in the language of the conversation, so a session held in another language does

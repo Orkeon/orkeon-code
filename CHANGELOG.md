@@ -18,6 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which goes further than the gate under an allow rule and covers the path lists, the writer's target and the shared
   memory.
 
+### Fixed — what the live trial of the fan-out showed
+
+- The turn that carries out an approved plan no longer checks again every `path:line` the plan cites: its request
+  says they were checked when the plan was made, that only the lines a change touches are read, that a document the
+  plan outlines is written from the plan's material (a long one by the writer), and asks the report to name what
+  was not checked again.
+
 ### Fixed — the fan-out after review
 
 - The main loop puts the follow-ups that the reports raise in a second `explore_parallel` call, one call per

@@ -397,7 +397,8 @@ est offerte :
     : son introduction dit qu'un message `[compacted]` est l'un ou l'autre, et que le manque qu'une note nomme est
     signalé, jamais comblé.
   - Il garde ce qui a été dit et, par tour, un message `[tools]` qui nomme les appels faits, pas leurs résultats,
-    donc un fichier est relu avant d'être modifié ou cité, et une question sur la façon dont une réponse précédente
+    donc un fichier est relu avant d'être modifié ou cité (sauf au tour qui exécute un plan approuvé : il cite les
+    `path:line` du plan, vérifiés quand le plan a été fait), et une question sur la façon dont une réponse précédente
     a été trouvée se répond depuis ce message, sans deviner.
   - C'est une fenêtre sur le tampon (`windowHistory`) : les 50 dernières requêtes et réponses (`HISTORY_WINDOW`),
     avec les messages `[tools]` et `[turn-context]` qui se trouvent entre elles, qui n'y prennent pas de place, et
@@ -419,7 +420,10 @@ est offerte :
 - **La requête d'exécution** : le plan approuvé, le tour qui suit demande, pour requête, que le plan de la dernière
   réponse, approuvé, soit exécuté maintenant et en entier ; dit que la session n'est plus en lecture seule, donc que
   les fichiers que le plan nomme sont écrits et ses commandes lancées ; et demande le compte rendu de ce qui a été fait
-  et de ce qui a été vérifié. Le plan lui-même n'est pas répété : c'est la dernière réponse de l'historique. La
+  et de ce qui a été vérifié. Elle dit que les `path:line` du plan ont été vérifiés quand le plan a été fait : ils ne
+  sont pas revérifiés, seules les lignes qu'un changement touche sont lues, un document que le plan décrit est écrit
+  à partir de la matière du plan (un long par le rédacteur, quand le tour l'offre), et le compte rendu nomme ce qui
+  n'a pas été revérifié. Le plan lui-même n'est pas répété : c'est la dernière réponse de l'historique. La
   requête est écrite par le programme, en anglais, et figure dans l'historique comme un message de l'utilisateur :
   elle dit que l'utilisateur a approuvé le plan et que le programme a écrit la requête, demande le compte rendu dans
   la langue de la conversation, pour qu'une session tenue dans une autre langue ne passe pas à l'anglais à son
