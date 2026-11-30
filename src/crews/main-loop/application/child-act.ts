@@ -13,6 +13,7 @@ import type { Charter } from "../../../shared/domain/agents/charter.ts";
 import { MAX_BRIEF_CHARS } from "../../../shared/domain/agents/charter.ts";
 import { budgetExhaustedAnswerOf, iterationsExhaustedOf } from "../../../shared/domain/llm-failure.ts";
 import { parseFanOutInput } from "../domain/explore-parallel.ts";
+import { slotRetired } from "./messages.ts";
 
 export interface ChildActDeps {
   llm: Pick<Llm, "act">;
@@ -22,9 +23,11 @@ export interface ChildActDeps {
 }
 
 /** What a child's body runs over on top of its act: the crew's memory its outcome goes to, whether it is a slot of the
- *  fan-out, the issued keys it takes (`issued`) and the keys still live once it ran (`live`). */
+ *  fan-out, the issued keys it takes (`issued`), the keys still live once it ran (`live`) and whether its run was
+ *  cancelled (`cancelled`). */
 export type ChildBodyDeps = ChildActDeps & {
   memory: CrewMemory; slot?: boolean; issued: (key: string) => boolean; live?: (key: string) => boolean;
+  cancelled?: () => boolean;
 };
 
 /** What sets one kind of child apart: its charter, its system message and the lines it logs or refuses with. */
@@ -85,7 +88,9 @@ export async function runChildAct(input: unknown, deps: ChildActDeps, kind: Chil
  * never escaped through a slot's name. The child itself (`spawn_agent`) treats every input as its own and never takes
  * a key, so a pending key copied into a spawn cannot take a slot's input. `issued` takes the key: one the crew issued
  * runs one body, a second spawn with it is refused. `live` says whether the key still is once the input ran: a fan-out
- * that settled without it (its ceiling, a cancel) retired it, and the outcome is not written.
+ * that settled without it (its ceiling, a cancel) retired it, and the outcome is not written. Such a body, or one whose
+ * run was cancelled (`cancelled`), rejects instead of answering the short line, whatever its outcome: the runtime keeps
+ * the rejection of a stopped child to itself, where a line would reach the turn, this act or the next, as a completion.
  */
 export async function runChildBody(
   input: unknown, deps: ChildBodyDeps, slot: ChildSlotKind, run: (input: unknown) => Promise<string>,
@@ -94,10 +99,16 @@ export async function runChildBody(
   const parsed = parseFanOutInput(input);
   const call = parsed !== null && parsed.key.startsWith(slot.prefix) && deps.issued(parsed.key) ? parsed : null;
   if (call === null) throw new Error(slot.refusal);
+  const live = () => deps.live?.(call.key) ?? true;
+  const settledWithout = () => !live() || deps.cancelled?.() === true;
   try {
-    await leaveChildOutcome(deps.memory, call.key, undefined, () => run(call.brief), () => deps.live?.(call.key) ?? true);
-  } catch {
+    await leaveChildOutcome(deps.memory, call.key, undefined, () => run(call.brief), live);
+  } catch (error) {
+    // Stopped by its fan-out (its ceiling, a cancel): the rejection, which the runtime keeps to itself.
+    if (settledWithout()) throw error;
     // The failure is in the crew's memory, where the wait reads it; one the memory refused, the ended row tells.
+    return slot.ack;
   }
+  if (settledWithout()) throw new Error(slotRetired(call.key));
   return slot.ack;
 }

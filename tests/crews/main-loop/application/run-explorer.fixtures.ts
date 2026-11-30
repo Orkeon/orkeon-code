@@ -100,8 +100,5 @@ export const ROUTED_ACTS: readonly { readonly name: string; readonly route: ActR
   { name: "runs its act on its own profile and level when its route throws", route: async () => { throw new Error("no decision model"); }, moved: {} },
 ];
 
-/** The key check of a crew that issued exactly `keys`. */
-export const issuing = (...keys: string[]) => (key: string): boolean => keys.includes(key);
-
 /** The key the turn issued to the explorer of the cases. */
 export const KEY = `${EXPLORE_KEY_PREFIX}:1`;

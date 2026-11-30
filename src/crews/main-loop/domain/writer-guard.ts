@@ -32,8 +32,10 @@ function resolved(path: string, layout: HostLayout): string {
 /** Whether a resolved path is a file under /workspace, never the root itself nor a path `..` took out of it. */
 const underWorkspace = (path: string): boolean => path.startsWith(`${WORKSPACE}/`);
 
-/** Whether a resolved path runs through a `.git` folder (any case): a repository's own data, never a target. */
-const underGit = (path: string): boolean => path.split("/").some((segment) => segment.toLowerCase() === GIT_SEGMENT);
+/** Whether a resolved path runs through a `.git` folder (any case, trailing dots and spaces left out, as NTFS drops
+ *  them: `.git.` and `.git ` are the same folder there): a repository's own data, never a target. */
+const underGit = (path: string): boolean =>
+  path.split("/").some((segment) => segment.toLowerCase().replace(/[. ]+$/, "") === GIT_SEGMENT);
 
 /**
  * The target a writer's brief names: the path on its first non-blank line, which opens with WRITER_TARGET_FIELD

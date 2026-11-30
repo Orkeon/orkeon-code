@@ -313,7 +313,8 @@ function spawnedRow(rows: ReadonlyArray<{ id: string }>, before: ReadonlySet<str
  * spawn is refused and once the wait is over, whatever ended it, then forgotten: a body that starts or ends late can
  * neither take it nor write under it. The board of /tasks is not kept: the children are the turn's,
  * which waits for them in one tool call. With no slot (a caller that sized them with orchestratorRoom
- * and found no permit left; the main loop's own never do) every call is refused at once rather than left waiting. Resolves in the order of `calls`.
+ * and found no permit left; the main loop's own never do) every call is refused at once rather than left waiting, its key
+ * retired. Resolves in the order of `calls`.
  */
 export async function runChildFanOut(
   deps: { runtime: ChildRuntime; clock: () => Date; log: Logger; cancelled?: () => boolean },
@@ -322,7 +323,11 @@ export async function runChildFanOut(
   slots: readonly string[],
 ): Promise<ChildSettled[]> {
   const { runtime, clock, log } = deps;
-  if (slots.length === 0) return calls.map(() => ({ status: "refused", error: NO_FAN_OUT_ROOM }));
+  if (slots.length === 0) {
+    // The keys the caller issued for these calls are retired all the same: none of them may be taken later.
+    for (const call of calls) runtime.retire(call.key);
+    return calls.map(() => ({ status: "refused", error: NO_FAN_OUT_ROOM }));
+  }
   const settled: Array<ChildSettled | undefined> = calls.map(() => undefined);
   const ids: string[] = calls.map(() => "");
   const slotOf: Array<string | undefined> = calls.map(() => undefined);

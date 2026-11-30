@@ -10,12 +10,13 @@ import { fanOutInput } from "../../../../src/crews/main-loop/domain/explore-para
 import { VERIFY_CLAIMS_ACK } from "../../../../src/crews/main-loop/domain/prompts.ts";
 import { budgetExhaustedAnswer, iterationsExhausted } from "../../../../src/shared/domain/llm-failure.ts";
 import { FakeCrewMemory } from "../../../support/doubles/fake-crew-memory.ts";
+import { FakeIssuedKeys } from "../../../support/doubles/fake-issued-keys.ts";
 import { FakeLlm } from "../../../support/doubles/fake-llm.ts";
 import { FakeLogger } from "../../../support/doubles/fake-logger.ts";
 import { FakeActRoute } from "../../../support/doubles/fake-act-route.ts";
 import { assertMentions } from "../../../support/assertions/text.ts";
 import {
-  KEY, OUT_OF_ITERATIONS, REFUSED_INPUTS, VERIFIER_REQUEST, VERIFIER_RULE_MARKERS, issuing,
+  KEY, OUT_OF_ITERATIONS, REFUSED_INPUTS, VERIFIER_REQUEST, VERIFIER_RULE_MARKERS,
 } from "./run-verifier.fixtures.ts";
 
 describe("runVerifier", () => {
@@ -109,7 +110,7 @@ describe("runVerifierChild", () => {
 
     // Act
     const answer = await runVerifierChild(fanOutInput(KEY, "c1: a [cites src/a.ts:1]"), {
-      llm, log: new FakeLogger(), memory, slot: true, issued: issuing(KEY),
+      llm, log: new FakeLogger(), memory, slot: true, issued: new FakeIssuedKeys(KEY).issued,
     });
 
     // Assert
@@ -123,7 +124,7 @@ describe("runVerifierChild", () => {
     const memory = new FakeCrewMemory();
 
     // Act
-    const answer = await runVerifierChild("c1: a [cites src/a.ts:1]", { llm, log: new FakeLogger(), memory, issued: issuing(KEY) });
+    const answer = await runVerifierChild("c1: a [cites src/a.ts:1]", { llm, log: new FakeLogger(), memory, issued: new FakeIssuedKeys(KEY).issued });
 
     // Assert
     deepStrictEqual([answer, memory.stored.size], ["c1 refuted — src/a.ts:1 says no", 0]);

@@ -255,6 +255,19 @@ describe("runChildFanOut", () => {
   });
 });
 
+describe("runChildFanOut, with no slot left", () => {
+  it("retires the key of every call it refuses", async () => {
+    // Arrange
+    const { runtime, deps } = fanOutSetup();
+
+    // Act
+    await runChildFanOut(deps, fanOutCalls(2), CEILING_MS, []);
+
+    // Assert
+    deepStrictEqual(runtime.retired, [keyOf(1), keyOf(2)]);
+  });
+});
+
 describe("runChildFanOut, the keys it retires", () => {
   for (const c of RETIRE_CASES) {
     it(c.name, async () => {

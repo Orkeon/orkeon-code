@@ -129,6 +129,30 @@ export const VERDICT_CASES: readonly VerdictCase[] = [
     verdicts: [{ id: "c1", verdict: "confirmed", evidence: "/workspace/src/a.ts:44 holds it" }],
   },
   {
+    name: "takes a confirmation citing a ref's file in the mount's spelling, the ref relative",
+    reply: "c1 confirmed — /workspace/src/x.ts:3 holds it",
+    claims: [claim("c1", "src/x.ts:1")],
+    verdicts: [{ id: "c1", verdict: "confirmed", evidence: "/workspace/src/x.ts:3 holds it" }],
+  },
+  {
+    name: "takes a confirmation citing a ref's file after a leading ./",
+    reply: "c1 confirmed — ./src/x.ts:3 holds it",
+    claims: [claim("c1", "src/x.ts:1")],
+    verdicts: [{ id: "c1", verdict: "confirmed", evidence: "./src/x.ts:3 holds it" }],
+  },
+  {
+    name: "takes a confirmation citing a file a ref's path only ends as unverifiable",
+    reply: "c1 confirmed — lib/a.ts:3 holds it",
+    claims: [claim("c1", "a.ts:1")],
+    verdicts: [{ id: "c1", verdict: "unverifiable", evidence: confirmedOffRefs("lib/a.ts:3 holds it") }],
+  },
+  {
+    name: "takes a confirmation citing a file that ends as a ref's path, in another folder, as unverifiable",
+    reply: "c1 confirmed — tests/src/x.ts:3 holds it",
+    claims: [claim("c1", "src/x.ts:1")],
+    verdicts: [{ id: "c1", verdict: "unverifiable", evidence: confirmedOffRefs("tests/src/x.ts:3 holds it") }],
+  },
+  {
     name: "keeps a refutation that cites nothing, a missing file being one",
     reply: "c1 refuted — no such file",
     claims: [claim("c1", "src/a.ts:1")],

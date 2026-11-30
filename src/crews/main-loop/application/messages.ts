@@ -82,6 +82,14 @@ export function autoCompactSuppressed(failures: number): string {
   return `auto-compact suppressed (breaker open after ${failures} consecutive failures)`;
 }
 
+// ── A slot of a fan-out (explore_parallel, verify_claims) ──
+
+/** Why a slot's body rejects once its fan-out settled without it (its ceiling, a cancel): the runtime says nothing of
+ *  a stopped child that rejects, where an answer would reach the turn as a completion. */
+export function slotRetired(key: string): string {
+  return `slot: the fan-out settled without ${key}; its outcome is dropped`;
+}
+
 // ── The explorer (a spawn_agent call reads its refusal as the call's result) ──
 
 /** The refusal of a spawn_agent that names a slot of explore_parallel: a slot runs that tool's briefs alone, so no

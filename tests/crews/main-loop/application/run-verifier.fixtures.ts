@@ -34,9 +34,6 @@ export const VERIFIER_RULE_MARKERS: Record<string, string> = {
 /** The request of the verifier's act: its system message, plan, its cap. */
 export const VERIFIER_REQUEST = { system: VERIFIER_SYSTEM, permissionMode: "plan", maxIterations: 20 };
 
-/** The key check of a crew that issued exactly `keys`. */
-export const issuing = (...keys: string[]) => (key: string): boolean => keys.includes(key);
-
 /** The key the turn issued to the verifier of the cases. */
 export const KEY = `${VERIFY_KEY_PREFIX}:1`;
 

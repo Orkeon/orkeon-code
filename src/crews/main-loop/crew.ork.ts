@@ -115,6 +115,7 @@ const readOnlyChild = (
   .body(async (input: unknown, ctx: any) => await body(input, {
     llm: agentLlm(ctx, childGuard()), log: ctx.log, route: orkeonSpawnedActRoute(ctx, routes, kind), memory: createCrewMemory(ctx),
     slot: name !== charter.name, issued: takeIssuedKey, live: liveIssuedKey,
+    cancelled: () => ctx.signal?.IsCancellationRequested === true,
   }));
 
 /** The explorer `spawn_agent` reaches by name (docs/turn.md, "The explorer"), and each slot of explore_parallel. */

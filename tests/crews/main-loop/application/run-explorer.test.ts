@@ -7,6 +7,7 @@ import { runExplorer, runExplorerChild } from "../../../../src/crews/main-loop/a
 import { fanOutInput } from "../../../../src/crews/main-loop/domain/explore-parallel.ts";
 import { EXPLORE_PARALLEL_ACK } from "../../../../src/crews/main-loop/domain/prompts.ts";
 import { FakeCrewMemory } from "../../../support/doubles/fake-crew-memory.ts";
+import { FakeIssuedKeys } from "../../../support/doubles/fake-issued-keys.ts";
 import { assertFailureLeftInMemory } from "./run-explorer.assertions.ts";
 import { EXPLORER_SYSTEM } from "../../../../src/crews/main-loop/application/prompts.ts";
 import { EXPLORER_CUT_SHORT } from "../../../../src/crews/main-loop/application/messages.ts";
@@ -18,7 +19,7 @@ import { assertBefore, assertMentions, assertOmits } from "../../../support/asse
 import { CODE_INTEL_ROUTING_TEXT } from "../../../../src/shared/domain/prompts.ts";
 import {
   EXPLORER_PROMPT_ORDER, EXPLORER_RULE_MARKERS, INDEX_AND_GREP_AS_EQUALS, ITERATIONS_NOTICE, OFFERED_ROUTING,
-  KEY, OUT_OF_ITERATIONS, PLAIN_REQUEST, REFUSED_BRIEFS, ROUTED_ACTS, UNOFFERED_ROUTING, issuing,
+  KEY, OUT_OF_ITERATIONS, PLAIN_REQUEST, REFUSED_BRIEFS, ROUTED_ACTS, UNOFFERED_ROUTING,
 } from "./run-explorer.fixtures.ts";
 
 describe("runExplorer", () => {
@@ -194,25 +195,10 @@ describe("runExplorerChild", () => {
     const memory = new FakeCrewMemory();
 
     // Act
-    const answer = await runExplorerChild(fanOutInput(KEY, "survey the crews"), { llm, log: new FakeLogger(), memory, slot: true, issued: issuing(KEY) });
+    const answer = await runExplorerChild(fanOutInput(KEY, "survey the crews"), { llm, log: new FakeLogger(), memory, slot: true, issued: new FakeIssuedKeys(KEY).issued });
 
     // Assert
     deepStrictEqual([answer, [...memory.stored]], [EXPLORE_PARALLEL_ACK, [[KEY, { ok: true, reply: "the report" }]]]);
-  });
-
-  it("stores nothing for an explore_parallel brief whose key its fan-out retired meanwhile, and answers the short line", async () => {
-    // Arrange
-    const llm = new FakeLlm();
-    llm.answers = ["the report"];
-    const memory = new FakeCrewMemory();
-
-    // Act
-    const answer = await runExplorerChild(fanOutInput(KEY, "survey the crews"), {
-      llm, log: new FakeLogger(), memory, slot: true, issued: issuing(KEY), live: () => false,
-    });
-
-    // Assert
-    deepStrictEqual([answer, [...memory.stored]], [EXPLORE_PARALLEL_ACK, []]);
   });
 
   it("stores the failure of an explore_parallel brief under its key and still answers the short line", async () => {
@@ -222,7 +208,7 @@ describe("runExplorerChild", () => {
     const memory = new FakeCrewMemory();
 
     // Act
-    const answer = await runExplorerChild(fanOutInput(KEY, "survey the crews"), { llm, log: new FakeLogger(), memory, slot: true, issued: issuing(KEY) });
+    const answer = await runExplorerChild(fanOutInput(KEY, "survey the crews"), { llm, log: new FakeLogger(), memory, slot: true, issued: new FakeIssuedKeys(KEY).issued });
 
     // Assert
     assertFailureLeftInMemory(answer, memory, KEY, "provider unreachable");
@@ -235,7 +221,7 @@ describe("runExplorerChild", () => {
     const memory = new FakeCrewMemory();
 
     // Act
-    const answer = await runExplorerChild("survey the crews", { llm, log: new FakeLogger(), memory, issued: issuing(KEY) });
+    const answer = await runExplorerChild("survey the crews", { llm, log: new FakeLogger(), memory, issued: new FakeIssuedKeys(KEY).issued });
 
     // Assert
     deepStrictEqual([answer, memory.stored.size], ["the report", 0]);
@@ -249,7 +235,7 @@ describe("runExplorerChild", () => {
 
     // Act
     const answer = await runExplorerChild(fanOutInput(KEY, "survey the crews"), {
-      llm, log: new FakeLogger(), memory, slot: true, issued: issuing(KEY),
+      llm, log: new FakeLogger(), memory, slot: true, issued: new FakeIssuedKeys(KEY).issued,
     });
 
     // Assert
