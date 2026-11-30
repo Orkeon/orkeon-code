@@ -2,7 +2,7 @@
 // spawn_agent of the turn. The crew declares each slot read-only, so the host's gate lets such a spawn through as a
 // read, and the slot's body then refuses it (child-act.ts runChildBody): the spawn would still cost one of the turn's
 // spawns. Reading it before the runtime spawns keeps that spawn. The agent a spawn names (spawnedAgent) is what the
-// turn's guard counts: the runtime refuses a second spawn of an agent still running as a recursion. Pure.
+// turn's guard counts: the runtime runs a second spawn of an agent still running only after the first. Pure.
 
 import { sameToolName } from "../../../shared/domain/agent-policy/permission.ts";
 import { EXPLORER_SLOTS } from "./explore-parallel.ts";

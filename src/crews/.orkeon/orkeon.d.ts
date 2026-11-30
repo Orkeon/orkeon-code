@@ -58,7 +58,7 @@ declare global {
         readonly clr?: unknown;
     }
 
-    /** Thrown when an agent runs itself (`crew.runAgent`, `ctx.delegate`, `crew.send` to one of its instances) or spawns its own name. */
+    /** Thrown when an agent runs itself (`crew.runAgent`, `crew.send` to one of its instances) or spawns its own name (`ctx.spawn`), and when `spawn_agent`, `ctx.spawnBackground` or `ctx.delegate` target the caller or an agent that spawned or delegated to it. */
     class RecursiveAgentInvocationError extends Error implements HostError {
         readonly agentName: string;
         readonly clrType?: string;
@@ -569,7 +569,9 @@ declare global {
         /**
          * The host's permission gate, read-only. `enabled` is false when the host registered none
          * (`Orkeon:Security:PermissionGate:Enabled` is not `true`): every tool call of `act()` then
-         * runs unchecked, and a `permissionMode` passed to it only logs a warning.
+         * runs unchecked, and a `permissionMode` passed to it only logs a warning — except in the run
+         * of an agent declared `readOnly()`, whose act loop denies a call its tool does not declare a
+         * read for, gate or no gate.
          */
         readonly permissionGate: PermissionGateState;
     }
@@ -698,7 +700,8 @@ declare global {
          * Permission mode gating each autonomous tool call (when the host registered a
          * permission gate: `ctx.llm.permissionGate.enabled`). Default: "default" (ask; denied in
          * non-interactive sessions). Without a gate the mode checks nothing, and the call logs one
-         * warning saying so.
+         * warning saying so. In the run of an agent declared `readOnly()` the act is held to `"plan"`
+         * whatever this says, and its loop denies a call that is not a read even without a gate.
          */
         permissionMode?: "default" | "acceptEdits" | "bypassPermissions" | "plan" | "dontAsk";
         /**
@@ -890,7 +893,8 @@ declare global {
         /**
          * Runs another agent of the crew, by object or by name, exactly as `crew.runAgent` does:
          * under its own context, its semaphore and its `onError` policy. An unknown name throws
-         * `AgentNotInThisCrewError`; the calling agent itself, `RecursiveAgentInvocationError`.
+         * `AgentNotInThisCrewError`; the calling agent or an agent that spawned or delegated to it (A → B → A),
+         * `RecursiveAgentInvocationError`. Another run of the target elsewhere in the crew is waited for.
          * `opts.budget` bounds the run; `opts.charge: "crew"` also charges it to this context's budget.
          */
         delegate<T = unknown>(agent: string | Agent<unknown, T>, input: unknown, opts?: DelegateOptions): Promise<T>;

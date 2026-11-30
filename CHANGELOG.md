@@ -7,12 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — the pin moves to Orkeon `3673423` (#513)
+
+- The pin is Orkeon `main` after Orkeon #513, fifteen commits past `1.4.0`
+  ([ADR 0053](docs/adr/0053-orkeon-after-505.md), note on #512). A `spawn_agent` is judged against its caller's own
+  chain of spawns: a second spawn of the explorer in one message is no longer refused as a recursion, it waits for
+  the first one. The turn's callback still refuses it, naming `explore_parallel`, where the briefs run at once.
+
 ### Changed — the pin moves to Orkeon `ea60fe0` (#505)
 
 - The pin is Orkeon `main` after Orkeon #505, twelve commits past `1.4.0`
   ([ADR 0053](docs/adr/0053-orkeon-after-505.md)). The read-only `spawn_agent` calls of one message run together
   (#504): an explorer and a verifier spawned in one message overlap, a second spawn of the explorer in the
-  same message is refused by the runtime as a recursion (see the live trial below). An explorer stopped at the fan-out's ceiling or on a cancel no longer adds an `agent … failed` line to
+  same message waits for the first (#513, above). An explorer stopped at the fan-out's ceiling or on a cancel no longer adds an `agent … failed` line to
   the turn's next model call (#507). The host's gate reads a session rule's argument under any spelling the tool
   binds (#506); the main loop and its children still refuse an argument spelled otherwise or twice before the gate,
   which goes further than the gate under an allow rule and covers the path lists, the writer's target and the shared
@@ -25,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   plan outlines is written from the plan's material (a long one by the writer), and asks the report to name what
   was not checked again.
 - The main loop sends one `spawn_agent` of an agent a message: the runtime runs one instance of an agent at a time
-  and refused a second spawn of the explorer in the same message as a recursion. The turn's callback now refuses
+  and refused a second spawn of the explorer in the same message as a recursion (Orkeon #512, fixed by #513). The turn's callback now refuses
   that spawn first, naming `explore_parallel` for independent briefs, and lets it through again once the first one
   returned; the header says one a message.
 

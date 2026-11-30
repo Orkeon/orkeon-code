@@ -77,3 +77,12 @@ reads one crew-wide attribution (`JsCrew.Run.cs`, `ResolveAgent`), so a spawn of
 of the same message runs is taken for a recursion; "still run one after the other" above holds only when that check
 passes. The turn's callback now lets one spawn of an agent run at a time and refuses the next, naming
 `explore_parallel`, until the first one returned; the runtime's check is reported to Orkeon.
+
+## Note (2026-11-30): Orkeon #513
+
+Orkeon #512 is fixed by #513, and the pin moves to its merge `3673423`. `spawn_agent`, `ctx.spawnBackground` and
+`ctx.delegate` are judged against the caller's own chain of spawns and delegations (A → B → A is refused); another
+run of the target elsewhere in the crew is waited for. A second spawn of the explorer in one message therefore runs
+after the first, not beside it. The turn's callback keeps refusing it: independent briefs go to `explore_parallel`,
+where they run at once, and a brief awaiting a report goes out once that report is back. Nothing else changes for
+Orkeon Code: the typings change in their comments only.

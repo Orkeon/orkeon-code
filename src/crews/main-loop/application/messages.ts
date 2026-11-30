@@ -98,7 +98,7 @@ export function slotSpawnRefused(slot: string): string {
 }
 
 /** The refusal of the turn's spawn_agent of an agent one of its spawns still runs: the runtime runs one instance of an
- *  agent at a time and refuses a second as a recursion, so the turn's callback refuses it first, saying what to do. */
+ *  agent at a time, so a second waits for the first; the turn's callback refuses it, saying what runs them at once. */
 export function spawnRunning(agent: string): string {
   return `spawn_agent: \`${agent}\` is still running from this message; one spawn_agent of it per message: put ` +
     "independent briefs in one explore_parallel call, or send this one once the first report is back";
