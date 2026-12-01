@@ -242,7 +242,10 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
   tenir compte de la casse), la formulation anglaise, et garde celle que le modèle a écrite dans une autre langue.
 - Ses questions ouvertes sont posées ensemble, dans des formulaires de quatre onglets au plus, Blocking d'abord,
   l'option recommandée en tête de chaque onglet, que le runtime marque comme recommandée, et chaque onglet accepte
-  aussi une réponse libre. Un onglet laissé sans réponse laisse sa question ouverte ; les réponses de chaque formulaire sont écrites sous `## 13. Decisions`
+  aussi une réponse libre. Un onglet laissé sans réponse laisse sa question ouverte, comme une réponse libre qui dit
+  seulement que la personne ne sait pas (« don't know », « no idea », « je ne sais pas », « aucune idée », « ? », casse,
+  accents et ponctuation mis à part ; une réponse plus longue comme « je sais pas, plutôt X » est une décision, une
+  option choisie l'est toujours) ; les réponses de chaque formulaire sont écrites sous `## 13. Decisions`
   avant le formulaire suivant.
 - Le corps est réécrit avec les réponses une seule fois, à la fin de l'exécution, après les questions de la
   relecture : un tour de questions ne réécrit rien, ses réponses restent sous `## 13. Decisions` jusque-là. Une

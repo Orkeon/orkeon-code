@@ -5,7 +5,7 @@
 // before; a decision row (`| # | Question | Answer | Date |`) records what was settled, in a section of its own.
 // Pure, no IO.
 import {
-  DECISIONS_HEADER, DECISIONS_HEADING, LEAVE_OPEN, OPEN_QUESTIONS_HEADER, OPEN_QUESTIONS_HEADING, OPTION_SEPARATOR,
+  DECISIONS_HEADER, DECISIONS_HEADING, LEAVE_OPEN, NOT_KNOWN_ANSWERS, OPEN_QUESTIONS_HEADER, OPEN_QUESTIONS_HEADING, OPTION_SEPARATOR,
   RECOMMENDED_MARK,
 } from "./markers.ts";
 import { formQuestionPrompt, impactOneLine, questionOneLine, severityMustBe } from "./messages.ts";
@@ -271,6 +271,16 @@ export function addedQuestions(before: readonly Question[], after: readonly Ques
 export function askingOrder(questions: readonly Question[]): Question[] {
   return [...questions.filter((q) => q.severity === "Blocking"), ...questions.filter((q) => q.severity !== "Blocking")];
 }
+
+/** A free answer as NOT_KNOWN_ANSWERS are compared: lower case, without accents nor apostrophes, the spaces, the
+ *  punctuation and the symbols around it dropped, the spaces inside it single. */
+const foldAnswer = (text: string): string => text.toLowerCase().normalize("NFD").replace(/\p{Mn}/gu, "")
+  .replace(/['\u2018\u2019`\u00b4]/g, "").replace(/^[\s\p{P}\p{S}]+|[\s\p{P}\p{S}]+$/gu, "").replace(/\s+/g, " ");
+
+const NOT_KNOWN = new Set(NOT_KNOWN_ANSWERS.map(foldAnswer));
+
+/** True when a free answer only says the person does not know (one of NOT_KNOWN_ANSWERS, whole): it decides nothing. */
+export const saysNotKnown = (answer: string): boolean => NOT_KNOWN.has(foldAnswer(answer));
 
 /** The decision a person made, its answer fitting a cell. */
 export function decide(q: Question, answer: string, date: string): Decision {

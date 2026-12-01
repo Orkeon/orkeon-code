@@ -13,7 +13,7 @@ import type { RoundDeps } from "../../../../src/shared/application/dev/question-
 import { formNotShown } from "../../../../src/shared/application/dev/messages.ts";
 import { LEFT_OPEN } from "../../../support/doubles/fake-human-input.ts";
 import {
-  ANSWER_TEXTS, FIVE, FORM_COUNTS, addingFold, answeringAll, failingForm, loggingSave, person, Q1, Q2, Q3, questions, ROUND_HEADINGS, roundStart,
+  ANSWER_TEXTS, FIVE, Q_NOT_SURE, FORM_COUNTS, addingFold, answeringAll, failingForm, loggingSave, person, Q1, Q2, Q3, questions, ROUND_HEADINGS, roundStart,
 } from "./settle-questions.fixtures.ts";
 
 describe("settleQuestions", () => {
@@ -307,4 +307,39 @@ describe("answerText", () => {
       strictEqual(text, c.expected);
     });
   }
+});
+
+describe("settleQuestions — a free answer of not knowing", () => {
+  it("keeps the question open on a free answer that only says the person does not know", async () => {
+    // Arrange
+    const deps: SettleDeps = { human: person(["je sais pas", "Refuse"], []), today: "d", save: async () => {} };
+
+    // Act
+    const out = await settleQuestions("x", [Q1, Q3], [], deps);
+
+    // Assert
+    deepStrictEqual([out.open.map((q) => q.id), out.made.map((d) => [d.id, d.answer])], [["Q1"], [["Q3", "Refuse"]]]);
+  });
+
+  it("records a free answer that only starts by not knowing", async () => {
+    // Arrange
+    const deps: SettleDeps = { human: person(["je sais pas, plutôt X"], []), today: "d", save: async () => {} };
+
+    // Act
+    const out = await settleQuestions("x", [Q1], [], deps);
+
+    // Assert
+    deepStrictEqual(out.made.map((d) => d.answer), ["je sais pas, plutôt X"]);
+  });
+
+  it("records a picked option whose label reads as not knowing", async () => {
+    // Arrange
+    const pick = { values: ["Not sure"] };
+
+    // Act
+    const text = answerText(Q_NOT_SURE, pick);
+
+    // Assert
+    strictEqual(text, "Not sure");
+  });
 });

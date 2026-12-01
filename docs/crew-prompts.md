@@ -215,7 +215,9 @@ Every system prompt below ends with the runtime's `## File system` section when 
   is the guard: code drops only an option labelled exactly `Leave it open` (ignoring case), the English wording, and
   keeps one the model wrote in another language.
 - Its open questions are asked together, in forms of at most four tabs, Blocking first, the recommended option
-  first in each tab, which the runtime marks as recommended, and every tab also takes a free answer. A tab left without an answer leaves its question open;
+  first in each tab, which the runtime marks as recommended, and every tab also takes a free answer. A tab left without an answer leaves its question open, and so does a free answer that only
+  says the person does not know ("don't know", "no idea", "je ne sais pas", "aucune idée", "?", case, accents and
+  punctuation aside; a longer answer such as "je sais pas, plutôt X" is a decision, a picked option always is);
   the answers of each form are written under `## 13. Decisions` before the next form.
 - The body is rewritten with the answers once, at the end of the run, after the questions of the review: a round of
   questions rewrites nothing, its answers stay under `## 13. Decisions` until then. A question this rewrite adds is

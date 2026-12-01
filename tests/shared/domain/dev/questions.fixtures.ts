@@ -153,3 +153,18 @@ export const ADDED_QUESTIONS: ReadonlyArray<{ name: string; before: readonly Que
   { name: "finds none when the rewrite kept the questions, reworded", before: [Q1], after: [{ ...Q1, question: "Refuse?" }], expected: [] },
   { name: "finds every question when none was open before", before: [], after: [Q1, Q2], expected: ["Q1", "Q2"] },
 ];
+
+/** Free answers that only say the person does not know, as a person types them: case, accents, apostrophes, spaces
+ *  and punctuation around varying. */
+export const NOT_KNOWN_ANSWER_CASES: readonly string[] = [
+  "I don't know", "i dont know", "Don't know", "dont know", "I don\u2019t know.", "no idea", "No idea!", "not sure",
+  "idk", "?", "??", "  dunno ", "Leave it open", "je sais pas", "Je ne sais pas.", "sais pas", "ne sais pas",
+  "aucune idée", "Aucune idee", "pas d'idée", "pas d\u2019idée", "pas sûr", "PAS SUR", "j'sais pas", "jsp",
+  "je ne suis pas sûre", "« je sais pas »",
+];
+
+/** Free answers that decide something, though some start with or hold a phrase of not knowing. */
+export const KNOWN_ANSWERS: readonly string[] = [
+  "je sais pas, plutôt X", "not sure, maybe 90 days", "No idea is too small to refuse", "Refuse", "I know",
+  "je sais", "pas de cut-off", "unknown entries are kept",
+];

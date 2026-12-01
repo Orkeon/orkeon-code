@@ -86,3 +86,6 @@ export function addingFold(times: number): { fold: (st: RoundState, fresh: reado
   };
   return { fold, fresh };
 }
+
+/** Q1 with an option a person may pick that reads as not knowing. */
+export const Q_NOT_SURE: Question = { ...Q1, options: [{ label: "Not sure", description: "" }, { label: "Yes", description: "" }] };

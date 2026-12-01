@@ -7,11 +7,11 @@ import { deepStrictEqual, strictEqual } from "node:assert";
 
 import {
   addedQuestions, askingOrder, decide, draftQuestionProblems, foldQuestion, formQuestions, numberQuestions, optionsCell, parseDecisions,
-  parseOpenQuestions, parseOptionsCell, questionRow, reviewDrafts, tidyOptions, tidyTopic, withQuestionSections,
+  parseOpenQuestions, parseOptionsCell, questionRow, reviewDrafts, saysNotKnown, tidyOptions, tidyTopic, withQuestionSections,
 } from "../../../../src/shared/domain/dev/questions.ts";
 import { blockingRows } from "../../../../src/shared/domain/dev/spec-format.ts";
 import {
-  ADDED_QUESTIONS, CONTEXT_ONLY, DRAFTS, FULL_WIDTH_QUESTION, H, HAND_EDITED_OPTIONS, HAND_WRITTEN_ROWS, OLDER_ROWS, ONE_PROBLEM_DRAFTS, Q1, Q1_Q2_TABS, Q2, REPEATED_IDS, REVIEW_CHOICE_ROW, REVIEW_ROWS,
+  ADDED_QUESTIONS, CONTEXT_ONLY, KNOWN_ANSWERS, NOT_KNOWN_ANSWER_CASES, DRAFTS, FULL_WIDTH_QUESTION, H, HAND_EDITED_OPTIONS, HAND_WRITTEN_ROWS, OLDER_ROWS, ONE_PROBLEM_DRAFTS, Q1, Q1_Q2_TABS, Q2, REPEATED_IDS, REVIEW_CHOICE_ROW, REVIEW_ROWS,
   TIDY_OPTIONS, TIDY_TOPIC, UNDESCRIBED_FIRST, draft, option, rewrittenSections, writtenSections,
 } from "./questions.fixtures.ts";
 import { assertRewrittenInPlace } from "./questions.assertions.ts";
@@ -367,6 +367,34 @@ describe("addedQuestions", () => {
 
       // Assert
       deepStrictEqual(added.map((q) => q.id), c.expected);
+    });
+  }
+});
+
+describe("saysNotKnown", () => {
+  for (const answer of NOT_KNOWN_ANSWER_CASES) {
+    it(`reads "${answer}" as not knowing`, () => {
+      // Arrange
+      const typed = answer;
+
+      // Act
+      const notKnown = saysNotKnown(typed);
+
+      // Assert
+      strictEqual(notKnown, true);
+    });
+  }
+
+  for (const answer of KNOWN_ANSWERS) {
+    it(`reads "${answer}" as an answer`, () => {
+      // Arrange
+      const typed = answer;
+
+      // Act
+      const notKnown = saysNotKnown(typed);
+
+      // Assert
+      strictEqual(notKnown, false);
     });
   }
 });

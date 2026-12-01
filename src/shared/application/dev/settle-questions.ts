@@ -1,14 +1,14 @@
 // The questions of a spec or a change brief asked to the person in forms of at most MAX_FORM_TABS tabs, Blocking
 // first: a question with options offers them described, the recommended one first, and every tab takes a free
 // answer. Each answered tab becomes a decision and its row leaves the open questions; a tab left unanswered keeps
-// its question open. The file is written (`save`) after each form that decided something, before the next form.
+// its question open, and so does a free answer that only says the person does not know (saysNotKnown). The file is written (`save`) after each form that decided something, before the next form.
 // When nobody answers (an unattended run) the asking stops at once: nothing is decided on anyone's behalf, the
 // questions stay in the file and the step reads BLOCKED; a form that could not be shown says why (`reason`).
 // A decision records the option picked with its description (`label — description`), or the person's own text: a
 // tab asks for one pick, so one option at most.
 import type { FormAnswer, HumanInput } from "../ports.ts";
 import { OPTION_SEPARATOR } from "../../domain/dev/markers.ts";
-import { askingOrder, decide, formQuestions } from "../../domain/dev/questions.ts";
+import { askingOrder, decide, formQuestions, saysNotKnown } from "../../domain/dev/questions.ts";
 import type { Decision, Question } from "../../domain/dev/questions.ts";
 
 /** The most tabs one form shows. */
@@ -34,7 +34,8 @@ export interface Settled {
 }
 
 /** The answer a decision records: each option picked with its description (`label — description`), joined by
- *  ", ", or the person's own text; null when there is none. A value that is no option is recorded as it is. */
+ *  ", ", or the person's own text; null when there is none, or when the text only says the person does not know (a
+ *  pick is never read so). A value that is no option is recorded as it is. */
 export function answerText(q: Question, a: FormAnswer | null | undefined): string | null {
   if (a === null || a === undefined) return null;
   const described = (label: string): string => {
@@ -42,7 +43,7 @@ export function answerText(q: Question, a: FormAnswer | null | undefined): strin
     return option === undefined || option.description === "" ? label : `${label}${OPTION_SEPARATOR}${option.description}`;
   };
   const text = ("values" in a ? a.values.map((v) => v.trim()).filter((v) => v !== "").map(described).join(", ") : a.text).trim();
-  return text === "" ? null : text;
+  return text === "" || ("text" in a && saysNotKnown(text)) ? null : text;
 }
 
 /** Asks the open questions `which` selects (all by default), in asking order, titled by `label`. */
