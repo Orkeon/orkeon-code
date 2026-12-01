@@ -8,7 +8,7 @@ import { parsePlanSource } from "../../../../src/shared/domain/dev/spec-format.t
 import { parseDecisions, parseOpenQuestions } from "../../../../src/shared/domain/dev/questions.ts";
 import { checkSpecAnswer } from "../../../../src/crews/dev-spec/domain/spec-answer.ts";
 import { renderSpec } from "../../../../src/crews/dev-spec/domain/spec-render.ts";
-import { ACCENTED_BUSINESS_WORDS, DECIDED_Q1, OPEN_Q2, REFUSED_SPECS, SPEC_IDS, specWithData, specWithOptions, specWithTopic, validSpec } from "./spec-answer.fixtures.ts";
+import { ACCENTED_BUSINESS_WORDS, DECIDED_Q1, OPEN_Q2, REFUSED_SPECS, SPEC_IDS, specWithData, specWithOptions, specWithTermInQuestionOnly, specWithTopic, validSpec } from "./spec-answer.fixtures.ts";
 import { assertData, assertFirstOptions, assertFirstTopic, assertNoProblem, assertProblems } from "./spec-answer.assertions.ts";
 
 describe("checkSpecAnswer", () => {
@@ -48,6 +48,17 @@ describe("checkSpecAnswer", () => {
       assertNoProblem(result);
     });
   }
+
+  it("accepts a term of the vocabulary that only an open question names", () => {
+    // Arrange
+    const answer = specWithTermInQuestionOnly();
+
+    // Act
+    const result = checkSpecAnswer(answer);
+
+    // Assert
+    assertNoProblem(result);
+  });
 });
 
 describe("checkSpecAnswer — repaired without a second call", () => {

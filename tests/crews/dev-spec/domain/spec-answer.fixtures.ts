@@ -70,6 +70,13 @@ export const ACCENTED_BUSINESS_WORDS: ReadonlyArray<{ name: string; context: str
   { name: "accepts 'réinterface', which holds 'interface' after an accented letter", context: "Le guichet se réinterface chaque soir." },
 ];
 
+/** The valid spec with a term of the vocabulary that only its first open question names. */
+export function specWithTermInQuestionOnly(): SpecAnswer {
+  const spec = validSpec();
+  spec.vocabulary.push({ term: "Avoir", definition: "a credit note that cancels part of an invoice" });
+  return { ...spec, questions: spec.questions.map((q, i) => (i === 0 ? { ...q, question: "Are the avoirs of the period in the export?" } : q)) };
+}
+
 /** The open question and the decision the rendered spec carries. */
 export const OPEN_Q2 = {
   id: "Q2", severity: "Blocking" as const, topic: "Pinned", question: "Is a pinned entry pruned?", impact: "BR-01",

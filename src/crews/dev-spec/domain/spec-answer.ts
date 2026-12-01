@@ -168,6 +168,11 @@ function bodyTexts(a: SpecAnswer): string[] {
   ];
 }
 
+/** The texts of an open question that may name a term of the vocabulary. */
+function questionTexts(q: DraftQuestion): string[] {
+  return [q.topic, q.question, q.impact, ...q.options.flatMap((o) => [o.label, o.description])];
+}
+
 function cellProblems(name: string, items: ReadonlyArray<Record<string, string>>, problems: string[]): void {
   items.forEach((row, i) => {
     for (const [key, value] of Object.entries(row)) {
@@ -238,7 +243,9 @@ export function checkSpecAnswer(value: unknown): Checked<SpecAnswer> {
   }
 
   const body = bodyTexts(a).join("\n");
-  const lower = body.toLowerCase();
+  // A term is used when the body or an open question names it: a term defined for what is still undecided is only in
+  // its question (the purity checks still read the body alone).
+  const lower = [body, ...a.questions.flatMap(questionTexts)].join("\n").toLowerCase();
   for (const v of a.vocabulary) {
     if (v.term !== "" && !lower.includes(v.term.toLowerCase())) problems.push(termUsedNowhere(v.term));
   }

@@ -34,6 +34,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the code a batch writes and the names of its tests follow the repository's conventions, and the lines `/dev-learn`
   proposes follow their owner file. A question may close with the full-width (`？`) or the Arabic (`؟`) question mark.
 
+### Fixed — a spec term only an open question names
+
+- `/dev-spec` no longer refuses a spec whose vocabulary defines a term only an open question names (a term kept for
+  what is still undecided): the check that each term is used now reads the open questions too. Twice refused, the
+  draft wrote nothing before.
+
 ### Added — the dev chain on a folder of several repositories
 
 - A folder that is no git work tree but whose direct subfolders are repositories is read as a set of checkouts ([ADR
