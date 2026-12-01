@@ -11,7 +11,7 @@ import {
 } from "../../../../src/shared/domain/dev/questions.ts";
 import { blockingRows } from "../../../../src/shared/domain/dev/spec-format.ts";
 import {
-  ADDED_QUESTIONS, CONTEXT_ONLY, KNOWN_ANSWERS, NOT_KNOWN_ANSWER_CASES, DRAFTS, FULL_WIDTH_QUESTION, H, HAND_EDITED_OPTIONS, HAND_WRITTEN_ROWS, OLDER_ROWS, ONE_PROBLEM_DRAFTS, Q1, Q1_Q2_TABS, Q2, REPEATED_IDS, REVIEW_CHOICE_ROW, REVIEW_ROWS,
+  ADDED_QUESTIONS, CONTEXT_ONLY, KNOWN_ANSWERS, NOT_KNOWN_ANSWER_CASES, DRAFTS, FULL_WIDTH_QUESTION, H, HAND_EDITED_OPTIONS, HAND_WRITTEN_ROWS, OLDER_ROWS, ONE_PROBLEM_DRAFTS, Q1, Q1_Q2_TABS, Q2, REPEATED_IDS, REVIEW_CHOICE_ROW, REVIEW_ROWS, REVIEW_TARGET_CASES,
   TIDY_OPTIONS, TIDY_TOPIC, UNDESCRIBED_FIRST, draft, option, rewrittenSections, writtenSections,
 } from "./questions.fixtures.ts";
 import { assertRewrittenInPlace } from "./questions.assertions.ts";
@@ -300,6 +300,19 @@ describe("questions — drafts", () => {
     // Assert
     deepStrictEqual(drafts.map((d) => [d.topic, d.options]), [["Currency", REVIEW_CHOICE_ROW.options]]);
   });
+
+  for (const c of REVIEW_TARGET_CASES) {
+    it(c.name, () => {
+      // Arrange
+      const rows = [{ ...REVIEW_CHOICE_ROW, target: "UC-02", question: c.question }];
+
+      // Act
+      const drafts = reviewDrafts(rows, "spec");
+
+      // Assert
+      strictEqual(drafts[0].question, c.expected);
+    });
+  }
 });
 
 describe("tidyOptions", () => {

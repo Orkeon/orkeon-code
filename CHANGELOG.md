@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "?", in any case, with or without accents) keeps its question open like an empty tab, instead of being recorded as
   a decision the plan has nothing to go on with. A longer answer ("je sais pas, plutôt X") and a picked option are
   still decisions.
+- A review question that opens with the use case or rule it is about ("UC-02 (…)") no longer names it twice.
 
 ### Fixed — a spec or a plan refused for a word or a long title
 

@@ -333,13 +333,18 @@ export function withQuestionSections(
 
 /** The rows of a review as questions to add: their topic and options as the review gave them (none for a question
  *  that is not a choice, asked as text), the evidence as the impact. */
+/** True when a question already opens with its target ("UC-02 (…)", "UC-02: …"): it is not named twice. */
+const startsWithTarget = (question: string, target: string): boolean =>
+  target !== "" && question.trimStart().startsWith(target) && !/^[\p{L}\p{N}_-]/u.test(question.trimStart().slice(target.length));
+
 export function reviewDrafts(
   rows: ReadonlyArray<{ severity: string; question: string; evidence: string; target: string; topic: string; options: readonly QuestionOption[] }>,
   whole: string,
 ): DraftQuestion[] {
   return rows.map((r) => ({
     severity: r.severity,
-    question: (r.target === whole ? r.question : `${r.target}: ${r.question}`).replace(/[|\r\n]+/g, " ").trim(),
+    question: (r.target === whole || startsWithTarget(r.question, r.target) ? r.question : `${r.target}: ${r.question}`)
+      .replace(/[|\r\n]+/g, " ").trim(),
     topic: r.topic,
     impact: `review, ${r.evidence}`.replace(/[|\r\n]+/g, " ").trim(),
     options: r.options.map((o) => ({ label: o.label, description: o.description })),

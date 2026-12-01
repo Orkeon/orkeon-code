@@ -108,6 +108,13 @@ export const REVIEW_CHOICE_ROW = {
   options: [option("Original", "the currency paid"), option("Account", "the account's currency")],
 };
 
+/** Review rows on a use case, whose question names its target or not, and the question each becomes. */
+export const REVIEW_TARGET_CASES: ReadonlyArray<{ name: string; question: string; expected: string }> = [
+  { name: "names the target before a question that does not", question: "Is the export part of the request?", expected: "UC-02: Is the export part of the request?" },
+  { name: "does not name twice a target the question opens with", question: "UC-02 (export of a selection) is part of the request?", expected: "UC-02 (export of a selection) is part of the request?" },
+  { name: "names the target before a question opening with a longer id", question: "UC-021 is part of the request?", expected: "UC-02: UC-021 is part of the request?" },
+];
+
 /** Options as a model gives them and what fits a row. */
 export const TIDY_OPTIONS: ReadonlyArray<{ name: string; options: readonly unknown[]; expected: readonly QuestionOption[] }> = [
   {
