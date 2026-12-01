@@ -11,7 +11,7 @@ import {
 } from "../../../../src/shared/domain/dev/questions.ts";
 import { blockingRows } from "../../../../src/shared/domain/dev/spec-format.ts";
 import {
-  ADDED_QUESTIONS, ANSWER_CUT_IN_A_CHARACTER, CONTEXT_ONLY, KNOWN_ANSWERS, NOT_KNOWN_ANSWER_CASES, DRAFTS, FULL_WIDTH_QUESTION, H, HAND_EDITED_OPTIONS, HAND_WRITTEN_ROWS, OLDER_ROWS, ONE_PROBLEM_DRAFTS, Q1, Q1_Q2_TABS, Q2, REPEATED_IDS, REVIEW_CHOICE_ROW, REVIEW_ROWS, REVIEW_TARGET_CASES,
+  ADDED_QUESTIONS, ANSWER_CUT_IN_A_CHARACTER, CONTEXT_ONLY, KNOWN_ANSWERS, NOT_KNOWN_ANSWER_CASES, DRAFTS, FULL_WIDTH_QUESTION, H, HAND_EDITED_OPTIONS, HAND_WRITTEN_ROWS, OLDER_ROWS, ONE_PROBLEM_DRAFTS, Q1, Q1_Q2_TABS, Q2, REPEATED_IDS, RETOUCHED_Q1, REVIEW_CHOICE_ROW, REVIEW_ROWS, REVIEW_TARGET_CASES,
   TIDY_OPTIONS, TIDY_TOPIC, UNDESCRIBED_FIRST, draft, option, rewrittenSections, writtenSections,
 } from "./questions.fixtures.ts";
 import { assertRewrittenInPlace } from "./questions.assertions.ts";
@@ -231,6 +231,17 @@ describe("questions — drafts", () => {
     // Assert
     deepStrictEqual(out.map((q) => q.id), ["Q2", "Q3"]);
     strictEqual(out[1].question, "Show what is removed?");
+  });
+
+  it("keeps the id of a kept question a draft only retouches, without adding it again", () => {
+    // Arrange
+    const drafts = [draft({ question: RETOUCHED_Q1 })];
+
+    // Act
+    const out = numberQuestions(drafts, [], [Q1]);
+
+    // Assert
+    deepStrictEqual(out, [Q1]);
   });
 
   it("asks Blocking first", () => {

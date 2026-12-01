@@ -43,9 +43,11 @@ const RECOMMENDED_AT_END = new RegExp(`\\s*${RECOMMENDED_MARK.trim().replace(/[.
 /** A cell breaks its table when it holds a `|` or a line break. */
 export const breaksCell = (text: string): boolean => /[|\r\n]/.test(text);
 
-/** Two questions ask the same thing when they read the same, case, spaces and a final question mark of any script
- *  aside. */
-export const foldQuestion = (text: string): string => withoutFinalQuestionMark(text.toLowerCase()).replace(/[\s?]+/g, " ").trim();
+/** Two questions ask the same thing when they read the same, case, accents, spaces, punctuation and a final question
+ *  mark of any script aside: a rewrite that only retouches a question ("Refuse, without a cut off ?") asks it again.
+ *  A symbol ("<", ">") still counts. */
+export const foldQuestion = (text: string): string => withoutFinalQuestionMark(text.toLowerCase()).normalize("NFD")
+  .replace(/\p{Mn}/gu, "").replace(/[\s\p{P}]+/gu, " ").trim();
 
 /** `1. Label — description (recommended); 2. Label — description`, an option without description its label alone. */
 export function optionsCell(options: readonly QuestionOption[]): string {
@@ -240,7 +242,8 @@ export function draftQuestionProblems(q: DraftQuestion, k: number): string[] {
 
 /**
  * The open questions after a draft: the model's, each numbered after every id already used (open or decided), a
- * question that asks what a decision settled dropped, as is one asked twice.
+ * question that asks what a decision settled dropped, as is one asked twice or one that reads the same as a kept
+ * question (foldQuestion), which keeps its id.
  */
 export function numberQuestions(
   drafts: readonly DraftQuestion[], decisions: readonly Decision[], kept: readonly Question[] = [],
@@ -262,10 +265,12 @@ export function numberQuestions(
   return out;
 }
 
-/** The questions of `after` whose id was not open in `before`: those a rewrite of the file added. */
+/** The questions of `after` neither open in `before` by their id nor reading the same as one of them (foldQuestion):
+ *  those a rewrite of the file added. A question the rewrite only retouched is not asked again. */
 export function addedQuestions(before: readonly Question[], after: readonly Question[]): Question[] {
   const open = new Set(before.map((q) => q.id));
-  return after.filter((q) => !open.has(q.id));
+  const asked = new Set(before.map((q) => foldQuestion(q.question)));
+  return after.filter((q) => !open.has(q.id) && !asked.has(foldQuestion(q.question)));
 }
 
 /** Blocking first, then Major, each in its order. */
