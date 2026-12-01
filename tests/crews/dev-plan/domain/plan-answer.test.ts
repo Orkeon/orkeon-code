@@ -7,10 +7,10 @@ import { deepStrictEqual, strictEqual } from "node:assert";
 import { MAX_BATCHES, PLAN_ANSWER_SCHEMA, checkPlanAnswer } from "../../../../src/crews/dev-plan/domain/plan-answer.ts";
 import { DESIGN_RULE_IDS } from "../../../../src/shared/domain/dev/design-rules.ts";
 import {
-  ANCHOR_CASES, ANSWER, F1S1, BATCH_COUNT_CASES, BRIEF_ANSWER, BRIEF_CASES, BRIEF_CTX, CELL_CASES, CTX, DESCRIPTION_CASES, FIX_PASS_CASES,
+  ANCHOR_CASES, ANSWER, F1S1, BRIEF_F1S1, BATCH_COUNT_CASES, BRIEF_ANSWER, BRIEF_CASES, BRIEF_CTX, CELL_CASES, CTX, DESCRIPTION_CASES, FIX_PASS_CASES,
   LABEL_CASES,
   RULES_18_TO_24_CASES, RULES_2_TO_7_CASES, RULES_8_TO_12_CASES, SHAPE_CASES, SIXTY_ONE_UNKNOWN_IDS, TOP_LEVEL_FIELDS,
-  answerWithIdInCovers, answerWithLongStepTitle, answerWithRefPathAndWordyReuse, copy, descriptionAt, edited, paddedAnswer, undescribedProperties, UNDESCRIBED_PROPERTIES, REPOSITORY_CASES, answerNamingRepositoryInOneCheckout
+  answerWithIdInCovers, answerWithLongFeature, answerWithLongStepTitle, answerWithLongTestName, briefWithLongPinnedName, answerWithRefPathAndWordyReuse, copy, descriptionAt, edited, paddedAnswer, undescribedProperties, UNDESCRIBED_PROPERTIES, REPOSITORY_CASES, answerNamingRepositoryInOneCheckout
 } from "./plan-answer.fixtures.ts";
 import type { SchemaView } from "./plan-answer.fixtures.ts";
 import { assertAccepted, assertBatchRepositories, assertHasProblem, assertProblems, assertSchemaHolds } from "./plan-answer.assertions.ts";
@@ -287,6 +287,41 @@ describe("rules 22 and 23: a change brief", () => {
     // Assert
     assertProblems(r, []);
     if (r.ok) strictEqual(r.value.batches[0].steps[0].title, expected);
+  });
+
+  it("cuts a feature longer than 80 characters at a word", () => {
+    // Arrange
+    const { answer, expected } = answerWithLongFeature();
+
+    // Act
+    const r = checkPlanAnswer(answer, CTX);
+
+    // Assert
+    assertProblems(r, []);
+    if (r.ok) strictEqual(r.value.feature, expected);
+  });
+
+  it("cuts a test name longer than 120 characters at its last underscore that fits", () => {
+    // Arrange
+    const { answer, expected } = answerWithLongTestName();
+
+    // Act
+    const r = checkPlanAnswer(answer, CTX);
+
+    // Assert
+    assertProblems(r, []);
+    if (r.ok) strictEqual(r.value.batches[0].steps[0].tests[0].name, expected);
+  });
+
+  it("keeps a pinned test name longer than 120 characters and refuses it", () => {
+    // Arrange
+    const answer = briefWithLongPinnedName();
+
+    // Act
+    const r = checkPlanAnswer(answer, BRIEF_CTX);
+
+    // Assert
+    assertHasProblem(r, `${BRIEF_F1S1} T1: the name is 129 characters, longer than 120`);
   });
 
   it("mends a source id written in covers into the test's ids", () => {

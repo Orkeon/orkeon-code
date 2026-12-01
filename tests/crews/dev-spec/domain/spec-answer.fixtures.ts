@@ -53,10 +53,10 @@ export const REFUSED_SPECS: readonly RefusedSpecCase[] = [
     ],
   },
   {
-    name: "a cell with '|' and a name over 80 characters",
+    name: "a cell with '|' and a name on two lines",
     answer: () => {
       const a = validSpec();
-      a.name = "n".repeat(81);
+      a.name = "Purge\ndes entrées";
       a.outOfScope[0].reason = "a | b";
       return a;
     },
@@ -103,3 +103,20 @@ export function specWithTopic(topic: string): SpecAnswer {
   const spec = validSpec();
   return { ...spec, questions: spec.questions.map((q, i) => (i === 0 ? { ...q, topic } : q)) };
 }
+
+/** A French name of 89 characters, as a spec written in that language words it, and the name it is cut to at a word. */
+const LONG_NAME = "Purge des entrées du journal plus anciennes que la date limite fixée par l'administrateur";
+const CUT_NAME = "Purge des entrées du journal plus anciennes que la date limite fixée par…";
+
+/** A spec whose name, first use case's or first rule's is LONG_NAME, `nameOf` reading it back cut to CUT_NAME. */
+export const LONG_NAME_CASES: ReadonlyArray<{ name: string; answer: () => SpecAnswer; nameOf: (a: SpecAnswer) => string; expected: string }> = [
+  { name: "the spec's name", answer: () => ({ ...validSpec(), name: LONG_NAME }), nameOf: (a) => a.name, expected: CUT_NAME },
+  {
+    name: "a use case's name",
+    answer: () => { const a = validSpec(); a.useCases[0].name = LONG_NAME; return a; }, nameOf: (a) => a.useCases[0].name, expected: CUT_NAME,
+  },
+  {
+    name: "a rule's name",
+    answer: () => { const a = validSpec(); a.rules[0].name = LONG_NAME; return a; }, nameOf: (a) => a.rules[0].name, expected: CUT_NAME,
+  },
+];

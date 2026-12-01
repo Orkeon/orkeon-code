@@ -50,3 +50,10 @@ export function assertFirstTopic(result: Checked<unknown>, topic: string): void 
   ok(result.ok);
   strictEqual((result.value as Read).questions[0].topic, topic);
 }
+
+/** The answer is accepted and `nameOf` reads `expected` in it. */
+export function assertNamed<T>(result: Checked<T>, nameOf: (value: T) => string, expected: string): void {
+  deepStrictEqual(problemsOf(result), []);
+  ok(result.ok);
+  strictEqual(nameOf(result.value), expected);
+}

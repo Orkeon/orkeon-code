@@ -8,8 +8,8 @@ import { parsePlanSource } from "../../../../src/shared/domain/dev/spec-format.t
 import { parseDecisions, parseOpenQuestions } from "../../../../src/shared/domain/dev/questions.ts";
 import { checkSpecAnswer } from "../../../../src/crews/dev-spec/domain/spec-answer.ts";
 import { renderSpec } from "../../../../src/crews/dev-spec/domain/spec-render.ts";
-import { ACCENTED_BUSINESS_WORDS, DECIDED_Q1, OPEN_Q2, REFUSED_SPECS, SPEC_IDS, specWithData, specWithOptions, specWithTermInQuestionOnly, specWithTopic, validSpec } from "./spec-answer.fixtures.ts";
-import { assertData, assertFirstOptions, assertFirstTopic, assertNoProblem, assertProblems } from "./spec-answer.assertions.ts";
+import { ACCENTED_BUSINESS_WORDS, DECIDED_Q1, LONG_NAME_CASES, OPEN_Q2, REFUSED_SPECS, SPEC_IDS, specWithData, specWithOptions, specWithTermInQuestionOnly, specWithTopic, validSpec } from "./spec-answer.fixtures.ts";
+import { assertData, assertFirstOptions, assertFirstTopic, assertNamed, assertNoProblem, assertProblems } from "./spec-answer.assertions.ts";
 
 describe("checkSpecAnswer", () => {
   it("accepts a valid answer", () => {
@@ -131,6 +131,19 @@ describe("checkSpecAnswer — repaired without a second call", () => {
     // Assert
     assertFirstTopic(result, "Pinned entri");
   });
+
+  for (const c of LONG_NAME_CASES) {
+    it(`cuts ${c.name} over 80 characters at a word instead of refusing the answer`, () => {
+      // Arrange
+      const answer = c.answer();
+
+      // Act
+      const result = checkSpecAnswer(answer);
+
+      // Assert
+      assertNamed(result, c.nameOf, c.expected);
+    });
+  }
 });
 
 describe("renderSpec", () => {

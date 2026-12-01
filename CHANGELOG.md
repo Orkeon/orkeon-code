@@ -52,8 +52,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `/dev-spec` no longer refuses a spec whose vocabulary defines a term only an open question names (a term kept for
   what is still undecided): the check that each term is used now reads the open questions too. Twice refused, the
   draft wrote nothing before.
-- `/dev-plan` cuts a step title longer than 100 characters at its last word that fits, where it refused the plan: a
-  plan written in a language that words a behaviour longer than English was refused twice and nothing was written.
+- `/dev-plan` cuts a step title longer than 100 characters and a feature longer than 80 at their last word that fits,
+  and a test name longer than 120 at its last `_` or space that fits, where it refused the plan; `/dev-spec` and
+  `/dev-change` cut the same way a name longer than 80 characters (the spec's or the brief's, a use case's, a rule's, a
+  criterion's): a plan, a spec or a brief written in a language that words a behaviour longer than English was refused
+  twice and nothing was written. A pinned test's name, and one with no break to cut at, are still refused when too
+  long: a cut would no longer name the test.
 
 ### Added — the dev chain on a folder of several repositories
 

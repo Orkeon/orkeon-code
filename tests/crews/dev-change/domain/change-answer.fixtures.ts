@@ -47,3 +47,17 @@ export const REFUSED_BUG_ANSWERS: readonly RefusedAnswerCase[] = [
 export const THREE_PINS = good({
   mustNotChange: [{ behaviour: "x", pinnedBy: "`known test`" }, { behaviour: "y", pinnedBy: "ghost" }, { behaviour: "z", pinnedBy: "" }],
 });
+
+/** A French name of 87 characters, as a brief written in that language words it, and the name it is cut to at a word. */
+const LONG_NAME = "La carte est relue à chaque appel alors que le fichier n'a pas changé depuis le dernier";
+const CUT_NAME = "La carte est relue à chaque appel alors que le fichier n'a pas changé depuis…";
+
+/** A brief whose name or first criterion's is LONG_NAME, `nameOf` reading it back cut to CUT_NAME. */
+export const LONG_NAME_CASES: ReadonlyArray<{ name: string; answer: ChangeAnswer; nameOf: (a: ChangeAnswer) => string; expected: string }> = [
+  { name: "the brief's name", answer: good({ name: LONG_NAME }), nameOf: (a) => a.name, expected: CUT_NAME },
+  {
+    name: "a criterion's name",
+    answer: good({ criteria: [{ name: LONG_NAME, statement: "a second request reads no file within 5 ms", proof: "the reproduction turns green", severity: "blocking" }] }),
+    nameOf: (a) => a.criteria[0].name, expected: CUT_NAME,
+  },
+];
