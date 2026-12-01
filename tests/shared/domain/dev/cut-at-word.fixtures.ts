@@ -26,3 +26,10 @@ export const CUTS_APART_CASES: readonly CutsApartCase[] = [
   { name: "keeps whole a name whose cut equals another name", texts: ["Rejette le client…", "Rejette le client standard"], max: 21, expected: ["Rejette le client…", "Rejette le client standard"] },
   { name: "cuts a name its own repeat shares", texts: ["Rejette le client standard", "Rejette le client standard"], max: 21, expected: ["Rejette le client…", "Rejette le client…"] },
 ];
+
+/** Texts sliced by sliceWhole at `max` units, and what is kept. */
+export const SLICE_WHOLE_CASES: readonly CutCase[] = [
+  { name: "slices at the limit between two characters", text: "abcdef", max: 4, expected: "abcd" },
+  { name: "stops before a surrogate pair the limit would split", text: "abc\u{1F600}d", max: 4, expected: "abc" },
+  { name: "keeps a surrogate pair that ends at the limit", text: "abc\u{1F600}d", max: 5, expected: "abc\u{1F600}" },
+];

@@ -132,6 +132,10 @@ export const TIDY_OPTIONS: ReadonlyArray<{ name: string; options: readonly unkno
     name: "cuts a description over 120 characters", options: [{ label: "No", description: "d".repeat(130) }, "Yes"],
     expected: [option("No", `${"d".repeat(119)}…`), option("Yes")],
   },
+  {
+    name: "cuts a description without splitting a character", options: [{ label: "No", description: `${"d".repeat(118)}\u{1F600}b` }, "Yes"],
+    expected: [option("No", `${"d".repeat(118)}…`), option("Yes")],
+  },
   { name: "drops an empty option and a repeat", options: ["No", " ", "no", { label: "" }, 7, "Yes"], expected: [option("No"), option("Yes")] },
   { name: "keeps four options at most", options: ["a", "b", "c", "d", "e"], expected: ["a", "b", "c", "d"].map((l) => option(l)) },
   {
@@ -148,6 +152,7 @@ export const TIDY_TOPIC: ReadonlyArray<{ name: string; topic: string; expected: 
   { name: "keeps a short topic", topic: "Cut-off", expected: "Cut-off" },
   { name: "cuts a topic at 12 characters", topic: "Retention policy", expected: "Retention po" },
   { name: "puts a topic on one line without a bar", topic: "a|b\nc", expected: "a b c" },
+  { name: "cuts a topic without splitting a character", topic: "abcdefghijk\u{1F600}x", expected: "abcdefghijk" },
 ];
 
 /** A question written in Chinese, closed by the full-width question mark (U+FF1F). */
@@ -175,3 +180,6 @@ export const KNOWN_ANSWERS: readonly string[] = [
   "je sais pas, plutôt X", "not sure, maybe 90 days", "No idea is too small to refuse", "Refuse", "I know",
   "je sais", "pas de cut-off", "unknown entries are kept", "\u{1F44D}", "-", "\u2026", "unknown", "inconnu",
 ];
+
+/** An answer over 300 characters whose cut at 299 would fall inside an emoji, and the answer it is cut to. */
+export const ANSWER_CUT_IN_A_CHARACTER = { answer: `${"a".repeat(298)}\u{1F600}b`, expected: `${"a".repeat(298)}…` };

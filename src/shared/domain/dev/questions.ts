@@ -11,6 +11,7 @@ import {
 import { formQuestionPrompt, impactOneLine, questionOneLine, severityMustBe } from "./messages.ts";
 import type { FormQuestion } from "../human-form.ts";
 import { endsWithQuestionMark, withoutFinalQuestionMark } from "./question-mark.ts";
+import { sliceWhole } from "./cut-at-word.ts";
 
 export type QuestionSeverity = "Blocking" | "Major";
 export const QUESTION_SEVERITIES: readonly QuestionSeverity[] = ["Blocking", "Major"];
@@ -191,7 +192,7 @@ const textOf = (v: unknown): string => (typeof v === "string" ? v : "");
 /** The topic of a question as a model gave it, made to label a tab without a second call: one line, no '|', cut at
  *  MAX_TOPIC_CHARS. */
 export function tidyTopic(raw: string): string {
-  return raw.replace(/[|\s]+/g, " ").trim().slice(0, MAX_TOPIC_CHARS).trim();
+  return sliceWhole(raw.replace(/[|\s]+/g, " ").trim(), MAX_TOPIC_CHARS).trim();
 }
 
 /**
@@ -215,7 +216,7 @@ export function tidyOptions(options: readonly unknown[]): QuestionOption[] {
     seen.add(key);
     kept.push({
       label,
-      description: description.length > MAX_DESCRIPTION_CHARS ? `${description.slice(0, MAX_DESCRIPTION_CHARS - 1).trimEnd()}…` : description,
+      description: description.length > MAX_DESCRIPTION_CHARS ? `${sliceWhole(description, MAX_DESCRIPTION_CHARS - 1).trimEnd()}…` : description,
     });
   }
   const shown = kept.slice(0, MAX_OPTIONS);
@@ -293,7 +294,7 @@ export function saysNotKnown(answer: string): boolean {
 /** The decision a person made, its answer fitting a cell. */
 export function decide(q: Question, answer: string, date: string): Decision {
   const flat = answer.replace(/\s*[\r\n]+\s*/g, " ").replace(/\|/g, "/").trim();
-  return { id: q.id, question: q.question, answer: flat.length > MAX_CELL_CHARS ? `${flat.slice(0, MAX_CELL_CHARS - 1)}…` : flat, date };
+  return { id: q.id, question: q.question, answer: flat.length > MAX_CELL_CHARS ? `${sliceWhole(flat, MAX_CELL_CHARS - 1)}…` : flat, date };
 }
 
 /** The tabs of `questions`, in their order: each labelled by its topic (its id when it has none), its impact under
@@ -339,11 +340,12 @@ export function withQuestionSections(
   return `${out.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd()}\n`;
 }
 
-/** The rows of a review as questions to add: their topic and options as the review gave them (none for a question
- *  that is not a choice, asked as text), the evidence as the impact. */
 /** True when a question already opens with its target ("UC-02 (…)", "UC-02: …"): it is not named twice. */
 const startsWithTarget = (question: string, target: string): boolean =>
   target !== "" && question.trimStart().startsWith(target) && !/^[\p{L}\p{N}_-]/u.test(question.trimStart().slice(target.length));
+
+/** The rows of a review as questions to add: their topic and options as the review gave them (none for a question
+ *  that is not a choice, asked as text), the evidence as the impact. */
 
 export function reviewDrafts(
   rows: ReadonlyArray<{ severity: string; question: string; evidence: string; target: string; topic: string; options: readonly QuestionOption[] }>,

@@ -11,7 +11,7 @@ import {
 } from "../../../../src/shared/domain/dev/questions.ts";
 import { blockingRows } from "../../../../src/shared/domain/dev/spec-format.ts";
 import {
-  ADDED_QUESTIONS, CONTEXT_ONLY, KNOWN_ANSWERS, NOT_KNOWN_ANSWER_CASES, DRAFTS, FULL_WIDTH_QUESTION, H, HAND_EDITED_OPTIONS, HAND_WRITTEN_ROWS, OLDER_ROWS, ONE_PROBLEM_DRAFTS, Q1, Q1_Q2_TABS, Q2, REPEATED_IDS, REVIEW_CHOICE_ROW, REVIEW_ROWS, REVIEW_TARGET_CASES,
+  ADDED_QUESTIONS, ANSWER_CUT_IN_A_CHARACTER, CONTEXT_ONLY, KNOWN_ANSWERS, NOT_KNOWN_ANSWER_CASES, DRAFTS, FULL_WIDTH_QUESTION, H, HAND_EDITED_OPTIONS, HAND_WRITTEN_ROWS, OLDER_ROWS, ONE_PROBLEM_DRAFTS, Q1, Q1_Q2_TABS, Q2, REPEATED_IDS, REVIEW_CHOICE_ROW, REVIEW_ROWS, REVIEW_TARGET_CASES,
   TIDY_OPTIONS, TIDY_TOPIC, UNDESCRIBED_FIRST, draft, option, rewrittenSections, writtenSections,
 } from "./questions.fixtures.ts";
 import { assertRewrittenInPlace } from "./questions.assertions.ts";
@@ -171,6 +171,17 @@ describe("questions — rows", () => {
 
     // Assert
     deepStrictEqual([decision.answer.length, decision.answer.endsWith("…")], [300, true]);
+  });
+
+  it("cuts a long answer without splitting a character", () => {
+    // Arrange
+    const { answer } = ANSWER_CUT_IN_A_CHARACTER;
+
+    // Act
+    const decision = decide(Q1, answer, "2026-10-24");
+
+    // Assert
+    strictEqual(decision.answer, ANSWER_CUT_IN_A_CHARACTER.expected);
   });
 
   it("fits an answer in its cell", () => {
