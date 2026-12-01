@@ -21,7 +21,7 @@ setting off.
 | Ranking verified claims | `/config set verify.rank on` | which confirmed claim of `verify_claims` the answer rests on most, named first for the turn's spot-check | [the verifier](turn.md#the-verifier) |
 | Suggesting skills | `/skills suggest on` | the project's skills that fit the request of a turn | [the turn](turn.md#suggesting-skills-for-a-turn) |
 
-The pruning and the routing run in every mode: Orkeon `1.4.0`, the release the tool and docker modes run, has the
+The pruning and the routing run in every mode: Orkeon `1.5.0`, the release every mode runs, has the
 pruning and the pick, its thinking level included ([ADR 0042](adr/0042-route-review.md)).
 
 The measures below are of 2026-11-11: `jev-latest` (the hosted Jev) decides, `glm-5.3-flashx` (Z.AI) answers,

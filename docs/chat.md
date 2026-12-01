@@ -15,8 +15,7 @@ Code.
 
 ## What you need
 
-- A runtime at the pin of `.orkeon-version`: the source mode with `ORKEON_SOURCE` at that commit. The release
-  `1.4.0`, which the tool and docker modes run, has no chat tool.
+- Orkeon `1.5.0`, the release at the pin of `.orkeon-version`, in any mode. An older release has no chat tool.
 - A Microsoft Entra application for an account that signs in as you or as an application; none for a webhook.
 
 ## Three kinds of account

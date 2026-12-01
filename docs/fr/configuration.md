@@ -209,8 +209,8 @@ celui de la section).
 - Une CLI qui tourne malgré tout sur une clé plutôt que sur sa connexion est refusée avant de répondre, et l'appel
   ne bascule pas (`Llm:AgentCli:RequireLogin`, `true`).
 - Avant le premier lancement : `claude` sur le `PATH`, connecté une fois (`claude /login`).
-- Tout mode sauf docker : Orkeon `1.4.0` porte le fournisseur, et l'épingle aussi, vingt commits plus loin, si bien
-  que les modes tool et source l'exécutent. L'image n'a ni `claude` ni sa connexion.
+- Tout mode sauf docker : Orkeon `1.5.0`, l'épingle, porte le fournisseur, si bien que les modes tool et source
+  l'exécutent. L'image n'a ni `claude` ni sa connexion.
 - Chaque verbe d'`orkeon` accepte ces settings, `orkeon runs list` compris (Orkeon #472).
 - [`config/appsettings.agent-cli.example.json`](../../config/appsettings.agent-cli.example.json) est l'exemple :
   celui d'Anthropic, son profil par défaut sur `ANTHROPIC_API_KEY` et les profils sur la clé `haiku` et `sonnet`, plus
@@ -226,8 +226,7 @@ celui de la section).
   `haiku`, `subscription-sonnet` sur `sonnet`, `subscription` sur `default`. Un lancement routé vers un barreau moins
   cher est alors facturé sur la clé au modèle de ce barreau, pas au plus cher, quand l'abonnement ne peut pas
   répondre. Avec `route.effort` sur `on`, le niveau choisi atteint la CLI par `--effort` (Orkeon
-  #488) à l'épingle, en mode source ; la release `1.4.0`, qu'exécute le mode tool, l'abandonne encore avec un
-  avertissement. Le niveau vaut pour un processus de la CLI : un lancement à un autre niveau démarre son propre processus, dans la
+  #488). Le niveau vaut pour un processus de la CLI : un lancement à un autre niveau démarre son propre processus, dans la
   limite de `Llm:AgentCli:MaxProcesses`.
 - L'exemple demande aussi `ANTHROPIC_API_KEY` : une session démarre sur le profil par défaut, les replis arrivent sur
   la clé, et
@@ -254,8 +253,7 @@ celui de la section).
 - Les options que la CLI ne peut recevoir ne sont pas envoyées, chacune signalée une fois par exécution :
   `Temperature`, `MaxTokens`, top-p et les pénalités, une graine, des séquences d'arrêt, un format de réponse, une grammaire, la
   réflexion coupée, activée sans niveau ou bornée par un budget, un niveau autre que `low`, `medium`, `high`,
-  `xhigh` et `max` (l'un d'eux, celui de `/effort`, atteint la CLI par `--effort` à l'épingle, pas sur la release
-  `1.4.0`), les points de cache, `Llm:WorkspaceId`, un appel d'outil rendu obligatoire (`ToolMode` `Required`). Un agent sur ce
+  `xhigh` et `max` (l'un d'eux, celui de `/effort`, atteint la CLI par `--effort`), les points de cache, `Llm:WorkspaceId`, un appel d'outil rendu obligatoire (`ToolMode` `Required`). Un agent sur ce
   fournisseur ne demande aucun point de cache, si bien que cet avertissement ne vient jamais d'Orkeon Code : la CLI
   gère son cache selon ses propres règles.
 - `compaction.prune` et le routage de `route.agents` sont jugés par le modèle de décision du runtime, jamais par ce
@@ -372,10 +370,8 @@ Ce que le tableau laisse de côté :
     fermeture de la fenêtre à la main ou l'arrêt de la console.
   - Un navigateur que `host` garde reste ouvert quand la session passe en `plan` ou `dontAsk`, qui retirent l'outil
     : l'agent ne peut pas le piloter de là.
-  - Il demande un runtime à l'épingle : le mode source, ou en mode docker une image construite à l'épingle avec le
-    [pont d'outils](tool-bridge.md), puisque l'image n'a pas de navigateur.
-  - La release `1.4.0`, qu'exécutent les modes tool et docker, n'a l'outil que sous son ancien nom `firefox`, et
-    Orkeon Code offre `browser`.
+  - Il demande Orkeon `1.5.0`, l'épingle : les modes tool et source l'exécutent sur votre machine ; en mode docker
+    le [pont d'outils](tool-bridge.md) le porte dans le conteneur, puisque l'image n'a pas de navigateur.
 - **`Orkeon:Cli:ConsoleStreaming:Enabled`** :
   - L'exemple l'active.
   - Une commande n'imprime plus rien une fois la réponse diffusée.
@@ -521,10 +517,9 @@ Ce que le tableau laisse de côté :
     | le circuit du runtime était éteint, ou il n'avait pas d'échelle | `configured, but the runtime asked it nothing for a test pick just now (its decision circuit is off for this run): nothing is routed` |
     | le profil de lancement est hors de l'échelle ; aucun appel | `configured, not tried: a launch of this session asks it nothing, its profile being off the ladder` |
     | le profil de lancement est le barreau le plus bas ; aucun appel | `configured, not tried: a launch of this session asks it nothing, <key> being '<profile>', the lowest rung, which no pick lowers` |
-- **`compaction.prune`, `route.agents` et `route.effort` tournent sur la release comme à l'épingle** : Orkeon
-  `1.4.0`, qu'exécutent les modes tool et docker, a l'élagage et le choix, son niveau de réflexion compris. Ce qui
-  demande l'épingle, c'est un tour élagué qui n'échoue pas sur Anthropic (Orkeon #498), et
-  le niveau qui atteint le fournisseur `agent-cli`
+- **`compaction.prune`, `route.agents` et `route.effort` tournent dans tous les modes** : Orkeon `1.5.0`,
+  l'épingle, a l'élagage et le choix, son niveau de réflexion compris, un tour élagué qui n'échoue pas sur Anthropic
+  (Orkeon #498), et le niveau qui atteint le fournisseur `agent-cli`
   ([plus haut](#claude-sur-un-abonnement--le-fournisseur-agent-cli)).
 - **`verify.rank`** ne demande rien pour moins de deux affirmations confirmées, et demande un
   [fournisseur de décision](decision-models-local.md) sur le runtime ; sans lui chaque appel journalise un

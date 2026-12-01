@@ -861,7 +861,7 @@ décision sur le runtime, ce profil est choisi à chaque lancement de `/dev-spec
 - **Le routage échoue ouvert** : chaque cas ci-dessous ne route rien et ne garde rien pour `/route why`. Un
   lancement tourne sur le profil de la session, un act là où tourne son crew.
   - Le réglage éteint ou illisible, un runtime sans le choix (dans un crew, un `ctx.llm.pick` qui dit que le runtime
-    n'en branche pas) et un choix annulé : rien n'est journalisé. La release `1.4.0` des modes tool et docker a le
+    n'en branche pas) et un choix annulé : rien n'est journalisé. La release `1.5.0` des modes tool et docker a le
     choix ([ADR 0042](../adr/0042-route-review.md)).
   - Pas de modèle de décision pour un script, qu'aucun fournisseur ne soit nommé, que le fournisseur n'ait pas sa
     clé ou que le circuit de décision du runtime soit éteint (`--no-decision`, `Orkeon:Decision:Enabled=false`) :
@@ -980,8 +980,8 @@ Code : `shared/domain/context-prune.ts`, `shared/application/compaction/prune-co
   pas de modèle de décision pour un script. L'avertissement nomme ce qu'il faut vérifier, comme celui du routage.
 - Une liaison qui échoue coûte à l'act son élagage, jamais le tour ni le crew : l'act tourne sans élagage, sans
   ligne de journal.
-- Les modes tool et docker lancent la release `1.4.0`, qui élague aussi mais n'a pas la réponse à Orkeon #498 :
-  un tour sur Anthropic peut s'y terminer sur l'erreur de réflexion dès qu'un résultat est élagué.
+- Un runtime plus ancien qu'Orkeon `1.5.0` n'a pas la réponse à Orkeon #498 : un tour sur Anthropic peut s'y
+  terminer sur l'erreur de réflexion dès qu'un résultat est élagué.
 - Une ligne du journal dit ce qu'un act a jugé, retiré et coupé, lu dans son résultat ; un act qui n'a rien jugé
   n'en écrit pas.
 - Le même réglage élague à l'arrivée les rapports joints d'`explore_parallel`, au-delà de 32 000 caractères, par
