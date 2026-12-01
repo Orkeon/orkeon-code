@@ -167,11 +167,11 @@ export const NOT_KNOWN_ANSWER_CASES: readonly string[] = [
   "I don't know", "i dont know", "Don't know", "dont know", "I don\u2019t know.", "no idea", "No idea!", "not sure",
   "idk", "?", "??", "  dunno ", "Leave it open", "je sais pas", "Je ne sais pas.", "sais pas", "ne sais pas",
   "aucune idée", "Aucune idee", "pas d'idée", "pas d\u2019idée", "pas sûr", "PAS SUR", "j'sais pas", "jsp",
-  "je ne suis pas sûre", "« je sais pas »",
+  "je ne suis pas sûre", "« je sais pas »", "?!", " ? ", "\uFF1F",
 ];
 
 /** Free answers that decide something, though some start with or hold a phrase of not knowing. */
 export const KNOWN_ANSWERS: readonly string[] = [
   "je sais pas, plutôt X", "not sure, maybe 90 days", "No idea is too small to refuse", "Refuse", "I know",
-  "je sais", "pas de cut-off", "unknown entries are kept",
+  "je sais", "pas de cut-off", "unknown entries are kept", "\u{1F44D}", "-", "\u2026", "unknown", "inconnu",
 ];

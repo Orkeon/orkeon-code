@@ -279,8 +279,16 @@ const foldAnswer = (text: string): string => text.toLowerCase().normalize("NFD")
 
 const NOT_KNOWN = new Set(NOT_KNOWN_ANSWERS.map(foldAnswer));
 
-/** True when a free answer only says the person does not know (one of NOT_KNOWN_ANSWERS, whole): it decides nothing. */
-export const saysNotKnown = (answer: string): boolean => NOT_KNOWN.has(foldAnswer(answer));
+/** Question marks alone, of any width, an exclamation mark after them allowed: "?", "??", "?!". */
+const QUESTION_MARKS_ONLY = /^[?\uFF1F]+!?$/;
+
+/** True when a free answer only says the person does not know (one of NOT_KNOWN_ANSWERS, whole, or question marks
+ *  alone): it decides nothing. An answer of other symbols alone ("👍", "-") folds to nothing and decides. */
+export function saysNotKnown(answer: string): boolean {
+  if (QUESTION_MARKS_ONLY.test(answer.trim())) return true;
+  const folded = foldAnswer(answer);
+  return folded !== "" && NOT_KNOWN.has(folded);
+}
 
 /** The decision a person made, its answer fitting a cell. */
 export function decide(q: Question, answer: string, date: string): Decision {

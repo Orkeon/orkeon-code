@@ -44,8 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   once after its single rewrite and keeps its answer under Decisions.
 - A free answer that only says the person does not know ("I don't know", "no idea", "je ne sais pas", "aucune idée",
   "?", in any case, with or without accents) keeps its question open like an empty tab, instead of being recorded as
-  a decision the plan has nothing to go on with. A longer answer ("je sais pas, plutôt X") and a picked option are
-  still decisions.
+  a decision the plan has nothing to go on with. A longer answer ("je sais pas, plutôt X"), a word that may be a value
+  ("unknown", "inconnu"), another symbol alone ("👍", "-") and a picked option are still decisions.
 - A review question that opens with the use case or rule it is about ("UC-02 (…)") no longer names it twice.
 
 ### Fixed — a spec or a plan refused for a word or a long title
