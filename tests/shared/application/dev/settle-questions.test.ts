@@ -43,7 +43,7 @@ describe("settleQuestions", () => {
     deepStrictEqual(log, ["ask Q11", "ask Q12", "ask Q13", "ask Q14", "save Q15 / Q11,Q12,Q13,Q14", "ask Q15", "save  / Q11,Q12,Q13,Q14,Q15"]);
   });
 
-  it("titles the form with the label and describes the options of each tab, the recommended one marked", async () => {
+  it("titles the form with the label and describes the options of each tab", async () => {
     // Arrange
     const human = person(["Yes"], []);
     const deps: SettleDeps = { human, today: "d", save: async () => {} };
@@ -53,7 +53,7 @@ describe("settleQuestions", () => {
 
     // Assert
     deepStrictEqual(human.forms.map((f) => [f.title, f.questions[0].header, f.questions[0].options]), [
-      ["dev-spec x", "Scope", [{ label: "Yes", description: "(recommended) keep it" }, { label: "No" }]],
+      ["dev-spec x", "Scope", [{ label: "Yes", description: "keep it" }, { label: "No" }]],
     ]);
   });
 

@@ -18,8 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A form the runtime could not show (an error, or a host without `human_input`) now says why in a warning of the
   end message, beside `BLOCKED`, instead of reading as nobody answering in silence.
 - A decision records the option picked with its description (`Label — description`), every pick when several are.
-- The recommended option of each tab is shown by `(recommended)` at the head of its description, the form's default
-  answer keeping the runtime from marking it. An options cell edited by hand loses an option without a label and a
+- The recommended option of each tab is marked by the runtime (Orkeon #517), though the form carries a default
+  answer. An options cell edited by hand loses an option without a label and a
   label repeating an earlier one, so the form no longer refuses its question. A form withdrawn because the command
   stopped leaves its questions open without a warning.
 - The open-questions table gains a Topic column and writes each option as `Label — description`; a file written before
@@ -61,6 +61,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `-`); a run again after a close that failed part way skips the repositories already closed. Each repository's close
   follows its batches' branch pattern (its pack's, else the opened folder's), and the close stops (BLOCKED) while a
   batch names no repository or an unknown one.
+
+### Changed — the pin moves to Orkeon `049961d` (#518)
+
+- The pin is Orkeon `main` after #518 ([ADR 0055](docs/adr/0055-orkeon-after-514.md), note on #518): the form marks
+  its recommended option although it carries a default answer (#517), so the dev forms no longer write
+  `(recommended)` into the first option's description. The rest of #518 is a Sonar cleanup with no behaviour change.
 
 ### Changed — the pin moves to Orkeon `5565bca` (#516, untagged 1.5.0)
 

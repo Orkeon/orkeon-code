@@ -291,18 +291,14 @@ export function decide(q: Question, answer: string, date: string): Decision {
 
 /** The tabs of `questions`, in their order: each labelled by its topic (its id when it has none), its impact under
  *  the prompt, its options described, the first one recommended, one pick each. A question without options takes a free answer.
- *  The first option's description opens with the recommended mark: the form carries a default answer (nobody
- *  answering), and the runtime then marks no option recommended itself (Orkeon #514). */
+ *  The runtime marks the recommended option itself, the form's default answer (nobody answering) set (Orkeon #517). */
 export function formQuestions(questions: readonly Question[]): FormQuestion[] {
   return questions.map((q) => ({
     id: q.id,
     header: q.topic === "" ? q.id : q.topic,
     prompt: formQuestionPrompt(q.id, q.severity, q.question),
     ...(q.impact === "" ? {} : { detail: q.impact }),
-    options: q.options.map((o, i) => {
-      const description = i === 0 ? `${RECOMMENDED_MARK.trim()} ${o.description}`.trimEnd() : o.description;
-      return description === "" ? { label: o.label } : { label: o.label, description };
-    }),
+    options: q.options.map((o) => (o.description === "" ? { label: o.label } : { label: o.label, description: o.description })),
     multi: false,
     ...(q.options.length === 0 ? {} : { recommended: 0 }),
   }));

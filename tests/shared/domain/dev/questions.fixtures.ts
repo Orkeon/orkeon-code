@@ -16,7 +16,7 @@ export const Q2: Question = { id: "Q2", severity: "Blocking", topic: "", questio
 export const Q1_Q2_TABS: readonly FormQuestion[] = [
   {
     id: "Q1", header: "Cut-off", prompt: "Q1 (Major): Refuse without a cut-off?", detail: "the command",
-    options: [{ label: "Refuse", description: "(recommended) the command stops and names the flag" }, { label: "90 days" }], multi: false,
+    options: [{ label: "Refuse", description: "the command stops and names the flag" }, { label: "90 days" }], multi: false,
     recommended: 0,
   },
   { id: "Q2", header: "Q2", prompt: "Q2 (Blocking): Prune a pinned entry?", options: [], multi: false },

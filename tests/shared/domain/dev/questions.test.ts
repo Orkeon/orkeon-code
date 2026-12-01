@@ -311,7 +311,7 @@ describe("formQuestions", () => {
     deepStrictEqual(tabs, Q1_Q2_TABS);
   });
 
-  it("gives a recommended option without description the recommended mark alone, the others untouched", () => {
+  it("leaves a recommended option without description its label alone", () => {
     // Arrange
     const questions = [UNDESCRIBED_FIRST];
 
@@ -319,6 +319,6 @@ describe("formQuestions", () => {
     const tabs = formQuestions(questions);
 
     // Assert
-    deepStrictEqual(tabs[0].options, [{ label: "Refuse", description: "(recommended)" }, { label: "90 days", description: "a window" }]);
+    deepStrictEqual(tabs[0].options, [{ label: "Refuse" }, { label: "90 days", description: "a window" }]);
   });
 });

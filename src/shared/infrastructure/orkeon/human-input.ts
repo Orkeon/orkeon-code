@@ -4,9 +4,9 @@
 // answered", `was_default` or not; a `multi` gets no recommended option and a first option meaning "decide later",
 // which the auto-approver picks and nobody else needs to. A host without the tool, or a call that throws, is
 // nobody answering too; a form says why (the error's message, or that the host has no tool), but not when the call
-// threw the run's cancellation (a crew stopped withdraws its form): that is a quiet stop. Since Orkeon #514 a default
-// value keeps the REPL from marking or preselecting a recommended option, so a form shows its recommendation in the
-// first option's description (dev/questions.ts formQuestions); an empty `text` is no answer. A `form` carries the
+// threw the run's cancellation (a crew stopped withdraws its form): that is a quiet stop. The REPL marks the
+// recommended option even with a default value set (Orkeon #517), without preselecting it; an empty `text` is no
+// answer. A `form` carries the
 // same default: the auto-approver answers it with nothing and `was_default`, a form left
 // (`cancelled`) or a reply without answers is nobody answering; a question its tab left unanswered comes back null,
 // a free answer equal to the default is none, and only labels of its options count.
