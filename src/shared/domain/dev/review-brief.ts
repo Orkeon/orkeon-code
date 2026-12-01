@@ -51,7 +51,11 @@ export function buildReviewBrief(input: ReviewBriefInput): string {
   });
 }
 
-export function buildReviewAnswerPrompt(reply: string, problems: readonly string[], targets: readonly string[]): string {
+/** The prompt that turns a review's reply into its answer; `language` is the one the review brief was given (the
+ *  session's answer.language, "" for the fallback of the files under review). */
+export function buildReviewAnswerPrompt(
+  reply: string, problems: readonly string[], targets: readonly string[], language: string,
+): string {
   const text = reply.length > MAX_REVIEW_REPLY_CHARS ? earlierTextCut(reply.slice(-MAX_REVIEW_REPLY_CHARS)) : reply;
-  return reviewAnswerPrompt(text, problems, targets);
+  return reviewAnswerPrompt(text, problems, targets, language);
 }

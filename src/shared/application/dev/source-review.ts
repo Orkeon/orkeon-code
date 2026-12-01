@@ -44,7 +44,7 @@ export async function reviewSource(
       inventory: request.inventory, targets, language: request.language,
     }),
     schema: REVIEW_ANSWER_SCHEMA,
-    answerPrompt: (reply, problems) => buildReviewAnswerPrompt(reply, problems, targets),
+    answerPrompt: (reply, problems) => buildReviewAnswerPrompt(reply, problems, targets, request.language),
     ...reviewChecks(targets),
   }, route, log);
   if (!outcome.ok) return { ran: false, reason: `${outcome.reason}: ${outcome.problems[0] ?? "no detail"}` };

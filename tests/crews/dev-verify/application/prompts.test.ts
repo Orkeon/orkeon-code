@@ -8,7 +8,7 @@ import { AUDITOR_SYSTEM, auditScopeLines } from "../../../../src/crews/dev-verif
 import { AUDIT_LANGUAGE, freeTextLanguageLine } from "../../../../src/shared/domain/dev/prompts/answer-language.ts";
 import { HOST_WORDS, MATERIAL, REMOVED_FROM_SYSTEM, SHARED_RULES, SYSTEM_MARKERS, auditorOwnWords } from "./prompts.fixtures.ts";
 import { LANGUAGE_CASES } from "../../../support/fixtures/answer-languages.ts";
-import { assertOmits } from "../../../support/assertions/text.ts";
+import { assertHasLine, assertOmits } from "../../../support/assertions/text.ts";
 
 describe("AUDITOR_SYSTEM — one marker per behaviour", () => {
   for (const [behaviour, marker] of SYSTEM_MARKERS) {
@@ -95,7 +95,7 @@ describe("auditScopeLines — the language of the findings", () => {
         const lines = auditScopeLines("F2", mode, "workbench/demo/DEMO-PLAN-F2.md", "DDD-01", c.language);
 
         // Assert
-        ok(lines.includes(expected), lines.join("\n"));
+        assertHasLine(lines, expected);
       });
     }
   }

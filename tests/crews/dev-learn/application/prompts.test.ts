@@ -8,7 +8,7 @@ import { LEARN_INSTRUCTIONS, learnHead } from "../../../../src/crews/dev-learn/a
 import { LEARN_LANGUAGE, freeTextLanguageLine } from "../../../../src/shared/domain/dev/prompts/answer-language.ts";
 import { HOST_WORDS, MARKERS, MATERIAL } from "./prompts.fixtures.ts";
 import { LANGUAGE_CASES } from "../../../support/fixtures/answer-languages.ts";
-import { assertOmits } from "../../../support/assertions/text.ts";
+import { assertHasLine, assertOmits } from "../../../support/assertions/text.ts";
 
 describe("LEARN_INSTRUCTIONS — one marker per behaviour", () => {
   for (const { behaviour, marker } of MARKERS) {
@@ -58,7 +58,7 @@ describe("learnHead — the language of the free text", () => {
         const head = learnHead(material, problems);
 
         // Assert
-        ok(head.split("\n").includes(freeTextLanguageLine(c.language, LEARN_LANGUAGE)), head);
+        assertHasLine(head, freeTextLanguageLine(c.language, LEARN_LANGUAGE));
       });
     }
   }

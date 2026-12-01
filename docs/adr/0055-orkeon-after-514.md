@@ -22,7 +22,7 @@ regenerated file differs from the hand edit only by the tool's description. Thos
   Blocking first; the adapter (`orkeon/human-input.ts`) reads a reply under either spelling of its keys, and a form
   the runtime cannot show is a warning beside BLOCKED, never a silent "nobody answered".
 - **The default answer still means nobody.** Every form carries `NO_ANSWER` as its default: `was_default`, `cancelled`,
-  a reply without answers and a free answer equal to the default all read as no answer.
+  a reply without an `answers` list and a free answer equal to the default all read as no answer.
 - **The runtime marks the recommendation.** Every form carries a default answer; since #517 (note on #518 below) the
   REPL marks the recommended option all the same, without preselecting it, so the options go out as the file holds
   them.
@@ -48,7 +48,7 @@ refuse its question.
 
 ## Note: `049961d` (#518)
 
-The pin then moves to `049961d`, the merge of #518. It fixes #517: from #514 to #516 a question that set a default
+The pin then moves to `049961d`, the merge of #518, eighteen commits past `1.4.0`. It fixes #517: from #514 to #516 a question that set a default
 value lost its recommendation in the REPL, so the dev forms wrote `(recommended)` at the head of the first option's
 description; the runtime now marks the recommended option whether a default is set or not (preselected only without
 one), and that workaround is removed. The rest of #518 is a Sonar cleanup with no behaviour change.

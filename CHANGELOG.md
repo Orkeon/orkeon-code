@@ -13,14 +13,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   topic, at most four tabs a form, Blocking first. Each option comes with a line saying what choosing it implies, the
   recommended one first, and every tab also takes a free answer. The answers of a form are written under Decisions
   before the next form opens.
-- "Leave it open" is gone: a tab left without an answer keeps its question open. Nobody answering still leaves every
-  question in the file and the step reads `BLOCKED`.
+- "Leave it open" is gone: a tab left without an answer keeps its question open, and a form submitted with every tab
+  empty keeps all its questions open and the next form is asked. Nobody answering (no reply at all, the observed runner
+  `orkeon run --events` included) stops the round at once: every question stays in the file and the step ends on
+  `<crew>: BLOCKED — nobody answered the questions`.
 - A form the runtime could not show (an error, or a host without `human_input`) now says why in a warning of the
   end message, beside `BLOCKED`, instead of reading as nobody answering in silence.
 - The form needs Orkeon #514, which the pin carries and no release does yet: on `1.4.0` (the tool and docker modes)
   every question round reads `BLOCKED` with the warning `the form could not be shown: Unknown input_type 'form'…`.
 - A decision records the option picked with its description (`Label — description`).
-- The recommended option of each tab is marked as such in the form. An options cell edited by hand loses an option
+- The recommended option of each tab is marked as such in the form, without being preselected. An options cell edited by hand loses an option
   without a label and a label repeating an earlier one, so the form never refuses its question. A form withdrawn because the command
   stopped leaves its questions open without a warning.
 - The open-questions table gains a Topic column and writes each option as `Label — description`; a file written before
@@ -65,15 +67,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed — the pin moves to Orkeon `b1b92b5` (#520)
 
-- The pin is Orkeon `main` after #520 ([ADR 0055](docs/adr/0055-orkeon-after-514.md), note on #520): under the
-  observed runner (`orkeon run --events`), a form nobody replies to now comes back as nobody answering (#519), so
-  `/dev-spec` and `/dev-change` stop at once and read `BLOCKED` there too, while a person who submits a form with every
-  tab empty keeps those questions open and is asked the next form.
+- The pin is Orkeon `main` after #520, nineteen commits past `1.4.0`
+  ([ADR 0055](docs/adr/0055-orkeon-after-514.md), note on #520): under the observed runner, a form nobody replies to
+  comes back marked as answered by default (#519), as under the auto-approver. The typings did not change.
 
 ### Changed — the pin moves to Orkeon `049961d` (#518)
 
-- The pin is Orkeon `main` after #518 ([ADR 0055](docs/adr/0055-orkeon-after-514.md), note on #518): the form marks
-  its recommended option although it carries a default answer (#517). The rest of #518 is a Sonar cleanup with no behaviour change.
+- The pin is Orkeon `main` after #518, eighteen commits past `1.4.0`
+  ([ADR 0055](docs/adr/0055-orkeon-after-514.md), note on #518): the REPL marks a question's recommended option even
+  when the question sets a default value (#517); the rest of #518 is a Sonar cleanup with no behaviour change. The
+  typings did not change.
 
 ### Changed — the pin moves to Orkeon `5565bca` (#516, untagged 1.5.0)
 

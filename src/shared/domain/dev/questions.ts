@@ -8,10 +8,7 @@ import {
   DECISIONS_HEADER, DECISIONS_HEADING, LEAVE_OPEN, OPEN_QUESTIONS_HEADER, OPEN_QUESTIONS_HEADING, OPTION_SEPARATOR,
   RECOMMENDED_MARK,
 } from "./markers.ts";
-import {
-  descriptionOneLine, formQuestionPrompt, impactOneLine, notAnOptionToList, optionCount, optionOneLine, questionOneLine,
-  severityMustBe, topicOneLine, twoOptionsSame,
-} from "./messages.ts";
+import { formQuestionPrompt, impactOneLine, questionOneLine, severityMustBe } from "./messages.ts";
 import type { FormQuestion } from "../human-form.ts";
 import { endsWithQuestionMark, withoutFinalQuestionMark } from "./question-mark.ts";
 
@@ -226,7 +223,9 @@ export function tidyOptions(options: readonly unknown[]): QuestionOption[] {
   return shown;
 }
 
-/** What is wrong with question `k` of an answer: [] when it is one closed question fitting a row. */
+/** What is wrong with question `k` of an answer: [] when it is one closed question fitting a row. Its topic and options
+ *  are not checked: every caller reads them through tidyTopic and tidyOptions, which cut, clean or drop what would not
+ *  fit, so none of them is ever refused. */
 export function draftQuestionProblems(q: DraftQuestion, k: number): string[] {
   const problems: string[] = [];
   if (!QUESTION_SEVERITIES.includes(q.severity as QuestionSeverity)) problems.push(severityMustBe(k));
@@ -234,26 +233,7 @@ export function draftQuestionProblems(q: DraftQuestion, k: number): string[] {
   if (text === "" || breaksCell(text) || text.length > MAX_QUESTION_CHARS || !endsWithQuestionMark(text)) {
     problems.push(questionOneLine(k, MAX_QUESTION_CHARS));
   }
-  if (breaksCell(q.topic) || q.topic.length > MAX_TOPIC_CHARS) problems.push(topicOneLine(k, MAX_TOPIC_CHARS));
   if (breaksCell(q.impact) || q.impact.length > MAX_CELL_CHARS) problems.push(impactOneLine(k));
-  if (q.options.length === 1 || q.options.length > MAX_OPTIONS) {
-    problems.push(optionCount(k, MAX_OPTIONS));
-  }
-  const seen = new Set<string>();
-  for (const o of q.options) {
-    const t = o.label.trim();
-    if (t.toLowerCase() === LEAVE_OPEN.toLowerCase()) { problems.push(notAnOptionToList(k, LEAVE_OPEN)); break; }
-    if (t === "" || breaksCell(t) || t.includes(";") || t.includes(OPTION_SEPARATOR.trim()) || t.length > MAX_LABEL_CHARS) {
-      problems.push(optionOneLine(k, MAX_LABEL_CHARS, OPTION_SEPARATOR));
-      break;
-    }
-    if (breaksCell(o.description) || o.description.includes(";") || o.description.length > MAX_DESCRIPTION_CHARS) {
-      problems.push(descriptionOneLine(k, MAX_DESCRIPTION_CHARS));
-      break;
-    }
-    if (seen.has(t.toLowerCase())) { problems.push(twoOptionsSame(k)); break; }
-    seen.add(t.toLowerCase());
-  }
   return problems;
 }
 

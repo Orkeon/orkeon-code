@@ -7,6 +7,7 @@ import { PLAN_INSTRUCTIONS, materialHead } from "../../../../src/crews/dev-plan/
 import { CODE_KEEPS_REPOSITORY_CONVENTIONS, PLAN_LANGUAGE, freeTextLanguageLine } from "../../../../src/shared/domain/dev/prompts/answer-language.ts";
 import { MATERIAL, PLAN_MARKERS } from "./prompts.fixtures.ts";
 import { LANGUAGE_CASES } from "../../../support/fixtures/answer-languages.ts";
+import { assertHasLine } from "../../../support/assertions/text.ts";
 
 describe("PLAN_INSTRUCTIONS — one marker per behaviour", () => {
   for (const [behaviour, marker] of PLAN_MARKERS) {
@@ -34,7 +35,7 @@ describe("materialHead — the language of the free text", () => {
         const head = materialHead(material);
 
         // Assert
-        ok(head.includes(freeTextLanguageLine(c.language, PLAN_LANGUAGE)), head.join("\n"));
+        assertHasLine(head, freeTextLanguageLine(c.language, PLAN_LANGUAGE));
       });
     }
   }
@@ -50,7 +51,7 @@ describe("materialHead — the code of the plan", () => {
       const head = materialHead(material);
 
       // Assert
-      ok(head.includes(CODE_KEEPS_REPOSITORY_CONVENTIONS), head.join("\n"));
+      assertHasLine(head, CODE_KEEPS_REPOSITORY_CONVENTIONS);
     });
   }
 });

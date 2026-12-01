@@ -1,5 +1,7 @@
 // The rules of a question's tab and options that the spec writer and the change writer both state: the limits code
-// checks (src/shared/domain/dev/questions.ts), so that none is met first as a refusal.
+// enforces without refusing (tidyTopic and tidyOptions in src/shared/domain/dev/questions.ts cut a topic or a
+// description, clean a label and drop an option, or ask the question as free text), so that the model writes within
+// them and nothing it meant is lost to a cut.
 import { MAX_DESCRIPTION_CHARS, MAX_LABEL_CHARS, MAX_TOPIC_CHARS } from "../questions.ts";
 
 /** The lines of a prompt's Questions part on a question's topic and its options. */

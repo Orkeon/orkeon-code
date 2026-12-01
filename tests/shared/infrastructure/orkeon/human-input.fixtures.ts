@@ -107,7 +107,13 @@ export const FORM_ANSWERS: ReadonlyArray<{ name: string; reply: unknown; expecte
 
 /** A form that nobody answered. */
 export const FORM_NOBODY: readonly NobodyCase[] = [
-  { name: "reads the auto-approver's empty form as nobody", human: () => stub({ answers: [], was_default: true, cancelled: false }).human },
+  {
+    name: "reads the auto-approver's form, one unanswered entry per question, as nobody",
+    human: () => stub({
+      response: "", input_type: "form", is_approved: false, was_default: true, cancelled: false, values: [],
+      answers: [{ id: "Q1", values: [], other: null, answered: false }, { id: "Q2", values: [], other: null, answered: false }],
+    }).human,
+  },
   { name: "reads a form left as nobody", human: () => stub({ answers: [{ id: "Q1", answered: true, values: ["A"] }], cancelled: true }).human },
   { name: "reads a reply without answers as nobody", human: () => stub({ response: "" }).human },
   {

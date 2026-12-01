@@ -2,11 +2,11 @@
 // the language, the rules a scope adds, and the code line of the prompts that ask for code.
 // Run:  node --test tests/shared/domain/dev/prompts/answer-language.test.ts
 import { describe, it } from "node:test";
-import { ok } from "node:assert";
 import { assertMentions } from "../../../../support/assertions/text.ts";
 
 import { CODE_KEEPS_REPOSITORY_CONVENTIONS, freeTextLanguageLine } from "../../../../../src/shared/domain/dev/prompts/answer-language.ts";
 import { CODE_MARKER, KEPT_MARKERS, NOT_FREE, OWN_RULES, SCOPES, SET_MARKER } from "./answer-language.fixtures.ts";
+import { assertCodeLineApart, assertNotFree } from "./answer-language.assertions.ts";
 
 describe("freeTextLanguageLine — the language of the free text", () => {
   for (const { crew, scope } of SCOPES) {
@@ -70,26 +70,28 @@ describe("freeTextLanguageLine — the rules of a scope", () => {
   for (const c of NOT_FREE) {
     it(c.name, () => {
       // Arrange
-      const scope = c.scope;
+      const language = "French";
 
       // Act
-      const free = scope.free.split(", ");
+      const line = freeTextLanguageLine(language, c.scope);
 
       // Assert
-      ok(!free.includes(c.word), scope.free);
+      assertNotFree(line, c.word);
     });
   }
 });
 
 describe("CODE_KEEPS_REPOSITORY_CONVENTIONS — the code of a prompt that asks for it", () => {
-  it("says the code follows the repository's conventions whatever the language", () => {
-    // Arrange
-    const expected = CODE_MARKER;
+  for (const { crew, scope } of SCOPES) {
+    it(`says the code follows the repository's conventions in a line of its own, never the language line of ${crew}`, () => {
+      // Arrange
+      const codeLine = CODE_KEEPS_REPOSITORY_CONVENTIONS;
 
-    // Act
-    const line = CODE_KEEPS_REPOSITORY_CONVENTIONS;
+      // Act
+      const line = freeTextLanguageLine("French", scope);
 
-    // Assert
-    assertMentions(line, [expected]);
-  });
+      // Assert
+      assertCodeLineApart(line, codeLine, CODE_MARKER);
+    });
+  }
 });

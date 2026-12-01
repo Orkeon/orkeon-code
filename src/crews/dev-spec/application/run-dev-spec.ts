@@ -1,10 +1,11 @@
 // /dev-spec's use case: checks the inputs and the checkout, finds the code's folder (a change brief there refuses:
 // one source per code), inventories the code by the index, asks the model for the spec as JSON (once more on a
-// refused answer), renders, self-checks and writes SPEC-<code>.md, then asks the person its open questions one at a
-// time through human_input - each answer written to the file before the next question. Unless a question went
-// unanswered, the read-only reviewer questions the spec once; its Blocking rows are asked too. One fold then ends
-// the run: the model rewrites the body with every decision of the run. With nobody to answer (an unattended run), the questions stay in the file and the run ends BLOCKED:
-// nothing is decided on anyone's behalf. On an existing spec it revises: the person's edits and decisions are kept.
+// refused answer), renders, self-checks and writes SPEC-<code>.md, then asks the person its open questions through
+// human_input in forms of at most four tabs - the file written after each form that decided something; a tab left
+// empty keeps its question open. Unless the run is blocked, the read-only reviewer questions the spec once; its
+// Blocking rows are asked too. One fold then ends the run: the model rewrites the body with every decision of the
+// run. With nobody to answer (an unattended run) or a form that cannot be shown, the questions stay in the file and
+// the run ends BLOCKED: nothing is decided on anyone's behalf. On an existing spec it revises: the person's edits and decisions are kept.
 import type { CodeIndex, Files, HumanInput, Llm, Logger, Shell } from "../../../shared/application/ports.ts";
 import type { ActRoute } from "../../../shared/application/agents/route-agent.ts";
 import type { ConfigStore } from "../../../shared/application/config-store.ts";
@@ -164,7 +165,8 @@ export async function runDevSpec(input: DevSpecInputs, deps: DevSpecDeps): Promi
       deps.log.info(`${STEP}: ${spec.shown} ${verb}`);
     }
 
-    // 5. The questions, Blocking first, each answer written before the next one. No rewrite per round: the answers
+    // 5. The questions, Blocking first, in forms of at most four tabs, the file written after each form that decided
+    // something. No rewrite per round: the answers
     // stay in the decisions section, which the reviewer reads, and one fold ends the run (step 7).
     // The person's time is the "questions" phase, the model's fold its own.
     const fold = (st: RoundState, fresh: readonly Decision[]): Promise<Folded> => timer.time("fold", async () => {
@@ -181,7 +183,7 @@ export async function runDevSpec(input: DevSpecInputs, deps: DevSpecDeps): Promi
     const made = [...first.made];
     let blocked = first.blocked;
 
-    // 6. The review, once, unless a question went unanswered; its Blocking rows are asked.
+    // 6. The review, once, unless the run is blocked (nobody answered, or a form could not be shown); its Blocking rows are asked.
     let review: SourceReviewOutcome | null = null;
     if (!blocked) {
       const ids = parsePlanSource(state.text, "spec").ids.map((i) => i.id);

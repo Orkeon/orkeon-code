@@ -99,8 +99,9 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
 - Chaque motif porte une ligne préventive assez concrète pour avoir arrêté toutes ses lignes, et chaque ligne qu'il
   ajoute nomme la situation qui la déclenche et l'échec qu'elle prévient.
 - Le `topic` d'un motif est un court slug kebab-case ASCII de sa cause, en anglais, et un candidat sur le sujet d'un motif refusé reprend
-  le slug de ce motif tel qu'il est écrit (un refus du harness est listé sous le slug de son texte), si bien que le
-  code l'écarte même quand le modèle ne le fait pas.
+  le slug de ce motif tel qu'il est écrit, même quand ses mots ne sont pas anglais (un refus du harness est listé
+  sous le slug de son texte, dans la langue de ce texte), si bien que le code l'écarte même quand le modèle ne le
+  fait pas.
 - Les fichiers propriétaires n'atteignent le modèle que par leur chemin, si bien qu'une première réponse ne fait
   qu'ajouter des lignes (statut `new` ; le code refuse un autre statut tant qu'aucune ligne du propriétaire n'est
   montrée), dit ce que le candidat apporte que les propriétaires listés ne couvrent pas et nomme le terme clé qui y
@@ -148,7 +149,7 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
 - Son texte libre (les titres, la nouveauté, les raisons) est rédigé dans la langue `answer.language` de la session
   quand elle est réglée, sinon dans la langue des lignes de la table ; `lines_added` et `preventive_line` suivent la
   langue et les conventions du fichier propriétaire où elles vont, `key_term` est écrit comme ce fichier le dit,
-  `topic` reste un slug kebab-case ASCII en anglais, et les clés JSON, les valeurs fixes que le prompt énumère (les statuts, les filtres,
+  `topic` reste un slug kebab-case ASCII en anglais (le slug d'un motif refusé repris tel qu'il est écrit), et les clés JSON, les valeurs fixes que le prompt énumère (les statuts, les filtres,
   les sévérités) et une ligne copiée du matériau restent telles quelles.
 
 ## Plan (`dev-plan`)
@@ -236,8 +237,9 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
   qu'implique ce choix, l'option recommandée en tête. Le code change `;` et `|` en virgules, retire un tiret long
   d'un libellé, coupe une description trop longue, et pose en texte libre une question dont les libellés ne
   tiennent toujours pas. Rien de cela ne coûte un second appel.
-- Aucune option ne propose de laisser la question ouverte : un onglet laissé sans réponse le fait déjà. Le code
-  retire une telle option sans second appel.
+- Aucune option ne propose de laisser la question ouverte : un onglet laissé sans réponse le fait déjà. Cette
+  règle du prompt est la garde : le code ne retire qu'une option dont le libellé est exactement `Leave it open` (sans
+  tenir compte de la casse), la formulation anglaise, et garde celle que le modèle a écrite dans une autre langue.
 - Ses questions ouvertes sont posées ensemble, dans des formulaires de quatre onglets au plus, Blocking d'abord,
   l'option recommandée en tête de chaque onglet, que le runtime marque comme recommandée, et chaque onglet accepte
   aussi une réponse libre. Un onglet laissé sans réponse laisse sa question ouverte ; les réponses de chaque formulaire sont écrites sous `## 13. Decisions`
@@ -311,7 +313,9 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
 - Douze questions au plus, les plus lourdes d'abord.
 - Ses questions et leurs preuves sont rédigées dans la langue `answer.language` de la session quand elle est
   réglée, sinon dans la langue des fichiers relus, l'appelant lui donnant la langue (`/dev-spec`, `/dev-change`,
-  `/dev-plan`, `/dev-batches`) ; les sévérités, le verdict, les cibles et les chemins cités restent tels quels.
+  `/dev-plan`, `/dev-batches`) ; les sévérités, le verdict, les cibles et les chemins cités restent tels quels. Le
+  prompt qui change sa réponse en réponse structurée porte la même ligne de langue, si bien qu'une question qu'il
+  raccourcit reste dans cette langue.
 
 ## Commit (`git-commit`)
 

@@ -21,7 +21,7 @@ export const LEARN_INSTRUCTIONS: string = [
     "drop such a motif under the filter prevention.",
   "- Novelty: skip any motif that matches the refused list. topic is a short kebab slug of the cause, ASCII " +
     `and in English (lowercase a-z, digits and dashes, at most ${MAX_TOPIC_CHARS} characters); a candidate with the subject of a refused ` +
-    "motif reuses the slug that motif is listed under, so code drops it.",
+    "motif reuses the slug that motif is listed under as it is, even when its words are not English, so code drops it.",
   "- The owner files are listed by path only, so a first answer gives every motif status new. In novelty, say what " +
     "the candidate adds that the listed owner files, by their paths, do not cover; in key_term, give " +
     "the word that would find its subject in the owner.",

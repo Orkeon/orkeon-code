@@ -64,6 +64,12 @@ export const REFUSED_SPECS: readonly RefusedSpecCase[] = [
   },
 ];
 
+/** Business words that hold a technical one inside, after an accented letter: none is a technical word. */
+export const ACCENTED_BUSINESS_WORDS: ReadonlyArray<{ name: string; context: string }> = [
+  { name: "accepts 'déclassé', which holds 'class' after an accented letter", context: "Un lot déclassé reste visible." },
+  { name: "accepts 'réinterface', which holds 'interface' after an accented letter", context: "Le guichet se réinterface chaque soir." },
+];
+
 /** The open question and the decision the rendered spec carries. */
 export const OPEN_Q2 = {
   id: "Q2", severity: "Blocking" as const, topic: "Pinned", question: "Is a pinned entry pruned?", impact: "BR-01",

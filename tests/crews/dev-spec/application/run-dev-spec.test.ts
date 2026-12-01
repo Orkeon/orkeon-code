@@ -1,6 +1,7 @@
 // runDevSpec over FakeFiles, FakeShell, FakeCodeIndex, FakeLlm and a scripted HumanInput: a new spec written, its
-// questions asked Blocking first in one form, its decisions in the file before the next question, the fold, the review and
-// its Blocking row asked; the unattended run that ends BLOCKED with the questions in the file and no review; the
+// questions asked Blocking first in one form, its decisions in the file before the next form, the fold, the review and
+// its Blocking row asked; the unattended run that ends BLOCKED with the questions in the file and no review; a form
+// submitted with every tab empty, which leaves the questions open without blocking; the
 // revision that keeps the decisions; the refusals before any model call; nothing written outside the code folder.
 // Run:  node --test tests/crews/dev-spec/application/run-dev-spec.test.ts
 import { describe, it } from "node:test";
@@ -9,7 +10,7 @@ import { deepStrictEqual, ok, rejects, strictEqual } from "node:assert";
 import { GIT_TOPLEVEL } from "../../../../src/shared/application/dev/resolve-work-folder.ts";
 import { parseDecisions, parseOpenQuestions } from "../../../../src/shared/domain/dev/questions.ts";
 import { runDevSpec } from "../../../../src/crews/dev-spec/application/run-dev-spec.ts";
-import { DEV_SPEC_NEXT } from "../../../../src/crews/dev-spec/application/messages.ts";
+import { DEV_SPEC_NEXT, stillBlocking } from "../../../../src/crews/dev-spec/application/messages.ts";
 import { formNotShown } from "../../../../src/shared/application/dev/messages.ts";
 import { LEFT_OPEN } from "../../../support/doubles/fake-human-input.ts";
 import { FakePrecedents, PRECEDENTS_SAMPLE } from "../../../support/doubles/fake-precedents.ts";
@@ -117,13 +118,13 @@ describe("runDevSpec — nobody to answer", () => {
 
     // Assert
     assertAllUnder(f.files.writes.map((w) => w.path), `${CODE}/`);
-    strictEqual(f.person.asked.length, 1, "the asking stops at the first unanswered question");
+    strictEqual(f.person.asked.length, 1, "the asking stops at the first form nobody answered");
     const spec = f.files.files.get(SPEC) ?? "";
     deepStrictEqual(parseOpenQuestions(spec).map((q) => [q.id, q.severity]), [["Q1", "Blocking"], ["Q2", "Major"]]);
     deepStrictEqual(parseDecisions(spec), []);
     strictEqual(f.llm.acts.length, 0);
     strictEqual(f.llm.extracts.length, 1);
-    ok(text.includes("dev-spec: BLOCKED — a question went unanswered; the open questions are in workbench/prune/SPEC-prune.md § 12."), text);
+    ok(text.includes("dev-spec: BLOCKED — nobody answered the questions; the open questions are in workbench/prune/SPEC-prune.md § 12."), text);
     ok(!text.includes("/dev-plan prune"));
   });
 
@@ -136,7 +137,28 @@ describe("runDevSpec — nobody to answer", () => {
     const text = await run(f);
 
     // Assert
-    assertMentions(text, [formNotShown("no tty"), "dev-spec: BLOCKED — a question went unanswered"]);
+    assertMentions(text, [formNotShown("no tty"), "dev-spec: BLOCKED — nobody answered the questions"]);
+  });
+});
+
+describe("runDevSpec — every tab left empty", () => {
+  it("keeps the questions open, reviews and ends on the Blocking left, not BLOCKED", async () => {
+    // Arrange
+    const f = devSpecSetup([LEFT_OPEN, LEFT_OPEN]);
+
+    // Act
+    const text = await run(f);
+
+    // Assert
+    const spec = f.files.files.get(SPEC) ?? "";
+    deepStrictEqual(parseOpenQuestions(spec).map((q) => q.id), ["Q1", "Q2"]);
+    deepStrictEqual(parseDecisions(spec), []);
+    ok(!text.includes("BLOCKED"), text);
+    assertHasLines(text.split("\n"), [
+      "decisions this run: none",
+      "review: CLEAR",
+      stillBlocking("Q1", "prune"),
+    ]);
   });
 });
 

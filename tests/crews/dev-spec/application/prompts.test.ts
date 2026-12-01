@@ -7,6 +7,7 @@ import { specPromptHead } from "../../../../src/crews/dev-spec/application/promp
 import { FORM_MARKERS } from "./prompts.fixtures.ts";
 import { LANGUAGE_CASES } from "../../../support/fixtures/answer-languages.ts";
 import { SPEC_LANGUAGE, freeTextLanguageLine } from "../../../../src/shared/domain/dev/prompts/answer-language.ts";
+import { assertHasLine } from "../../../support/assertions/text.ts";
 
 describe("specPromptHead — the form code checks", () => {
   for (const [rule, marker] of FORM_MARKERS) {
@@ -34,7 +35,7 @@ describe("specPromptHead — the language of the free text", () => {
         const head = specPromptHead("prune", mode, [], [], [], c.language);
 
         // Assert
-        ok(head.includes(expected), head.join("\n"));
+        assertHasLine(head, expected);
       });
     }
   }

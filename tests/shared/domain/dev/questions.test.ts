@@ -3,7 +3,7 @@
 // tabs of the form.
 // Run:  node --test tests/shared/domain/dev/questions.test.ts
 import { describe, it } from "node:test";
-import { deepStrictEqual, ok, strictEqual } from "node:assert";
+import { deepStrictEqual, strictEqual } from "node:assert";
 
 import {
   askingOrder, decide, draftQuestionProblems, foldQuestion, formQuestions, numberQuestions, optionsCell, parseDecisions,
@@ -255,15 +255,15 @@ describe("questions — drafts", () => {
     deepStrictEqual(problems, []);
   });
 
-  it("finds the bad severity, the missing question mark and the option with a semicolon in a draft", () => {
+  it("finds the bad severity and the missing question mark in a draft", () => {
     // Arrange
-    const bad = draft({ severity: "Minor", question: "No mark", options: [option("A;B"), option("C")] });
+    const bad = draft({ severity: "Minor", question: "No mark" });
 
     // Act
     const problems = draftQuestionProblems(bad, 1);
 
     // Assert
-    ok(problems.length >= 3);
+    strictEqual(problems.length, 2, problems.join("; "));
   });
 
   for (const c of ONE_PROBLEM_DRAFTS) {

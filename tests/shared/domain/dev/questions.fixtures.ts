@@ -90,12 +90,10 @@ export const draft = (patch: Partial<DraftQuestion> = {}): DraftQuestion => ({
 
 /** Drafts with one problem of form each. */
 export const ONE_PROBLEM_DRAFTS: ReadonlyArray<{ name: string; draft: DraftQuestion }> = [
-  { name: "finds one problem in a topic over 12 characters", draft: draft({ topic: "t".repeat(13) }) },
-  { name: "finds one problem in a label holding the separator", draft: draft({ options: [option("A — B"), option("C")] }) },
-  { name: "finds one problem in a label over 60 characters", draft: draft({ options: [option("a".repeat(61)), option("C")] }) },
-  { name: "finds one problem in a description over 120 characters", draft: draft({ options: [option("A", "d".repeat(121)), option("C")] }) },
-  { name: "finds one problem in a description with a semicolon", draft: draft({ options: [option("A", "x; y"), option("C")] }) },
-  { name: "finds one problem in an option to leave the question open", draft: draft({ options: [option("A"), option("Leave it open")] }) },
+  { name: "finds one problem in a question over 300 characters", draft: draft({ question: `${"q".repeat(300)}?` }) },
+  { name: "finds one problem in a question on two lines", draft: draft({ question: "Which\nway?" }) },
+  { name: "finds one problem in an impact over 300 characters", draft: draft({ impact: "i".repeat(301) }) },
+  { name: "finds one problem in an impact holding '|'", draft: draft({ impact: "a | b" }) },
 ];
 
 /** Two review rows, one on a use case, one on the whole spec. */

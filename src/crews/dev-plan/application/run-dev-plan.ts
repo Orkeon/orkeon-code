@@ -418,7 +418,7 @@ export async function runDevPlan(input: DevPlanInputs, deps: DevPlanDeps): Promi
       source: source.sourceShown, inventory: shownInventory.text, targets, language,
     }),
     schema: REVIEW_ANSWER_SCHEMA,
-    answerPrompt: (reply, problems) => buildReviewAnswerPrompt(reply, problems, targets),
+    answerPrompt: (reply, problems) => buildReviewAnswerPrompt(reply, problems, targets, language),
     ...reviewChecks(targets),
   }, deps.route, deps.log));
 

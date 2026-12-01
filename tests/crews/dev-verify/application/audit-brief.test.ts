@@ -13,7 +13,7 @@ import {
   SHORT_SHEET, SUITE, TABLE, bigBriefInput, briefInput, largestAnswer, longReports,
 } from "./audit-brief.fixtures.ts";
 import { assertWithinBrief } from "./audit-brief.assertions.ts";
-import { assertBefore, assertMentions, assertOmits } from "../../../support/assertions/text.ts";
+import { assertBefore, assertHasLine, assertMentions, assertOmits } from "../../../support/assertions/text.ts";
 import { PROJECT_FILES_HEADING } from "../../../../src/shared/domain/dev/prompts/brief-blocks.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
 import { AUDIT_LANGUAGE, freeTextLanguageLine } from "../../../../src/shared/domain/dev/prompts/answer-language.ts";
@@ -338,7 +338,7 @@ describe("buildAuditBrief / buildValidationFollowUp — the language of the find
     const brief = buildAuditBrief(input);
 
     // Assert
-    ok(brief.split("\n").includes(freeTextLanguageLine("French", AUDIT_LANGUAGE)), brief);
+    assertHasLine(brief, freeTextLanguageLine("French", AUDIT_LANGUAGE));
   });
 
   it("names the session's language again in the follow-up", () => {
@@ -349,6 +349,6 @@ describe("buildAuditBrief / buildValidationFollowUp — the language of the find
     const p = buildValidationFollowUp(input, FIRST, []);
 
     // Assert
-    ok(p.split("\n").includes(freeTextLanguageLine("French", AUDIT_LANGUAGE)), p);
+    assertHasLine(p, freeTextLanguageLine("French", AUDIT_LANGUAGE));
   });
 });

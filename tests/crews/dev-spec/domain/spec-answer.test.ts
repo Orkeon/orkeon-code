@@ -8,7 +8,7 @@ import { parsePlanSource } from "../../../../src/shared/domain/dev/spec-format.t
 import { parseDecisions, parseOpenQuestions } from "../../../../src/shared/domain/dev/questions.ts";
 import { checkSpecAnswer } from "../../../../src/crews/dev-spec/domain/spec-answer.ts";
 import { renderSpec } from "../../../../src/crews/dev-spec/domain/spec-render.ts";
-import { DECIDED_Q1, OPEN_Q2, REFUSED_SPECS, SPEC_IDS, specWithData, specWithOptions, specWithTopic, validSpec } from "./spec-answer.fixtures.ts";
+import { ACCENTED_BUSINESS_WORDS, DECIDED_Q1, OPEN_Q2, REFUSED_SPECS, SPEC_IDS, specWithData, specWithOptions, specWithTopic, validSpec } from "./spec-answer.fixtures.ts";
 import { assertData, assertFirstOptions, assertFirstTopic, assertNoProblem, assertProblems } from "./spec-answer.assertions.ts";
 
 describe("checkSpecAnswer", () => {
@@ -33,6 +33,19 @@ describe("checkSpecAnswer", () => {
 
       // Assert
       assertProblems(result, c.problems);
+    });
+  }
+
+  for (const c of ACCENTED_BUSINESS_WORDS) {
+    it(c.name, () => {
+      // Arrange
+      const answer = { ...validSpec(), context: c.context };
+
+      // Act
+      const result = checkSpecAnswer(answer);
+
+      // Assert
+      assertNoProblem(result);
     });
   }
 });

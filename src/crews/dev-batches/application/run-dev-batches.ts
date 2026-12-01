@@ -689,7 +689,7 @@ export async function runDevBatches(input: DevBatchesInputs, deps: DevBatchesDep
         projectFiles: (await listProjectFiles(shellOf(id), ctx.work.folder)).map((p) => openedPath(batchGit, id, p)),
       }),
       schema: REVIEW_ANSWER_SCHEMA,
-      answerPrompt: (reply, problems) => buildReviewAnswerPrompt(reply, problems, [id]),
+      answerPrompt: (reply, problems) => buildReviewAnswerPrompt(reply, problems, [id], language),
       ...reviewChecks([id]),
     }, deps.route);
     if (!outcome.ok) return notRun(`${outcome.reason}: ${outcome.problems[0] ?? "no detail"}`);

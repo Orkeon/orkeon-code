@@ -66,7 +66,7 @@ export const LEARN_LANGUAGE: FreeTextScope = {
   kept:
     "lines_added and preventive_line follow the language and the conventions of the owner file they go into; " +
     "key_term is written as the owner file words it; topic is an ASCII kebab-case slug, in English (lowercase a-z, " +
-    "digits and dashes).",
+    "digits and dashes), a refused motif's slug reused as it is.",
   fallback: "the language the rows of the table are written in",
 };
 

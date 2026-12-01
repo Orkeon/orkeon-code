@@ -3,9 +3,11 @@
 // before anything else is written (a bug that does not fail stops), inventories the code by the index, asks the
 // model for the brief as JSON (once more on a refused answer; a new brief the model routes as a feature goes on as
 // a spec in the same run, runDevSpec over the same ports),
-// renders, self-checks and writes CHANGE-<code>.md, then asks its open questions through human_input - each answer
-// written before the next question - folds them in, and has the read-only reviewer question the brief once. With
-// nobody to answer, the questions stay in the file and the run ends BLOCKED. An existing brief is revised.
+// renders, self-checks and writes CHANGE-<code>.md, then asks its open questions through human_input in forms of at
+// most four tabs - the file written after each form that decided something; a tab left empty keeps its question
+// open - folds them in, and unless the run is blocked has the read-only reviewer question the brief once. With nobody
+// to answer, or a form that cannot be shown, the questions stay in the file and the run ends BLOCKED. An existing
+// brief is revised.
 import type { CodeIndex, Files, HumanInput, Llm, Logger, Shell } from "../../../shared/application/ports.ts";
 import type { ActRoute } from "../../../shared/application/agents/route-agent.ts";
 import { stepRules } from "../../../shared/domain/dev/step-rules.ts";

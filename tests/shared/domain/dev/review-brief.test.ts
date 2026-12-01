@@ -7,7 +7,7 @@ import { ok, strictEqual } from "node:assert";
 import { MAX_REVIEW_REPLY_CHARS, buildReviewAnswerPrompt, buildReviewBrief } from "../../../../src/shared/domain/dev/review-brief.ts";
 import { MAX_BRIEF_CHARS } from "../../../../src/shared/domain/agents/charter.ts";
 import { PROJECT_FILES_HEADING } from "../../../../src/shared/domain/dev/prompts/brief-blocks.ts";
-import { assertBefore, assertMentions, assertOmits } from "../../../support/assertions/text.ts";
+import { assertBefore, assertHasLine, assertMentions, assertOmits } from "../../../support/assertions/text.ts";
 import { assertNoMarker } from "./review-brief.assertions.ts";
 import { REVIEW_LANGUAGE, freeTextLanguageLine } from "../../../../src/shared/domain/dev/prompts/answer-language.ts";
 import {
@@ -103,7 +103,7 @@ describe("buildReviewAnswerPrompt", () => {
     const review = REVIEW;
 
     // Act
-    const prompt = buildReviewAnswerPrompt(review, [], TARGETS);
+    const prompt = buildReviewAnswerPrompt(review, [], TARGETS, "");
 
     // Assert
     assertMentions(prompt, ANSWER_ASKS);
@@ -116,7 +116,7 @@ describe("buildReviewAnswerPrompt", () => {
     const targets = ["spec", "UC-01"];
 
     // Act
-    const prompt = buildReviewAnswerPrompt(REVIEW, [], targets);
+    const prompt = buildReviewAnswerPrompt(REVIEW, [], targets, "");
 
     // Assert
     ok(prompt.includes("its target is the id alone, one of\nspec, UC-01 (never the id with a qualifier"), prompt);
@@ -127,7 +127,7 @@ describe("buildReviewAnswerPrompt", () => {
     const problems = [PROBLEM];
 
     // Act
-    const prompt = buildReviewAnswerPrompt(`GAPS. ${MARK}`, problems, TARGETS);
+    const prompt = buildReviewAnswerPrompt(`GAPS. ${MARK}`, problems, TARGETS, "");
 
     // Assert
     const problem = prompt.indexOf(`- ${PROBLEM}`);
@@ -141,7 +141,7 @@ describe("buildReviewAnswerPrompt", () => {
     const reply = `HEAD${"x".repeat(MAX_REVIEW_REPLY_CHARS)}TAIL`;
 
     // Act
-    const prompt = buildReviewAnswerPrompt(reply, [], TARGETS);
+    const prompt = buildReviewAnswerPrompt(reply, [], TARGETS, "");
 
     // Assert
     strictEqual(MAX_REVIEW_REPLY_CHARS, 12_000);
@@ -154,7 +154,7 @@ describe("buildReviewAnswerPrompt", () => {
     const reply = "x".repeat(MAX_REVIEW_REPLY_CHARS);
 
     // Act
-    const prompt = buildReviewAnswerPrompt(reply, [], TARGETS);
+    const prompt = buildReviewAnswerPrompt(reply, [], TARGETS, "");
 
     // Assert
     ok(!prompt.includes("[earlier text cut]"));
@@ -256,6 +256,21 @@ describe("buildReviewBrief — what it says is in the brief", () => {
   });
 });
 
+describe("buildReviewAnswerPrompt — the language of a question it shortens", () => {
+  for (const c of LANGUAGE_CASES) {
+    it(c.name, () => {
+      // Arrange
+      const language = c.language;
+
+      // Act
+      const prompt = buildReviewAnswerPrompt(REVIEW, [], TARGETS, language);
+
+      // Assert
+      assertHasLine(prompt, freeTextLanguageLine(language, REVIEW_LANGUAGE));
+    });
+  }
+});
+
 describe("buildReviewBrief — the language of the questions and the evidence", () => {
   for (const [mode, input] of MODE_INPUTS) {
     for (const c of LANGUAGE_CASES) {
@@ -267,7 +282,7 @@ describe("buildReviewBrief — the language of the questions and the evidence", 
         const brief = buildReviewBrief(withLanguage);
 
         // Assert
-        ok(brief.split("\n").includes(freeTextLanguageLine(c.language, REVIEW_LANGUAGE)), brief);
+        assertHasLine(brief, freeTextLanguageLine(c.language, REVIEW_LANGUAGE));
       });
     }
   }

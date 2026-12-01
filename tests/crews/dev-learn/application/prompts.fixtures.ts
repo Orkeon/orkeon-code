@@ -18,6 +18,7 @@ export const MARKERS: readonly MarkerCase[] = [
   { behaviour: "4 topic ASCII and in English", marker: "ASCII and in English (lowercase a-z, digits and dashes" },
   { behaviour: "4 topic length", marker: `at most ${MAX_TOPIC_CHARS} characters` },
   { behaviour: "4 a refused slug reused", marker: "reuses the slug that motif is listed under" },
+  { behaviour: "4 a refused slug reused as it is", marker: "as it is, even when its words are not English" },
   { behaviour: "5 first answer new", marker: "a first answer gives every motif status new" },
   { behaviour: "5 novelty from the owner paths", marker: "the listed owner files, by their paths, do not cover" },
   { behaviour: "5 key term", marker: "the word that would find its subject in the owner" },

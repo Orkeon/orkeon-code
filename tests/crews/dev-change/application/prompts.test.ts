@@ -7,6 +7,7 @@ import { changePromptHead } from "../../../../src/crews/dev-change/application/p
 import { QUESTION_MARKERS } from "./prompts.fixtures.ts";
 import { LANGUAGE_CASES } from "../../../support/fixtures/answer-languages.ts";
 import { SPEC_LANGUAGE, freeTextLanguageLine } from "../../../../src/shared/domain/dev/prompts/answer-language.ts";
+import { assertHasLine } from "../../../support/assertions/text.ts";
 
 describe("changePromptHead — the form of a question", () => {
   for (const [rule, marker] of QUESTION_MARKERS) {
@@ -34,7 +35,7 @@ describe("changePromptHead — the language of the free text", () => {
         const head = changePromptHead("map-cache", "bug", mode, [], [], [], c.language);
 
         // Assert
-        ok(head.includes(expected), head.join("\n"));
+        assertHasLine(head, expected);
       });
     }
   }

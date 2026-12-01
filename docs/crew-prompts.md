@@ -90,8 +90,8 @@ Every system prompt below ends with the runtime's `## File system` section when 
 - Each motif carries one preventive line concrete enough to have stopped all of its rows, and each line it adds
   names the situation that triggers it and the failure it prevents.
 - A motif's `topic` is a short ASCII kebab-case slug of its cause, in English, and a candidate on the subject of a refused motif reuses
-  that motif's slug as written (a harness refusal is listed under the slug of its text), so code skips it even when
-  the model does not.
+  that motif's slug as written, even when its words are not English (a harness refusal is listed under the slug of
+  its text, in the language of that text), so code skips it even when the model does not.
 - The owner files reach the model by path only, so a first answer only adds lines (status `new`; code refuses
   another status until owner lines are shown), says what the candidate brings that the listed owners do not cover
   and names the key term that would find its subject there.
@@ -133,7 +133,7 @@ Every system prompt below ends with the runtime's `## File system` section when 
 - Its free text (the titles, the novelty, the reasons) is written in the session's `answer.language` when one is
   set, else in the language the rows of the table are written in; `lines_added` and `preventive_line` follow the
   language and the conventions of the owner file they go into, `key_term` is written as that file words it, `topic`
-  stays an ASCII kebab-case slug in English, and the JSON keys, the fixed values the prompt lists (the statuses, the filters, the
+  stays an ASCII kebab-case slug in English (a refused motif's slug reused as written), and the JSON keys, the fixed values the prompt lists (the statuses, the filters, the
   severities) and a line copied from the material stay as given.
 
 ## Plan (`dev-plan`)
@@ -211,8 +211,9 @@ Every system prompt below ends with the runtime's `## File system` section when 
   it implies, the recommended option first. Code turns `;` and `|` into commas, cleans a long dash out of a label,
   cuts a description too long, and asks as free text a question whose labels still do not fit. None of it costs a
   second call.
-- No option offers to leave the question open: a tab left without an answer already does. Code drops such an
-  option without a second call.
+- No option offers to leave the question open: a tab left without an answer already does. This rule of the prompt
+  is the guard: code drops only an option labelled exactly `Leave it open` (ignoring case), the English wording, and
+  keeps one the model wrote in another language.
 - Its open questions are asked together, in forms of at most four tabs, Blocking first, the recommended option
   first in each tab, which the runtime marks as recommended, and every tab also takes a free answer. A tab left without an answer leaves its question open;
   the answers of each form are written under `## 13. Decisions` before the next form.
@@ -278,7 +279,8 @@ Every system prompt below ends with the runtime's `## File system` section when 
 - Twelve questions at most, the heaviest first.
 - Its questions and their evidence are written in the session's `answer.language` when one is set, else in the
   language the files under review are written in, the caller handing it the language (`/dev-spec`, `/dev-change`, `/dev-plan`,
-  `/dev-batches`); the severities, the verdict, the targets and the cited paths stay as given.
+  `/dev-batches`); the severities, the verdict, the targets and the cited paths stay as given. The prompt that turns
+  its reply into the answer carries the same language line, so a question it shortens stays in that language.
 
 ## Commit (`git-commit`)
 

@@ -1,8 +1,9 @@
 // runDevChange over FakeFiles, FakeShell, FakeCodeIndex, FakeLlm and a scripted HumanInput: a bug reproduced by
 // running before anything else is written (its output in repro-<code>.txt, its facts in § 2), its questions asked
-// and written one at a time; a bug that does not reproduce stops with nothing else written; a command outside the
-// pack refused; a perf change measured; a refactor whose pin the index does not show turned unpinned; a feature
-// going on as a spec in the same run; an issue read by gh; the unattended run BLOCKED.
+// in forms and written after each form that decided; a bug that does not reproduce stops with nothing else written;
+// a command outside the pack refused; a perf change measured; a refactor whose pin the index does not show turned
+// unpinned; a feature going on as a spec in the same run; an issue read by gh; the unattended run BLOCKED; a form
+// submitted with every tab empty, which leaves the questions open without blocking.
 // Run:  node --test tests/crews/dev-change/application/run-dev-change.test.ts
 import { describe, it } from "node:test";
 import { deepStrictEqual, ok, rejects, strictEqual } from "node:assert";
@@ -11,7 +12,7 @@ import { FakePrecedents, PRECEDENTS_SAMPLE } from "../../../support/doubles/fake
 import { parseDecisions, parseOpenQuestions } from "../../../../src/shared/domain/dev/questions.ts";
 import { parsePlanSource } from "../../../../src/shared/domain/dev/spec-format.ts";
 import { knownIn, runDevChange } from "../../../../src/crews/dev-change/application/run-dev-change.ts";
-import { DEV_CHANGE_NEXT, FEATURE_LINE, issueNamesNoRepository } from "../../../../src/crews/dev-change/application/messages.ts";
+import { DEV_CHANGE_NEXT, FEATURE_LINE, briefStillBlocking, issueNamesNoRepository } from "../../../../src/crews/dev-change/application/messages.ts";
 import { formNotShown } from "../../../../src/shared/application/dev/messages.ts";
 import { inSubfolder } from "../../../../src/shared/domain/git/close.ts";
 import { REPRO_TIMEOUT_SECONDS, issueCommand } from "../../../../src/crews/dev-change/application/evidence.ts";
@@ -26,6 +27,7 @@ import { FakeConfigStore } from "../../../support/doubles/fake-config-store.ts";
 import { ANSWER_LANGUAGE_CONFIG_KEY } from "../../../../src/shared/domain/agent-policy/output-styles.ts";
 import { REVIEW_LANGUAGE, SPEC_LANGUAGE, freeTextLanguageLine } from "../../../../src/shared/domain/dev/prompts/answer-language.ts";
 import { assertMentions } from "../../../support/assertions/text.ts";
+import { LEFT_OPEN } from "../../../support/doubles/fake-human-input.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
 
 describe("runDevChange — a bug", () => {
@@ -132,7 +134,7 @@ describe("runDevChange — a bug", () => {
     // Assert
     ok(f.llm.extracts[1].prompt.includes("'npm test':"), "the refused command is named on the re-ask");
     ok(f.shell.commands.includes(CMD));
-    ok(text.includes("dev-change: BLOCKED — a question went unanswered"), text);
+    ok(text.includes("dev-change: BLOCKED — nobody answered the questions"), text);
     deepStrictEqual(parseOpenQuestions(f.files.files.get(BRIEF) ?? "").map((q) => q.id), ["Q1"]);
     strictEqual(f.llm.acts.length, 0, "no review on a blocked run");
   });
@@ -146,7 +148,24 @@ describe("runDevChange — a bug", () => {
     const text = await run(f);
 
     // Assert
-    assertMentions(text, [formNotShown("no tty"), "dev-change: BLOCKED — a question went unanswered"]);
+    assertMentions(text, [formNotShown("no tty"), "dev-change: BLOCKED — nobody answered the questions"]);
+  });
+});
+
+describe("runDevChange — every tab left empty", () => {
+  it("keeps the questions open, reviews and ends on the Blocking left, not BLOCKED", async () => {
+    // Arrange
+    const f = devChangeSetup([LEFT_OPEN]);
+
+    // Act
+    const text = await run(f);
+
+    // Assert
+    const brief = f.files.files.get(BRIEF) ?? "";
+    deepStrictEqual(parseOpenQuestions(brief).map((q) => q.id), ["Q1"]);
+    deepStrictEqual(parseDecisions(brief), []);
+    ok(!text.includes("BLOCKED"), text);
+    assertMentions(text, ["decisions this run: none", "review: CLEAR", briefStillBlocking("Q1", "cache", "bug")]);
   });
 });
 

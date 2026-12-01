@@ -129,17 +129,18 @@ describe("settleQuestions", () => {
     deepStrictEqual([out.blocked, out.reason], [true, "no tty"]);
   });
 
-  it("goes on when every tab of a form is left open, saving nothing, the questions kept", async () => {
+  it("goes on to the next form when every tab of a form is left open, its questions kept", async () => {
     // Arrange
     const log: string[] = [];
-    const deps: SettleDeps = { human: person([LEFT_OPEN, LEFT_OPEN], log), today: "d", save: loggingSave(log) };
+    const script = [LEFT_OPEN, LEFT_OPEN, LEFT_OPEN, LEFT_OPEN, "No"];
+    const deps: SettleDeps = { human: person(script, log), today: "d", save: loggingSave(log) };
 
     // Act
-    const out = await settleQuestions("x", [Q1, Q3], [], deps);
+    const out = await settleQuestions("x", FIVE, [], deps);
 
     // Assert
-    deepStrictEqual(log, ["ask Q1", "ask Q3"]);
-    deepStrictEqual([out.open.map((q) => q.id), out.blocked], [["Q1", "Q3"], false]);
+    deepStrictEqual(log, ["ask Q11", "ask Q12", "ask Q13", "ask Q14", "ask Q15", "save Q11,Q12,Q13,Q14 / Q15"]);
+    deepStrictEqual([out.open.map((q) => q.id), out.blocked], [["Q11", "Q12", "Q13", "Q14"], false]);
   });
 
   it("stops at once when nobody answers, deciding nothing", async () => {

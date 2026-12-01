@@ -30,3 +30,9 @@ export function assertEachMentions(texts: readonly string[], part: string, min: 
   ok(texts.length >= min, `${texts.length} texts, ${min} expected at least`);
   for (const text of texts) ok(text.includes(part), `the text lacks ${JSON.stringify(part)}:\n${text}`);
 }
+
+/** One line of `text` (a text cut at its line breaks, or its lines already) is `line`, whole. */
+export function assertHasLine(text: string | readonly string[], line: string): void {
+  const lines = typeof text === "string" ? text.split("\n") : text;
+  ok(lines.includes(line), `no line is ${JSON.stringify(line)}:\n${lines.join("\n")}`);
+}
