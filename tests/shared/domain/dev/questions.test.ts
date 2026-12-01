@@ -11,7 +11,7 @@ import {
 } from "../../../../src/shared/domain/dev/questions.ts";
 import { blockingRows } from "../../../../src/shared/domain/dev/spec-format.ts";
 import {
-  CONTEXT_ONLY, DRAFTS, FULL_WIDTH_QUESTION, H, HAND_EDITED_OPTIONS, HAND_WRITTEN_ROWS, OLDER_ROWS, ONE_PROBLEM_DRAFTS, Q1, Q1_Q2_TABS, Q2, REPEATED_IDS, REVIEW_ROWS,
+  CONTEXT_ONLY, DRAFTS, FULL_WIDTH_QUESTION, H, HAND_EDITED_OPTIONS, HAND_WRITTEN_ROWS, OLDER_ROWS, ONE_PROBLEM_DRAFTS, Q1, Q1_Q2_TABS, Q2, REPEATED_IDS, REVIEW_CHOICE_ROW, REVIEW_ROWS,
   TIDY_OPTIONS, TIDY_TOPIC, UNDESCRIBED_FIRST, draft, option, rewrittenSections, writtenSections,
 } from "./questions.fixtures.ts";
 import { assertRewrittenInPlace } from "./questions.assertions.ts";
@@ -288,6 +288,17 @@ describe("questions — drafts", () => {
 
     // Assert
     deepStrictEqual(drafts.map((d) => [d.question, d.impact, d.options.length]), [["UC-01: Is it told?", "review, § 4", 0], ["Whole?", "review, § 2", 0]]);
+  });
+
+  it("turns a review row that is a choice into a question with its topic and options, the recommended first", () => {
+    // Arrange
+    const rows = [REVIEW_CHOICE_ROW];
+
+    // Act
+    const drafts = reviewDrafts(rows, "spec");
+
+    // Assert
+    deepStrictEqual(drafts.map((d) => [d.topic, d.options]), [["Currency", REVIEW_CHOICE_ROW.options]]);
   });
 });
 

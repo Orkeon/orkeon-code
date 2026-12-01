@@ -7,8 +7,24 @@ export const CTX = { targets: ["plan", "F1", "F2", "F3"] };
 /** A well-formed Major row on F1, its fields overridden by `over`. */
 export const row = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
   severity: "Major", question: "Does the refund keep the original currency?", evidence: "src/pay/Refund.ts:14",
-  target: "F1", ...over,
+  target: "F1", topic: "", options: [], ...over,
 });
+
+/** A row that is a choice: its topic and options as a model gives them, a separator and a repeat among them. */
+export const CHOICE_ROW = row({
+  topic: " Currency ",
+  options: [
+    { label: "Original", description: "refund in the currency paid; no conversion" },
+    { label: "Account | local", description: "convert at the day's rate" },
+    { label: "original", description: "a repeat" },
+  ],
+});
+
+/** The options CHOICE_ROW is kept with: tidied, the repeat dropped, the recommended first. */
+export const CHOICE_OPTIONS = [
+  { label: "Original", description: "refund in the currency paid, no conversion" },
+  { label: "Account, local", description: "convert at the day's rate" },
+];
 
 /** A GAPS answer holding one well-formed row, its fields overridden by `over`. */
 export const answer = (over: Record<string, unknown> = {}): Record<string, unknown> => ({ verdict: "GAPS", rows: [row()], ...over });

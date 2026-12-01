@@ -315,13 +315,17 @@ export function withQuestionSections(
   return `${out.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd()}\n`;
 }
 
-/** The rows of a review as questions to add: no options (asked as text), the evidence as the impact. */
-export function reviewDrafts(rows: ReadonlyArray<{ severity: string; question: string; evidence: string; target: string }>, whole: string): DraftQuestion[] {
+/** The rows of a review as questions to add: their topic and options as the review gave them (none for a question
+ *  that is not a choice, asked as text), the evidence as the impact. */
+export function reviewDrafts(
+  rows: ReadonlyArray<{ severity: string; question: string; evidence: string; target: string; topic: string; options: readonly QuestionOption[] }>,
+  whole: string,
+): DraftQuestion[] {
   return rows.map((r) => ({
     severity: r.severity,
     question: (r.target === whole ? r.question : `${r.target}: ${r.question}`).replace(/[|\r\n]+/g, " ").trim(),
-    topic: "",
+    topic: r.topic,
     impact: `review, ${r.evidence}`.replace(/[|\r\n]+/g, " ").trim(),
-    options: [],
+    options: r.options.map((o) => ({ label: o.label, description: o.description })),
   }));
 }

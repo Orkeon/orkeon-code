@@ -25,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The recommended option of each tab is marked as such in the form, without being preselected. An options cell edited by hand loses an option
   without a label and a label repeating an earlier one, so the form never refuses its question. A form withdrawn because the command
   stopped leaves its questions open without a warning.
+- A question the review of a spec or a brief adds is asked like a draft's: with a topic for its tab and, when it is a
+  choice, its answers as pickable options, the recommended one first, instead of choices written in its text and
+  typed as a free answer.
 - The open-questions table gains a Topic column and writes each option as `Label — description`; a file written before
   still reads, its questions without topic and their options without description.
 - `/dev-spec`, `/dev-change`, `/dev-learn`, `/dev-plan`, `/dev-implement`, `/dev-verify` and `/dev-batches` write

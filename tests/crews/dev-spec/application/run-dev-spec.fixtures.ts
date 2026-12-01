@@ -78,7 +78,7 @@ export const folded = (): SpecAnswer => ({ ...ANSWER, questions: ANSWER.question
 
 /** A review with one Blocking row on UC-01. */
 export const GAPS_REVIEW = {
-  verdict: "GAPS", rows: [{ severity: "Blocking", question: "Is the user told which entries were pruned?", evidence: "§ 4", target: "UC-01" }],
+  verdict: "GAPS", rows: [{ severity: "Blocking", question: "Is the user told which entries were pruned?", evidence: "§ 4", target: "UC-01", topic: "", options: [] }],
 };
 
 /** The spec a first run leaves when the person answered Q1 "No" and left Q2 open. */

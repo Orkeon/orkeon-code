@@ -258,6 +258,13 @@ Every system prompt below ends with the runtime's `## File system` section when 
   and a question that material already settles is no row.
 - For a spec, what its Decisions section records is settled and wins over the body, rewritten with it only after the
   review: a question a decision answers, or a body line a decision replaces, is no row.
+- For a spec or a brief, whose questions are asked in a form, each question has a topic of a word or two, and a
+  question that is a choice between answers gives them as options, two to four, the recommended one first, each a
+  short label and a one-line description, never repeated in the question's text; a question that is not a choice has
+  none. The extraction carries them with the tidying of a draft question (the topic cut, the options cleaned, one
+  left alone dropped), so the question is asked with pickable options, and as free text without. A plan's or a next
+  batch's review is not told so: its questions keep their choices in their text, and the options the extraction may
+  find are not written.
 - Style is out of scope and an empty list is a CLEAR answer.
 - Each question targets the plan (or the spec, the brief) or one batch by its id alone, and the extraction names the
   ids it may use: a qualifier after the id (`F2 (step 1)`) is folded to the id, a target naming two ids is dropped.

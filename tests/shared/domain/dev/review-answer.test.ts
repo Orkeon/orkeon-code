@@ -5,7 +5,7 @@ import { deepStrictEqual, ok, strictEqual } from "node:assert";
 
 import { MAX_REVIEW_ROWS, REVIEW_ANSWER_SCHEMA, checkReviewAnswer, reviewChecks } from "../../../../src/shared/domain/dev/review-answer.ts";
 import {
-  answer, BACKSLASHED_ROW, BAD_QUESTIONS, CITING_EVIDENCE, CTX, distinctRows, FULL_WIDTH_QUESTION, PIPED_ROW, problemsOf, QUALIFIED_TARGETS,
+  answer, BACKSLASHED_ROW, CHOICE_OPTIONS, CHOICE_ROW, BAD_QUESTIONS, CITING_EVIDENCE, CTX, distinctRows, FULL_WIDTH_QUESTION, PIPED_ROW, problemsOf, QUALIFIED_TARGETS,
   REFUSED_QUESTION, REPEATED_ROWS, row,
 } from "./review-answer.fixtures.ts";
 import type { SchemaShape } from "./review-answer.fixtures.ts";
@@ -21,7 +21,7 @@ describe("REVIEW_ANSWER_SCHEMA", () => {
     // Assert
     deepStrictEqual(schema.required, ["verdict", "rows"]);
     deepStrictEqual(schema.properties.verdict.enum, ["CLEAR", "GAPS"]);
-    deepStrictEqual(schema.properties.rows.items.required, ["severity", "question", "evidence", "target"]);
+    deepStrictEqual(schema.properties.rows.items.required, ["severity", "question", "evidence", "target", "topic", "options"]);
     deepStrictEqual(schema.properties.rows.items.properties.severity.enum, ["Blocking", "Major"]);
   });
 });
@@ -39,8 +39,30 @@ describe("checkReviewAnswer", () => {
     // Assert
     deepStrictEqual(checked, {
       ok: true,
-      value: { verdict: "GAPS", rows: [{ severity: "Major", question: "Does the refund keep the original currency?", evidence: "src/pay/Refund.ts:14", target: "F1" }] },
+      value: { verdict: "GAPS", rows: [{ severity: "Major", question: "Does the refund keep the original currency?", evidence: "src/pay/Refund.ts:14", target: "F1", topic: "", options: [] }] },
     });
+  });
+
+  it("keeps the options of a row that is a choice, tidied as a draft question's, the recommended first", () => {
+    // Arrange
+    const value = answer({ rows: [CHOICE_ROW] });
+
+    // Act
+    const checked = checkReviewAnswer(value, CTX);
+
+    // Assert
+    deepStrictEqual(checked.ok ? checked.value.rows.map((r) => [r.topic, r.options]) : checked.problems, [["Currency", CHOICE_OPTIONS]]);
+  });
+
+  it("keeps no option for a row that offers a single one: it is asked as free text", () => {
+    // Arrange
+    const value = answer({ rows: [row({ options: [{ label: "Original", description: "" }] })] });
+
+    // Act
+    const checked = checkReviewAnswer(value, CTX);
+
+    // Assert
+    deepStrictEqual(checked.ok ? checked.value.rows[0].options : checked.problems, []);
   });
 
   it("accepts a question closed by a full-width question mark", () => {

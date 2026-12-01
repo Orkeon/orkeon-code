@@ -57,6 +57,12 @@ export const ANSWER_ASKS: readonly string[] = [
   "its target is the id alone, one of", "never the id with a qualifier",
 ];
 
+/** What the answer prompt asks of a row's topic and options. */
+export const TOPIC_AND_OPTIONS_ASKS: readonly string[] = [
+  "Its topic is the word or two the", "at most 12 characters", "its options are the answers the review offers",
+  "the recommended first", "[] when it offers",
+];
+
 /** A problem of a refused answer. */
 export const PROBLEM = "row 1: the question must be one closed question ending with a question mark";
 

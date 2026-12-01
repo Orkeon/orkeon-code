@@ -12,7 +12,7 @@ import { assertNoMarker } from "./review-brief.assertions.ts";
 import { REVIEW_LANGUAGE, freeTextLanguageLine } from "../../../../src/shared/domain/dev/prompts/answer-language.ts";
 import {
   ANSWER_ASKS, BARE_INPUT, CARRIED_PIECES, CARRYING_INPUT, INPUT, MARK, NEXT_BATCH_INPUT, OVERFULL_INPUT, PLAN_BRIEF,
-  PLAN_PAST_THE_ROOM, PROBLEM, REVIEW, SPEC_INPUT, TARGETS, promptMarkers, LANGUAGE_CASES, MODE_INPUTS,
+  PLAN_PAST_THE_ROOM, PROBLEM, REVIEW, SPEC_INPUT, TARGETS, TOPIC_AND_OPTIONS_ASKS, promptMarkers, LANGUAGE_CASES, MODE_INPUTS,
 } from "./review-brief.fixtures.ts";
 
 describe("buildReviewBrief — the material", () => {
@@ -120,6 +120,17 @@ describe("buildReviewAnswerPrompt", () => {
 
     // Assert
     ok(prompt.includes("its target is the id alone, one of\nspec, UC-01 (never the id with a qualifier"), prompt);
+  });
+
+  it("asks each row's topic and its options, none when the review offers none", () => {
+    // Arrange
+    const review = REVIEW;
+
+    // Act
+    const prompt = buildReviewAnswerPrompt(review, [], TARGETS, "");
+
+    // Assert
+    assertMentions(prompt, TOPIC_AND_OPTIONS_ASKS);
   });
 
   it("lists the problems of a refused answer before the review", () => {

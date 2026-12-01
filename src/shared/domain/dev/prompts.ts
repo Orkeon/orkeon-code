@@ -145,7 +145,11 @@ function sourceClosing(document: string, targets: string): string[] {
     "",
     "Ask no more than twelve questions, the heaviest first.",
     "",
-    `Finish in plain text: CLEAR, or each question with its severity, evidence and target (${targets}).`,
+    `Finish in plain text: CLEAR, or each question with its severity, evidence, target (${targets}) and topic (a word`,
+    "or two naming what it is about).",
+    "When a question is a choice between answers, give them as its options: two to four, the recommended one first,",
+    "each a short label and a one-line description of what choosing it implies; do not repeat them in the question's",
+    "text. A question that is not a choice has no options.",
   ];
 }
 
@@ -233,7 +237,10 @@ export function reviewAnswerPrompt(
     "hold. The verdict follows the rows: GAPS when the review asks one question or more, CLEAR when it asks none,",
     "whatever word the review opens with. A row's severity is Blocking or Major; its question is one closed question",
     "of at most 300 characters ending with a question mark (shorten a longer one to what it asks); its evidence is a path:line, a § n or a section heading; its target is the id alone, one of",
-    `${targets.join(", ")} (never the id with a qualifier, such as "F2 (step 1)").`,
+    `${targets.join(", ")} (never the id with a qualifier, such as "F2 (step 1)"). Its topic is the word or two the`,
+    "review names it by, at most 12 characters (\"\" when it names none); its options are the answers the review offers",
+    "for it, the recommended first, each a label of at most 60 characters and a one-line description, [] when it offers",
+    "none.",
     freeTextLanguageLine(language, REVIEW_LANGUAGE),
     ...(problems.length > 0 ? ["", "The previous answer was refused; fix each of these:", ...problems.map((p) => `- ${p}`)] : []),
     "",

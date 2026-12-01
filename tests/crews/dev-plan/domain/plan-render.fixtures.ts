@@ -48,7 +48,7 @@ export const lineAfter = (text: string, start: string): string | undefined => {
 /** The edit giving F1 the repository `name` (ADR 0054). */
 export const firstBatchIn = (name: string) => (a: PlanAnswer): void => { a.batches[0].repository = name; };
 export const row = (severity: "Blocking" | "Major", target: string, question: string, evidence = "workbench/prune/SPEC-prune.md:31"): ReviewAnswer["rows"][number] =>
-  ({ severity, question, evidence, target });
+  ({ severity, question, evidence, target, topic: "", options: [] });
 
 export const PACK_COMMANDS = "restore `npm ci` · build `npm run build` · build_test (not in the pack) · test_class `node --test <Class>` · " +
   "test `npm test` · test_project (not in the pack) · test_integration (not in the pack) — from `.orkeon/repo.yaml`";

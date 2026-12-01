@@ -98,9 +98,15 @@ export const ONE_PROBLEM_DRAFTS: ReadonlyArray<{ name: string; draft: DraftQuest
 
 /** Two review rows, one on a use case, one on the whole spec. */
 export const REVIEW_ROWS = [
-  { severity: "Blocking", question: "Is it told?", evidence: "§ 4", target: "UC-01" },
-  { severity: "Major", question: "Whole?", evidence: "§ 2", target: "spec" },
+  { severity: "Blocking", question: "Is it told?", evidence: "§ 4", target: "UC-01", topic: "", options: [] },
+  { severity: "Major", question: "Whole?", evidence: "§ 2", target: "spec", topic: "", options: [] },
 ];
+
+/** A review row that is a choice: its topic and two options, the recommended first. */
+export const REVIEW_CHOICE_ROW = {
+  severity: "Blocking", question: "Which currency does a refund use?", evidence: "§ 4", target: "spec", topic: "Currency",
+  options: [option("Original", "the currency paid"), option("Account", "the account's currency")],
+};
 
 /** Options as a model gives them and what fits a row. */
 export const TIDY_OPTIONS: ReadonlyArray<{ name: string; options: readonly unknown[]; expected: readonly QuestionOption[] }> = [

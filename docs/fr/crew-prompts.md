@@ -290,6 +290,14 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
 - Pour une spec, ce que consigne sa section Decisions est tranché et l'emporte sur le corps, réécrit avec elle
   seulement après la relecture : une question à laquelle une décision répond, ou une ligne du corps qu'une décision
   remplace, n'est pas une ligne.
+- Pour une spec ou un brief, dont les questions sont posées dans un formulaire, chaque question a un sujet d'un mot
+  ou deux, et une question qui est un choix entre des réponses les donne en options, deux à quatre, la recommandée
+  d'abord, chacune un libellé court et une description d'une ligne, jamais répétées dans le texte de la question ;
+  une question qui n'est pas un choix n'en a pas. L'extraction les porte avec la mise en forme d'une question du
+  brouillon (le sujet coupé, les options nettoyées, une option seule écartée), si bien que la question est posée avec
+  des options à choisir, et en texte libre sans. La relecture d'un plan ou du prochain lot ne reçoit pas cette
+  consigne : ses questions gardent leurs choix dans leur texte, et les options que l'extraction pourrait trouver ne
+  sont pas écrites.
 - Le style est hors sujet et une liste vide est une réponse CLEAR.
 - Chaque question cible le plan (ou la spec, le brief) ou un lot par son identifiant seul, et l'extraction nomme les
   identifiants permis : un qualificatif après l'identifiant (`F2 (step 1)`) est ramené à l'identifiant, une cible

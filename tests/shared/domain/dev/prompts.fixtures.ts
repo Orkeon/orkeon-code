@@ -128,3 +128,17 @@ export const LOOKUP_MODES: ReadonlyArray<{ mode: ReviewMode; symbolSource: boole
 
 /** Where a reviewer looks for an answer before asking, in words that fit every mode's brief. */
 export const MATERIAL_OF_THE_BRIEF = "the other files the brief names";
+
+/** The rule that a question which is a choice gives its answers as options, kept out of its text. */
+export const OPTIONS_RULE: readonly string[] = [
+  "When a question is a choice between answers, give them as its options: two to four, the recommended one first,",
+  "do not repeat them in the question's",
+];
+
+/** Each mode, and whether its review asks a choice as options: the spec's and the brief's, asked in a form. */
+export const OPTIONS_MODES: ReadonlyArray<{ mode: ReviewMode; asked: boolean }> = [
+  { mode: "spec", asked: true },
+  { mode: "change", asked: true },
+  { mode: "plan", asked: false },
+  { mode: "next-batch", asked: false },
+];
