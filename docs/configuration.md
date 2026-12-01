@@ -194,8 +194,7 @@ the file sets. A key linked to an identity refuses every call that does not name
 - A CLI that still runs on a key rather than its login is refused before it answers, and the call does not fall back
   (`Llm:AgentCli:RequireLogin`, `true`).
 - Before the first run: `claude` on the `PATH`, signed in once (`claude /login`).
-- Any mode but docker: Orkeon `1.4.0` carries the provider, and so does the pin, twenty commits past it, so the tool
-  and source modes run it. The image
+- Any mode but docker: Orkeon `1.5.0`, the pin, carries the provider, so the tool and source modes run it. The image
   has neither `claude` nor its login.
 - Every verb of `orkeon` takes these settings, `orkeon runs list` among them (Orkeon #472).
 - [`config/appsettings.agent-cli.example.json`](../config/appsettings.agent-cli.example.json) is the example: the
@@ -211,8 +210,7 @@ the file sets. A key linked to an identity refuses every call that does not name
   among the three. Each rung falls back on the key profile of its own model: `subscription-haiku` on `haiku`,
   `subscription-sonnet` on `sonnet`, `subscription` on `default`. A launch routed to a cheaper rung is then billed on
   the key at that rung's model, not at the dearest, when the subscription cannot answer. With `route.effort` on, the level picked
-  reaches the CLI as `--effort` (Orkeon #488) at the pin, in source mode; the release `1.4.0`, which the tool mode
-  runs, still drops it with a warning. The level holds for a CLI process: a launch at another level starts a
+  reaches the CLI as `--effort` (Orkeon #488). The level holds for a CLI process: a launch at another level starts a
   process of its own, within `Llm:AgentCli:MaxProcesses`.
 - The example needs `ANTHROPIC_API_KEY` as well: a session starts on the default profile, the fallbacks land on the
   key, and the host's own services (planner, Guardian, judges) stay on it.
@@ -236,7 +234,7 @@ the file sets. A key linked to an identity refuses every call that does not name
 - Options the CLI cannot receive are not sent, each warned about once per run: `Temperature`, `MaxTokens`, top-p and
   the penalties, a seed, stop sequences, a response format, a grammar, thinking switched off, switched on with no level or bounded by
   a budget, a level other than `low`, `medium`, `high`, `xhigh` and `max` (one of those, `/effort`'s, reaches
-  the CLI as `--effort` at the pin, not on the release `1.4.0`), cache breakpoints, `Llm:WorkspaceId`, a tool call
+  the CLI as `--effort`), cache breakpoints, `Llm:WorkspaceId`, a tool call
   made required (`ToolMode` `Required`). An agent on this provider asks for no cache breakpoint, so that warning
   never comes from Orkeon Code: the CLI caches by its own rules.
 - `compaction.prune` and the routing of `route.agents` are judged by the host's decision model, never by this
@@ -345,10 +343,8 @@ What the table leaves out:
     is closed by hand or the console stops.
   - A browser the `host` keeps stays open when the session switches to `plan` or `dontAsk`, which withhold the tool:
     the agent cannot drive it from there.
-  - It needs a runtime at the pin: the source mode, or in docker mode an image built at the pin with the
-    [tool bridge](tool-bridge.md), since the image has no browser.
-  - The release `1.4.0`, which the tool and docker modes run, has the tool under its former name `firefox` only, and
-    Orkeon Code offers `browser`.
+  - It needs Orkeon `1.5.0`, the pin: the tool and source modes run it on your machine; in docker mode the
+    [tool bridge](tool-bridge.md) carries it into the container, since the image has no browser.
 - **`Orkeon:Cli:ConsoleStreaming:Enabled`**:
   - The example enables it.
   - A command prints nothing more once the answer streamed.
@@ -486,9 +482,8 @@ What the table leaves out:
     | the runtime's circuit was off, or it had no ladder | `configured, but the runtime asked it nothing for a test pick just now (its decision circuit is off for this run): nothing is routed` |
     | the launch profile is off the ladder; no call | `configured, not tried: a launch of this session asks it nothing, its profile being off the ladder` |
     | the launch profile is the lowest rung; no call | `configured, not tried: a launch of this session asks it nothing, <key> being '<profile>', the lowest rung, which no pick lowers` |
-- **`compaction.prune`, `route.agents` and `route.effort` run on the release as at the pin**: Orkeon `1.4.0`, which
-  the tool and docker modes run, has the pruning and the pick, its thinking level included. What needs the pin is
-  a pruned turn that does not fail on Anthropic (Orkeon #498), and
+- **`compaction.prune`, `route.agents` and `route.effort` run in every mode**: Orkeon `1.5.0`, the pin, has the
+  pruning and the pick, its thinking level included, a pruned turn that does not fail on Anthropic (Orkeon #498), and
   the level reaching the `agent-cli` provider ([above](#claude-on-a-subscription-the-agent-cli-provider)).
 - **`verify.rank`** asks nothing for fewer than two confirmed claims, and needs a
   [decision provider](decision-models-local.md) on the host; without one each call logs a warning and the verdicts

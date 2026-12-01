@@ -22,8 +22,8 @@ Orkeon Code fait ce qu'il fait réglage éteint.
 | Classer les affirmations vérifiées | `/config set verify.rank on` | sur quelle affirmation confirmée de `verify_claims` la réponse repose le plus, nommée d'abord pour la vérification du tour | [le vérificateur](turn.md#le-vérificateur) |
 | Suggérer des skills | `/skills suggest on` | les skills du projet qui conviennent à la demande d'un tour | [le tour](turn.md#suggérer-des-skills-pour-un-tour) |
 
-L'élagage et le routage tournent dans tous les modes : Orkeon `1.4.0`, la release qu'exécutent les modes tool et
-docker, a l'élagage et le choix, son niveau de réflexion compris ([ADR 0042](../adr/0042-route-review.md), en
+L'élagage et le routage tournent dans tous les modes : Orkeon `1.5.0`, la release qu'exécutent tous les modes, a
+l'élagage et le choix, son niveau de réflexion compris ([ADR 0042](../adr/0042-route-review.md), en
 anglais).
 
 Les mesures ci-dessous sont du 2026-11-11 : `jev-latest` (le Jev hébergé) décide, `glm-5.3-flashx` (Z.AI) répond,

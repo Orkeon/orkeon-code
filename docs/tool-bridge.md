@@ -12,17 +12,16 @@ Tool and source modes need none of this: the runtime runs on your machine and dr
 
 ## What you need
 
-- Both sides at the same Orkeon commit: the bridge refuses a tool whose contract differs. The bridge came with Orkeon
-  `1.4.0`, the `browser` tool two commits later, with the pin of `.orkeon-version`: the release `1.4.0` has the
-  tool under its former name `firefox` only, which Orkeon Code no longer offers. Until a release carries `browser`,
-  both sides are built at the pin, as below:
-  - in the container, an image built at the pin;
-  - on your machine, the `orkeon` CLI built at the same commit.
+- Both sides at the same Orkeon commit: the bridge refuses a tool whose contract differs. Orkeon `1.5.0`, the pin of
+  `.orkeon-version`, carries the bridge and the `browser` tool:
+  - in the container, the image of the last release, `ghcr.io/orkeon/orkeon:latest` (`docker pull` it if yours is
+    older);
+  - on your machine, the `orkeon` CLI of the same release (the `orkeon` Debian package, an Orkeon release archive or
+    the `.msi`).
 - On your machine, the browser of the engine the bridge drives: Firefox by default; `Orkeon:Tools:Browser:Engine` in
   the bridge's settings picks Chrome, Edge, Brave or Safari instead.
 
-Once a release carries `browser`, its image `ghcr.io/orkeon/orkeon:latest` and its `orkeon` CLI (the Debian package,
-a release archive or the `.msi`) do. Until then, build both sides from an Orkeon checkout at the pin
+When the pin runs ahead of the release, build both sides from an Orkeon checkout at the pin
 (`git -C ~/src/orkeon checkout "$(cat .orkeon-version)"`, run from this checkout), then name the image with
 `ORKEON_CODE_IMAGE=orkeon-local:pin` and serve with
 `dotnet ~/src/orkeon/src/scripting/Orkeon.Scripting.Cli/bin/Debug/net10.0/orkeon.dll` in place of `orkeon`:

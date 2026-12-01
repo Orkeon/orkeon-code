@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-01
+
+### Changed — the pin moves to Orkeon 1.5.0
+
+- The pin moves to Orkeon `main` `5efd1e6`, the tagged commit of Orkeon `1.5.0` (Orkeon #525): the source, tool,
+  docker and package modes run the same runtime again, and `.config/dotnet-tools.json` names `1.5.0`. The typings do
+  not change and nothing is adopted: `1.5.0` is the commit `847cda1` this release was built on, its changelog dated
+  and its public API shipped.
+- In the tool and docker modes the main loop runs (its explorer is read-only, Orkeon #503), the `browser` tool and the
+  chat tools are offered, the thinking level reaches the `agent-cli` provider, and the question form of `/dev-spec`
+  and `/dev-change` opens, as in the source mode.
+- `/release-notes` names `1.1.0` on Orkeon `1.5.0`.
+
 ### Changed — the dev questions open as a tabbed form
 
 - `/dev-spec` and `/dev-change` ask their open questions together in a form, one tab per question named by a short
@@ -19,8 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `<crew>: BLOCKED — nobody answered the questions`.
 - A form the runtime could not show (an error, or a host without `human_input`) now says why in a warning of the
   end message, beside `BLOCKED`, instead of reading as nobody answering in silence.
-- The form needs Orkeon #514, which the pin carries and no release does yet: on `1.4.0` (the tool and docker modes)
-  every question round reads `BLOCKED` with the warning `the form could not be shown: Unknown input_type 'form'…`.
+- The form needs Orkeon #514, which Orkeon `1.5.0` carries: on an older runtime every question round reads `BLOCKED`
+  with the warning `the form could not be shown: Unknown input_type 'form'…`.
 - A decision records the option picked with its description (`Label — description`).
 - The recommended option of each tab is marked as such in the form, without being preselected. An options cell edited by hand loses an option
   without a label and a label repeating an earlier one, so the form never refuses its question. A form withdrawn because the command
@@ -2674,7 +2687,8 @@ First release as a standalone project, on Orkeon `1.0.0-rc.5`.
 - Checks: unit tests on Node's native type stripping, type check, bundle check with the runtime's esbuild flags,
   provenance gate, runtime smoke.
 
-[Unreleased]: https://github.com/Orkeon/orkeon-code/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/Orkeon/orkeon-code/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/Orkeon/orkeon-code/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Orkeon/orkeon-code/releases/tag/v1.0.0
 [1.0.0-rc.3]: https://github.com/Orkeon/orkeon-code/releases/tag/v1.0.0-rc.3
 [1.0.0-rc.2]: https://github.com/Orkeon/orkeon-code/releases/tag/v1.0.0-rc.2

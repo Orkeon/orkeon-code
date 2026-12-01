@@ -16,8 +16,8 @@ pour Orkeon Code.
 
 ## Ce qu'il faut
 
-- Un runtime à l'épingle de `.orkeon-version` : le mode source avec `ORKEON_SOURCE` à ce commit. La release
-  `1.4.0`, qu'exécutent les modes tool et docker, n'a aucun outil de chat.
+- Orkeon `1.5.0`, la release à l'épingle de `.orkeon-version`, dans n'importe quel mode. Une release plus ancienne
+  n'a aucun outil de chat.
 - Une application Microsoft Entra pour un compte qui se connecte en votre nom ou comme application ; aucune pour un
   webhook.
 
