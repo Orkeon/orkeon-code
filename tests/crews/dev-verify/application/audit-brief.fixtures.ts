@@ -18,7 +18,7 @@ export function briefInput(over: Partial<AuditBriefInput> = {}): AuditBriefInput
     captureFiles: [`${WORKSPACE}/workbench/demo/capture-F2/index.txt`, `${WORKSPACE}/workbench/demo/capture-F2/diff-001.txt`],
     table: TABLE, appliedRules: "DDD-01, APP-02",
     commands: { testClass: "dotnet test --filter FullyQualifiedName~<class>" },
-    previousGaps: null,
+    previousGaps: null, language: "",
     ...over,
   };
 }

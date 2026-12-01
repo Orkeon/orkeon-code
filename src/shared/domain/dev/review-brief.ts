@@ -30,6 +30,8 @@ export interface ReviewBriefInput {
   /** The project's files (tracked and untracked, the work folder left out), listed so that the reviewer guesses no
    *  name; absent or empty: no list. */
   projectFiles?: readonly string[];
+  /** The session's `answer.language`, "" when unset: the language of the questions and the evidence. */
+  language: string;
 }
 
 export function buildReviewBrief(input: ReviewBriefInput): string {
@@ -45,10 +47,15 @@ export function buildReviewBrief(input: ReviewBriefInput): string {
     blocks,
     project: projectFileLines(input.projectFiles ?? []),
     targets: input.targets,
+    language: input.language,
   });
 }
 
-export function buildReviewAnswerPrompt(reply: string, problems: readonly string[], targets: readonly string[]): string {
+/** The prompt that turns a review's reply into its answer; `language` is the one the review brief was given (the
+ *  session's answer.language, "" for the fallback of the files under review). */
+export function buildReviewAnswerPrompt(
+  reply: string, problems: readonly string[], targets: readonly string[], language: string,
+): string {
   const text = reply.length > MAX_REVIEW_REPLY_CHARS ? earlierTextCut(reply.slice(-MAX_REVIEW_REPLY_CHARS)) : reply;
-  return reviewAnswerPrompt(text, problems, targets);
+  return reviewAnswerPrompt(text, problems, targets, language);
 }

@@ -1,8 +1,9 @@
 // runDevChange over FakeFiles, FakeShell, FakeCodeIndex, FakeLlm and a scripted HumanInput: a bug reproduced by
 // running before anything else is written (its output in repro-<code>.txt, its facts in § 2), its questions asked
-// and written one at a time; a bug that does not reproduce stops with nothing else written; a command outside the
-// pack refused; a perf change measured; a refactor whose pin the index does not show turned unpinned; a feature
-// going on as a spec in the same run; an issue read by gh; the unattended run BLOCKED.
+// in forms and written after each form that decided; a bug that does not reproduce stops with nothing else written;
+// a command outside the pack refused; a perf change measured; a refactor whose pin the index does not show turned
+// unpinned; a feature going on as a spec in the same run; an issue read by gh; the unattended run BLOCKED; a form
+// submitted with every tab empty, which leaves the questions open without blocking.
 // Run:  node --test tests/crews/dev-change/application/run-dev-change.test.ts
 import { describe, it } from "node:test";
 import { deepStrictEqual, ok, rejects, strictEqual } from "node:assert";
@@ -11,7 +12,8 @@ import { FakePrecedents, PRECEDENTS_SAMPLE } from "../../../support/doubles/fake
 import { parseDecisions, parseOpenQuestions } from "../../../../src/shared/domain/dev/questions.ts";
 import { parsePlanSource } from "../../../../src/shared/domain/dev/spec-format.ts";
 import { knownIn, runDevChange } from "../../../../src/crews/dev-change/application/run-dev-change.ts";
-import { DEV_CHANGE_NEXT, FEATURE_LINE, issueNamesNoRepository } from "../../../../src/crews/dev-change/application/messages.ts";
+import { DEV_CHANGE_NEXT, FEATURE_LINE, briefStillBlocking, issueNamesNoRepository } from "../../../../src/crews/dev-change/application/messages.ts";
+import { formNotShown } from "../../../../src/shared/application/dev/messages.ts";
 import { inSubfolder } from "../../../../src/shared/domain/git/close.ts";
 import { REPRO_TIMEOUT_SECONDS, issueCommand } from "../../../../src/crews/dev-change/application/evidence.ts";
 import {
@@ -20,13 +22,18 @@ import {
 } from "./run-dev-change.fixtures.ts";
 import { assertContinuedAsSpec, assertEndWithPrecedents, assertNoPromptMentions } from "./run-dev-change.assertions.ts";
 import { assertAllUnder } from "../../../support/assertions/paths.ts";
+import { assertEachMentions } from "../../../support/assertions/text.ts";
+import { FakeConfigStore } from "../../../support/doubles/fake-config-store.ts";
+import { ANSWER_LANGUAGE_CONFIG_KEY } from "../../../../src/shared/domain/agent-policy/output-styles.ts";
+import { REVIEW_LANGUAGE, SPEC_LANGUAGE, freeTextLanguageLine } from "../../../../src/shared/domain/dev/prompts/answer-language.ts";
 import { assertMentions } from "../../../support/assertions/text.ts";
+import { LEFT_OPEN } from "../../../support/doubles/fake-human-input.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
 
 describe("runDevChange — a bug", () => {
   it("runs the reviewer's act on the profile its route answers", async () => {
     // Arrange
-    const f = devChangeSetup(["Yes"]);
+    const f = devChangeSetup([["Yes"]]);
     f.llm.extractions = [answer(), answer({ questions: [] }), CLEAR];
 
     // Act
@@ -38,7 +45,7 @@ describe("runDevChange — a bug", () => {
 
   it("runs the reproduction first, writes its output and facts, asks and records the answer, ends on /dev-plan", async () => {
     // Arrange
-    const f = devChangeSetup(["Yes"]);
+    const f = devChangeSetup([["Yes"]]);
     f.llm.extractions = [answer(), answer({ questions: [] }), CLEAR];
 
     // Act
@@ -55,7 +62,7 @@ describe("runDevChange — a bug", () => {
     deepStrictEqual(parsed.ids.map((i) => i.id), ["CH-01"]);
     assertMentions(brief, [`- **Reproduction**: \`${CMD}\` — exit 1`, "> The symbol map is read from disk on every call."]);
     deepStrictEqual(parseDecisions(f.asked[0].briefThen), []);
-    deepStrictEqual(parseDecisions(brief).map((d) => [d.id, d.answer]), [["Q1", "Yes"]]);
+    deepStrictEqual(parseDecisions(brief).map((d) => [d.id, d.answer]), [["Q1", "Yes — the map follows the file"]]);
     deepStrictEqual(parseOpenQuestions(brief), []);
     ok(text.includes("warning: 'loads an absent map' is no test the code index shows: its row reads unpinned"), text);
     strictEqual(parsed.mustNotChange[0].pinnedBy, null);
@@ -127,16 +134,45 @@ describe("runDevChange — a bug", () => {
     // Assert
     ok(f.llm.extracts[1].prompt.includes("'npm test':"), "the refused command is named on the re-ask");
     ok(f.shell.commands.includes(CMD));
-    ok(text.includes("dev-change: BLOCKED — a question went unanswered"), text);
+    ok(text.includes("dev-change: BLOCKED — nobody answered the questions"), text);
     deepStrictEqual(parseOpenQuestions(f.files.files.get(BRIEF) ?? "").map((q) => q.id), ["Q1"]);
     strictEqual(f.llm.acts.length, 0, "no review on a blocked run");
+  });
+
+  it("says why the form could not be shown beside BLOCKED", async () => {
+    // Arrange
+    const f = devChangeSetup();
+    f.deps.human.formFailure = "no tty";
+
+    // Act
+    const text = await run(f);
+
+    // Assert
+    assertMentions(text, [formNotShown("no tty"), "dev-change: BLOCKED — nobody answered the questions"]);
+  });
+});
+
+describe("runDevChange — every tab left empty", () => {
+  it("keeps the questions open, reviews and ends on the Blocking left, not BLOCKED", async () => {
+    // Arrange
+    const f = devChangeSetup([LEFT_OPEN]);
+
+    // Act
+    const text = await run(f);
+
+    // Assert
+    const brief = f.files.files.get(BRIEF) ?? "";
+    deepStrictEqual(parseOpenQuestions(brief).map((q) => q.id), ["Q1"]);
+    deepStrictEqual(parseDecisions(brief), []);
+    ok(!text.includes("BLOCKED"), text);
+    assertMentions(text, ["decisions this run: none", "review: CLEAR", briefStillBlocking("Q1", "cache", "bug")]);
   });
 });
 
 describe("runDevChange — failures", () => {
   it("tells the second attempt the whole parse error, on one line", async () => {
     // Arrange
-    const f = devChangeSetup(["Yes"]);
+    const f = devChangeSetup([["Yes"]]);
     f.llm.extractions = [new Error('not JSON. Raw: {\n  "route": "bug"'), answer({ questions: [] }), CLEAR];
 
     // Act
@@ -148,7 +184,7 @@ describe("runDevChange — failures", () => {
 
   it("reports a write of the brief that fails as such", async () => {
     // Arrange
-    const f = devChangeSetup(["Yes"]);
+    const f = devChangeSetup([["Yes"]]);
     f.deps.llm.extractions = [answer(), CLEAR];
     f.files.write = async () => { throw new Error("disk full"); };
 
@@ -163,7 +199,7 @@ describe("runDevChange — failures", () => {
     // Arrange
     const g = devChangeSetup();
     g.deps.llm.extractions = [answer(), CLEAR];
-    g.deps.human.choice = async () => { throw new Error("the question was cancelled"); };
+    g.deps.human.pick = () => { throw new Error("the question was cancelled"); };
 
     // Act
     const act = runDevChange(refactor, g.deps);
@@ -299,7 +335,7 @@ describe("runDevChange — other kinds and origins", () => {
 
   it("T1: recalls decisions and methods from the code, the kind and the origin, the block in the brief's extract, named at the end", async () => {
     // Arrange
-    const f = devChangeSetup(["Yes"]);
+    const f = devChangeSetup([["Yes"]]);
     f.llm.extractions = [answer(), answer({ questions: [] }), CLEAR];
     const precedents = FakePrecedents.hits();
 
@@ -316,7 +352,7 @@ describe("runDevChange — other kinds and origins", () => {
 
   it("T1: no block and no line when nothing is recalled", async () => {
     // Arrange
-    const f = devChangeSetup(["Yes"]);
+    const f = devChangeSetup([["Yes"]]);
     f.llm.extractions = [answer(), answer({ questions: [] }), CLEAR];
 
     // Act
@@ -325,6 +361,52 @@ describe("runDevChange — other kinds and origins", () => {
     // Assert
     assertNoPromptMentions(f.llm.extracts.map((e) => e.prompt), "## Precedents");
     ok(!text.includes("precedents recalled"), text);
+  });
+});
+
+describe("runDevChange — the language of the free text", () => {
+  it("reads answer.language once and asks the brief and its fold in it", async () => {
+    // Arrange
+    const f = devChangeSetup([["Yes"]]);
+    f.llm.extractions = [answer(), answer({ questions: [] }), CLEAR];
+    const config = new FakeConfigStore();
+    config.values[ANSWER_LANGUAGE_CONFIG_KEY] = "French";
+
+    // Act
+    await runDevChange(bug, { ...f.deps, config });
+
+    // Assert
+    strictEqual(config.reads.filter((k) => k === ANSWER_LANGUAGE_CONFIG_KEY).length, 1);
+    const briefs = f.llm.extracts.filter((e) => e.prompt.includes("What the code index found for the change"));
+    assertEachMentions(briefs.map((b) => b.prompt), freeTextLanguageLine("French", SPEC_LANGUAGE), 2);
+  });
+
+  it("hands the reviewer answer.language", async () => {
+    // Arrange
+    const f = devChangeSetup([["Yes"]]);
+    f.llm.extractions = [answer(), answer({ questions: [] }), CLEAR];
+    const config = new FakeConfigStore();
+    config.values[ANSWER_LANGUAGE_CONFIG_KEY] = "French";
+
+    // Act
+    await runDevChange(bug, { ...f.deps, config });
+
+    // Assert
+    const reviews = f.llm.acts.filter((a) => a.prompt.startsWith("mode: change"));
+    assertEachMentions(reviews.map((r) => r.prompt), freeTextLanguageLine("French", REVIEW_LANGUAGE), 1);
+  });
+
+  it("asks the brief and its fold in the request's language when answer.language is unset", async () => {
+    // Arrange
+    const f = devChangeSetup([["Yes"]]);
+    f.llm.extractions = [answer(), answer({ questions: [] }), CLEAR];
+
+    // Act
+    await run(f);
+
+    // Assert
+    const briefs = f.llm.extracts.filter((e) => e.prompt.includes("What the code index found for the change"));
+    assertEachMentions(briefs.map((b) => b.prompt), freeTextLanguageLine("", SPEC_LANGUAGE), 2);
   });
 });
 

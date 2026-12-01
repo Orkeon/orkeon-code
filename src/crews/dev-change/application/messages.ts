@@ -39,7 +39,7 @@ export const evidenceLine = (command: string, seconds: number, shown: string): s
   `evidence: \`${command}\` (${seconds} s), output in ${shown}`;
 export const mustNotChangeLine = (rows: string, unpinned: number): string => `must not change: ${rows}, ${unpinned} unpinned`;
 export const briefBlockedUnanswered = (step: string, shown: string): string =>
-  `${step}: BLOCKED — a question went unanswered; the open questions are in ${shown} § 8.`;
+  `${step}: BLOCKED — nobody answered the questions; the open questions are in ${shown} § 8.`;
 export const answerBriefQuestions = (code: string, kind: string): string =>
   `→ Answer them: /dev-spec ${code} ${kind} in an interactive session, or edit the file; nothing was decided for you.`;
 export const briefStillBlocking = (ids: string, code: string, kind: string): string =>

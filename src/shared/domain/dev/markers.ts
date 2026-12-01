@@ -3,14 +3,30 @@
 
 // ── Open questions and decisions ────────────────────────────────────────────
 
-export const OPEN_QUESTIONS_HEADER = ["| # | Severity | Question | Impact | Options |", "|---|---|---|---|---|"];
+export const OPEN_QUESTIONS_HEADER = ["| # | Severity | Topic | Question | Impact | Options |", "|---|---|---|---|---|---|"];
 
 export const DECISIONS_HEADER = ["| # | Question | Answer | Date |", "|---|---|---|---|"];
 
-/** The option a person picks to keep a question open; never written as an option of the file. */
+/** What a model may offer to keep a question open; never an option: a tab left unanswered keeps it open. */
 export const LEAVE_OPEN = "Leave it open";
 
+/** The free answers that only say the person does not know, English and French: such an answer keeps its question
+ *  open, as an empty tab does. Matched whole, case, accents, apostrophes and the punctuation around aside; a longer
+ *  answer that starts with one ("je sais pas, plutôt X") is a decision. A word that may be a value ("unknown") is not
+ *  one. Question marks alone ("?", "??", "?!") say it too, matched apart: another symbol alone ("👍") decides. */
+export const NOT_KNOWN_ANSWERS: readonly string[] = [
+  LEAVE_OPEN, "leave open", "I don't know", "I do not know", "don't know", "do not know", "dunno", "idk",
+  "no idea", "I have no idea", "no clue", "not sure", "I'm not sure", "I am not sure", "unsure",
+  "je sais pas", "je ne sais pas", "ne sais pas", "sais pas", "j'sais pas", "chais pas", "jsp", "nsp",
+  "je ne sais plus", "je sais plus", "aucune idée", "pas d'idée", "aucune piste", "pas sûr", "pas sûre",
+  "je ne suis pas sûr", "je ne suis pas sûre", "je suis pas sûr", "je suis pas sûre", "laisser ouvert",
+];
+
 export const RECOMMENDED_MARK = " (recommended)";
+
+/** Between an option's label and its description in the Options cell (`1. Label — description`): a label never
+ *  holds it, so the first one ends the label. */
+export const OPTION_SEPARATOR = " — ";
 
 export const OPEN_QUESTIONS_HEADING = /^## .*Open questions/;
 

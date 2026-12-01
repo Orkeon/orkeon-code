@@ -5,6 +5,7 @@
 import { DESIGN_RULES } from "../../../shared/domain/dev/design-rules.ts";
 import type { DesignRule } from "../../../shared/domain/dev/design-rules.ts";
 import type { ChangeKind, SourceId, SourceKind } from "../../../shared/domain/dev/spec-format.ts";
+import { CODE_KEEPS_REPOSITORY_CONVENTIONS, PLAN_LANGUAGE, freeTextLanguageLine } from "../../../shared/domain/dev/prompts/answer-language.ts";
 
 /** The material the planner reads before the inventory and the source text. */
 export interface PlanMaterial {
@@ -18,6 +19,7 @@ export interface PlanMaterial {
   repositories?: ReadonlyArray<{ name: string; commands: string; layout: string }>;
   workShown: string;                           // the folder a created path may not use
   precedents?: string;                         // the "## Precedents" block the step recalled (T2), "" or absent when none
+  language: string;                            // the session's `answer.language`, "" when unset
 }
 
 export const PLAN_INSTRUCTIONS: string = [
@@ -114,11 +116,15 @@ export function problemsBlock(shown: readonly string[], more: number): string[] 
   ];
 }
 
-/** The material before the inventory and the source text. */
+/** The language of the free text (`answer.language`, "" when unset), then the material before the inventory and
+ *  the source text. */
 export function materialHead(input: PlanMaterial): string[] {
   const kind = input.changeKind === undefined ? input.kind : `${input.kind}, ${input.changeKind}`;
   const precedents = (input.precedents ?? "").trimEnd();
   return [
+    "",
+    freeTextLanguageLine(input.language, PLAN_LANGUAGE),
+    CODE_KEEPS_REPOSITORY_CONVENTIONS,
     "",
     `Source (${kind}): ${input.sourceShown}`,
     `Work folder (no anchor under it): ${input.workShown}`,

@@ -3,9 +3,10 @@
 //
 // DevSpec crew (/dev-spec). Composition root: it builds one agent from the reviewer's charter (read tools only)
 // and wires application/run-dev-spec, which inventories the code by the index, asks the model for the business
-// spec as JSON (once more on a refused answer), writes <work>/<code>/SPEC-<code>.md, asks its open questions one at
-// a time through human_input (each answer written before the next question), folds the answers into the body, then
-// has the read-only reviewer question the spec once. Unattended, the questions stay in the file: BLOCKED.
+// spec as JSON (once more on a refused answer), writes <work>/<code>/SPEC-<code>.md, asks its open questions
+// together through human_input, in forms of at most four tabs (each form's answers written before the next), folds
+// the answers into the body, then has the read-only reviewer question the spec once. Unattended, the questions stay
+// in the file: BLOCKED.
 // The reviewer's act runs in a background child, `dev-reviewer` (its charter: read tools only, plan mode), which
 // /tasks lists and stops while it runs, as /dev-plan's (A-3, approach A2).
 //

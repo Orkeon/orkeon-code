@@ -7,6 +7,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — the dev questions open as a tabbed form
+
+- `/dev-spec` and `/dev-change` ask their open questions together in a form, one tab per question named by a short
+  topic, at most four tabs a form, Blocking first. Each option comes with a line saying what choosing it implies, the
+  recommended one first, and every tab also takes a free answer. The answers of a form are written under Decisions
+  before the next form opens.
+- "Leave it open" is gone: a tab left without an answer keeps its question open, and a form submitted with every tab
+  empty keeps all its questions open and the next form is asked. Nobody answering (no reply at all, the observed runner
+  `orkeon run --events` included) stops the round at once: every question stays in the file and the step ends on
+  `<crew>: BLOCKED — nobody answered the questions`.
+- A form the runtime could not show (an error, or a host without `human_input`) now says why in a warning of the
+  end message, beside `BLOCKED`, instead of reading as nobody answering in silence.
+- The form needs Orkeon #514, which the pin carries and no release does yet: on `1.4.0` (the tool and docker modes)
+  every question round reads `BLOCKED` with the warning `the form could not be shown: Unknown input_type 'form'…`.
+- A decision records the option picked with its description (`Label — description`).
+- The recommended option of each tab is marked as such in the form, without being preselected. An options cell edited by hand loses an option
+  without a label and a label repeating an earlier one, so the form never refuses its question. A form withdrawn because the command
+  stopped leaves its questions open without a warning.
+- A question the review of a spec or a brief adds is asked like a draft's: with a topic for its tab and, when it is a
+  choice, its answers as pickable options, the recommended one first, instead of choices written in its text and
+  typed as a free answer.
+- The open-questions table gains a Topic column and writes each option as `Label — description`; a file written before
+  still reads, its questions without topic and their options without description.
+- `/dev-spec`, `/dev-change`, `/dev-learn`, `/dev-plan`, `/dev-implement`, `/dev-verify` and `/dev-batches` write
+  their questions, options, files, review questions and audit findings in the session's `answer.language` when one is
+  set, else in the language of the request or of the file they work from (the spec, the sheet, the files under
+  review); ids, severities, verdicts, `TBD` and the labels code reads back (`Cost:`, `Assumption:`) stay as they are,
+  the code a batch writes and the names of its tests follow the repository's conventions, and the lines `/dev-learn`
+  proposes follow their owner file. A question may close with the full-width (`？`) or the Arabic (`؟`) question mark.
+
+### Fixed — the question form
+
+- A question the rewrite of a spec or a change brief adds after the answers is now asked before the run ends, instead
+  of staying open unseen. `/dev-change` asks it and folds its answer again, twice at most a round; `/dev-spec` asks it
+  once after its single rewrite and keeps its answer under Decisions. A question the rewrite only retouches (case,
+  accents, punctuation) keeps its id and is not asked again.
+- A free answer that only says the person does not know ("I don't know", "no idea", "je ne sais pas", "aucune idée",
+  "?", in any case, with or without accents) keeps its question open like an empty tab, instead of being recorded as
+  a decision the plan has nothing to go on with. A longer answer ("je sais pas, plutôt X"), a word that may be a value
+  ("unknown", "inconnu"), another symbol alone ("👍", "-") and a picked option are still decisions.
+- A review question that opens with the use case or rule it is about ("UC-02 (…)") no longer names it twice.
+
+### Fixed — a spec or a plan refused for a word or a long title
+
+- `/dev-spec` no longer refuses a spec whose vocabulary defines a term only an open question names (a term kept for
+  what is still undecided): the check that each term is used now reads the open questions too. Twice refused, the
+  draft wrote nothing before.
+- `/dev-plan` cuts a step title longer than 100 characters and a feature longer than 80 at their last word that fits,
+  and a test name longer than 120 at its last `_` or space that fits, where it refused the plan; `/dev-spec` and
+  `/dev-change` cut the same way a name longer than 80 characters (the spec's or the brief's, a use case's, a rule's, a
+  criterion's): a plan, a spec or a brief written in a language that words a behaviour longer than English was refused
+  twice and nothing was written. A pinned test's name, and one with no break to cut at, are still refused when too
+  long: a cut would no longer name the test. Two step titles of a batch, or two test names of the plan, that a cut
+  would make the same stay whole and are refused for their length, which the model can mend, rather than as a repeat
+  it never wrote.
+
 ### Added — the dev chain on a folder of several repositories
 
 - A folder that is no git work tree but whose direct subfolders are repositories is read as a set of checkouts ([ADR
@@ -37,6 +93,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `-`); a run again after a close that failed part way skips the repositories already closed. Each repository's close
   follows its batches' branch pattern (its pack's, else the opened folder's), and the close stops (BLOCKED) while a
   batch names no repository or an unknown one.
+
+### Changed — the pin moves to Orkeon `847cda1` (#522)
+
+- The pin is Orkeon `main` after #522, twenty commits past `1.4.0`
+  ([ADR 0055](docs/adr/0055-orkeon-after-514.md), note on #522): a dev crew launched by `orkeon-code run` reaches the
+  human input tool (#521), so it asks its questions in a form where it said the form could not be shown. The typings
+  did not change.
+
+### Changed — the pin moves to Orkeon `b1b92b5` (#520)
+
+- The pin is Orkeon `main` after #520, nineteen commits past `1.4.0`
+  ([ADR 0055](docs/adr/0055-orkeon-after-514.md), note on #520): under the observed runner, a form nobody replies to
+  comes back marked as answered by default (#519), as under the auto-approver. The typings did not change.
+
+### Changed — the pin moves to Orkeon `049961d` (#518)
+
+- The pin is Orkeon `main` after #518, eighteen commits past `1.4.0`
+  ([ADR 0055](docs/adr/0055-orkeon-after-514.md), note on #518): the REPL marks a question's recommended option even
+  when the question sets a default value (#517); the rest of #518 is a Sonar cleanup with no behaviour change. The
+  typings did not change.
+
+### Changed — the pin moves to Orkeon `5565bca` (#516, untagged 1.5.0)
+
+- The pin is Orkeon `main` after #516, seventeen commits past `1.4.0`, at the untagged 1.5.0
+  ([ADR 0055](docs/adr/0055-orkeon-after-514.md), note on #516): the "Indexing codebase" bar leaves the status line once the index is built (#515), no longer at the end of
+  the command that built it, such as `/dev-spec` in a project without an index.
+
+### Changed — the pin moves to Orkeon `d42e257` (#514)
+
+- The pin is Orkeon `main` after Orkeon #514 ([ADR 0055](docs/adr/0055-orkeon-after-514.md)): `human_input` asks
+  questions together in a tabbed form, which /dev-spec and /dev-change now use; the typings are regenerated from it.
 
 ### Changed — the pin moves to Orkeon `3673423` (#513)
 

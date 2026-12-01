@@ -27,6 +27,8 @@ export const ALL_BOUNDS: RouteBounds = { ladder: ["small", "medium", "large"], f
 
 /** What the runtime throws on a ladder that names a profile the host does not declare. */
 export const REFUSED_LADDER = "services.get(\"pick\").pick { profile.ladder } profile.ladder names the LLM profile 'tiny', which this host does not offer. Known profiles: default, small, large. A profile is defined by the host under Llm:Profiles:<name>.";
+/** REFUSED_LADDER as the runtime may throw it, over several lines with runs of blanks. */
+export const REFUSED_LADDER_MULTILINE = REFUSED_LADDER.replace(" Known profiles", "\n   Known profiles").replace(" A profile", "\n\tA profile");
 /** What the runtime throws on a floor above the ceiling. */
 export const REFUSED_FLOOR = "ctx.llm.pick { profile.floor } 'large' is above the ceiling 'small' on the ladder (small, large)";
 /** The part of the options a refusal names, by the option the runtime writes after what was called. */

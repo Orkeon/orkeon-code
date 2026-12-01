@@ -16,6 +16,9 @@ import {
 } from "./run-dev-plan.fixtures.ts";
 import { assertGoldenRenders, assertGuarded, assertListedOnce } from "./run-dev-plan.assertions.ts";
 import { assertMentions } from "../../../support/assertions/text.ts";
+import { FakeConfigStore } from "../../../support/doubles/fake-config-store.ts";
+import { ANSWER_LANGUAGE_CONFIG_KEY } from "../../../../src/shared/domain/agent-policy/output-styles.ts";
+import { PLAN_LANGUAGE, REVIEW_LANGUAGE, freeTextLanguageLine } from "../../../../src/shared/domain/dev/prompts/answer-language.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
 
 describe("runDevPlan — a plan written and reviewed", () => {
@@ -446,5 +449,56 @@ describe("runDevPlan — a change brief", () => {
       "U1 — an absent map file gives an empty map\nU2 — a malformed map file is reported, not thrown",
     ]);
     deepStrictEqual(written(f), []);
+  });
+});
+
+describe("runDevPlan — the language of the free text", () => {
+  it("reads answer.language once and asks the plan in it", async () => {
+    // Arrange
+    const f = setup();
+    const config = new FakeConfigStore();
+    config.values[ANSWER_LANGUAGE_CONFIG_KEY] = "French";
+
+    // Act
+    await runDevPlan({ source: "prune" }, { ...f.deps, config });
+
+    // Assert
+    strictEqual(config.reads.filter((k) => k === ANSWER_LANGUAGE_CONFIG_KEY).length, 1);
+    assertMentions(f.llm.extracts[0].prompt, [freeTextLanguageLine("French", PLAN_LANGUAGE)]);
+  });
+
+  it("asks the review of the plan in answer.language", async () => {
+    // Arrange
+    const f = setup();
+    const config = new FakeConfigStore();
+    config.values[ANSWER_LANGUAGE_CONFIG_KEY] = "French";
+
+    // Act
+    await runDevPlan({ source: "prune" }, { ...f.deps, config });
+
+    // Assert
+    assertMentions(f.llm.acts[0].prompt, [freeTextLanguageLine("French", REVIEW_LANGUAGE)]);
+  });
+
+  it("asks the plan in the source's language when answer.language is unset", async () => {
+    // Arrange
+    const f = setup();
+
+    // Act
+    await runDevPlan({ source: "prune" }, f.deps);
+
+    // Assert
+    assertMentions(f.llm.extracts[0].prompt, [freeTextLanguageLine("", PLAN_LANGUAGE)]);
+  });
+
+  it("asks the review of the plan in the language of the files under review when answer.language is unset", async () => {
+    // Arrange
+    const f = setup();
+
+    // Act
+    await runDevPlan({ source: "prune" }, f.deps);
+
+    // Assert
+    assertMentions(f.llm.acts[0].prompt, [freeTextLanguageLine("", REVIEW_LANGUAGE)]);
   });
 });

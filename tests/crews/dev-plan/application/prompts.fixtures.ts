@@ -1,4 +1,5 @@
 // The markers that pin each behaviour of the planner's instructions.
+import type { PlanMaterial } from "../../../../src/crews/dev-plan/application/prompts.ts";
 
 /** Each behaviour of the instructions and the words that pin it. */
 export const PLAN_MARKERS: ReadonlyArray<[string, string]> = [
@@ -30,3 +31,10 @@ export const PLAN_MARKERS: ReadonlyArray<[string, string]> = [
   ["25 a documentation step's test", "named by the repository's documentation command (else its test command) followed by what the step documents"],
   ["25 two documentation tests never share a name", "so two documentation steps never share a name"],
 ];
+
+/** The material of a spec's plan, the language left to each case. */
+export const MATERIAL: Omit<PlanMaterial, "language"> = {
+  sourceShown: "workbench/prune/SPEC-prune.md", kind: "spec",
+  ids: [{ id: "UC-01", title: "Prune old memory entries", statement: "", line: 9 }],
+  pinned: [], unpinned: [], repoCommands: "test `npm test`", repoLayout: "tests `tests`", workShown: "workbench",
+};

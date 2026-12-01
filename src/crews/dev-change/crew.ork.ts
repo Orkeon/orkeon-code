@@ -5,7 +5,8 @@
 // reviewer's charter (read tools only) and wires application/run-dev-change, which reads the origin whole (an issue
 // by gh, a file, the text), runs the reproduction of a bug or the measurement of a perf change before anything else (a bug that does not fail stops),
 // inventories the code by the index, asks the model for the brief as JSON, writes <work>/<code>/CHANGE-<code>.md,
-// asks its open questions one at a time through human_input (each answer written before the next question), folds
+// asks its open questions together through human_input, in forms of at most four tabs (each form's answers written
+// before the next), folds
 // the answers in, then has the read-only reviewer question the brief once. Unattended: BLOCKED, questions in the file.
 // A new brief the model routes as a feature goes on as a spec in the same run (runDevSpec, over the same ports).
 // The reviewer's act runs in a background child, `dev-reviewer` (its charter: read tools only, plan mode), which

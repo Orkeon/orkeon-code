@@ -2,10 +2,14 @@
 // check that turns the extraction into a ReviewAnswer or the list of what is wrong
 // with it. Pure, no IO. Only two severities exist: wording is never reported, so a
 // review has no Minor row. Each row targets what the caller says it may (in plan
-// mode the global plan or one of its batches) and cites where it comes from. Once re-asked, a row whose evidence
+// mode the global plan or one of its batches) and cites where it comes from. Its topic and its options (a question
+// that is a choice) go through the tidying of a draft question, so they are never a reason to refuse. Once re-asked, a row whose evidence
 // still cites nothing is kept, marked NO_CITATION, rather than one row dropping the whole review (reviewChecks).
 
 import type { Checked } from "../agents/charter.ts";
+import { endsWithQuestionMark } from "./question-mark.ts";
+import { tidyOptions, tidyTopic } from "./questions.ts";
+import type { QuestionOption } from "./questions.ts";
 import {
   ANSWER_NOT_AN_OBJECT, atMostRows, NO_CITATION, QUESTION_EMPTY, QUESTION_NO_MARK, questionLongerThan, ROWS_MUST_BE_A_LIST,
   rowEvidenceCitesNothing, rowEvidenceEmpty, rowOneClosedQuestion, rowRepeats, rowSeverityMustBe, rowTargetNotOneOf,
@@ -13,7 +17,11 @@ import {
 } from "./messages.ts";
 
 export type ReviewSeverity = "Blocking" | "Major";
-export interface ReviewRow { severity: ReviewSeverity; question: string; evidence: string; target: string }
+/** One review question; `topic` labels its tab ("" when none), `options[0]` is the recommended answer, `[]` when the
+ *  question is not a choice. */
+export interface ReviewRow {
+  severity: ReviewSeverity; question: string; evidence: string; target: string; topic: string; options: QuestionOption[];
+}
 export interface ReviewAnswer { verdict: "CLEAR" | "GAPS"; rows: ReviewRow[] }
 /** What a row may target. Plan mode: ["plan", "F1", …, "Fn"]. A target is one of them, alone or followed by a
  *  qualifier (`F2 (step 1)` is F2); one that names two of them is refused. */
@@ -40,8 +48,17 @@ export const REVIEW_ANSWER_SCHEMA: object = {
           question: { type: "string" },
           evidence: { type: "string" },
           target: { type: "string" },
+          topic: { type: "string" },
+          options: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: { label: { type: "string" }, description: { type: "string" } },
+              required: ["label", "description"],
+            },
+          },
         },
-        required: ["severity", "question", "evidence", "target"],
+        required: ["severity", "question", "evidence", "target", "topic", "options"],
       },
     },
   },
@@ -99,7 +116,7 @@ export function targetId(target: string, targets: readonly string[]): { id: stri
 function questionFault(question: string): string | undefined {
   if (question === "") return QUESTION_EMPTY;
   if (question.length > MAX_QUESTION_CHARS) return questionLongerThan(MAX_QUESTION_CHARS);
-  if (!question.endsWith("?")) return QUESTION_NO_MARK;
+  if (!endsWithQuestionMark(question)) return QUESTION_NO_MARK;
   return undefined;
 }
 
@@ -126,7 +143,10 @@ function checkRow(value: unknown, k: number, ctx: ReviewCheckContext, problems: 
   if (target === null) problems.push(rowTargetNotOneOf(k, named, targetList(ctx.targets)));
   else if ("two" in target) problems.push(rowTwoTargets(k, named));
   if (problems.length > before || target === null || "two" in target) return undefined;
-  return { severity: severity as ReviewSeverity, question, evidence, target: target.id };
+  return {
+    severity: severity as ReviewSeverity, question, evidence, target: target.id,
+    topic: tidyTopic(text(item.topic)), options: tidyOptions(Array.isArray(item.options) ? item.options : []),
+  };
 }
 
 export function checkReviewAnswer(value: unknown, ctx: ReviewCheckContext): Checked<ReviewAnswer> {

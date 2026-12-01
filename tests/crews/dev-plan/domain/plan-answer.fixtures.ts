@@ -43,7 +43,7 @@ export const F1S1 = `${F1} S1 "An entry older than the cut-off is removed"`;
 const F1S2 = `${F1} S2 "Feedback entries survive a prune"`;
 const F1S3 = `${F1} S3 "A dry run lists what would go and removes nothing"`;
 const F2S1 = `${F2} S1 "The reference lists /memory prune with its options"`;
-const BRIEF_F1S1 = 'F1 "Load the map once" S1 "What must not change is pinned"';
+export const BRIEF_F1S1 = 'F1 "Load the map once" S1 "What must not change is pinned"';
 const DESIGN_ROW_1 = "design row 1 (BR-01)";
 
 /** One edit of a golden answer and the problems the check answers for it. */
@@ -139,14 +139,32 @@ export const RULES_2_TO_7_CASES: readonly RuleCase[] = [
     edit: (a) => { a.batches[0].steps.push(extraStep(1), extraStep(2), extraStep(3)); },
   },
   { name: "5: a step title that repeats another", problems: [`${F1} S2 "An entry older than the cut-off is removed": the title repeats step 1`], edit: (a) => { a.batches[0].steps[1].title = a.batches[0].steps[0].title; } },
+  {
+    name: "5: two step titles the same once cut at 100 characters stay whole, refused for their length",
+    problems: [
+      `${F1} S1 "Rejette une demande de remboursement dont le montant dépasse…": the title is 103 characters, longer than 100`,
+      `${F1} S2 "Rejette une demande de remboursement dont le montant dépasse…": the title is 104 characters, longer than 100`,
+    ],
+    edit: (a) => {
+      a.batches[0].steps[0].title = `${LONG_TITLE_HEAD} premium`;
+      a.batches[0].steps[1].title = `${LONG_TITLE_HEAD} standard`;
+    },
+  },
   { name: "5: a step title that is Build and tests", problems: [`${F1} S1 "Build and tests": the title is Build and tests, the step code adds`], edit: (a) => { a.batches[0].steps[0].title = "Build and tests"; } },
-  { name: "5: a step title longer than 100 characters", problems: [`${F1} S1 "${"t".repeat(LABEL_QUOTE)}…": the title is 101 characters, longer than 100`], edit: (a) => { a.batches[0].steps[0].title = "t".repeat(101); } },
   { name: "5: an empty step title", problems: [`${F1} S1: the title is empty`], edit: (a) => { a.batches[0].steps[0].title = ""; } },
   { name: "6: a step without a test", problems: [`${F1S2}: no test`, "BR-02: no test carries it"], edit: (a) => { a.batches[0].steps[1].tests = []; } },
-  { name: "6: a test name too long", problems: [`${F1S1} T1: the name is 121 characters, longer than 120`], edit: (a) => { a.batches[0].steps[0].tests[0].name = "n".repeat(121); } },
+  { name: "6: a test name too long with no break to cut at", problems: [`${F1S1} T1: the name is 121 characters, longer than 120`], edit: (a) => { a.batches[0].steps[0].tests[0].name = "n".repeat(121); } },
   {
     name: "6: a test name repeated", problems: [`${F1S1} T2: the name repeats ${F1S1} T1`],
     edit: (a) => { a.batches[0].steps[0].tests[1].name = a.batches[0].steps[0].tests[0].name; },
+  },
+  {
+    name: "6: two test names the same once cut at 120 characters stay whole, refused for their length",
+    problems: [`${F1S1} T1: the name is 140 characters, longer than 120`, `${F1S1} T2: the name is 139 characters, longer than 120`],
+    edit: (a) => {
+      a.batches[0].steps[0].tests[0].name = `${LONG_TEST_NAME_HEAD}_lors_du_premier_passage`;
+      a.batches[0].steps[0].tests[1].name = `${LONG_TEST_NAME_HEAD}_lors_du_second_passage`;
+    },
   },
   { name: "7: a test's ids belong to the source", problems: [`${F1S1} T2: BR-09 is not an id of the source`], edit: (a) => { a.batches[0].steps[0].tests[1].ids.push("BR-09"); } },
   { name: "7: a test names one id", problems: [`${F1S1} T2: names no id`], edit: (a) => { a.batches[0].steps[0].tests[1].ids = []; } },
@@ -255,7 +273,6 @@ export const RULES_18_TO_24_CASES: readonly RuleCase[] = [
   { name: "21: a shell expansion in a signature is not a body", problems: [], edit: (a) => { a.batches[0].elements[1].signature = "QUIET=${QUIET:-0}"; } },
   { name: "21: a body after a shell expansion is still refused", problems: [`${F1}: element 2 holds a body from "{ echo $1; }"; give the signature alone, without the { and what follows it`], edit: (a) => { a.batches[0].elements[1].signature = "say() ${QUIET:+:} { echo $1; }"; } },
   { name: "24: the feature is not empty", problems: ["feature is empty"], edit: (a) => { a.feature = " "; } },
-  { name: "24: the feature is at most 80 characters", problems: ["feature is 81 characters, longer than 80"], edit: (a) => { a.feature = "f".repeat(81); } },
   { name: "24: the layers are not empty", problems: ["layers is empty"], edit: (a) => { a.layers = []; } },
 ];
 
@@ -532,3 +549,37 @@ export const REPOSITORY_CASES: readonly RuleCase[] = [
     edit: (a) => { inSrc(a, "src"); a.batches[0].steps[0].tests[0].project = "src/../tests/x"; }, ctx: REPOSITORIES_CTX,
   },
 ];
+
+/** A step title of 102 characters, French as a plan written in that language words it, and the title it is cut to. */
+export function answerWithLongStepTitle(): { answer: PlanAnswer; expected: string } {
+  const answer = copy(ANSWER);
+  answer.batches[0].steps[0].title = "Faire passer chaque déclencheur d'export par le service unique et retirer les anciens chemins d'export";
+  return { answer, expected: "Faire passer chaque déclencheur d'export par le service unique et retirer les anciens chemins…" };
+}
+
+/** The head of two French step titles over 100 characters that differ only past a cut at a word. */
+const LONG_TITLE_HEAD = "Rejette une demande de remboursement dont le montant dépasse le plafond autorisé pour le client";
+
+/** The first 116 characters of a test name a French plan words as an identifier: what a cut at 120 keeps of it. */
+const LONG_TEST_NAME_HEAD = "retire_les_entrees_plus_anciennes_que_la_date_limite_quand_le_lot_est_exporte_par_le_service_unique_de_la_plateforme";
+
+/** A feature of 97 characters, French as a plan written in that language words it, and the feature it is cut to. */
+export function answerWithLongFeature(): { answer: PlanAnswer; expected: string } {
+  const answer = copy(ANSWER);
+  answer.feature = "Purge des entrées du journal plus anciennes que la date limite fixée par l'administrateur du site";
+  return { answer, expected: "Purge des entrées du journal plus anciennes que la date limite fixée par…" };
+}
+
+/** A unit test named by an identifier over 120 characters, and the name it is cut to at its last underscore that fits. */
+export function answerWithLongTestName(): { answer: PlanAnswer; expected: string } {
+  const answer = copy(ANSWER);
+  answer.batches[0].steps[0].tests[0].name = `${LONG_TEST_NAME_HEAD}_lors_du_premier_passage`;
+  return { answer, expected: LONG_TEST_NAME_HEAD };
+}
+
+/** A pinned test of the brief renamed to a sentence over 120 characters: it names a test that exists, and is not cut. */
+export function briefWithLongPinnedName(): PlanAnswer {
+  const answer = copy(BRIEF_ANSWER);
+  answer.batches[0].steps[0].tests[0].name = `loads the cached map once ${"and keeps it ".repeat(8)}`.trimEnd();
+  return answer;
+}

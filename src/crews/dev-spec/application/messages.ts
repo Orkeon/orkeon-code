@@ -21,7 +21,7 @@ export const newSpecNeedsBrief = (step: string, code: string): string =>
 export const refusedTwice = (step: string): string => `${step}: the spec was refused twice; nothing is written.`;
 export const decisionsThisRun = (made: string): string => `decisions this run: ${made}`;
 export const blockedUnanswered = (step: string, shown: string): string =>
-  `${step}: BLOCKED — a question went unanswered; the open questions are in ${shown} § 12.`;
+  `${step}: BLOCKED — nobody answered the questions; the open questions are in ${shown} § 12.`;
 export const answerThem = (code: string): string =>
   `→ Answer them: /dev-spec ${code} in an interactive session, or edit the file; nothing was decided for you.`;
 export const stillBlocking = (ids: string, code: string): string =>

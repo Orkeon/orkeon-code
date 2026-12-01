@@ -14,7 +14,7 @@ export const LAYOUT = { tests: "tests", domain: "src/shared/domain", shared: [],
 export function contractInput(overrides: Partial<ContractInput> = {}): ContractInput {
   return {
     code: "prune", sheetPath: "workbench/prune/PRUNE-PLAN-F1.md", sheet: SHEET, step: SHEET.steps[1], layout: LAYOUT,
-    testCommand: "node --test x", ...overrides,
+    testCommand: "node --test x", language: "", ...overrides,
   };
 }
 
@@ -118,3 +118,10 @@ export const STALE_BLOCK =
   "Stale after the merged dependencies (the reviewer's open questions; settle each by the delivered value it names, or say why not):\n" +
   "stale: Does F2 still read the parsers F1 gave? — DEMO-PLAN-F2.md:6\n" +
   "stale: Is the state column still two states? — dev.ts:91";
+
+/** The language of the free text: the session's (answer.language set) or the scope's fallback (unset). A copy of
+ *  tests/support/fixtures/answer-languages.ts, which a domain test does not import. */
+export const LANGUAGE_CASES: ReadonlyArray<{ name: string; language: string }> = [
+  { name: "names the session's language when answer.language is set", language: "French" },
+  { name: "names the crew's fallback language when answer.language is unset", language: "" },
+];

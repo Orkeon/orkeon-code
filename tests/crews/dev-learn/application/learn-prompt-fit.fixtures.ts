@@ -16,6 +16,7 @@ export const INPUT: LearnPromptInput = {
   rows: [row("c936075d95", "ledger/F1"), row("b983faad38", "ledger/F3"), row("3a59a45e69", "invoices/F2")],
   refused: ["rounding-inside-handlers — Rounding inside handlers", "keep: Each command returns a CommandView."],
   owners: ["CONTRIBUTING.md", "tests/architecture.test.ts"],
+  language: "",
 };
 
 /** The problems a re-ask carries. */

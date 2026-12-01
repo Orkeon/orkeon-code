@@ -8,8 +8,8 @@ import { parsePlanSource } from "../../../../src/shared/domain/dev/spec-format.t
 import { parseDecisions, parseOpenQuestions } from "../../../../src/shared/domain/dev/questions.ts";
 import { checkSpecAnswer } from "../../../../src/crews/dev-spec/domain/spec-answer.ts";
 import { renderSpec } from "../../../../src/crews/dev-spec/domain/spec-render.ts";
-import { DECIDED_Q1, OPEN_Q2, REFUSED_SPECS, SPEC_IDS, specWithData, specWithOptions, validSpec } from "./spec-answer.fixtures.ts";
-import { assertData, assertFirstOptions, assertNoProblem, assertProblems } from "./spec-answer.assertions.ts";
+import { ACCENTED_BUSINESS_WORDS, DECIDED_Q1, LONG_NAME_CASES, OPEN_Q2, REFUSED_SPECS, SPEC_IDS, specWithData, specWithOptions, specWithTermInQuestionOnly, specWithTopic, validSpec } from "./spec-answer.fixtures.ts";
+import { assertData, assertFirstOptions, assertFirstTopic, assertNamed, assertNoProblem, assertProblems } from "./spec-answer.assertions.ts";
 
 describe("checkSpecAnswer", () => {
   it("accepts a valid answer", () => {
@@ -35,6 +35,30 @@ describe("checkSpecAnswer", () => {
       assertProblems(result, c.problems);
     });
   }
+
+  for (const c of ACCENTED_BUSINESS_WORDS) {
+    it(c.name, () => {
+      // Arrange
+      const answer = { ...validSpec(), context: c.context };
+
+      // Act
+      const result = checkSpecAnswer(answer);
+
+      // Assert
+      assertNoProblem(result);
+    });
+  }
+
+  it("accepts a term of the vocabulary that only an open question names", () => {
+    // Arrange
+    const answer = specWithTermInQuestionOnly();
+
+    // Act
+    const result = checkSpecAnswer(answer);
+
+    // Assert
+    assertNoProblem(result);
+  });
 });
 
 describe("checkSpecAnswer — repaired without a second call", () => {
@@ -75,9 +99,9 @@ describe("checkSpecAnswer — repaired without a second call", () => {
     strictEqual(result.ok ? result.value.name : result.problems.join("; "), "Prune - old");
   });
 
-  it("asks as free text a question whose options do not fit a row", () => {
+  it("asks as free text a question whose options do not fit a tab", () => {
     // Arrange
-    const answer = specWithOptions(["No", "y".repeat(121)]);
+    const answer = specWithOptions(["No", "y".repeat(61)]);
 
     // Act
     const result = checkSpecAnswer(answer);
@@ -85,6 +109,41 @@ describe("checkSpecAnswer — repaired without a second call", () => {
     // Assert
     assertFirstOptions(result, []);
   });
+
+  it("reads options given as plain strings as labels without description", () => {
+    // Arrange
+    const answer = specWithOptions(["No", "Yes"]);
+
+    // Act
+    const result = checkSpecAnswer(answer);
+
+    // Assert
+    assertFirstOptions(result, [{ label: "No", description: "" }, { label: "Yes", description: "" }]);
+  });
+
+  it("cuts a topic over 12 characters instead of refusing the answer", () => {
+    // Arrange
+    const answer = specWithTopic("Pinned entries");
+
+    // Act
+    const result = checkSpecAnswer(answer);
+
+    // Assert
+    assertFirstTopic(result, "Pinned entri");
+  });
+
+  for (const c of LONG_NAME_CASES) {
+    it(`cuts ${c.name} over 80 characters at a word instead of refusing the answer`, () => {
+      // Arrange
+      const answer = c.answer();
+
+      // Act
+      const result = checkSpecAnswer(answer);
+
+      // Assert
+      assertNamed(result, c.nameOf, c.expected);
+    });
+  }
 });
 
 describe("renderSpec", () => {
@@ -102,7 +161,7 @@ describe("renderSpec", () => {
     strictEqual(parsed.name, "Prune old memory entries");
     deepStrictEqual(parsed.ids.map((i) => [i.id, i.statement]), SPEC_IDS);
     strictEqual(parsed.blocking.length, 1);
-    deepStrictEqual(parseOpenQuestions(text).map((q) => [q.id, q.options]), [["Q2", ["No", "Yes"]]]);
+    deepStrictEqual(parseOpenQuestions(text).map((q) => [q.id, q.topic, q.options]), [["Q2", OPEN_Q2.topic, OPEN_Q2.options]]);
     deepStrictEqual(parseDecisions(text).map((d) => d.answer), ["Refuse"]);
     ok(text.includes("## 12. Open questions") && text.includes("## 13. Decisions"));
     ok(!text.includes("## 6. Data"), "an empty section is left out");

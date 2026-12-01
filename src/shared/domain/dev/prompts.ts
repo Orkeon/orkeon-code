@@ -8,6 +8,7 @@ import { BOUNDED_READ_RULE, KNOWN_TOOLS_RULE, NODE_READ_RULE } from "./reading-r
 import { NEXT_BATCH_REVIEWER_CHARTER, REVIEWER_LOOKUPS, REVIEWER_TOOLS } from "./reviewer-charter.ts";
 import { describeCodeIntelRouting } from "../code-intel-routing.ts";
 import { PROJECT_LIST_RULE } from "./prompts/brief-blocks.ts";
+import { REVIEW_LANGUAGE, freeTextLanguageLine } from "./prompts/answer-language.ts";
 
 export type ReviewMode = "plan" | "spec" | "change" | "next-batch";
 
@@ -144,7 +145,11 @@ function sourceClosing(document: string, targets: string): string[] {
     "",
     "Ask no more than twelve questions, the heaviest first.",
     "",
-    `Finish in plain text: CLEAR, or each question with its severity, evidence and target (${targets}).`,
+    `Finish in plain text: CLEAR, or each question with its severity, evidence, target (${targets}) and topic (a word`,
+    "or two naming what it is about).",
+    "When a question is a choice between answers, give them as its options: two to four, the recommended one first,",
+    "each a short label and a one-line description of what choosing it implies; do not repeat them in the question's",
+    "text. A question that is not a choice has no options.",
   ];
 }
 
@@ -176,6 +181,8 @@ export interface ReviewBriefView {
   /** The lines of the project's files, none when there is no list. */
   project: readonly string[];
   targets: readonly string[];
+  /** The session's `answer.language`, "" when unset: the language of the questions and the evidence. */
+  language: string;
 }
 
 const NO_ENTRY = "(no entry)";
@@ -202,7 +209,7 @@ function reviewBriefModeLines(view: ReviewBriefView): string[] {
   ];
 }
 
-/** The brief that names the files to review, the source, the inventory and the targets. */
+/** The brief that names the files to review, the source, the inventory, the targets and the language of the rows. */
 export function reviewBrief(view: ReviewBriefView): string {
   return [
     `mode: ${view.mode} ${view.folder}`,
@@ -213,20 +220,28 @@ export function reviewBrief(view: ReviewBriefView): string {
     ...reviewBriefModeLines(view),
     ...(view.project.length > 0 ? ["", ...view.project] : []),
     `A row targets one of: ${view.targets.join(", ")}.`,
+    freeTextLanguageLine(view.language, REVIEW_LANGUAGE),
   ].join("\n");
 }
 
 /** A reply cut to its end, said so. */
 export const earlierTextCut = (tail: string): string => `[earlier text cut]\n${tail}`;
 
-/** The prompt that turns the plain-text review into the answer's schema. */
-export function reviewAnswerPrompt(text: string, problems: readonly string[], targets: readonly string[]): string {
+/** The prompt that turns the plain-text review into the answer's schema, in the review's language: a question it
+ *  shortens is rewritten in the language the reviewer was told to write in. */
+export function reviewAnswerPrompt(
+  text: string, problems: readonly string[], targets: readonly string[], language: string,
+): string {
   return [
     "Turn the review below into the JSON answer. Take the rows from the review as written; invent no row it does not",
     "hold. The verdict follows the rows: GAPS when the review asks one question or more, CLEAR when it asks none,",
     "whatever word the review opens with. A row's severity is Blocking or Major; its question is one closed question",
-    "of at most 300 characters ending with ? (shorten a longer one to what it asks); its evidence is a path:line, a § n or a section heading; its target is the id alone, one of",
-    `${targets.join(", ")} (never the id with a qualifier, such as "F2 (step 1)").`,
+    "of at most 300 characters ending with a question mark (shorten a longer one to what it asks); its evidence is a path:line, a § n or a section heading; its target is the id alone, one of",
+    `${targets.join(", ")} (never the id with a qualifier, such as "F2 (step 1)"). Its topic is the word or two the`,
+    "review names it by, at most 12 characters (\"\" when it names none); its options are the answers the review offers",
+    "for it, the recommended first, each a label of at most 60 characters and a one-line description, [] when it offers",
+    "none.",
+    freeTextLanguageLine(language, REVIEW_LANGUAGE),
     ...(problems.length > 0 ? ["", "The previous answer was refused; fix each of these:", ...problems.map((p) => `- ${p}`)] : []),
     "",
     "The review:",

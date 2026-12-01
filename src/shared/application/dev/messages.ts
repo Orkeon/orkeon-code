@@ -82,12 +82,12 @@ export const changesOutsideWorkFolder = (count: number, paths: string, repositor
 export const treeStatusFailed = (reason: string, repository?: string): string =>
   `preflight ⚠ ${preflightIn(repository)}tree: git status failed: ${reason} (a batch's close stops while git cannot read the tree)`;
 
-// question-round.ts, settle-questions.ts
+// question-round.ts
 export const REWRITE_REFUSED = "the rewrite was refused";
 export const decisionsNotFolded = (problem: string): string =>
   `the body does not say the decisions yet (${problem}); ` +
   "they are recorded under Decisions";
-export const EMPTY_ANSWER_LEAVES_OPEN = "\n(an empty answer leaves the questions in the file)";
+export const formNotShown = (reason: string): string => `the form could not be shown: ${reason}`;
 
 // resolve-work-folder.ts
 export const notARelativeFolderFallback = (source: string, value: string, reason: string, fallback: string): string =>

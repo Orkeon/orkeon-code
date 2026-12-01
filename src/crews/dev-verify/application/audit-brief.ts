@@ -51,10 +51,12 @@ export interface AuditBriefInput {
   suite?: { command: string; outcome: string; tail: string };
   /** The "## Precedents" block the step recalled (T4: mistakes whose signal to check), "" or absent when none. */
   precedents?: string;
+  /** The session's `answer.language`, "" when unset: the language of the findings. */
+  language: string;
 }
 
 const scopeLines = (input: AuditBriefInput): string[] =>
-  auditScopeLines(input.batch, input.mode, input.sheetPath, input.appliedRules);
+  auditScopeLines(input.batch, input.mode, input.sheetPath, input.appliedRules, input.language);
 
 function projectLines({ projectFiles }: AuditBriefInput): string[] {
   const lines = projectFileLines(projectFiles ?? []);

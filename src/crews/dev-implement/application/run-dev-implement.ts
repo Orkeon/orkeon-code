@@ -15,6 +15,7 @@ import type { AffectedTests, Clock, CostIndex, Files, Llm, Logger, Shell, ShellJ
 import { isoDay } from "../../../shared/domain/iso-day.ts";
 import type { ConfigStore } from "../../../shared/application/config-store.ts";
 import type { PullRequestOpener } from "../../../shared/application/git/commit-files.ts";
+import { readLanguage } from "../../../shared/application/answer-language.ts";
 import { loadDevContext } from "../../../shared/application/dev/load-dev-context.ts";
 import { batchStepRefusal } from "../../../shared/application/dev/resolve-checkouts.ts";
 import { codeOfPlanInput } from "../../../shared/domain/dev/artefacts.ts";
@@ -163,6 +164,8 @@ interface Run {
   recalled: Recalled[];
   /** The stale lines of the launch, as the block that ends each role's prompt ("" without any). */
   stale: Recalled;
+  /** The session's `answer.language`, "" when unset: the language of each role's free text. */
+  language: string;
 }
 
 /** A role's prompt with the precedents recalled for it, each block after the contract. */
@@ -296,7 +299,7 @@ async function tidyChanged(run: Run, changed: readonly string[]): Promise<void> 
 function contractInput(run: Run, step: ImplementStep, testCommand: string, carried: readonly CarriedText[], cycle?: readonly ImplementStep[]) {
   return {
     code: run.located.code, sheetPath: `${run.located.dir}/${run.located.name}`, sheet: run.sheet, step,
-    ...(cycle === undefined ? {} : { cycle }), layout: run.pack.layout, testCommand, carried,
+    ...(cycle === undefined ? {} : { cycle }), layout: run.pack.layout, testCommand, carried, language: run.language,
   };
 }
 
@@ -784,6 +787,8 @@ export async function runDevImplement(input: DevImplementInputs, deps: DevImplem
     logFolder, written, verdictMark: verdicts.mark, touched: new Set(record.touched), ran: [], lines: runLines,
     correction: NOTHING_RECALLED, recalled: [],
     stale: { block: staleBlock(Array.isArray(input.stale) ? input.stale : []), ids: [] },
+    // The language of the roles' free text (answer.language), read once: the same line in every brief.
+    language: await readLanguage(deps.config),
   };
   // T5: a correction run carries the mistakes recalled from its finding to both roles.
   if (finding !== "" && open.length > 0) {

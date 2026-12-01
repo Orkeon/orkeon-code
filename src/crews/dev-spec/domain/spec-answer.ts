@@ -4,8 +4,9 @@
 // severity, applied to use cases that exist; every vocabulary term is used; a TBD has its open question; nothing
 // technical is named; every cell fits its table. Ids are code's: UC-nn and BR-nn by position. Pure, no IO.
 import type { Checked } from "../../../shared/domain/agents/charter.ts";
-import { MAX_QUESTIONS, QUESTION_SCHEMA, breaksCell, draftQuestionProblems, tidyOptions } from "../../../shared/domain/dev/questions.ts";
+import { MAX_QUESTIONS, QUESTION_SCHEMA, breaksCell, draftQuestionProblems, tidyOptions, tidyTopic } from "../../../shared/domain/dev/questions.ts";
 import type { DraftQuestion } from "../../../shared/domain/dev/questions.ts";
+import { cutAtWord } from "../../../shared/domain/dev/cut-at-word.ts";
 import { NO_CONTEXT, NO_SUMMARY, NO_USE_CASE, OVERVIEW_IS_FLOWCHART, TECHNICAL, appliesToNamesIds, appliesToUnknown, businessPurity, cellSpansLines, dataImportanceIs, dataSourceIs, fieldSpansLines, noActor, noIntent, noOrigin, noWhere, scenarioSteps, severityIs, termUsedNowhere, tooManyRows, tooManyRules, tooManyUseCases } from "./messages.ts";
 import {
   ANSWER_NOT_AN_OBJECT as NOT_AN_OBJECT, idNameOneLine, nameOneLine, rowIsEmpty, statementOneLine, TBD_WITHOUT_QUESTION, tooManyQuestions,
@@ -139,7 +140,10 @@ function readSpecAnswer(value: unknown): SpecAnswer {
     assumptions: rows(o.assumptions, ["assumption", "validatedBy"]),
     questions: list(o.questions).map((q) => {
       const x = isObject(q) ? q : {};
-      return { severity: text(x.severity), question: text(x.question), impact: text(x.impact), options: tidyOptions(textList(x.options)) };
+      return {
+        severity: text(x.severity), topic: tidyTopic(text(x.topic)), question: text(x.question), impact: text(x.impact),
+        options: tidyOptions(list(x.options)),
+      };
     }),
   };
 }
@@ -165,6 +169,11 @@ function bodyTexts(a: SpecAnswer): string[] {
   ];
 }
 
+/** The texts of an open question that may name a term of the vocabulary. */
+function questionTexts(q: DraftQuestion): string[] {
+  return [q.topic, q.question, q.impact, ...q.options.flatMap((o) => [o.label, o.description])];
+}
+
 function cellProblems(name: string, items: ReadonlyArray<Record<string, string>>, problems: string[]): void {
   items.forEach((row, i) => {
     for (const [key, value] of Object.entries(row)) {
@@ -174,12 +183,25 @@ function cellProblems(name: string, items: ReadonlyArray<Record<string, string>>
   });
 }
 
+/** The answer with each one-line name longer than MAX_NAME_CHARS cut at a word: a language that words a name longer
+ *  than English would refuse the spec. A name is shown, never a key (ids are UC-nn and BR-nn): the cut breaks no
+ *  reference, and a vocabulary term the cut drops is still checked. A name that breaks a line stays refused. */
+function namesCut(a: SpecAnswer): SpecAnswer {
+  const cut = (name: string): string => (oneLine(name) ? cutAtWord(name, MAX_NAME_CHARS) : name);
+  return {
+    ...a,
+    name: cut(a.name),
+    useCases: a.useCases.map((u) => ({ ...u, name: cut(u.name) })),
+    rules: a.rules.map((r) => ({ ...r, name: cut(r.name) })),
+  };
+}
+
 export function checkSpecAnswer(value: unknown): Checked<SpecAnswer> {
   if (!isObject(value)) return { ok: false, problems: [NOT_AN_OBJECT] };
-  const a = readSpecAnswer(value);
+  const a = namesCut(readSpecAnswer(value));
   const problems: string[] = [];
 
-  if (a.name === "" || !oneLine(a.name) || a.name.length > MAX_NAME_CHARS || a.name.includes("—")) {
+  if (a.name === "" || !oneLine(a.name) || a.name.includes("—")) {
     problems.push(nameOneLine(MAX_NAME_CHARS));
   }
   if (a.summary === "") problems.push(NO_SUMMARY);
@@ -189,7 +211,7 @@ export function checkSpecAnswer(value: unknown): Checked<SpecAnswer> {
   if (a.useCases.length > MAX_USE_CASES) problems.push(tooManyUseCases(MAX_USE_CASES));
   a.useCases.forEach((u, i) => {
     const id = useCaseId(i);
-    if (u.name === "" || !oneLine(u.name) || u.name.length > MAX_NAME_CHARS) problems.push(idNameOneLine(id, MAX_NAME_CHARS));
+    if (u.name === "" || !oneLine(u.name)) problems.push(idNameOneLine(id, MAX_NAME_CHARS));
     if (u.actor === "") problems.push(noActor(id));
     if (u.intent === "") problems.push(noIntent(id));
     if (u.where === "") problems.push(noWhere(id));
@@ -203,7 +225,7 @@ export function checkSpecAnswer(value: unknown): Checked<SpecAnswer> {
   if (a.rules.length > MAX_RULES) problems.push(tooManyRules(MAX_RULES));
   a.rules.forEach((r, i) => {
     const id = ruleId(i);
-    if (r.name === "" || !oneLine(r.name) || r.name.length > MAX_NAME_CHARS) problems.push(idNameOneLine(id, MAX_NAME_CHARS));
+    if (r.name === "" || !oneLine(r.name)) problems.push(idNameOneLine(id, MAX_NAME_CHARS));
     if (r.statement === "" || !oneLine(r.statement) || r.statement.length > MAX_STATEMENT_CHARS || r.statement.includes(" · ")) {
       problems.push(statementOneLine(id, MAX_STATEMENT_CHARS));
     }
@@ -235,7 +257,9 @@ export function checkSpecAnswer(value: unknown): Checked<SpecAnswer> {
   }
 
   const body = bodyTexts(a).join("\n");
-  const lower = body.toLowerCase();
+  // A term is used when the body or an open question names it: a term defined for what is still undecided is only in
+  // its question (the purity checks still read the body alone).
+  const lower = [body, ...a.questions.flatMap(questionTexts)].join("\n").toLowerCase();
   for (const v of a.vocabulary) {
     if (v.term !== "" && !lower.includes(v.term.toLowerCase())) problems.push(termUsedNowhere(v.term));
   }

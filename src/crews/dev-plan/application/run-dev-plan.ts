@@ -9,6 +9,7 @@
 import type { AnchorIndex, CodeIndex, Files, Llm, Logger, Shell } from "../../../shared/application/ports.ts";
 import type { ActRoute } from "../../../shared/application/agents/route-agent.ts";
 import type { ConfigStore } from "../../../shared/application/config-store.ts";
+import { readLanguage } from "../../../shared/application/answer-language.ts";
 import { loadDevContext } from "../../../shared/application/dev/load-dev-context.ts";
 import { resolveCheckouts } from "../../../shared/application/dev/resolve-checkouts.ts";
 import { buildOutputsOf, repositoryPacks } from "../../../shared/application/dev/find-repo-pack.ts";
@@ -336,13 +337,15 @@ export async function runDevPlan(input: DevPlanInputs, deps: DevPlanDeps): Promi
   const unpinned = parsed.mustNotChange.filter((r) => r.pinnedBy === null).map((r, i) => ({ key: `U${i + 1}`, behaviour: r.behaviour }));
   const pinned = parsed.mustNotChange.flatMap((r) => (r.pinnedBy === null ? [] : [r.pinnedBy]));
   let shownInventory = renderInventory(inventory, INVENTORY_CAPS.promptChars);
+  // The language of the free text (answer.language), read once: the same line in the plan's asks and its review.
+  const language = await readLanguage(deps.config);
   const promptInput: PlanPromptInput = {
     sourceShown: source.sourceShown, kind: source.kind,
     ...(parsed.changeKind === undefined ? {} : { changeKind: parsed.changeKind }),
     sourceText: read.text.slice(0, SOURCE_CHARS),
     ids: parsed.ids, pinned, unpinned,
     repoCommands: repo.commands, repoLayout: repo.layout, repositories,
-    inventory: shownInventory.text, workShown: ctx.work.folder, precedents: recalled.block,
+    inventory: shownInventory.text, workShown: ctx.work.folder, precedents: recalled.block, language,
   };
   const fixed = buildPlanPrompt({ ...promptInput, sourceText: "", inventory: "" }, []).length;
   const room = MAX_PLAN_PROMPT_CHARS - fixed - REASK_RESERVE;
@@ -412,10 +415,10 @@ export async function runDevPlan(input: DevPlanInputs, deps: DevPlanDeps): Promi
     brief: buildReviewBrief({
       mode: "plan", folder: place.folderShown === "" ? "." : place.folderShown,
       files: [planShown, ...rendered.sheets.map((s) => place.shown(s.name))],
-      source: source.sourceShown, inventory: shownInventory.text, targets,
+      source: source.sourceShown, inventory: shownInventory.text, targets, language,
     }),
     schema: REVIEW_ANSWER_SCHEMA,
-    answerPrompt: (reply, problems) => buildReviewAnswerPrompt(reply, problems, targets),
+    answerPrompt: (reply, problems) => buildReviewAnswerPrompt(reply, problems, targets, language),
     ...reviewChecks(targets),
   }, deps.route, deps.log));
 

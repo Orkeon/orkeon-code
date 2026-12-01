@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { FakeCodeIndex } from "../../../support/doubles/fake-code-index.ts";
 import { FakeFiles } from "../../../support/doubles/fake-files.ts";
 import { FakeHumanInput } from "../../../support/doubles/fake-human-input.ts";
+import type { HumanAnswer } from "../../../support/doubles/fake-human-input.ts";
 import { FakeLlm } from "../../../support/doubles/fake-llm.ts";
 import { FakeLogger } from "../../../support/doubles/fake-logger.ts";
 import { FakeSessionStore } from "../../../support/doubles/fake-session-store.ts";
@@ -37,7 +38,10 @@ export const answer = (over: Partial<ChangeAnswer> = {}): ChangeAnswer => ({
   criteria: [{ name: "The map is read once", statement: "a second request reads no file", proof: "the reproduction turns green", severity: "blocking" }],
   mustNotChange: [{ behaviour: "an absent map gives an empty map", pinnedBy: "loads an absent map" }],
   scope: [], constraints: [], assumptions: [],
-  questions: [{ severity: "Blocking", question: "Does a changed file reload the map?", impact: "CH-01", options: ["Yes", "No"] }],
+  questions: [{
+    severity: "Blocking", topic: "Reload", question: "Does a changed file reload the map?", impact: "CH-01",
+    options: [{ label: "Yes", description: "the map follows the file" }, { label: "No", description: "" }],
+  }],
   ...over,
 });
 
@@ -50,7 +54,7 @@ export const PERF_ANSWER = answer({
  * A checkout with the pack, a reproduction that fails, a model answering the brief then a CLEAR review, a built
  * index, and a human answering `script` in turn (null: unanswered); each question records the brief as it stood.
  */
-export function devChangeSetup(script: Array<string | null> = []) {
+export function devChangeSetup(script: HumanAnswer[] = []) {
   const files = new FakeFiles();
   files.listings.set(WORKSPACE, ["workbench/", ".orkeon/", "src/"]);
   files.listings.set(W, ["cache/"]);

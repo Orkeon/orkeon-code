@@ -19,7 +19,10 @@ import {
   APP_CLOSE_REFUSED_LINE, doneInPlan, doneWithoutRepository, openedPackedAppOnMain, reviewedInApp, twoRepositoriesDone,
 } from "./run-dev-batches.fixtures.ts";
 import { assertHasLine, assertLastLineStarting, assertLineOrder, assertLastLineWith, assertLineWith, assertMergedIn, assertNoLineWith } from "./run-dev-batches.assertions.ts";
-import { assertLineStarting, assertMentions } from "../../../support/assertions/text.ts";
+import { assertEachMentions, assertLineStarting, assertMentions } from "../../../support/assertions/text.ts";
+import { FakeConfigStore } from "../../../support/doubles/fake-config-store.ts";
+import { ANSWER_LANGUAGE_CONFIG_KEY } from "../../../../src/shared/domain/agent-policy/output-styles.ts";
+import { REVIEW_LANGUAGE, freeTextLanguageLine } from "../../../../src/shared/domain/dev/prompts/answer-language.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
 import { NEXT_BATCH_REVIEWER_CHARTER } from "../../../../src/shared/domain/dev/reviewer-charter.ts";
 
@@ -1160,5 +1163,42 @@ describe("runDevBatches — a parallel run", () => {
 
     // Assert
     deepStrictEqual(probed, []);
+  });
+});
+
+describe("runDevBatches — the language of the review", () => {
+  it("reads answer.language once and asks the next batch's review in it", async () => {
+    // Arrange
+    const { files, shell, deps } = setup();
+    reopenF1(files);
+    const llm = clearReviewer();
+    shell.results["git show --format= '1111111'"] = F1_SHOW;
+    await run({ code: "demo" }, { ...deps, reviewerFor: () => llm });
+    markDone(files, "F1");
+    const config = new FakeConfigStore();
+    config.values[ANSWER_LANGUAGE_CONFIG_KEY] = "French";
+
+    // Act
+    await run({ after: ["✓ committed 1111111 on feat/demo: 2 file(s)"] }, { ...deps, config, reviewerFor: () => llm });
+
+    // Assert
+    strictEqual(config.reads.filter((k) => k === ANSWER_LANGUAGE_CONFIG_KEY).length, 1);
+    assertEachMentions(llm.acts.map((a) => a.prompt), freeTextLanguageLine("French", REVIEW_LANGUAGE), 1);
+  });
+
+  it("asks the next batch's review in the language of the files under review when answer.language is unset", async () => {
+    // Arrange
+    const { files, shell, deps } = setup();
+    reopenF1(files);
+    const llm = clearReviewer();
+    shell.results["git show --format= '1111111'"] = F1_SHOW;
+    await run({ code: "demo" }, { ...deps, reviewerFor: () => llm });
+    markDone(files, "F1");
+
+    // Act
+    await run({ after: ["✓ committed 1111111 on feat/demo: 2 file(s)"] }, { ...deps, reviewerFor: () => llm });
+
+    // Assert
+    assertEachMentions(llm.acts.map((a) => a.prompt), freeTextLanguageLine("", REVIEW_LANGUAGE), 1);
   });
 });

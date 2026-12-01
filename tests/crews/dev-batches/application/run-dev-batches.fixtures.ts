@@ -143,7 +143,7 @@ export function clearReviewer(): FakeLlm {
 /** A reviewer raising one Blocking question on F2. */
 export function blockingReviewer(): FakeLlm {
   const llm = new FakeLlm();
-  llm.extractions = [{ verdict: "GAPS", rows: [{ severity: "Blocking", question: "Does F2 still read the parsers F1 gave?", evidence: "DEMO-PLAN-F2.md:6", target: "F2" }] }];
+  llm.extractions = [{ verdict: "GAPS", rows: [{ severity: "Blocking", question: "Does F2 still read the parsers F1 gave?", evidence: "DEMO-PLAN-F2.md:6", target: "F2", topic: "", options: [] }] }];
   return llm;
 }
 
@@ -157,7 +157,7 @@ export function unparsableReviewer(): FakeLlm {
 /** A reviewer raising one Major question on F2. */
 export function majorReviewer(): FakeLlm {
   const llm = new FakeLlm();
-  llm.extractions = [{ verdict: "GAPS", rows: [{ severity: "Major", question: "Does F2 still print the state F1 parses?", evidence: "DEMO-PLAN-F2.md:6", target: "F2" }] }];
+  llm.extractions = [{ verdict: "GAPS", rows: [{ severity: "Major", question: "Does F2 still print the state F1 parses?", evidence: "DEMO-PLAN-F2.md:6", target: "F2", topic: "", options: [] }] }];
   return llm;
 }
 

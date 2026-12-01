@@ -84,7 +84,6 @@ export const notInFirstStep = (row: string): string => `${row}: its test is not 
 // ── The plan's own fields ───────────────────────────────────────────────
 
 export const FEATURE_EMPTY = "feature is empty";
-export const featureTooLong = (length: number, max: number): string => `feature is ${length} characters, longer than ${max}`;
 export const LAYERS_EMPTY = "layers is empty";
 export const batchCount = (max: number, count: number): string => `between 1 and ${max} batches, not ${count}`;
 export const nameRepeats = (at: string, first: string): string => `${at}: the name repeats ${first}`;

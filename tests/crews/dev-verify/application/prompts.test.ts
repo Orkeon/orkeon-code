@@ -4,9 +4,11 @@
 import { describe, it } from "node:test";
 import { ok } from "node:assert";
 
-import { AUDITOR_SYSTEM } from "../../../../src/crews/dev-verify/application/prompts.ts";
+import { AUDITOR_SYSTEM, auditScopeLines } from "../../../../src/crews/dev-verify/application/prompts.ts";
+import { AUDIT_LANGUAGE, freeTextLanguageLine } from "../../../../src/shared/domain/dev/prompts/answer-language.ts";
 import { HOST_WORDS, MATERIAL, REMOVED_FROM_SYSTEM, SHARED_RULES, SYSTEM_MARKERS, auditorOwnWords } from "./prompts.fixtures.ts";
-import { assertOmits } from "../../../support/assertions/text.ts";
+import { LANGUAGE_CASES } from "../../../support/fixtures/answer-languages.ts";
+import { assertHasLine, assertOmits } from "../../../support/assertions/text.ts";
 
 describe("AUDITOR_SYSTEM — one marker per behaviour", () => {
   for (const [behaviour, marker] of SYSTEM_MARKERS) {
@@ -80,4 +82,21 @@ describe("AUDITOR_SYSTEM — one marker per behaviour", () => {
     // Assert
     assertOmits(system, material);
   });
+});
+
+describe("auditScopeLines — the language of the findings", () => {
+  for (const mode of ["fast", "full", "resume"]) {
+    for (const c of LANGUAGE_CASES) {
+      it(`${c.name}, in a ${mode} audit`, () => {
+        // Arrange
+        const expected = freeTextLanguageLine(c.language, AUDIT_LANGUAGE);
+
+        // Act
+        const lines = auditScopeLines("F2", mode, "workbench/demo/DEMO-PLAN-F2.md", "DDD-01", c.language);
+
+        // Assert
+        assertHasLine(lines, expected);
+      });
+    }
+  }
 });

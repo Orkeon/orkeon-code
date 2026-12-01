@@ -121,9 +121,12 @@ export const VOICE_REPLY_DOC: ConfigKeyDoc = {
 
 export const ANSWER_LANGUAGE_DOC: ConfigKeyDoc = {
   description:
-    "The language the assistant answers in, e.g. 'French', unless the user writes in another one. " +
-    "Omitted = the language of each request.",
-  consumedBy: "/assistant, /summary, /transcribe --then, /voice send and /voice --go (the main loop's prompt)",
+    "The language the assistant answers in, e.g. 'French' (the main loop follows a request written in another " +
+    "one), and the one /analyze and the /dev-* commands write in. Omitted = the language of each request.",
+  consumedBy:
+    "/assistant, /summary, /transcribe --then, /voice send and /voice --go (the main loop's prompt); /analyze (its " +
+    "synthesis); /dev-spec, /dev-change, /dev-learn, /dev-plan, /dev-implement, /dev-verify and /dev-batches (their " +
+    "questions, the files they write, their reviews' questions and their audits' findings)",
 };
 
 /** `n` with its thousands apart: 32 000. */

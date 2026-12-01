@@ -209,7 +209,7 @@ celui de la section).
 - Une CLI qui tourne malgré tout sur une clé plutôt que sur sa connexion est refusée avant de répondre, et l'appel
   ne bascule pas (`Llm:AgentCli:RequireLogin`, `true`).
 - Avant le premier lancement : `claude` sur le `PATH`, connecté une fois (`claude /login`).
-- Tout mode sauf docker : Orkeon `1.4.0` porte le fournisseur, et l'épingle aussi, quinze commits plus loin, si bien
+- Tout mode sauf docker : Orkeon `1.4.0` porte le fournisseur, et l'épingle aussi, vingt commits plus loin, si bien
   que les modes tool et source l'exécutent. L'image n'a ni `claude` ni sa connexion.
 - Chaque verbe d'`orkeon` accepte ces settings, `orkeon runs list` compris (Orkeon #472).
 - [`config/appsettings.agent-cli.example.json`](../../config/appsettings.agent-cli.example.json) est l'exemple :
@@ -416,7 +416,7 @@ Dans le REPL, `/config` liste, lit et écrit les clés de session, rangées dans
 | `permissions.fallback` | `default` | le mode utilisé quand ni un préfixe ni `/mode` n'en a choisi un |
 | `tools.extra` | | les outils supplémentaires offerts au modèle ([ci-dessous](#outils-supplémentaires--serveurs-mcp-et-plugins)) |
 | `voice.reply` | | lit chaque réponse à voix haute ([synthèse vocale](speech.md#synthèse-vocale)) |
-| `answer.language` | | la langue dans laquelle l'assistant répond, sauf si une requête est écrite dans une autre |
+| `answer.language` | | la langue dans laquelle l'assistant répond (la boucle principale suit une requête écrite dans une autre), celle dans laquelle `/analyze` rédige sa synthèse, et celle dans laquelle les commandes `/dev-*` (`/dev-spec`, `/dev-change`, `/dev-learn`, `/dev-plan`, `/dev-implement`, `/dev-verify`, `/dev-batches`) rédigent leurs questions, leurs options, leurs fichiers de prose (spec, plan, fiches, rapports), les questions de leurs relectures et les constats de leurs audits (les identifiants, sévérités, verdicts et les libellés que le code relit restent tels quels, le code, les commentaires et les noms de tests qu'écrit un lot suivent les conventions du dépôt, et les lignes que `/dev-learn` propose suivent leur fichier propriétaire) ; non renseignée, chacune se rabat sur la langue que ses [prompts](crew-prompts.md) nomment |
 | `compaction.trigger` | la fenêtre moins la place dont un tour a besoin | le nombre de tokens auquel la compaction automatique se déclenche |
 | `compaction.prune` | `off` | le modèle de décision du runtime élague les résultats d'outils périmés d'un tour en cours et des acts des crews dev, et les sections les moins pertinentes des rapports joints d'`explore_parallel` au-delà de 32 000 caractères |
 | `route.agents` | `off` | à chaque lancement d'un crew, le modèle de décision du runtime choisit le profil le moins cher de `route.ladder` qui convient à la commande ; dans un crew, de même pour l'act d'un relecteur ou de l'auditeur, et pour les agents qu'un tour lance (l'explorateur, le rédacteur, le vérificateur), chacun sous le `agents.<kind>.profile` de sa sorte |

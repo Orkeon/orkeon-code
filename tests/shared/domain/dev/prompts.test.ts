@@ -3,7 +3,7 @@
 // the prompt catalogue or the fixtures. Run:
 //   node --test tests/shared/domain/dev/prompts.test.ts
 import { describe, it } from "node:test";
-import { ok, strictEqual } from "node:assert";
+import { deepStrictEqual, ok, strictEqual } from "node:assert";
 
 import { reviewSystem } from "../../../../src/shared/domain/dev/prompts.ts";
 import { BOUNDED_READ_RULE, NODE_READ_RULE } from "../../../../src/shared/domain/dev/reading-rule.ts";
@@ -11,7 +11,7 @@ import { assertBefore, assertMentions, assertOmits } from "../../../support/asse
 import { assertHolds, assertLacks, assertNoMarker } from "./prompts.assertions.ts";
 import {
   BRIEF_PIECES, MARK, MODE_FOCUS, NEXT_BATCH_ABSENT_TOOLS, NEXT_BATCH_FOCUS, SETTLED_PIECES, SYSTEM_MARKERS, promptMarkers,
-  ALL_MODES, CODE_ANSWERED_ASKS, GLOB_LOOKUP, LOOKUP_MODES, MATERIAL_OF_THE_BRIEF, SYMBOL_SOURCE_LOOKUP, CODE_CHECKED_ANCHORS, LISTED_MODES, PROJECT_LIST_MARKER, REPEATED_WHOLE_FILE_BAN,
+  ALL_MODES, CODE_ANSWERED_ASKS, GLOB_LOOKUP, LOOKUP_MODES, MATERIAL_OF_THE_BRIEF, SYMBOL_SOURCE_LOOKUP, CODE_CHECKED_ANCHORS, LISTED_MODES, OPTIONS_MODES, OPTIONS_RULE, PROJECT_LIST_MARKER, REPEATED_WHOLE_FILE_BAN,
   SECOND_TIE_CONDITION, SETTLED_BY_MATERIAL, TIE_RULE, UNCHECKED_ANCHOR_ASKS,
 } from "./prompts.fixtures.ts";
 
@@ -214,6 +214,19 @@ describe("reviewSystem — what it asks and how it reads, in every mode", () => 
 
       // Assert
       strictEqual(system.includes(PROJECT_LIST_MARKER), listed, `the ${mode} system`);
+    });
+  }
+
+  for (const c of OPTIONS_MODES) {
+    it(`asks a choice as options, out of the question's text, only when its questions go to a form: ${c.mode}`, () => {
+      // Arrange
+      const { mode, asked } = c;
+
+      // Act
+      const system = reviewSystem(mode);
+
+      // Assert
+      deepStrictEqual(OPTIONS_RULE.map((marker) => system.includes(marker)), OPTIONS_RULE.map(() => asked), `the ${mode} system`);
     });
   }
 });

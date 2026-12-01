@@ -5,7 +5,8 @@ import { FakeClock } from "../../../support/doubles/fake-clock.ts";
 import { FakeCodeIndex } from "../../../support/doubles/fake-code-index.ts";
 import { FakeFiles } from "../../../support/doubles/fake-files.ts";
 import { FakeHumanInput } from "../../../support/doubles/fake-human-input.ts";
-import type { HumanQuestion } from "../../../support/doubles/fake-human-input.ts";
+import { LEFT_OPEN } from "../../../support/doubles/fake-human-input.ts";
+import type { HumanAnswer, HumanQuestion } from "../../../support/doubles/fake-human-input.ts";
 import { FakeLlm } from "../../../support/doubles/fake-llm.ts";
 import { FakeLogger } from "../../../support/doubles/fake-logger.ts";
 import { FakeSessionStore } from "../../../support/doubles/fake-session-store.ts";
@@ -25,8 +26,9 @@ export const SPEC = `${CODE}/SPEC-prune.md`;
 export const CLEAR = { verdict: "CLEAR", rows: [] };
 export const REQUEST = "Prune old memory entries before a cut-off.";
 
-/** A person answering from a script: a string answers, null is nobody. Each question sees the spec as it is then. */
-export function scripted(files: FakeFiles, script: Array<string | null>) {
+/** A person answering from a script: a string answers, LEFT_OPEN leaves a tab unanswered, null is nobody. Each
+ *  question sees the spec as it is then. */
+export function scripted(files: FakeFiles, script: HumanAnswer[]) {
   const asked: Array<HumanQuestion & { specThen: string }> = [];
   const human = new FakeHumanInput();
   human.answers = script;
@@ -35,7 +37,7 @@ export function scripted(files: FakeFiles, script: Array<string | null>) {
 }
 
 /** A checkout, a model answering ANSWER then a CLEAR review, a built index, and a person answering `script`. */
-export function devSpecSetup(script: Array<string | null> = []) {
+export function devSpecSetup(script: HumanAnswer[] = []) {
   const files = new FakeFiles();
   files.listings.set(WORKSPACE, ["workbench/", "src/"]);
   files.listings.set(W, ["prune/"]);
@@ -56,7 +58,7 @@ export function devSpecSetup(script: Array<string | null> = []) {
 export type Setup = ReturnType<typeof devSpecSetup>;
 
 /** `devSpecSetup(script)` on a clock moving 30 s at each read: each timed phase takes a known time. */
-export function timedSetup(script: Array<string | null>): Setup {
+export function timedSetup(script: HumanAnswer[]): Setup {
   const f = devSpecSetup(script);
   const clock = new FakeClock();
   clock.tickMs = 30_000;
@@ -76,12 +78,12 @@ export const folded = (): SpecAnswer => ({ ...ANSWER, questions: ANSWER.question
 
 /** A review with one Blocking row on UC-01. */
 export const GAPS_REVIEW = {
-  verdict: "GAPS", rows: [{ severity: "Blocking", question: "Is the user told which entries were pruned?", evidence: "§ 4", target: "UC-01" }],
+  verdict: "GAPS", rows: [{ severity: "Blocking", question: "Is the user told which entries were pruned?", evidence: "§ 4", target: "UC-01", topic: "", options: [] }],
 };
 
 /** The spec a first run leaves when the person answered Q1 "No" and left Q2 open. */
 export async function specWithQ1Decided(): Promise<string> {
-  const first = devSpecSetup(["No", "Leave it open"]);
+  const first = devSpecSetup([["No"], LEFT_OPEN]);
   first.llm.extractions = [ANSWER, CLEAR, folded()];
   await run(first);
   return first.files.files.get(SPEC) ?? "";

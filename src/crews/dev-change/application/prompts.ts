@@ -4,6 +4,8 @@
 // index's rows, the precedents the shared memory recalled. ./change-material.ts cuts the material to its room.
 import type { Decision } from "../../../shared/domain/dev/questions.ts";
 import type { ChangeKind } from "../../../shared/domain/dev/spec-format.ts";
+import { SPEC_LANGUAGE, freeTextLanguageLine } from "../../../shared/domain/dev/prompts/answer-language.ts";
+import { QUESTION_OPTION_RULES } from "../../../shared/domain/dev/prompts/question-options.ts";
 
 export type ChangePromptMode = "draft" | "revision" | "fold";
 
@@ -27,8 +29,8 @@ const CHANGE_INSTRUCTIONS: string = [
   "Questions:",
   "- Ask only what neither the origin, the facts nor the code settles and what would change a criterion or the " +
     "scope. Never ask what a decision below already settled.",
-  "- Each question is one line ending with ?, Blocking or Major; options are none, or two to four short answers " +
-    "with the one you recommend first. A TBD needs its question.",
+  "- Each question is one line ending with a question mark, Blocking or Major. A TBD needs its question.",
+  ...QUESTION_OPTION_RULES,
 ].join("\n");
 
 const MODE_LINES: Record<ChangePromptMode, string> = {
@@ -49,14 +51,15 @@ export const NO_INVENTORY = "(nothing)";
 
 const decisionLines = (ds: readonly Decision[]): string[] => ds.map((d) => `- ${d.id}: ${d.question} → ${d.answer}`);
 
-/** The head of the brief's prompt: the instructions, the code, its kind, the mode, then the problems and the
- *  decisions when any. */
+/** The head of the brief's prompt: the instructions, the code, its kind, the mode, the language (`answer.language`,
+ *  "" when unset), then the problems and the decisions when any. */
 export function changePromptHead(
   code: string, kind: ChangeKind, mode: ChangePromptMode, problems: readonly string[],
-  decisions: readonly Decision[], fresh: readonly Decision[],
+  decisions: readonly Decision[], fresh: readonly Decision[], language: string,
 ): string[] {
   return [
     CHANGE_INSTRUCTIONS, "", `Code: ${code}. Kind: ${kind}.`, MODE_LINES[mode],
+    freeTextLanguageLine(language, SPEC_LANGUAGE),
     ...(problems.length > 0 ? ["", "The previous answer was refused; fix each of these:", ...problems.map((p) => `- ${p}`)] : []),
     ...(decisions.length > 0 ? ["", "Decisions, settled by the person:", ...decisionLines(decisions)] : []),
     ...(fresh.length > 0 ? ["", "Decisions of this run, to write into the brief:", ...decisionLines(fresh)] : []),

@@ -22,7 +22,7 @@ export const SYSTEM_MARKERS: ReadonlyArray<[behaviour: string, marker: string]> 
   ["hunts gaps, no praise", "hunt for gaps the author did not close"],
   ["only looks", "you alter no file"],
   ["closed questions", "settled by a yes, a no, or a choice"],
-  ["one sentence ending with ?", "closes with a question mark"],
+  ["one sentence ending with a question mark", "closes with a question mark"],
   ["a question of 300 characters at most", "one sentence of at most 300 characters"],
   ["cited or dropped", "a finding without a citation is dropped"],
   ["two weights, Major on a hesitation", "When you hesitate between the two, take Major."],
@@ -128,3 +128,17 @@ export const LOOKUP_MODES: ReadonlyArray<{ mode: ReviewMode; symbolSource: boole
 
 /** Where a reviewer looks for an answer before asking, in words that fit every mode's brief. */
 export const MATERIAL_OF_THE_BRIEF = "the other files the brief names";
+
+/** The rule that a question which is a choice gives its answers as options, kept out of its text. */
+export const OPTIONS_RULE: readonly string[] = [
+  "When a question is a choice between answers, give them as its options: two to four, the recommended one first,",
+  "do not repeat them in the question's",
+];
+
+/** Each mode, and whether its review asks a choice as options: the spec's and the brief's, asked in a form. */
+export const OPTIONS_MODES: ReadonlyArray<{ mode: ReviewMode; asked: boolean }> = [
+  { mode: "spec", asked: true },
+  { mode: "change", asked: true },
+  { mode: "plan", asked: false },
+  { mode: "next-batch", asked: false },
+];

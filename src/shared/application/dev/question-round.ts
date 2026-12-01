@@ -1,14 +1,15 @@
-// One round of questions on a written spec or change brief: the questions asked one at a time (settleQuestions),
-// the file's open-questions and decisions sections rewritten and written after each answer, then - when anything
+// One round of questions on a written spec or change brief: the questions asked in forms (settleQuestions),
+// the file's open-questions and decisions sections rewritten and written after each form that decided, then - when anything
 // was decided and the caller gave a fold - one fold: the caller's model call rewrites the body with the decisions,
-// and the folded file is written (foldDecisions). A caller that gives none folds itself, once, when its rounds are
-// over. A fold that fails leaves the decisions recorded in their section and says so in a warning: an answer a
-// person gave is never lost.
+// and the folded file is written (foldDecisions). A question the fold adds (an id not open before it) is asked in turn
+// and its answers folded again, at most MAX_ADDED_ASKS times, so that a fold adding a question each time never loops.
+// A caller that gives none folds itself, once, when its rounds are over. A fold that fails leaves the decisions recorded in their section and says so in a warning: an answer a
+// person gave is never lost. A form the runtime could not show is a warning too, beside the BLOCKED it leads to.
 import type { HumanInput } from "../ports.ts";
-import { withQuestionSections } from "../../domain/dev/questions.ts";
+import { addedQuestions, withQuestionSections } from "../../domain/dev/questions.ts";
 import type { Decision, Question } from "../../domain/dev/questions.ts";
 import { settleQuestions } from "./settle-questions.ts";
-import { REWRITE_REFUSED, decisionsNotFolded } from "./messages.ts";
+import { REWRITE_REFUSED, decisionsNotFolded, formNotShown } from "./messages.ts";
 
 export interface RoundState { text: string; open: Question[]; decisions: Decision[] }
 export type Folded = { ok: true; text: string; open: Question[] } | { ok: false; problems: string[] };
@@ -30,21 +31,39 @@ export interface RoundDeps {
 
 export interface RoundOutcome { state: RoundState; made: Decision[]; blocked: boolean; warnings: string[] }
 
+/** How many times a round asks the questions its fold added, then folds again: past it, they stay open. */
+export const MAX_ADDED_ASKS = 2;
+
 export async function questionRound(
   state: RoundState, deps: RoundDeps, which: (q: Question) => boolean = () => true,
 ): Promise<RoundOutcome> {
-  let text = state.text;
-  const settled = await settleQuestions(deps.label, state.open, state.decisions, {
-    human: deps.human, today: deps.today,
-    save: async (open, decisions) => {
-      text = withQuestionSections(text, open, decisions, deps.headings);
-      await deps.write(text);
-    },
-  }, which);
-  const next: RoundState = { text, open: settled.open, decisions: settled.decisions };
-  if (deps.fold === undefined) return { state: next, made: settled.made, blocked: settled.blocked, warnings: [] };
-  const folded = await foldDecisions(next, settled.made, deps.fold, deps.write);
-  return { state: folded.state, made: settled.made, blocked: settled.blocked, warnings: folded.warnings };
+  let current = state;
+  let pick = which;
+  const made: Decision[] = [];
+  const warnings: string[] = [];
+  for (let asks = 0; ; asks++) {
+    let text = current.text;
+    const settled = await settleQuestions(deps.label, current.open, current.decisions, {
+      human: deps.human, today: deps.today,
+      save: async (open, decisions) => {
+        text = withQuestionSections(text, open, decisions, deps.headings);
+        await deps.write(text);
+      },
+    }, pick);
+    current = { text, open: settled.open, decisions: settled.decisions };
+    made.push(...settled.made);
+    if (settled.reason !== undefined) warnings.push(formNotShown(settled.reason));
+    if (deps.fold === undefined) return { state: current, made, blocked: settled.blocked, warnings };
+    const before = current.open;
+    const folded = await foldDecisions(current, settled.made, deps.fold, deps.write);
+    current = folded.state;
+    warnings.push(...folded.warnings);
+    const added = new Set(addedQuestions(before, current.open).map((q) => q.id));
+    if (settled.blocked || added.size === 0 || asks >= MAX_ADDED_ASKS) {
+      return { state: current, made, blocked: settled.blocked, warnings };
+    }
+    pick = (q) => added.has(q.id);
+  }
 }
 
 /** One fold of `made` into the body of `state`, the folded file written: nothing to do when nothing was decided, a

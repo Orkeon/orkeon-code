@@ -6,10 +6,11 @@ import { deepStrictEqual, ok, strictEqual } from "node:assert";
 import { CARRIED_CONTRACT_CHARS, classOf, greenContract, redContract, staleBlock, stubsOf, testCommandFor } from "../../../../src/crews/dev-implement/domain/contracts.ts";
 import {
   ASSUMPTION_SAYS, contractInput, GREEN_CARRIED_SAYS, GREEN_SAYS, LAYOUT, laterStep, pastTheRoom, RED_CARRIED_SAYS, RED_SAYS, SHEET,
-  SHEET_AND_TEST_CARRIED, STALE_BLOCK, STALE_LINES, STUB_CARRIED, stepCreating, stepWithStubs, stepWithTestFile, STUBS_SAY,
+  SHEET_AND_TEST_CARRIED, STALE_BLOCK, STALE_LINES, STUB_CARRIED, stepCreating, stepWithStubs, stepWithTestFile, STUBS_SAY, LANGUAGE_CASES,
 } from "./contracts.fixtures.ts";
 import { assertCarriedBeforeRules, assertNodeRules } from "./contracts.assertions.ts";
 import { assertMentions } from "../../../support/assertions/text.ts";
+import { CODE_KEEPS_REPOSITORY_CONVENTIONS, IMPLEMENT_LANGUAGE, freeTextLanguageLine } from "../../../../src/shared/domain/dev/prompts/answer-language.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
 
 describe("testCommandFor", () => {
@@ -213,7 +214,7 @@ describe("redContract / greenContract", () => {
 
     // Assert
     ok(cut.includes("more characters)"));
-    ok(cut.length < CARRIED_CONTRACT_CHARS + 4_000, String(cut.length));
+    ok(cut.length < CARRIED_CONTRACT_CHARS + 5_000, String(cut.length));
   });
 
   it("lets the test author stub the files the step creates", () => {
@@ -329,4 +330,30 @@ describe("staleBlock", () => {
     // Assert
     strictEqual(block, "");
   });
+});
+
+describe("redContract / greenContract — the language of the free text", () => {
+  for (const c of LANGUAGE_CASES) {
+    it(`${c.name}, in the test author's brief`, () => {
+      // Arrange
+      const input = contractInput({ language: c.language });
+
+      // Act
+      const red = redContract(input);
+
+      // Assert
+      assertMentions(red, [`- ${freeTextLanguageLine(c.language, IMPLEMENT_LANGUAGE)}`, `- ${CODE_KEEPS_REPOSITORY_CONVENTIONS}`]);
+    });
+
+    it(`${c.name}, in the implementer's brief`, () => {
+      // Arrange
+      const input = contractInput({ language: c.language });
+
+      // Act
+      const green = greenContract(input, { tail: "", log: null });
+
+      // Assert
+      assertMentions(green, [`- ${freeTextLanguageLine(c.language, IMPLEMENT_LANGUAGE)}`, `- ${CODE_KEEPS_REPOSITORY_CONVENTIONS}`]);
+    });
+  }
 });

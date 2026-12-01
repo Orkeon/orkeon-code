@@ -9,8 +9,9 @@ import type { Checked } from "../../../shared/domain/agents/charter.ts";
 import { DESIGN_RULE_IDS } from "../../../shared/domain/dev/design-rules.ts";
 import type { ChangeKind, SourceKind } from "../../../shared/domain/dev/spec-format.ts";
 import { BUILD_STEP } from "../../../shared/domain/dev/markers.ts";
+import { cutAtBreak, cutAtWord, cutsApart } from "../../../shared/domain/dev/cut-at-word.ts";
 import { anchorOutsideRepository, batchNamesNoRepository, batchRepositoryUnknown, projectOutsideRepository } from "./messages.ts";
-import { ANCHOR_KINDS, DESIGN_RULE_ID, ELEMENT_LAYERS, FEATURE_EMPTY, LAYERS_EMPTY, NOT_RELATIVE, TEST_LEVELS, TOOLS_FOLDER, WORK_FOLDER, anchorNeedsPath, anchorNotShown, anchorPathColon, appliedAndNa, batchCount, cannotBeAnchored, docsAndCode, elementHoldsBody, elementTooLong, featureTooLong, holdsBreak, holdsCodeBreak, holdsLabel, inInventory, memberIsNot, missingOrNot, moreProblems, naTwice, naWithoutReason, nameEmpty, nameRepeats, nameTooLong, namesNoId, neitherAppliedNorNa, noCharacterisation, noCodeElement, noCodeOwner, noProductionAnchor, noTest, noTestAnchor, noTestCarries, notBatchOfPlan, notDesignRuleId, notEarlierBatch, notInFirstStep, notUnpinnedRow, ownerIsPath, pinnedNotInPlan, projectEmpty, refAnchorNeedsRef, reuseNotShown, shareUnordered, startsWithMarker, stepCount, titleEmpty, titleIsBuildStep, titleRepeats, titleTooLong, traceNotSourceId, traceTwice } from "./messages.ts";
+import { ANCHOR_KINDS, DESIGN_RULE_ID, ELEMENT_LAYERS, FEATURE_EMPTY, LAYERS_EMPTY, NOT_RELATIVE, TEST_LEVELS, TOOLS_FOLDER, WORK_FOLDER, anchorNeedsPath, anchorNotShown, anchorPathColon, appliedAndNa, batchCount, cannotBeAnchored, docsAndCode, elementHoldsBody, elementTooLong, holdsBreak, holdsCodeBreak, holdsLabel, inInventory, memberIsNot, missingOrNot, moreProblems, naTwice, naWithoutReason, nameEmpty, nameRepeats, nameTooLong, namesNoId, neitherAppliedNorNa, noCharacterisation, noCodeElement, noCodeOwner, noProductionAnchor, noTest, noTestAnchor, noTestCarries, notBatchOfPlan, notDesignRuleId, notEarlierBatch, notInFirstStep, notUnpinnedRow, ownerIsPath, pinnedNotInPlan, projectEmpty, refAnchorNeedsRef, reuseNotShown, shareUnordered, startsWithMarker, stepCount, titleEmpty, titleIsBuildStep, titleRepeats, titleTooLong, traceNotSourceId, traceTwice } from "./messages.ts";
 import {
   ANSWER_NOT_AN_OBJECT as NOT_AN_OBJECT, fieldEmpty, notASourceId as notSourceId,
 } from "../../../shared/domain/dev/messages.ts";
@@ -372,13 +373,23 @@ function trimAnchor(a: AnchorRef): AnchorRef {
 /** The slips a model makes in the shape, mended where they have a single reading: a source id
  *  written in a test's covers moves to its ids, a ref anchor's path equal to its ref's path is
  *  dropped, a reuse entry that starts with a shown ref ("I3 class Account") keeps the ref alone, a repository named
- *  in one checkout (no repositories listed) is blanked: there is none to name (ADR 0054). */
+ *  in one checkout (no repositories listed) is blanked: there is none to name (ADR 0054), a step title longer than
+ *  MAX_TITLE and a feature longer than MAX_FEATURE are cut at a word, a test name longer than MAX_TEST_NAME at its last
+ *  `_` or space that fits (a language that words a behaviour longer than English would refuse the plan). A pinned
+ *  test's name names a test that exists, and a name with no break (a camel-case identifier) has no cut that keeps it
+ *  valid: both stay as written, refused when too long. A cut that would make a title equal to another of its batch, or
+ *  a test name equal to another of the plan, is not made: the name stays whole, refused for its length rather than
+ *  as a repeat the model did not write. */
 function mended(a: PlanAnswer, ctx: PlanCheckContext): PlanAnswer {
   const single = (ctx.repositories ?? []).length === 0;
+  const tests = a.batches.flatMap((b) => b.steps.flatMap((s) => s.tests));
+  const names = cutsApart(tests.map((t) => t.name), (n, i) => (tests[i].level === "pinned" ? n : (cutAtBreak(n, MAX_TEST_NAME) ?? n)));
+  let next = 0;
   const test = (t: PlanTest): PlanTest => {
+    const name = names[next++];
     const moved = t.covers.filter((u) => !ctx.unpinned.includes(u) && ctx.sourceIds.includes(u));
-    if (moved.length === 0) return t;
-    return { ...t, ids: [...t.ids, ...moved.filter((id) => !t.ids.includes(id))], covers: t.covers.filter((u) => !moved.includes(u)) };
+    if (moved.length === 0) return { ...t, name };
+    return { ...t, name, ids: [...t.ids, ...moved.filter((id) => !t.ids.includes(id))], covers: t.covers.filter((u) => !moved.includes(u)) };
   };
   const anchor = (x: AnchorRef): AnchorRef => {
     if (x.kind !== "ref" || x.ref === undefined || x.path === undefined || ctx.refPaths.get(x.ref) !== x.path) return x;
@@ -391,16 +402,18 @@ function mended(a: PlanAnswer, ctx: PlanCheckContext): PlanAnswer {
   };
   return {
     ...a,
+    feature: cutAtWord(a.feature, MAX_FEATURE),
     reuse: a.reuse.map(reuse),
-    batches: a.batches.map((b) => ({
-      ...b,
-      repository: single ? "" : b.repository,
-      steps: b.steps.map((s) => ({
+    batches: a.batches.map((b) => {
+      const titles = cutsApart(b.steps.map((s) => s.title), (t) => cutAtWord(t, MAX_TITLE));
+      const steps = b.steps.map((s, j) => ({
         ...s,
+        title: titles[j],
         tests: s.tests.map(test),
         anchors: { tests: s.anchors.tests.map(anchor), doubles: s.anchors.doubles.map(anchor), production: s.anchors.production.map(anchor) },
-      })),
-    })),
+      }));
+      return { ...b, repository: single ? "" : b.repository, steps };
+    }),
   };
 }
 
@@ -762,7 +775,6 @@ export function checkPlanAnswer(value: unknown, ctx: PlanCheckContext): Checked<
   const problems: string[] = [];
   // 24: the plan's own fields.
   if (a.feature === "") problems.push(FEATURE_EMPTY);
-  else if (a.feature.length > MAX_FEATURE) problems.push(featureTooLong(a.feature.length, MAX_FEATURE));
   if (a.layers.filter((l) => l !== "").length === 0) problems.push(LAYERS_EMPTY);
   problems.push(...cellProblems(cellsOf(a)));
   // 2: the batch count.

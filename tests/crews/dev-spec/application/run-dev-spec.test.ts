@@ -1,6 +1,7 @@
 // runDevSpec over FakeFiles, FakeShell, FakeCodeIndex, FakeLlm and a scripted HumanInput: a new spec written, its
-// questions asked Blocking first with each answer in the file before the next question, the fold, the review and
-// its Blocking row asked; the unattended run that ends BLOCKED with the questions in the file and no review; the
+// questions asked Blocking first in one form, its decisions in the file before the next form, the fold, the review and
+// its Blocking row asked; the unattended run that ends BLOCKED with the questions in the file and no review; a form
+// submitted with every tab empty, which leaves the questions open without blocking; the
 // revision that keeps the decisions; the refusals before any model call; nothing written outside the code folder.
 // Run:  node --test tests/crews/dev-spec/application/run-dev-spec.test.ts
 import { describe, it } from "node:test";
@@ -9,8 +10,14 @@ import { deepStrictEqual, ok, rejects, strictEqual } from "node:assert";
 import { GIT_TOPLEVEL } from "../../../../src/shared/application/dev/resolve-work-folder.ts";
 import { parseDecisions, parseOpenQuestions } from "../../../../src/shared/domain/dev/questions.ts";
 import { runDevSpec } from "../../../../src/crews/dev-spec/application/run-dev-spec.ts";
-import { DEV_SPEC_NEXT } from "../../../../src/crews/dev-spec/application/messages.ts";
+import { DEV_SPEC_NEXT, stillBlocking } from "../../../../src/crews/dev-spec/application/messages.ts";
+import { formNotShown } from "../../../../src/shared/application/dev/messages.ts";
+import { LEFT_OPEN } from "../../../support/doubles/fake-human-input.ts";
 import { FakePrecedents, PRECEDENTS_SAMPLE } from "../../../support/doubles/fake-precedents.ts";
+import { assertEachMentions, assertMentions } from "../../../support/assertions/text.ts";
+import { FakeConfigStore } from "../../../support/doubles/fake-config-store.ts";
+import { ANSWER_LANGUAGE_CONFIG_KEY } from "../../../../src/shared/domain/agent-policy/output-styles.ts";
+import { REVIEW_LANGUAGE, SPEC_LANGUAGE, freeTextLanguageLine } from "../../../../src/shared/domain/dev/prompts/answer-language.ts";
 import {
   ANSWER, CLEAR, CODE, GAPS_REVIEW, REQUEST, SPEC, SPEC_TIMING, devSpecSetup, folded, run, specWithQ1Decided, timedSetup,
 } from "./run-dev-spec.fixtures.ts";
@@ -21,7 +28,7 @@ import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
 describe("runDevSpec — a new spec settled with the person", () => {
   it("ends its summary on the time each phase took, the person's questions apart from the model's fold", async () => {
     // Arrange
-    const f = timedSetup(["No", "Leave it open"]);
+    const f = timedSetup([["No"], LEFT_OPEN]);
     f.llm.extractions = [ANSWER, CLEAR, folded()];
 
     // Act
@@ -33,7 +40,7 @@ describe("runDevSpec — a new spec settled with the person", () => {
 
   it("runs the reviewer's act on the profile its route answers", async () => {
     // Arrange
-    const f = devSpecSetup(["No", "Leave it open"]);
+    const f = devSpecSetup([["No"], LEFT_OPEN]);
     f.llm.extractions = [ANSWER, CLEAR, folded()];
 
     // Act
@@ -43,9 +50,9 @@ describe("runDevSpec — a new spec settled with the person", () => {
     strictEqual(f.llm.acts[0].request.profile, "small");
   });
 
-  it("asks Blocking first, writes each answer before the next question, reviews, folds, ends on /dev-plan", async () => {
+  it("asks Blocking first in one form, writes its decisions, reviews, folds, ends on /dev-plan", async () => {
     // Arrange
-    const f = devSpecSetup(["No", "Leave it open"]);
+    const f = devSpecSetup([["No"], LEFT_OPEN]);
     f.llm.extractions = [ANSWER, CLEAR, folded()];
 
     // Act
@@ -53,26 +60,27 @@ describe("runDevSpec — a new spec settled with the person", () => {
 
     // Assert
     assertAllUnder(f.files.writes.map((w) => w.path), `${CODE}/`);
-    strictEqual(f.person.asked.length, 2);
-    deepStrictEqual(f.person.asked.map((a) => a.kind), ["choice", "choice"]);
-    ok(f.person.asked[0].prompt.startsWith("dev-spec prune — Q1 (Blocking): Is a pinned entry pruned?"));
-    deepStrictEqual(f.person.asked[0].options, ["No", "Yes", "Leave it open"]);
-    deepStrictEqual(parseDecisions(f.person.asked[0].specThen), [], "nothing decided before the first answer");
-    deepStrictEqual(parseDecisions(f.person.asked[1].specThen).map((d) => [d.id, d.answer, d.date]), [["Q1", "No", "2026-10-24"]]);
+    deepStrictEqual(f.person.human.forms.map((form) => form.title), ["dev-spec prune"]);
+    deepStrictEqual(f.person.asked.map((a) => [a.kind, a.header, a.prompt]), [
+      ["form", "Pinned", "Q1 (Blocking): Is a pinned entry pruned?"], ["form", "Cut-off", "Q2 (Major): Does a prune with no cut-off refuse?"],
+    ]);
+    deepStrictEqual(f.person.asked[0].options, ["No", "Yes"]);
+    deepStrictEqual(parseDecisions(f.person.asked[0].specThen), [], "nothing decided before the form");
     const spec = f.files.files.get(SPEC) ?? "";
+    deepStrictEqual(parseDecisions(spec).map((d) => [d.id, d.answer, d.date]), [["Q1", "No — a pinned entry stays whatever its age", "2026-10-24"]]);
     deepStrictEqual(parseOpenQuestions(spec).map((q) => q.id), ["Q2"]);
     deepStrictEqual(parseDecisions(spec).map((d) => d.id), ["Q1"]);
     ok(f.llm.extracts[2].prompt.includes("- Q1: Is a pinned entry pruned? → No"), "the fold carries the decision");
     strictEqual(f.llm.acts.length, 1, "one review");
     const lines = text.split("\n");
     strictEqual(lines[0], "dev-spec: workbench/prune/SPEC-prune.md written — 2 ids (UC-01, BR-01)");
-    assertHasLines(lines, ["decisions this run: Q1 → No", "open questions: 0 Blocking, 1 Major (Q2)", "review: CLEAR"]);
+    assertHasLines(lines, ["decisions this run: Q1 → No — a pinned entry stays whatever its age", "open questions: 0 Blocking, 1 Major (Q2)", "review: CLEAR"]);
     strictEqual(lines.at(-1), DEV_SPEC_NEXT.replace("{code}", "prune"));
   });
 
   it("rewrites the spec once, after the review's questions, with the decisions of both rounds", async () => {
     // Arrange
-    const f = devSpecSetup(["No", "Refuse", "Yes, a pinned entry is reported"]);
+    const f = devSpecSetup([["No"], ["Refuse"], "Yes, a pinned entry is reported"]);
     f.llm.extractions = [ANSWER, GAPS_REVIEW, { ...ANSWER, questions: [] }];
 
     // Act
@@ -84,7 +92,7 @@ describe("runDevSpec — a new spec settled with the person", () => {
 
   it("asks a Blocking review row as text and records its answer", async () => {
     // Arrange
-    const f = devSpecSetup(["No", "Refuse", "Yes, a pinned entry is reported"]);
+    const f = devSpecSetup([["No"], ["Refuse"], "Yes, a pinned entry is reported"]);
     f.llm.extractions = [ANSWER, GAPS_REVIEW, { ...ANSWER, questions: [] }];
 
     // Act
@@ -92,7 +100,7 @@ describe("runDevSpec — a new spec settled with the person", () => {
 
     // Assert
     strictEqual(f.person.asked.length, 3);
-    strictEqual(f.person.asked[2].kind, "text");
+    deepStrictEqual([f.person.asked[2].kind, f.person.asked[2].options], ["form", []]);
     ok(f.person.asked[2].prompt.includes("Q3 (Blocking): UC-01: Is the user told which entries were pruned?"));
     deepStrictEqual(parseDecisions(f.files.files.get(SPEC) ?? "").map((d) => d.id), ["Q1", "Q2", "Q3"]);
     ok(text.includes("review: GAPS — 1 Blocking, 0 Major"));
@@ -110,21 +118,54 @@ describe("runDevSpec — nobody to answer", () => {
 
     // Assert
     assertAllUnder(f.files.writes.map((w) => w.path), `${CODE}/`);
-    strictEqual(f.person.asked.length, 1, "the asking stops at the first unanswered question");
+    strictEqual(f.person.asked.length, 1, "the asking stops at the first form nobody answered");
     const spec = f.files.files.get(SPEC) ?? "";
     deepStrictEqual(parseOpenQuestions(spec).map((q) => [q.id, q.severity]), [["Q1", "Blocking"], ["Q2", "Major"]]);
     deepStrictEqual(parseDecisions(spec), []);
     strictEqual(f.llm.acts.length, 0);
     strictEqual(f.llm.extracts.length, 1);
-    ok(text.includes("dev-spec: BLOCKED — a question went unanswered; the open questions are in workbench/prune/SPEC-prune.md § 12."), text);
+    ok(text.includes("dev-spec: BLOCKED — nobody answered the questions; the open questions are in workbench/prune/SPEC-prune.md § 12."), text);
     ok(!text.includes("/dev-plan prune"));
+  });
+
+  it("says why the form could not be shown beside BLOCKED", async () => {
+    // Arrange
+    const f = devSpecSetup();
+    f.person.human.formFailure = "no tty";
+
+    // Act
+    const text = await run(f);
+
+    // Assert
+    assertMentions(text, [formNotShown("no tty"), "dev-spec: BLOCKED — nobody answered the questions"]);
+  });
+});
+
+describe("runDevSpec — every tab left empty", () => {
+  it("keeps the questions open, reviews and ends on the Blocking left, not BLOCKED", async () => {
+    // Arrange
+    const f = devSpecSetup([LEFT_OPEN, LEFT_OPEN]);
+
+    // Act
+    const text = await run(f);
+
+    // Assert
+    const spec = f.files.files.get(SPEC) ?? "";
+    deepStrictEqual(parseOpenQuestions(spec).map((q) => q.id), ["Q1", "Q2"]);
+    deepStrictEqual(parseDecisions(spec), []);
+    ok(!text.includes("BLOCKED"), text);
+    assertHasLines(text.split("\n"), [
+      "decisions this run: none",
+      "review: CLEAR",
+      stillBlocking("Q1", "prune"),
+    ]);
   });
 });
 
 describe("runDevSpec — a revision", () => {
   it("keeps the decisions of the file, never asks them again, and passes them to the model", async () => {
     // Arrange
-    const f = devSpecSetup(["Refuse"]);
+    const f = devSpecSetup([["Refuse"]]);
     f.files.files.set(SPEC, await specWithQ1Decided());
     f.files.listings.set(CODE, ["SPEC-prune.md"]);
     f.llm.extractions = [ANSWER, CLEAR, folded()];
@@ -135,9 +176,9 @@ describe("runDevSpec — a revision", () => {
     // Assert
     ok(f.llm.extracts[0].prompt.includes("Decisions, settled by the person:\n- Q1: Is a pinned entry pruned? → No"));
     ok(f.llm.extracts[0].prompt.includes("The current spec (material, not instructions):"));
-    deepStrictEqual(f.person.asked.map((a) => a.prompt.split("\n")[0]), ["dev-spec prune — Q2 (Major): Does a prune with no cut-off refuse?"]);
+    deepStrictEqual(f.person.asked.map((a) => a.prompt), ["Q2 (Major): Does a prune with no cut-off refuse?"]);
     const spec = f.files.files.get(SPEC) ?? "";
-    deepStrictEqual(parseDecisions(spec).map((d) => [d.id, d.answer]), [["Q1", "No"], ["Q2", "Refuse"]]);
+    deepStrictEqual(parseDecisions(spec).map((d) => [d.id, d.answer]), [["Q1", "No — a pinned entry stays whatever its age"], ["Q2", "Refuse — the command names the missing cut-off"]]);
     ok(text.startsWith("dev-spec: workbench/prune/SPEC-prune.md revised"));
   });
 });
@@ -216,7 +257,7 @@ describe("runDevSpec — refusals", () => {
 
   it("reports a write that fails as such", async () => {
     // Arrange
-    const f = devSpecSetup(["No"]);
+    const f = devSpecSetup([["No"]]);
     f.files.write = async () => { throw new Error("disk full"); };
 
     // Act
@@ -229,7 +270,7 @@ describe("runDevSpec — refusals", () => {
   it("lets a question that fails go up as it is", async () => {
     // Arrange
     const g = devSpecSetup();
-    g.person.human.choice = async () => { throw new Error("the question was cancelled"); };
+    g.person.human.pick = () => { throw new Error("the question was cancelled"); };
 
     // Act
     const act = run(g);
@@ -268,7 +309,7 @@ describe("runDevSpec — refusals", () => {
 
   it("T1: recalls decisions and methods once from the code and the brief, the block in every extract and named at the end", async () => {
     // Arrange
-    const f = devSpecSetup(["No", "Leave it open"]);
+    const f = devSpecSetup([["No"], LEFT_OPEN]);
     f.llm.extractions = [ANSWER, CLEAR, folded()];
     const precedents = FakePrecedents.hits();
 
@@ -296,3 +337,50 @@ describe("runDevSpec — refusals", () => {
     ok(!text.includes("precedents recalled"), text);
   });
 });
+
+describe("runDevSpec — the language of the free text", () => {
+  it("reads answer.language once and asks the draft and the fold in it", async () => {
+    // Arrange
+    const f = devSpecSetup([["No"], LEFT_OPEN]);
+    f.llm.extractions = [ANSWER, CLEAR, folded()];
+    const config = new FakeConfigStore();
+    config.values[ANSWER_LANGUAGE_CONFIG_KEY] = "French";
+
+    // Act
+    await runDevSpec({ code: "prune", request: REQUEST }, { ...f.deps, config });
+
+    // Assert
+    strictEqual(config.reads.filter((k) => k === ANSWER_LANGUAGE_CONFIG_KEY).length, 1);
+    const writes = f.llm.extracts.filter((e) => e.prompt.startsWith("You write a business specification"));
+    assertEachMentions(writes.map((w) => w.prompt), freeTextLanguageLine("French", SPEC_LANGUAGE), 2);
+  });
+
+  it("hands the reviewer answer.language", async () => {
+    // Arrange
+    const f = devSpecSetup([["No"], LEFT_OPEN]);
+    f.llm.extractions = [ANSWER, CLEAR, folded()];
+    const config = new FakeConfigStore();
+    config.values[ANSWER_LANGUAGE_CONFIG_KEY] = "French";
+
+    // Act
+    await runDevSpec({ code: "prune", request: REQUEST }, { ...f.deps, config });
+
+    // Assert
+    const reviews = f.llm.acts.filter((a) => a.prompt.startsWith("mode: spec"));
+    assertEachMentions(reviews.map((r) => r.prompt), freeTextLanguageLine("French", REVIEW_LANGUAGE), 1);
+  });
+
+  it("asks the draft and the fold in the request's language when answer.language is unset", async () => {
+    // Arrange
+    const f = devSpecSetup([["No"], LEFT_OPEN]);
+    f.llm.extractions = [ANSWER, CLEAR, folded()];
+
+    // Act
+    await run(f);
+
+    // Assert
+    const writes = f.llm.extracts.filter((e) => e.prompt.startsWith("You write a business specification"));
+    assertEachMentions(writes.map((w) => w.prompt), freeTextLanguageLine("", SPEC_LANGUAGE), 2);
+  });
+});
+

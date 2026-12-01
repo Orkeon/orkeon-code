@@ -18,7 +18,10 @@ import {
   writesCode, writesFailingA, writesFailingAWithStub, writesOtherProduction, writesPassingTest, writesTest, writesTestOnly,
 } from "./run-dev-implement.fixtures.ts";
 import { assertBlockedSaying, assertBlockedStarting, assertLine, assertLineStarting, assertNoPrecedents, assertNotBlocked, assertPromptsEndWith, assertTicked } from "./run-dev-implement.assertions.ts";
-import { assertMentions } from "../../../support/assertions/text.ts";
+import { assertEachMentions, assertMentions } from "../../../support/assertions/text.ts";
+import { FakeConfigStore } from "../../../support/doubles/fake-config-store.ts";
+import { ANSWER_LANGUAGE_CONFIG_KEY } from "../../../../src/shared/domain/agent-policy/output-styles.ts";
+import { IMPLEMENT_LANGUAGE, freeTextLanguageLine } from "../../../../src/shared/domain/dev/prompts/answer-language.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
 import { GIT_TOPLEVEL } from "../../../../src/shared/application/dev/resolve-work-folder.ts";
 import { gitToplevelOf } from "../../../../src/shared/application/dev/resolve-checkouts.ts";
@@ -912,5 +915,34 @@ describe("runDevImplement — the files a role gets", () => {
     // Assert
     const green = t.roles.implementer.acts[0].prompt;
     assertMentions(green, ["### src/a.ts\n```text\nthrow one\n```", "- `src/a.ts` — existing (stubbed at RED), in this brief"]);
+  });
+});
+
+describe("runDevImplement — the language of the free text", () => {
+  it("reads answer.language once and hands it to the test author and the implementer", async () => {
+    // Arrange
+    const t = setup([writesTest("tests/a.test.ts")], [writesCode("src/a.ts", "tests/a.test.ts")]);
+    const config = new FakeConfigStore();
+    config.values[ANSWER_LANGUAGE_CONFIG_KEY] = "French";
+
+    // Act
+    await runDevImplement(F1, { ...t.deps, config });
+
+    // Assert
+    strictEqual(config.reads.filter((k) => k === ANSWER_LANGUAGE_CONFIG_KEY).length, 1);
+    const briefs = [t.roles["test-author"].acts[0].prompt, t.roles.implementer.acts[0].prompt];
+    assertEachMentions(briefs, freeTextLanguageLine("French", IMPLEMENT_LANGUAGE), 2);
+  });
+
+  it("hands both roles the language of the sheet when answer.language is unset", async () => {
+    // Arrange
+    const t = setup([writesTest("tests/a.test.ts")], [writesCode("src/a.ts", "tests/a.test.ts")]);
+
+    // Act
+    await runDevImplement(F1, t.deps);
+
+    // Assert
+    const briefs = [t.roles["test-author"].acts[0].prompt, t.roles.implementer.acts[0].prompt];
+    assertEachMentions(briefs, freeTextLanguageLine("", IMPLEMENT_LANGUAGE), 2);
   });
 });

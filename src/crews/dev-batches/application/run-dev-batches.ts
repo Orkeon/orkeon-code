@@ -30,6 +30,7 @@ import { runSubAgent } from "../../../shared/application/agents/run-sub-agent.ts
 import { isCode } from "../../../shared/domain/dev/artefacts.ts";
 import { checkConcurrency, concurrencyModeRefusal } from "../../../shared/domain/dev/batches-concurrency.ts";
 import { readMemoryDir } from "../../../shared/application/shared-memory/memory-settings.ts";
+import { readLanguage } from "../../../shared/application/answer-language.ts";
 import { batchWaves, sheetAnchorPaths } from "../domain/batch-waves.ts";
 import { runWave, serialQueue } from "./run-wave.ts";
 import { batchWorktreeName, worktreePlace } from "../../../shared/domain/git/worktree.ts";
@@ -663,6 +664,8 @@ export async function runDevBatches(input: DevBatchesInputs, deps: DevBatchesDep
   if (wave.length === 0) return finish([...lines, wavesUnreadable(code)]);
   // The Major rows of each review, handed to that batch's first launch as `stale:` lines.
   const stale: Record<string, string[]> = {};
+  // The language of the reviews' questions and evidence (answer.language), read once for the wave.
+  const language = await readLanguage(deps.config);
   for (const id of wave) {
     const node = nodes.find((n) => n.id === id)!;
     if (!reviewPending(book.entries(), id) || node.dependsOn.length === 0) continue;
@@ -681,12 +684,12 @@ export async function runDevBatches(input: DevBatchesInputs, deps: DevBatchesDep
       system: reviewSystem("next-batch"),
       brief: buildReviewBrief({
         mode: "next-batch", folder: dev.shown, files: [`${dev.shown}/${sheet.name}`], source: `${dev.shown}/${plan.name}`,
-        inventory: await closedInventory(batchGit, merged, node.dependsOn), targets: [id],
+        inventory: await closedInventory(batchGit, merged, node.dependsOn), targets: [id], language,
         carried: await reviewMaterial(deps, batchGit, ctx.work.vfsPath, dev, sheet.name, plan.name, merged, node.dependsOn),
         projectFiles: (await listProjectFiles(shellOf(id), ctx.work.folder)).map((p) => openedPath(batchGit, id, p)),
       }),
       schema: REVIEW_ANSWER_SCHEMA,
-      answerPrompt: (reply, problems) => buildReviewAnswerPrompt(reply, problems, [id]),
+      answerPrompt: (reply, problems) => buildReviewAnswerPrompt(reply, problems, [id], language),
       ...reviewChecks([id]),
     }, deps.route);
     if (!outcome.ok) return notRun(`${outcome.reason}: ${outcome.problems[0] ?? "no detail"}`);

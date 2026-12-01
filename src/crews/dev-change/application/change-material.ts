@@ -12,6 +12,8 @@ export interface ChangePromptInput {
   decisions: readonly Decision[]; fresh: readonly Decision[]; inventory: string;
   /** The "## Precedents" block the step recalled (T1), "" or absent when none: material, placed last. */
   precedents?: string;
+  /** The session's `answer.language`, "" when unset: the language of the free text. */
+  language: string;
 }
 
 const MAX_CHANGE_PROMPT_CHARS = 60_000;
@@ -24,7 +26,7 @@ function cut(text: string, max: number): string {
 }
 
 export function buildChangePrompt(input: ChangePromptInput, problems: readonly string[]): string {
-  const head = changePromptHead(input.code, input.kind, input.mode, problems, input.decisions, input.fresh);
+  const head = changePromptHead(input.code, input.kind, input.mode, problems, input.decisions, input.fresh, input.language);
   const precedents = (input.precedents ?? "").trimEnd();
   let room = MAX_CHANGE_PROMPT_CHARS - head.join("\n").length - input.facts.length - precedents.length - 400;
   const inventory = cut(input.inventory.trimEnd() || NO_INVENTORY, Math.max(MIN_PART, Math.floor(room / 4)));

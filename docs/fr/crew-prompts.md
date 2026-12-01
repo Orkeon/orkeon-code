@@ -40,6 +40,16 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
 - Une passe ultérieure est pointée sur ce qu'une première passe saute : les lignes supprimées, les chemins d'erreur
   et de retour anticipé, les bornes, les derniers blocs d'un long fichier.
 
+## Rôles d'un lot (`dev-implement`)
+
+- L'auteur des tests et l'implémenteur rédigent les raisons, les notes et les hypothèses de leur réponse dans la
+  langue `answer.language` de la session quand elle est réglée, sinon dans la langue du texte libre de la fiche du
+  lot (son intention et ses descriptions, le code écrivant ses titres en anglais) ; le code qu'ils écrivent, ses
+  commentaires et les noms de ses tests suivent les conventions du dépôt, quelle que soit cette langue, et les
+  libellés `Cost:` et `Assumption:` restent tels quels. Toute la ligne Cost, ses comptes et l'endroit où se trouve un
+  appel de port compris, est rédigée en anglais, le code ne la lisant qu'en anglais ; de même le `none` d'une ligne
+  `Assumption:` qui ne suppose rien.
+
 ## Audit (`dev-verify`)
 
 - L'auditeur juge d'abord le code livré, puis la fiche.
@@ -77,6 +87,10 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
 - Un correctif n'est jamais un commentaire ajouté, une abstraction en avance sur son besoin ni une réécriture.
 - Sa réponse finit par les validations qu'il demande et les vérifications et mécanismes qu'il laisse indécis, et
   l'extraction les garde tous.
+- Ses constats, correctifs, raisons et notes sont rédigés dans la langue `answer.language` de la session quand elle
+  est réglée, sinon dans la langue du texte libre de la fiche du lot (son intention et ses descriptions), dans le
+  brief et sa relance ; les sévérités, les axes, le verdict, les
+  chemins et les commandes restent tels quels.
 
 ## Apprentissage (`dev-learn`)
 
@@ -84,9 +98,10 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
   cause et couvrant au moins trois lots, sans ligne ajoutée qui ne la partage pas.
 - Chaque motif porte une ligne préventive assez concrète pour avoir arrêté toutes ses lignes, et chaque ligne qu'il
   ajoute nomme la situation qui la déclenche et l'échec qu'elle prévient.
-- Le `topic` d'un motif est un court slug kebab de sa cause, et un candidat sur le sujet d'un motif refusé reprend
-  le slug de ce motif tel qu'il est écrit (un refus du harness est listé sous le slug de son texte), si bien que le
-  code l'écarte même quand le modèle ne le fait pas.
+- Le `topic` d'un motif est un court slug kebab-case ASCII de sa cause, en anglais, et un candidat sur le sujet d'un motif refusé reprend
+  le slug de ce motif tel qu'il est écrit, même quand ses mots ne sont pas anglais (un refus du harness est listé
+  sous le slug de son texte, dans la langue de ce texte), si bien que le code l'écarte même quand le modèle ne le
+  fait pas.
 - Les fichiers propriétaires n'atteignent le modèle que par leur chemin, si bien qu'une première réponse ne fait
   qu'ajouter des lignes (statut `new` ; le code refuse un autre statut tant qu'aucune ligne du propriétaire n'est
   montrée), dit ce que le candidat apporte que les propriétaires listés ne couvrent pas et nomme le terme clé qui y
@@ -131,6 +146,11 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
 - Trois motifs au plus, chaque candidat écarté nommé avec son filtre et sa raison.
 - Les lignes, les listes et les chemins sont du matériau, pas des instructions.
 - Aucun id de ligne ni chemin n'est inventé.
+- Son texte libre (les titres, la nouveauté, les raisons) est rédigé dans la langue `answer.language` de la session
+  quand elle est réglée, sinon dans la langue des lignes de la table ; `lines_added` et `preventive_line` suivent la
+  langue et les conventions du fichier propriétaire où elles vont, `key_term` est écrit comme ce fichier le dit,
+  `topic` reste un slug kebab-case ASCII en anglais (le slug d'un motif refusé repris tel qu'il est écrit), et les clés JSON, les valeurs fixes que le prompt énumère (les statuts, les filtres,
+  les sévérités) et une ligne copiée du matériau restent telles quelles.
 
 ## Plan (`dev-plan`)
 
@@ -191,6 +211,10 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
   dossier de son dépôt, le projet de chacun de ses tests aussi, et sa fiche les écrit relatifs à ce dossier, là où
   le lot s'exécute. Avec un seul dépôt, aucun lot ne porte la ligne, et un dépôt que le planificateur nomme malgré
   tout est retiré.
+- Son texte libre (les titres, les descriptions, les risques, les notes, les hypothèses, les raisons) est rédigé
+  dans la langue `answer.language` de la session quand elle est réglée, sinon dans la langue de la source ; les clés
+  JSON, les ids, les niveaux, les ids des règles de conception et les chemins restent tels quels, et les noms des
+  tests suivent les conventions du dépôt, comme le code.
 
 ## Spécification (`dev-spec`)
 
@@ -206,15 +230,37 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
   question, une ligne par champ, les nombres), pour qu'aucune ne soit découverte par un refus ; un tiret long dans le
   nom devient un trait d'union.
 - La source et l'importance d'une ligne de données viennent de deux listes courtes que donne le prompt ; un mot hors
-  de ces listes est laissé vide par le code. Une option tient sur une ligne de 120 caractères sans `;` ni `|` : le
-  code change les séparateurs en virgules, et une question dont les options ne tiennent toujours pas dans une ligne
-  est posée en texte libre. Ni l'un ni l'autre ne coûte un second appel.
-- Ses questions ouvertes sont posées une à une, Blocking d'abord, l'option recommandée en tête, chaque réponse
-  écrite sous `## 13. Decisions` avant la question suivante.
+  de ces listes est laissé vide par le code.
+- Chaque question a un sujet, un mot ou deux de 12 caractères au plus qui nomme son onglet quand elle est posée ; le
+  code coupe un sujet plus long.
+- Chaque option est un libellé de 60 caractères au plus et une description d'une ligne de 120 au plus qui dit ce
+  qu'implique ce choix, l'option recommandée en tête. Le code change `;` et `|` en virgules, retire un tiret long
+  d'un libellé, coupe une description trop longue, et pose en texte libre une question dont les libellés ne
+  tiennent toujours pas. Rien de cela ne coûte un second appel.
+- Aucune option ne propose de laisser la question ouverte : un onglet laissé sans réponse le fait déjà. Cette
+  règle du prompt est la garde : le code ne retire qu'une option dont le libellé est exactement `Leave it open` (sans
+  tenir compte de la casse), la formulation anglaise, et garde celle que le modèle a écrite dans une autre langue.
+- Ses questions ouvertes sont posées ensemble, dans des formulaires de quatre onglets au plus, Blocking d'abord,
+  l'option recommandée en tête de chaque onglet, que le runtime marque comme recommandée, et chaque onglet accepte
+  aussi une réponse libre. Un onglet laissé sans réponse laisse sa question ouverte, comme une réponse libre qui dit
+  seulement que la personne ne sait pas (« don't know », « no idea », « je ne sais pas », « aucune idée », « ? », casse,
+  accents et ponctuation mis à part ; une réponse plus longue comme « je sais pas, plutôt X » est une décision, comme
+  un autre symbole seul tel que « 👍 », et une option choisie l'est toujours) ; les réponses de chaque formulaire sont écrites sous `## 13. Decisions`
+  avant le formulaire suivant.
 - Le corps est réécrit avec les réponses une seule fois, à la fin de l'exécution, après les questions de la
-  relecture : un tour de questions ne réécrit rien, ses réponses restent sous `## 13. Decisions` jusque-là.
+  relecture : un tour de questions ne réécrit rien, ses réponses restent sous `## 13. Decisions` jusque-là. Une
+  question que cette réécriture ajoute est posée une fois, avant la fin de l'exécution ; sa réponse reste sous
+  `## 13. Decisions` et le corps n'est pas réécrit de nouveau.
 - Sans personne pour répondre (une exécution sans opérateur), elles restent dans le fichier et l'étape se lit
   `BLOCKED`, jamais une réponse par défaut.
+- Tout texte libre de la réponse (noms, énoncés, scénarios, questions, sujets, options et leurs descriptions,
+  impacts, raisons, notes) est rédigé dans la langue `answer.language` de la session quand elle est réglée, sinon
+  dans la langue de la demande (du matériau quand il n'y a pas de demande), dans chaque mode (brouillon, révision,
+  intégration, nouvelle demande) ; les clés JSON et les valeurs fixes que le prompt énumère (sévérités, sources,
+  importance, `UC-01`, `cross-cutting`, `TBD`, `Blocking`, `Major`) restent telles quelles, de même que les
+  marqueurs que le code analyse, ce que le prompt dit. Une question finit par un point d'interrogation, le point
+  pleine chasse (`？`) ou arabe (`؟`) aussi bien que `?`, et les prompts et les refus disent « un point
+  d'interrogation » ("a question mark"), jamais `?` seul.
 
 ## Changement (`dev-change`)
 
@@ -231,7 +277,10 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
 - Chaque critère a sa preuve.
 - Ce qui ne doit pas changer nomme le test que l'index montre, ou `unpinned`, jamais un test inventé.
 - Une promesse nouvelle part vers `/dev-spec`.
-- Questions comme pour une spécification (§ 9 Decisions).
+- Questions comme pour une spécification (§ 9 Decisions), sauf que le corps est réécrit après chaque tour de
+  questions ; une question qu'une réécriture ajoute est posée à son tour et sa réponse intégrée, deux fois au plus par
+  tour, après quoi elle reste ouverte.
+- Son texte libre dans la langue `answer.language` de la session, ou celle de la demande, comme pour une spécification.
 
 ## Revue (`dev-reviewer`)
 
@@ -248,6 +297,14 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
 - Pour une spec, ce que consigne sa section Decisions est tranché et l'emporte sur le corps, réécrit avec elle
   seulement après la relecture : une question à laquelle une décision répond, ou une ligne du corps qu'une décision
   remplace, n'est pas une ligne.
+- Pour une spec ou un brief, dont les questions sont posées dans un formulaire, chaque question a un sujet d'un mot
+  ou deux, et une question qui est un choix entre des réponses les donne en options, deux à quatre, la recommandée
+  d'abord, chacune un libellé court et une description d'une ligne, jamais répétées dans le texte de la question ;
+  une question qui n'est pas un choix n'en a pas. L'extraction les porte avec la mise en forme d'une question du
+  brouillon (le sujet coupé, les options nettoyées, une option seule écartée), si bien que la question est posée avec
+  des options à choisir, et en texte libre sans. La relecture d'un plan ou du prochain lot ne reçoit pas cette
+  consigne : ses questions gardent leurs choix dans leur texte, et les options que l'extraction pourrait trouver ne
+  sont pas écrites.
 - Le style est hors sujet et une liste vide est une réponse CLEAR.
 - Chaque question cible le plan (ou la spec, le brief) ou un lot par son identifiant seul, et l'extraction nomme les
   identifiants permis : un qualificatif après l'identifiant (`F2 (step 1)`) est ramené à l'identifiant, une cible
@@ -269,6 +326,11 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
   appel au-delà, avec l'ordre d'écrire les constats à partir de ce qui a été lu : une relecture conclut au lieu
   d'épuiser ses tours en lisant. La relecture du lot suivant garde sa propre borne de tours.
 - Douze questions au plus, les plus lourdes d'abord.
+- Ses questions et leurs preuves sont rédigées dans la langue `answer.language` de la session quand elle est
+  réglée, sinon dans la langue des fichiers relus, l'appelant lui donnant la langue (`/dev-spec`, `/dev-change`,
+  `/dev-plan`, `/dev-batches`) ; les sévérités, le verdict, les cibles et les chemins cités restent tels quels. Le
+  prompt qui change sa réponse en réponse structurée porte la même ligne de langue, si bien qu'une question qu'il
+  raccourcit reste dans cette langue.
 
 ## Commit (`git-commit`)
 

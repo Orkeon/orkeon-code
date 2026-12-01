@@ -12,6 +12,7 @@
 // both commands. It never writes a harness file or an owner file.
 import type { Files, HumanInput, Llm, Logger, Shell } from "../../../shared/application/ports.ts";
 import type { ConfigStore } from "../../../shared/application/config-store.ts";
+import { readLanguage } from "../../../shared/application/answer-language.ts";
 import { loadDevContext } from "../../../shared/application/dev/load-dev-context.ts";
 import { decideMotifs } from "../../../shared/application/dev/learn-decision.ts";
 import { readMemoryDir } from "../../../shared/application/shared-memory/memory-settings.ts";
@@ -488,10 +489,12 @@ export async function runDevLearn(input: DevLearnInputs, deps: DevLearnDeps): Pr
   const owners = await ownersOf(deps.files, checkouts, ctx.pack?.pack.layout.tests);
   const refused = refusedForPrompt(backlog);
   const readOwner = ownerReader(deps.files, checkouts);
+  // The language of the free text (answer.language), read once: the same line in every ask.
+  const language = await readLanguage(deps.config);
 
   const proposals: AxisProposal[] = [];
   for (const entry of handled) {
-    const base = { axis: entry.axis, refused, owners };
+    const base = { axis: entry.axis, refused, owners, language };
     const { shown, hidden } = shownRows(entry, base);
     const proposal: AxisProposal = {
       axis: entry.axis, batches: entry.batches.length, gaps: entry.rows.length,

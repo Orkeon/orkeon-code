@@ -7,7 +7,7 @@ import { createLlmProfilePicker, createServicesProfilePicker } from "../../../..
 import { FakePickService } from "../../../support/doubles/fake-pick-service.ts";
 import { FakeServiceLocator } from "../../../support/doubles/fake-script-host.ts";
 import {
-  ALL_BOUNDS, CANCELLATIONS, LEVEL_REPLY, MODEL_PICK_WITH_LEVEL, READ_LEVELS, UNREAD_LEVELS, DEFAULT_SPELLINGS, LOCATOR_GONE, MISTYPED_PICK, MODEL_PICK, NO_PICK_WIRED, OPTIONS, REFUSED_FLOOR, REFUSED_LADDER, REFUSED_PARTS, REQUEST, UNREAD,
+  ALL_BOUNDS, CANCELLATIONS, LEVEL_REPLY, MODEL_PICK_WITH_LEVEL, READ_LEVELS, UNREAD_LEVELS, DEFAULT_SPELLINGS, LOCATOR_GONE, MISTYPED_PICK, MODEL_PICK, NO_PICK_WIRED, OPTIONS, REFUSED_FLOOR, REFUSED_LADDER, REFUSED_LADDER_MULTILINE, REFUSED_PARTS, REQUEST, UNREAD,
   llmWhosePickThrows, pickerOverLlm, pickerOverServices,
 } from "./profile-picker.fixtures.ts";
 
@@ -122,6 +122,18 @@ describe("createServicesProfilePicker", () => {
     // Arrange
     const { service, picker } = pickerOverServices();
     service.failure = new Error(REFUSED_LADDER);
+
+    // Act
+    const answer = await picker.pick(REQUEST, OPTIONS);
+
+    // Assert
+    deepStrictEqual(answer, { refused: REFUSED_LADDER, part: "profile" });
+  });
+
+  it("answers a refusal of several lines on one line, its part still told", async () => {
+    // Arrange
+    const { service, picker } = pickerOverServices();
+    service.failure = new Error(REFUSED_LADDER_MULTILINE);
 
     // Act
     const answer = await picker.pick(REQUEST, OPTIONS);

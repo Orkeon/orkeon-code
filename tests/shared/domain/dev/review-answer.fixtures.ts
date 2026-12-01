@@ -7,8 +7,24 @@ export const CTX = { targets: ["plan", "F1", "F2", "F3"] };
 /** A well-formed Major row on F1, its fields overridden by `over`. */
 export const row = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
   severity: "Major", question: "Does the refund keep the original currency?", evidence: "src/pay/Refund.ts:14",
-  target: "F1", ...over,
+  target: "F1", topic: "", options: [], ...over,
 });
+
+/** A row that is a choice: its topic and options as a model gives them, a separator and a repeat among them. */
+export const CHOICE_ROW = row({
+  topic: " Currency ",
+  options: [
+    { label: "Original", description: "refund in the currency paid; no conversion" },
+    { label: "Account | local", description: "convert at the day's rate" },
+    { label: "original", description: "a repeat" },
+  ],
+});
+
+/** The options CHOICE_ROW is kept with: tidied, the repeat dropped, the recommended first. */
+export const CHOICE_OPTIONS = [
+  { label: "Original", description: "refund in the currency paid, no conversion" },
+  { label: "Account, local", description: "convert at the day's rate" },
+];
 
 /** A GAPS answer holding one well-formed row, its fields overridden by `over`. */
 export const answer = (over: Record<string, unknown> = {}): Record<string, unknown> => ({ verdict: "GAPS", rows: [row()], ...over });
@@ -43,7 +59,7 @@ export const distinctRows = (count: number): Record<string, unknown>[] =>
   Array.from({ length: count }, (_, i) => row({ question: `Is case ${i} covered?` }));
 
 /** The refusal of a question that is not one closed question. */
-export const REFUSED_QUESTION = "row 1: the question must be one closed question ending with ?";
+export const REFUSED_QUESTION = "row 1: the question must be one closed question ending with a question mark";
 
 export interface QuestionCase {
   question: string;
@@ -52,7 +68,7 @@ export interface QuestionCase {
 
 export const BAD_QUESTIONS: readonly QuestionCase[] = [
   { question: "", fault: "it is empty" },
-  { question: "The refund keeps the currency.", fault: "it does not end with ?" },
+  { question: "The refund keeps the currency.", fault: "it does not end with a question mark" },
   { question: `${"Is it long ".repeat(30)}?`, fault: "it is longer than 300 characters" },
 ];
 
@@ -72,3 +88,6 @@ export const REPEATED_ROWS = [
   row(), row({ question: "Is the date in UTC?" }),
   row({ question: "does the  refund keep the ORIGINAL currency?" }),
 ];
+
+/** A question written in Chinese, closed by the full-width question mark (U+FF1F). */
+export const FULL_WIDTH_QUESTION = "\u4FDD\u7559\u7F13\u5B58\u5417\uFF1F";

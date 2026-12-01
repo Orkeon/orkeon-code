@@ -1,6 +1,6 @@
 /// <reference path="../.orkeon/orkeon-cli.d.ts" />
 // /dev-spec <code> [bug|refactor|perf] [--run "<command>"] [<brief> | <path>.md | <#issue> | <revision request>] —
-// write or revise the source of a piece of work, then settle its open questions with the person, one at a time.
+// write or revise the source of a piece of work, then settle its open questions with the person, in forms of four tabs.
 // Without a kind it is a business spec (crews/dev-spec); with one it is a change brief (crews/dev-change): the bug
 // reproduced or the cost measured first, and a request the model finds to be a feature goes on as a spec in the same
 // run. /dev-change is an alias that keeps its own shape (_lib/dev/dev-source.ts). The step runs in a crew of its own,
@@ -21,7 +21,7 @@ const deps = { files: orkeonFiles(), shell: orkeonShell(), config: orkeonConfigS
 defineAsyncCommand({
   name: "dev-spec",
   aliases: ["dev-change"],
-  description: "Write or revise a business spec, or with a kind (bug, refactor, perf) a change brief proven by running; its open questions one at a time, then a read-only review.",
+  description: "Write or revise a business spec, or with a kind (bug, refactor, perf) a change brief proven by running; its open questions asked together in a tabbed form, then a read-only review.",
   maxConcurrent: 1,
   dispatch: async (args, ctx) => {
     const parsed = parseDevSpecArgs(rawTokens(args), typedCommand(ctx.command?.rawInput, "dev-spec"));

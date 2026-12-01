@@ -1,16 +1,24 @@
 // The messages of dev-spec's domain: the problems the check of a spec answer reports, which the model reads back on
 // a re-ask and the person in the refusal (ADR 0026).
 
-/** Words of a technical document, never of a business spec (the template's business purity), each with what it is. */
+/** Words of a technical document, never of a business spec (the template's business purity), each with what it is.
+ *  A word is bounded by what is not a letter, a digit nor '_' in any script (`(?<![\p{L}\d_])`, `(?![\p{L}\d_])`), so
+ *  that an accented word holding one, such as `déclassé`, is not taken for it. */
 export const TECHNICAL: ReadonlyArray<[RegExp, string]> = [
   [/`/, "a code mark (`)"],
-  [/\b[A-Za-z_][A-Za-z0-9_]*\(\)/, "a call such as name()"],
-  [/\b[\w-]+\.(ts|tsx|js|mjs|cs|py|java|go|rs|rb|php|json|ya?ml|sql|xml|csproj)\b/i, "a file name"],
-  [/\bHTTP\b|\b[1-5]\d\d (OK|Not Found|Bad Request|Unauthorized|Forbidden)\b/, "an HTTP status"],
-  [/\bexit code\b/i, "an exit code"],
-  [/\bstack trace\b/i, "a stack trace"],
-  [/\bendpoints?\b/i, "an endpoint"],
-  [/\b(class|interface|enum|DTO|repository pattern|framework)\b/, "a type or a framework"],
+  [/(?<![\p{L}\d_])[\p{L}_][\p{L}\d_]*\(\)/u, "a call such as name()"],
+  [
+    /(?<![\p{L}\d_-])[\p{L}\d_-]+\.(ts|tsx|js|mjs|cs|py|java|go|rs|rb|php|json|ya?ml|sql|xml|csproj)(?![\p{L}\d_])/iu,
+    "a file name",
+  ],
+  [
+    /(?<![\p{L}\d_])(HTTP|[1-5]\d\d (OK|Not Found|Bad Request|Unauthorized|Forbidden))(?![\p{L}\d_])/u,
+    "an HTTP status",
+  ],
+  [/(?<![\p{L}\d_])exit code(?![\p{L}\d_])/iu, "an exit code"],
+  [/(?<![\p{L}\d_])stack trace(?![\p{L}\d_])/iu, "a stack trace"],
+  [/(?<![\p{L}\d_])endpoints?(?![\p{L}\d_])/iu, "an endpoint"],
+  [/(?<![\p{L}\d_])(class|interface|enum|DTO|repository pattern|framework)(?![\p{L}\d_])/u, "a type or a framework"],
 ];
 
 // ── The problems of a spec answer ───────────────────────────────────────

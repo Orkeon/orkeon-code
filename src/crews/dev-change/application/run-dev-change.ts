@@ -3,14 +3,17 @@
 // before anything else is written (a bug that does not fail stops), inventories the code by the index, asks the
 // model for the brief as JSON (once more on a refused answer; a new brief the model routes as a feature goes on as
 // a spec in the same run, runDevSpec over the same ports),
-// renders, self-checks and writes CHANGE-<code>.md, then asks its open questions through human_input - each answer
-// written before the next question - folds them in, and has the read-only reviewer question the brief once. With
-// nobody to answer, the questions stay in the file and the run ends BLOCKED. An existing brief is revised.
+// renders, self-checks and writes CHANGE-<code>.md, then asks its open questions through human_input in forms of at
+// most four tabs - the file written after each form that decided something; a tab left empty keeps its question
+// open - folds them in, and unless the run is blocked has the read-only reviewer question the brief once. With nobody
+// to answer, or a form that cannot be shown, the questions stay in the file and the run ends BLOCKED. An existing
+// brief is revised.
 import type { CodeIndex, Files, HumanInput, Llm, Logger, Shell } from "../../../shared/application/ports.ts";
 import type { ActRoute } from "../../../shared/application/agents/route-agent.ts";
 import { stepRules } from "../../../shared/domain/dev/step-rules.ts";
 import { shellRuleGuard } from "../../../shared/domain/dev/tool-guards.ts";
 import type { ConfigStore } from "../../../shared/application/config-store.ts";
+import { readLanguage } from "../../../shared/application/answer-language.ts";
 import { loadDevContext } from "../../../shared/application/dev/load-dev-context.ts";
 import { briefInventory, briefInventoryLine, briefPhrases, renderBriefInventory } from "../../../shared/application/dev/brief-inventory.ts";
 import type { BriefInventory } from "../../../shared/application/dev/brief-inventory.ts";
@@ -206,6 +209,8 @@ export async function runDevChange(input: DevChangeInputs, deps: DevChangeDeps):
   const origin = existing === null ? originLines(originText, originFrom) : sectionBody(existing, ORIGIN_HEADING);
   // T1: the decisions and methods of earlier work on the same topic, before the draft; the same block in every ask.
   const recalled = await (deps.precedents ?? noPrecedents)("T1", recallQuery([code, kind, originText, request]));
+  // The language of the free text (answer.language), read once: the same line in every ask.
+  const language = await readLanguage(deps.config);
 
   // 6. Draft: checked, the unknown pins made unpinned, rendered, read back.
   const ask = async (prompt: ChangePromptInput, open: (q: ReturnType<typeof checkChangeAnswer>) => Question[], decisions: readonly Decision[]):
@@ -254,6 +259,7 @@ export async function runDevChange(input: DevChangeInputs, deps: DevChangeDeps):
       const asked = await ask({
         mode: existing === null ? "draft" : "revision", code, kind, origin: originText, facts: factsText, request,
         current: existing ?? "", decisions: decisions0, fresh: [], inventory: inventoryText, precedents: recalled.block,
+        language,
       }, questionsOf(decisions0, open0), decisions0);
       if (!asked.ok) return [briefRefusedTwice(STEP), ...problemLines(asked.problems)].join("\n");
       if (asked.drafted.feature) {
@@ -274,7 +280,7 @@ export async function runDevChange(input: DevChangeInputs, deps: DevChangeDeps):
     const fold = async (st: RoundState, fresh: readonly Decision[]): Promise<Folded> => {
       const r = await ask({
         mode: "fold", code, kind, origin: originText, facts: factsText, request: "", current: st.text,
-        decisions: st.decisions, fresh, inventory: inventoryText, precedents: recalled.block,
+        decisions: st.decisions, fresh, inventory: inventoryText, precedents: recalled.block, language,
       }, questionsOf(st.decisions, st.open), st.decisions);
       if (!r.ok) return { ok: false, problems: r.problems };
       if (r.drafted.feature) return { ok: false, problems: [ROUTED_TO_SPEC] };
@@ -291,7 +297,7 @@ export async function runDevChange(input: DevChangeInputs, deps: DevChangeDeps):
       const ids = parsePlanSource(state.text, "change").ids.map((i) => i.id);
       review = await reviewSource(deps.llm, state, {
         mode: "change", whole: "brief", folder: folder.shown, fileShown: brief.shown, origin: originFrom,
-        inventory: inventoryText, ids, headings: HEADINGS,
+        inventory: inventoryText, ids, headings: HEADINGS, language,
       }, write, deps.route);
       if (deps.llm.permissionGateEnabled() === false) warnings.push(PERMISSION_GATE_OFF);
       if (review.ran && review.added.length > 0) {

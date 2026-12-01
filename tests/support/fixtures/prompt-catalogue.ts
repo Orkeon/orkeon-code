@@ -177,7 +177,7 @@ export async function renderCatalogue(): Promise<RenderedPrompt[]> {
     table: `| Axis | Status | Evidence |\n|---|---|---|\n| Build | ok | capture-F2/build.txt |\n| Test | gap | ${MATERIAL_MARK} |`,
     appliedRules: "DDD-01, APP-02",
     commands: { testClass: "dotnet test tests/Ledger.Tests --filter FullyQualifiedName~<class>" },
-    previousGaps: null,
+    previousGaps: null, language: "",
   };
   const auditBrief = buildAuditBrief(auditInput);
   const auditValidation = "dotnet test tests/Ledger.Tests --filter FullyQualifiedName~AccountTests";
@@ -197,6 +197,7 @@ export async function renderCatalogue(): Promise<RenderedPrompt[]> {
     ],
     refused: ["rounding-inside-handlers — Rounding inside handlers"],
     owners: ["CONTRIBUTING.md", "tests/repository/architecture.test.ts"],
+    language: "",
   };
   // The re-ask after a first answer whose new motif's key term is already in its owner: the problem and the owner
   // lines code found, as run-dev-learn builds them.
@@ -229,12 +230,12 @@ export async function renderCatalogue(): Promise<RenderedPrompt[]> {
     pinned: [], unpinned: [],
     repoCommands: "restore `npm ci` · build `npm run build` · build_test (not in the pack) · test `npm test` — from `.orkeon/repo.yaml`",
     repoLayout: "domain `src/shared/domain` · tests `tests` — from `.orkeon/repo.yaml`",
-    inventory: planInventory, workShown: "workbench",
+    inventory: planInventory, workShown: "workbench", language: "",
   };
   const reviewBrief = buildReviewBrief({
     mode: "plan", folder: "workbench/prune",
     files: ["workbench/prune/PRUNE-PLAN.md", "workbench/prune/PRUNE-PLAN-F1.md", "workbench/prune/PRUNE-PLAN-F2.md"],
-    source: "workbench/prune/SPEC-prune.md", inventory: planInventory, targets: ["plan", "F1", "F2"],
+    source: "workbench/prune/SPEC-prune.md", inventory: planInventory, targets: ["plan", "F1", "F2"], language: "",
   });
   const buffer = buildCompactedBuffer({ role: "user", content: SAMPLE_HISTORY[0].content }, "1. The request: validate flags.");
   return [
@@ -416,7 +417,7 @@ export async function renderCatalogue(): Promise<RenderedPrompt[]> {
       sections: [
         { title: "system, mode plan", role: "system", text: reviewSystem("plan") },
         { title: "brief", role: "user", text: reviewBrief },
-        { title: "answer, second try", role: "text", text: buildReviewAnswerPrompt(`GAPS. ${MATERIAL_MARK}`, ["row 1: the question must be one closed question ending with ?"], ["plan", "F1", "F2"]) },
+        { title: "answer, second try", role: "text", text: buildReviewAnswerPrompt(`GAPS. ${MATERIAL_MARK}`, ["row 1: the question must be one closed question ending with a question mark"], ["plan", "F1", "F2"], "") },
         schema("schema", REVIEW_ANSWER_SCHEMA),
       ],
     },

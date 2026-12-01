@@ -5,8 +5,9 @@
 // `route: "feature"` says the request is a new promise, for /dev-spec. CH ids are code's, by position. Pure.
 import type { Checked } from "../../../shared/domain/agents/charter.ts";
 import type { ChangeKind } from "../../../shared/domain/dev/spec-format.ts";
-import { MAX_QUESTIONS, QUESTION_SCHEMA, breaksCell, draftQuestionProblems, tidyOptions } from "../../../shared/domain/dev/questions.ts";
+import { MAX_QUESTIONS, QUESTION_SCHEMA, breaksCell, draftQuestionProblems, tidyOptions, tidyTopic } from "../../../shared/domain/dev/questions.ts";
 import type { DraftQuestion } from "../../../shared/domain/dev/questions.ts";
+import { cutAtWord } from "../../../shared/domain/dev/cut-at-word.ts";
 import { NO_CRITERION, NO_CHANGE_SUMMARY, PERF_NEEDS_NUMBER, REFACTOR_NEEDS_PIN, cellOneLine, noBehaviour, noDesign, noProof, severityIsBlockingOrWarning, tooManyCriteria, tooManyLines } from "./messages.ts";
 import {
   ANSWER_NOT_AN_OBJECT as NOT_AN_OBJECT, idNameOneLine, nameOneLine, rowIsEmpty, statementOneLine, TBD_WITHOUT_QUESTION, tooManyQuestions,
@@ -94,18 +95,35 @@ function readChangeAnswer(value: unknown): ChangeAnswer {
     assumptions: rows(o.assumptions, ["assumption", "validatedBy"]),
     questions: list(o.questions).map((q) => {
       const x = isObject(q) ? q : {};
-      return { severity: text(x.severity), question: text(x.question), impact: text(x.impact), options: tidyOptions(textList(x.options)) };
+      return {
+        severity: text(x.severity), topic: tidyTopic(text(x.topic)), question: text(x.question), impact: text(x.impact),
+        options: tidyOptions(list(x.options)),
+      };
     }),
+  };
+}
+
+const oneLine = (t: string): boolean => !/[\r\n]/.test(t);
+
+/** The brief with each one-line name longer than MAX_NAME_CHARS cut at a word: a language that words a name longer
+ *  than English would refuse the brief. A name is shown, never a key (criteria are CH-nn): the cut breaks no
+ *  reference. A name that breaks a line, or a brief's name that holds "—", stays as written and refused. */
+function namesCut(a: ChangeAnswer): ChangeAnswer {
+  const cut = (name: string): string => (oneLine(name) ? cutAtWord(name, MAX_NAME_CHARS) : name);
+  return {
+    ...a,
+    name: a.name.includes("—") ? a.name : cut(a.name),
+    criteria: a.criteria.map((c) => ({ ...c, name: cut(c.name) })),
   };
 }
 
 export function checkChangeAnswer(value: unknown, kind: ChangeKind): Checked<ChangeAnswer> {
   if (!isObject(value)) return { ok: false, problems: [NOT_AN_OBJECT] };
-  const a = readChangeAnswer(value);
-  if (a.route === "feature") return { ok: true, value: a };
+  const read = readChangeAnswer(value);
+  if (read.route === "feature") return { ok: true, value: read };
+  const a = namesCut(read);
   const problems: string[] = [];
-  const oneLine = (t: string): boolean => !/[\r\n]/.test(t);
-  if (a.name === "" || !oneLine(a.name) || a.name.length > MAX_NAME_CHARS || a.name.includes("—")) {
+  if (a.name === "" || !oneLine(a.name) || a.name.includes("—")) {
     problems.push(nameOneLine(MAX_NAME_CHARS));
   }
   if (a.summary === "") problems.push(NO_CHANGE_SUMMARY);
@@ -113,7 +131,7 @@ export function checkChangeAnswer(value: unknown, kind: ChangeKind): Checked<Cha
   if (a.criteria.length > MAX_CRITERIA) problems.push(tooManyCriteria(MAX_CRITERIA));
   a.criteria.forEach((c, i) => {
     const id = criterionId(i);
-    if (c.name === "" || !oneLine(c.name) || c.name.length > MAX_NAME_CHARS) problems.push(idNameOneLine(id, MAX_NAME_CHARS));
+    if (c.name === "" || !oneLine(c.name)) problems.push(idNameOneLine(id, MAX_NAME_CHARS));
     if (c.statement === "" || !oneLine(c.statement) || c.statement.length > MAX_STATEMENT_CHARS || c.statement.includes(" · ")) {
       problems.push(statementOneLine(id, MAX_STATEMENT_CHARS));
     }

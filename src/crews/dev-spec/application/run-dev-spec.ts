@@ -1,13 +1,15 @@
 // /dev-spec's use case: checks the inputs and the checkout, finds the code's folder (a change brief there refuses:
 // one source per code), inventories the code by the index, asks the model for the spec as JSON (once more on a
-// refused answer), renders, self-checks and writes SPEC-<code>.md, then asks the person its open questions one at a
-// time through human_input - each answer written to the file before the next question. Unless a question went
-// unanswered, the read-only reviewer questions the spec once; its Blocking rows are asked too. One fold then ends
-// the run: the model rewrites the body with every decision of the run. With nobody to answer (an unattended run), the questions stay in the file and the run ends BLOCKED:
-// nothing is decided on anyone's behalf. On an existing spec it revises: the person's edits and decisions are kept.
+// refused answer), renders, self-checks and writes SPEC-<code>.md, then asks the person its open questions through
+// human_input in forms of at most four tabs - the file written after each form that decided something; a tab left
+// empty keeps its question open. Unless the run is blocked, the read-only reviewer questions the spec once; its
+// Blocking rows are asked too. One fold then ends the run: the model rewrites the body with every decision of the
+// run. With nobody to answer (an unattended run) or a form that cannot be shown, the questions stay in the file and
+// the run ends BLOCKED: nothing is decided on anyone's behalf. On an existing spec it revises: the person's edits and decisions are kept.
 import type { CodeIndex, Files, HumanInput, Llm, Logger, Shell } from "../../../shared/application/ports.ts";
 import type { ActRoute } from "../../../shared/application/agents/route-agent.ts";
 import type { ConfigStore } from "../../../shared/application/config-store.ts";
+import { readLanguage } from "../../../shared/application/answer-language.ts";
 import { loadDevContext } from "../../../shared/application/dev/load-dev-context.ts";
 import { briefInventory, briefInventoryLine, briefPhrases, renderBriefInventory } from "../../../shared/application/dev/brief-inventory.ts";
 import { foldDecisions, questionRound } from "../../../shared/application/dev/question-round.ts";
@@ -21,7 +23,7 @@ import {
 } from "../../../shared/application/dev/source-step.ts";
 import { resolveCheckouts } from "../../../shared/application/dev/resolve-checkouts.ts";
 import { buildOutputsOf, repositoryPacks } from "../../../shared/application/dev/find-repo-pack.ts";
-import { numberQuestions, parseDecisions, parseOpenQuestions } from "../../../shared/domain/dev/questions.ts";
+import { addedQuestions, numberQuestions, parseDecisions, parseOpenQuestions } from "../../../shared/domain/dev/questions.ts";
 import type { Decision, Question } from "../../../shared/domain/dev/questions.ts";
 import { errorText } from "../../../shared/domain/error-text.ts";
 import { parsePlanSource } from "../../../shared/domain/dev/spec-format.ts";
@@ -134,6 +136,8 @@ export async function runDevSpec(input: DevSpecInputs, deps: DevSpecDeps): Promi
   const warnings = [...ctx.warnings, ...inventory.warnings];
   // T1: the decisions and methods of earlier work on the same topic, before the draft; the same block in every ask.
   const recalled = await (deps.precedents ?? noPrecedents)("T1", recallQuery([code, shownPhrase]));
+  // The language of the free text (answer.language), read once: the same line in every ask.
+  const language = await readLanguage(deps.config);
 
   const write = sourceWriter(deps.files, spec.vfs);
   const today = dateOf(deps.clock());
@@ -150,7 +154,7 @@ export async function runDevSpec(input: DevSpecInputs, deps: DevSpecDeps): Promi
     } else {
       const drafted = await askSpec(deps, {
         mode: existing === null ? "draft" : "revision", code, request: request.text, current: existing ?? "",
-        decisions: decisions0, fresh: [], inventory: inventoryText, precedents: recalled.block,
+        decisions: decisions0, fresh: [], inventory: inventoryText, precedents: recalled.block, language,
       }, (a) => numberQuestions(a.questions, decisions0, open0), decisions0, timer);
       if (!drafted.ok) {
         return [refusedTwice(STEP), ...problemLines(drafted.problems)].join("\n");
@@ -161,13 +165,14 @@ export async function runDevSpec(input: DevSpecInputs, deps: DevSpecDeps): Promi
       deps.log.info(`${STEP}: ${spec.shown} ${verb}`);
     }
 
-    // 5. The questions, Blocking first, each answer written before the next one. No rewrite per round: the answers
+    // 5. The questions, Blocking first, in forms of at most four tabs, the file written after each form that decided
+    // something. No rewrite per round: the answers
     // stay in the decisions section, which the reviewer reads, and one fold ends the run (step 7).
     // The person's time is the "questions" phase, the model's fold its own.
     const fold = (st: RoundState, fresh: readonly Decision[]): Promise<Folded> => timer.time("fold", async () => {
       const r = await askSpec(deps, {
         mode: "fold", code, request: "", current: st.text, decisions: st.decisions, fresh, inventory: inventoryText,
-        precedents: recalled.block,
+        precedents: recalled.block, language,
       }, (a) => numberQuestions(a.questions, st.decisions, st.open), st.decisions, null);
       return r.ok ? { ok: true, text: r.drafted.text, open: r.drafted.open } : { ok: false, problems: r.problems };
     });
@@ -178,13 +183,13 @@ export async function runDevSpec(input: DevSpecInputs, deps: DevSpecDeps): Promi
     const made = [...first.made];
     let blocked = first.blocked;
 
-    // 6. The review, once, unless a question went unanswered; its Blocking rows are asked.
+    // 6. The review, once, unless the run is blocked (nobody answered, or a form could not be shown); its Blocking rows are asked.
     let review: SourceReviewOutcome | null = null;
     if (!blocked) {
       const ids = parsePlanSource(state.text, "spec").ids.map((i) => i.id);
       review = await timer.time("review", () => reviewSource(timer.timedExtract(deps.llm, "review extract"), state, {
         mode: "spec", whole: "spec", folder: folder.shown, fileShown: spec.shown, origin: request.from,
-        inventory: inventoryText, ids, headings: HEADINGS,
+        inventory: inventoryText, ids, headings: HEADINGS, language,
       }, write, deps.route, deps.log));
       if (deps.llm.permissionGateEnabled() === false) warnings.push(PERMISSION_GATE_OFF);
       if (review.ran && review.added.length > 0) {
@@ -199,10 +204,20 @@ export async function runDevSpec(input: DevSpecInputs, deps: DevSpecDeps): Promi
       }
     }
 
-    // 7. One fold: the body rewritten with every decision of the run.
+    // 7. One fold: the body rewritten with every decision of the run. A question the fold added is asked once, unless
+    // the run is blocked; its answers stay under Decisions, which the plan reads, and the body is not folded again.
+    const before = state.open;
     const folded = await foldDecisions(state, made, fold, write);
     state = folded.state;
     warnings.push(...folded.warnings);
+    const added = new Set(addedQuestions(before, state.open).map((q) => q.id));
+    if (!blocked && added.size > 0) {
+      const last = await timer.time("questions", () => questionRound(state, round, (q) => added.has(q.id)), "round");
+      state = last.state;
+      warnings.push(...last.warnings);
+      made.push(...last.made);
+      blocked = last.blocked;
+    }
 
     // 8. The end message.
     const parsed = parsePlanSource(state.text, "spec");

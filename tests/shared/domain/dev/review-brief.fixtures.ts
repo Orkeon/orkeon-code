@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 
 import type { ReviewBriefInput } from "../../../../src/shared/domain/dev/review-brief.ts";
+import { REVIEW_LANGUAGE, freeTextLanguageLine } from "../../../../src/shared/domain/dev/prompts/answer-language.ts";
 
 /** A line of material the brief carries. */
 export const MARK = "probe-material-line";
@@ -27,7 +28,7 @@ export const INPUT: ReviewBriefInput = {
   files: ["workbench/prune/PRUNE-PLAN.md", "workbench/prune/PRUNE-PLAN-F1.md", "workbench/prune/PRUNE-PLAN-F2.md"],
   source: "workbench/prune/PRUNE-SPEC.md",
   inventory: INVENTORY,
-  targets: ["plan", "F1", "F2"],
+  targets: ["plan", "F1", "F2"], language: "",
 };
 
 /** The brief INPUT gives. */
@@ -41,6 +42,7 @@ export const PLAN_BRIEF = [
   "Inventory the plan's anchors were chosen from (I<n> refs):",
   INVENTORY,
   "A row targets one of: plan, F1, F2.",
+  freeTextLanguageLine("", REVIEW_LANGUAGE),
 ].join("\n");
 
 /** A review the answer prompt carries. */
@@ -51,29 +53,35 @@ export const TARGETS: readonly string[] = ["plan", "F1", "F2"];
 
 /** What the answer prompt asks for. */
 export const ANSWER_ASKS: readonly string[] = [
-  "invent no", "Blocking or Major", "ending with ?", "a path:line, a § n or a section heading",
+  "invent no", "Blocking or Major", "ending with a question mark", "a path:line, a § n or a section heading",
   "its target is the id alone, one of", "never the id with a qualifier",
 ];
 
+/** What the answer prompt asks of a row's topic and options. */
+export const TOPIC_AND_OPTIONS_ASKS: readonly string[] = [
+  "Its topic is the word or two the", "at most 12 characters", "its options are the answers the review offers",
+  "the recommended first", "[] when it offers",
+];
+
 /** A problem of a refused answer. */
-export const PROBLEM = "row 1: the question must be one closed question ending with ?";
+export const PROBLEM = "row 1: the question must be one closed question ending with a question mark";
 
 /** A spec brief: an origin, the index's rows, its targets. */
 export const SPEC_INPUT: ReviewBriefInput = {
   mode: "spec", folder: "workbench/prune", files: ["workbench/prune/SPEC-prune.md"], source: "docs/brief.md",
-  inventory: "- src/memory.ts:12 — prune", targets: ["spec", "UC-01"],
+  inventory: "- src/memory.ts:12 — prune", targets: ["spec", "UC-01"], language: "",
 };
 
 /** A next-batch brief carrying nothing, its closed batch marked. */
 export const NEXT_BATCH_INPUT: ReviewBriefInput = {
   mode: "next-batch", folder: "workbench/prune", files: ["workbench/prune/PRUNE-PLAN-F2.md"],
-  source: "workbench/prune/PRUNE-PLAN.md", inventory: `F1 a1b2c3d: src/a.ts — ${MARK}`, targets: ["F2"],
+  source: "workbench/prune/PRUNE-PLAN.md", inventory: `F1 a1b2c3d: src/a.ts — ${MARK}`, targets: ["F2"], language: "",
 };
 
 /** A next-batch brief carrying the sheet, what F1 changed and the plan. */
 export const CARRYING_INPUT: ReviewBriefInput = {
   mode: "next-batch", folder: "workbench/prune", files: ["workbench/prune/PRUNE-PLAN-F2.md"],
-  source: "workbench/prune/PRUNE-PLAN.md", inventory: "F1 a1b2c3d: src/a.ts", targets: ["F2"],
+  source: "workbench/prune/PRUNE-PLAN.md", inventory: "F1 a1b2c3d: src/a.ts", targets: ["F2"], language: "",
   carried: [
     { title: "workbench/prune/PRUNE-PLAN-F2.md", path: "workbench/prune/PRUNE-PLAN-F2.md", text: `# PRUNE-PLAN-F2 — ${MARK}\n` },
     { title: "what F1 changed (git show a1b2c3d)", text: "diff --git a/src/a.ts b/src/a.ts\n+export const a = 1;\n" },
@@ -93,22 +101,35 @@ export const CARRIED_PIECES: readonly string[] = [
 
 /** A next-batch brief carrying nothing. */
 export const BARE_INPUT: ReviewBriefInput = {
-  mode: "next-batch", folder: "w", files: ["w/X-PLAN-F2.md"], source: "w/X-PLAN.md", inventory: "", targets: ["F2"],
+  mode: "next-batch", folder: "w", files: ["w/X-PLAN-F2.md"], source: "w/X-PLAN.md", inventory: "", targets: ["F2"], language: "",
 };
 
 /** A next-batch brief carrying more than the room. */
 export const OVERFULL_INPUT: ReviewBriefInput = {
   mode: "next-batch", folder: "workbench/prune", files: ["workbench/prune/PRUNE-PLAN-F2.md"],
-  source: "workbench/prune/PRUNE-PLAN.md", inventory: "F1 a1b2c3d: src/a.ts", targets: ["F2"],
+  source: "workbench/prune/PRUNE-PLAN.md", inventory: "F1 a1b2c3d: src/a.ts", targets: ["F2"], language: "",
   carried: [{ title: "sheet", text: "s".repeat(10_000) }, { title: "diff F1", text: "d".repeat(30_000) }, { title: "diff F3", text: "x" }],
 };
 
 /** A next-batch brief whose sheet fills the room: the plan after it is left out. */
 export const PLAN_PAST_THE_ROOM: ReviewBriefInput = {
   mode: "next-batch", folder: "workbench/prune", files: ["workbench/prune/PRUNE-PLAN-F2.md"],
-  source: "workbench/prune/PRUNE-PLAN.md", inventory: "F1 a1b2c3d: src/a.ts", targets: ["F2"],
+  source: "workbench/prune/PRUNE-PLAN.md", inventory: "F1 a1b2c3d: src/a.ts", targets: ["F2"], language: "",
   carried: [
     { title: "workbench/prune/PRUNE-PLAN-F2.md", path: "workbench/prune/PRUNE-PLAN-F2.md", text: "s".repeat(60_000) },
     { title: "workbench/prune/PRUNE-PLAN.md", path: "workbench/prune/PRUNE-PLAN.md", text: "# PRUNE-PLAN\n" },
   ],
 };
+
+/** The language of the free text: the session's (answer.language set) or the scope's fallback (unset). A copy of
+ *  tests/support/fixtures/answer-languages.ts, which a domain test does not import. */
+export const LANGUAGE_CASES: ReadonlyArray<{ name: string; language: string }> = [
+  { name: "names the session's language when answer.language is set", language: "French" },
+  { name: "names the crew's fallback language when answer.language is unset", language: "" },
+];
+
+/** One input of each mode of the reviewer, its language left to each case. */
+export const MODE_INPUTS: ReadonlyArray<[mode: string, input: ReviewBriefInput]> = [
+  ["plan", INPUT], ["spec", SPEC_INPUT], ["change", { ...SPEC_INPUT, mode: "change", targets: ["brief", "CH-01"] }],
+  ["next-batch", NEXT_BATCH_INPUT],
+];

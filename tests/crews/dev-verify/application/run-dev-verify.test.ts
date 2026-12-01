@@ -11,7 +11,10 @@ import { GIT_DIFF_CHECK } from "../../../../src/crews/dev-verify/domain/commands
 import type { ValidationRunner } from "../../../../src/crews/dev-verify/application/audit.ts";
 import { runDevVerify } from "../../../../src/crews/dev-verify/application/run-dev-verify.ts";
 import { assertBefore } from "./run-dev-verify.assertions.ts";
-import { assertMentions, assertOmits } from "../../../support/assertions/text.ts";
+import { assertEachMentions, assertMentions, assertOmits } from "../../../support/assertions/text.ts";
+import { FakeConfigStore } from "../../../support/doubles/fake-config-store.ts";
+import { ANSWER_LANGUAGE_CONFIG_KEY } from "../../../../src/shared/domain/agent-policy/output-styles.ts";
+import { AUDIT_LANGUAGE, freeTextLanguageLine } from "../../../../src/shared/domain/dev/prompts/answer-language.ts";
 import {
   COST_LINE, DIR, EARLIER, GATE_ONLY_LINE, GREEN_LINE, MAJOR, MEASURED, MINOR, PACK, REFUSAL_CASES, SHEET, TARGET,
   UNFINISHED, VALIDATION, VERDICT, HARVEST_LINE, answer, countingHarvest, failVerdictWrite, measuringCostIndex,
@@ -520,5 +523,36 @@ describe("runDevVerify — full", () => {
 
     // Assert
     assertMentions(f.files.files.get(VERDICT) ?? "", ["Not run: commands.test — the pack has none"]);
+  });
+});
+
+describe("runDevVerify — the language of the findings", () => {
+  it("reads answer.language once and hands it to the auditor", async () => {
+    // Arrange
+    const f = setup();
+    f.llm.answers = ["fine"];
+    f.llm.extractions = [answer([MINOR])];
+    const config = new FakeConfigStore();
+    config.values[ANSWER_LANGUAGE_CONFIG_KEY] = "French";
+
+    // Act
+    await runDevVerify({ batch: "F2" }, { ...f.deps, config });
+
+    // Assert
+    strictEqual(config.reads.filter((k) => k === ANSWER_LANGUAGE_CONFIG_KEY).length, 1);
+    assertEachMentions(f.llm.acts.map((a) => a.prompt), freeTextLanguageLine("French", AUDIT_LANGUAGE), 1);
+  });
+
+  it("hands the auditor the language of the sheet when answer.language is unset", async () => {
+    // Arrange
+    const f = setup();
+    f.llm.answers = ["fine"];
+    f.llm.extractions = [answer([MINOR])];
+
+    // Act
+    await run(f.deps, { batch: "F2" });
+
+    // Assert
+    assertEachMentions(f.llm.acts.map((a) => a.prompt), freeTextLanguageLine("", AUDIT_LANGUAGE), 1);
   });
 });
