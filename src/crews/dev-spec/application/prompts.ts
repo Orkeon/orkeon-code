@@ -3,6 +3,7 @@
 // the material (the request, the current spec on a revision or a fold, the code index's rows, the precedents).
 import type { Decision } from "../../../shared/domain/dev/questions.ts";
 import { SPEC_LANGUAGE, freeTextLanguageLine } from "../../../shared/domain/dev/prompts/answer-language.ts";
+import { QUESTION_OPTION_RULES } from "../../../shared/domain/dev/prompts/question-options.ts";
 
 export type SpecPromptMode = "draft" | "revision" | "fold";
 
@@ -37,13 +38,9 @@ const SPEC_INSTRUCTIONS: string = [
   "Questions:",
   "- Ask only what neither the request nor the code settles and what would change a use case, a rule, the data, a " +
     "state or the scope. Never ask what a decision below already settled.",
-  "- Each question is one line ending with ?, Blocking when the answer reshapes the spec, Major when an assumption " +
+  "- Each question is one line ending with a question mark, Blocking when the answer reshapes the spec, Major when an assumption " +
     "is enough to go on.",
-  "- topic: a word or two of at most 12 characters that names the question on its tab.",
-  "- options are none, or two to four with the one you recommend first; each has a label of at most 60 characters " +
-    "and a description of at most 120 characters saying what choosing it implies, each on one line without ';' nor " +
-    "'|', and no long dash in a label.",
-  "- Never list an option to leave the question open: a tab left unanswered keeps it open.",
+  ...QUESTION_OPTION_RULES,
   "- A TBD in the body needs its question.",
 ].join("\n");
 

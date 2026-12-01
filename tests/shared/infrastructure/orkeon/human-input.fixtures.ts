@@ -100,6 +100,14 @@ export const FORM_NOBODY: readonly NobodyCase[] = [
   { name: "reads the auto-approver's empty form as nobody", human: () => stub({ answers: [], was_default: true, cancelled: false }).human },
   { name: "reads a form left as nobody", human: () => stub({ answers: [{ id: "Q1", answered: true, values: ["A"] }], cancelled: true }).human },
   { name: "reads a reply without answers as nobody", human: () => stub({ response: "" }).human },
+  {
+    name: "reads a reply with every tab unanswered as nobody, as the observed runner returns it when nobody replies",
+    human: () => stub({ cancelled: false, was_default: false, answers: [{ id: "Q1", answered: false, values: [] }, { id: "Q2", answered: false, values: [] }] }).human,
+  },
+  {
+    name: "reads a reply whose every answer is the default or no option as nobody",
+    human: () => stub({ answers: [{ id: "Q1", answered: true, values: ["C"] }, { id: "Q2", answered: true, values: [], other: NO_ANSWER }] }).human,
+  },
   { name: "reads a form withdrawn by the run's cancellation as nobody, without a reason", human: () => stub(cancellation()).human },
 ];
 

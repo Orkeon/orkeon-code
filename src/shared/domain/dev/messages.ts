@@ -40,7 +40,7 @@ export const settleThemFirst = (settle: string, code: string, change: boolean): 
 
 export const severityMustBe = (k: number): string => `question ${k}: severity must be Blocking or Major`;
 export const questionOneLine = (k: number, max: number): string =>
-  `question ${k}: one line of at most ${max} characters ending with ?, no '|'`;
+  `question ${k}: one line of at most ${max} characters ending with a question mark, no '|'`;
 export const impactOneLine = (k: number): string => `question ${k}: the impact is one line, no '|'`;
 export const optionCount = (k: number, max: number): string =>
   `question ${k}: no option, or 2 to ${max} options with the recommended one first`;
@@ -126,10 +126,10 @@ export const cutAtLines = (lines: number): string => `[cut at ${lines} lines]`;
 
 export const QUESTION_EMPTY = "it is empty";
 export const questionLongerThan = (max: number): string => `it is longer than ${max} characters`;
-export const QUESTION_NO_MARK = "it does not end with ?";
+export const QUESTION_NO_MARK = "it does not end with a question mark";
 export const rowSeverityMustBe = (k: number): string => `row ${k}: severity must be Blocking or Major`;
 export const rowOneClosedQuestion = (k: number, fault: string): string =>
-  `row ${k}: the question must be one closed question ending with ? (${fault})`;
+  `row ${k}: the question must be one closed question ending with a question mark (${fault})`;
 export const rowEvidenceEmpty = (k: number): string => `row ${k}: evidence is empty`;
 export const rowEvidenceCitesNothing = (k: number): string => `row ${k}: evidence cites no path:line, § section or heading`;
 /** What follows the evidence of a row kept although it cites nothing. */

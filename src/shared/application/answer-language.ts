@@ -1,5 +1,6 @@
 // The language the session answers in (`answer.language`), read through the config port. Shared by the main
-// loop's prompt and the crews a command hands it to (/analyze), so neither depends on the other.
+// loop's prompt, /analyze and the dev crews (/dev-spec, /dev-change, /dev-plan, /dev-implement, /dev-verify,
+// /dev-learn, /dev-batches), so that none depends on another to read it.
 import type { ConfigStore } from "./config-store.ts";
 import { ANSWER_LANGUAGE_CONFIG_KEY } from "../domain/agent-policy/output-styles.ts";
 

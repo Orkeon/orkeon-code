@@ -13,7 +13,7 @@ import {
   severityMustBe, topicOneLine, twoOptionsSame,
 } from "./messages.ts";
 import type { FormQuestion } from "../human-form.ts";
-import { endsWithQuestionMark } from "./question-mark.ts";
+import { endsWithQuestionMark, withoutFinalQuestionMark } from "./question-mark.ts";
 
 export type QuestionSeverity = "Blocking" | "Major";
 export const QUESTION_SEVERITIES: readonly QuestionSeverity[] = ["Blocking", "Major"];
@@ -34,17 +34,20 @@ export const MAX_OPTIONS = 4;
 const MAX_QUESTION_CHARS = 300;
 /** A topic labels a tab of the form: a word or two. */
 export const MAX_TOPIC_CHARS = 12;
-const MAX_LABEL_CHARS = 60;
-const MAX_DESCRIPTION_CHARS = 120;
+export const MAX_LABEL_CHARS = 60;
+export const MAX_DESCRIPTION_CHARS = 120;
 const MAX_CELL_CHARS = 300;
 const QUESTION_ID = /^Q(\d+)$/;
 const SEPARATOR_ROW = /^\|?[-: |]+$/;
+/** The mark optionsCell puts after the recommended option, read back at the end of an option, case and spaces aside. */
+const RECOMMENDED_AT_END = new RegExp(`\\s*${RECOMMENDED_MARK.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i");
 
 /** A cell breaks its table when it holds a `|` or a line break. */
 export const breaksCell = (text: string): boolean => /[|\r\n]/.test(text);
 
-/** Two questions ask the same thing when they read the same, case and spaces aside. */
-export const foldQuestion = (text: string): string => text.toLowerCase().replace(/[\s?]+/g, " ").trim();
+/** Two questions ask the same thing when they read the same, case, spaces and a final question mark of any script
+ *  aside. */
+export const foldQuestion = (text: string): string => withoutFinalQuestionMark(text.toLowerCase()).replace(/[\s?]+/g, " ").trim();
 
 /** `1. Label — description (recommended); 2. Label — description`, an option without description its label alone. */
 export function optionsCell(options: readonly QuestionOption[]): string {
@@ -66,7 +69,7 @@ export function parseOptionsCell(cell: string): QuestionOption[] {
   for (const [i, part] of parts.entries()) {
     const m = /^(\d+)\.\s+(.+)$/.exec(part);
     if (m === null || Number(m[1]) !== i + 1) return [];
-    const option = m[2].replace(/\s*\(recommended\)\s*$/i, "").trim();
+    const option = m[2].replace(RECOMMENDED_AT_END, "").trim();
     const at = option.indexOf(OPTION_SEPARATOR);
     const label = at < 0 ? option : option.slice(0, at).trim();
     const key = label.toLowerCase();
@@ -286,7 +289,7 @@ export function askingOrder(questions: readonly Question[]): Question[] {
 /** The decision a person made, its answer fitting a cell. */
 export function decide(q: Question, answer: string, date: string): Decision {
   const flat = answer.replace(/\s*[\r\n]+\s*/g, " ").replace(/\|/g, "/").trim();
-  return { id: q.id, question: q.question, answer: flat.length > MAX_CELL_CHARS ? `${flat.slice(0, MAX_CELL_CHARS)}…` : flat, date };
+  return { id: q.id, question: q.question, answer: flat.length > MAX_CELL_CHARS ? `${flat.slice(0, MAX_CELL_CHARS - 1)}…` : flat, date };
 }
 
 /** The tabs of `questions`, in their order: each labelled by its topic (its id when it has none), its impact under

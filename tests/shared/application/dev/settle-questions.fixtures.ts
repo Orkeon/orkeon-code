@@ -2,6 +2,7 @@
 import { FakeHumanInput } from "../../../support/doubles/fake-human-input.ts";
 import type { Question } from "../../../../src/shared/domain/dev/questions.ts";
 import type { RoundState } from "../../../../src/shared/application/dev/question-round.ts";
+import type { FormAnswer } from "../../../../src/shared/application/ports.ts";
 
 const yesNo = [{ label: "Yes", description: "keep it" }, { label: "No", description: "" }];
 
@@ -61,3 +62,13 @@ export function roundStart(): RoundState {
 }
 
 export const ROUND_HEADINGS = { questions: "## 12. Open questions", decisions: "## 13. Decisions" };
+
+/** What a tab's answer records as a decision of Q1 (Yes, described "keep it", or No), null when it decides nothing. */
+export const ANSWER_TEXTS: ReadonlyArray<{ name: string; answer: FormAnswer | null; expected: string | null }> = [
+  { name: "records a picked option with its description", answer: { values: ["Yes"] }, expected: "Yes — keep it" },
+  { name: "records a picked option without description as its label", answer: { values: ["No"] }, expected: "No" },
+  { name: "keeps the tab open on a blank free answer", answer: { text: "  " }, expected: null },
+  { name: "records a picked value that is no option as it is", answer: { values: ["Maybe"] }, expected: "Maybe" },
+  { name: "keeps the tab open on a pick of blank values only", answer: { values: [" "] }, expected: null },
+  { name: "keeps the tab open on no answer", answer: null, expected: null },
+];

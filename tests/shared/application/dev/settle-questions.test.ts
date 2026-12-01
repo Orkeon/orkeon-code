@@ -6,13 +6,14 @@ import { describe, it } from "node:test";
 import { deepStrictEqual, ok, strictEqual } from "node:assert";
 
 import { parseDecisions } from "../../../../src/shared/domain/dev/questions.ts";
-import { settleQuestions } from "../../../../src/shared/application/dev/settle-questions.ts";
+import { answerText, settleQuestions } from "../../../../src/shared/application/dev/settle-questions.ts";
 import type { SettleDeps } from "../../../../src/shared/application/dev/settle-questions.ts";
 import { questionRound } from "../../../../src/shared/application/dev/question-round.ts";
 import type { RoundDeps } from "../../../../src/shared/application/dev/question-round.ts";
+import { formNotShown } from "../../../../src/shared/application/dev/messages.ts";
 import { LEFT_OPEN } from "../../../support/doubles/fake-human-input.ts";
 import {
-  FIVE, FORM_COUNTS, answeringAll, failingForm, loggingSave, person, Q1, Q2, Q3, questions, ROUND_HEADINGS, roundStart,
+  ANSWER_TEXTS, FIVE, FORM_COUNTS, answeringAll, failingForm, loggingSave, person, Q1, Q2, Q3, questions, ROUND_HEADINGS, roundStart,
 } from "./settle-questions.fixtures.ts";
 
 describe("settleQuestions", () => {
@@ -57,7 +58,7 @@ describe("settleQuestions", () => {
     ]);
   });
 
-  it("records every label picked, joined by commas", async () => {
+  it("records every label picked in the options' order, joined by commas", async () => {
     // Arrange
     const deps: SettleDeps = { human: person([["Y", "X"]], []), today: "d", save: async () => {} };
 
@@ -65,10 +66,21 @@ describe("settleQuestions", () => {
     const out = await settleQuestions("x", [Q3], [], deps);
 
     // Assert
-    deepStrictEqual(out.made.map((d) => d.answer), ["Y, X"]);
+    deepStrictEqual(out.made.map((d) => d.answer), ["X, Y"]);
   });
 
   it("records a picked option with its description", async () => {
+    // Arrange
+    const deps: SettleDeps = { human: person([["Yes"]], []), today: "d", save: async () => {} };
+
+    // Act
+    const out = await settleQuestions("x", [Q1], [], deps);
+
+    // Assert
+    deepStrictEqual(out.made.map((d) => d.answer), ["Yes — keep it"]);
+  });
+
+  it("records a free answer equal to a label as the person typed it", async () => {
     // Arrange
     const deps: SettleDeps = { human: person(["Yes"], []), today: "d", save: async () => {} };
 
@@ -76,7 +88,7 @@ describe("settleQuestions", () => {
     const out = await settleQuestions("x", [Q1], [], deps);
 
     // Assert
-    deepStrictEqual(out.made.map((d) => d.answer), ["Yes — keep it"]);
+    deepStrictEqual(out.made.map((d) => d.answer), ["Yes"]);
   });
 
   for (const c of FORM_COUNTS) {
@@ -117,7 +129,7 @@ describe("settleQuestions", () => {
     deepStrictEqual([out.blocked, out.reason], [true, "no tty"]);
   });
 
-  it("saves nothing after a form whose tabs were all left open, the questions kept", async () => {
+  it("stops when every tab of a form is left open, saving nothing, the questions kept", async () => {
     // Arrange
     const log: string[] = [];
     const deps: SettleDeps = { human: person([LEFT_OPEN, LEFT_OPEN], log), today: "d", save: loggingSave(log) };
@@ -127,7 +139,7 @@ describe("settleQuestions", () => {
 
     // Assert
     deepStrictEqual(log, ["ask Q1", "ask Q3"]);
-    deepStrictEqual([out.open.map((q) => q.id), out.blocked], [["Q1", "Q3"], false]);
+    deepStrictEqual([out.open.map((q) => q.id), out.blocked], [["Q1", "Q3"], true]);
   });
 
   it("stops at once when nobody answers, deciding nothing", async () => {
@@ -150,7 +162,7 @@ describe("questionRound", () => {
     // Arrange
     const writes: string[] = [];
     const deps: RoundDeps = {
-      human: person(["Yes"], []), today: "d", label: "x", headings: ROUND_HEADINGS,
+      human: person([["Yes"]], []), today: "d", label: "x", headings: ROUND_HEADINGS,
       write: async (t) => { writes.push(t); },
       fold: async (st, fresh) => ({ ok: true, text: `${st.text}folded ${fresh.length}\n`, open: [] }),
     };
@@ -194,6 +206,49 @@ describe("questionRound", () => {
     const out = await questionRound(roundStart(), deps);
 
     // Assert
-    deepStrictEqual([out.blocked, out.warnings], [true, ["the form could not be shown: no tty"]]);
+    deepStrictEqual([out.blocked, out.warnings], [true, [formNotShown("no tty")]]);
   });
+
+  it("stops quietly when nobody answers and the runtime gives no reason", async () => {
+    // Arrange
+    const deps: RoundDeps = {
+      human: person([null], []), today: "d", label: "x", headings: ROUND_HEADINGS, write: async () => {},
+      fold: async () => ({ ok: false, problems: ["refused"] }),
+    };
+
+    // Act
+    const out = await questionRound(roundStart(), deps);
+
+    // Assert
+    deepStrictEqual([out.blocked, out.warnings], [true, []]);
+  });
+
+  it("records the answers and folds nothing when the caller gives no fold", async () => {
+    // Arrange
+    const writes: string[] = [];
+    const deps: RoundDeps = {
+      human: person(["No"], []), today: "d", label: "x", headings: ROUND_HEADINGS, write: async (t) => { writes.push(t); },
+    };
+
+    // Act
+    const out = await questionRound(roundStart(), deps);
+
+    // Assert
+    deepStrictEqual([writes, out.warnings, out.state.decisions.map((d) => d.answer)], [[out.state.text], [], ["No"]]);
+  });
+});
+
+describe("answerText", () => {
+  for (const c of ANSWER_TEXTS) {
+    it(c.name, () => {
+      // Arrange
+      const { answer } = c;
+
+      // Act
+      const text = answerText(Q1, answer);
+
+      // Assert
+      strictEqual(text, c.expected);
+    });
+  }
 });

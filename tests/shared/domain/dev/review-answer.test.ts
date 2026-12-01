@@ -167,7 +167,7 @@ describe("checkReviewAnswer", () => {
   });
 
   for (const c of BAD_QUESTIONS) {
-    it(`the question is one closed question ending with ?: ${c.fault}`, () => {
+    it(`the question is one closed question ending with a question mark: ${c.fault}`, () => {
       // Arrange
       const value = answer({ rows: [row({ question: c.question })] });
 
@@ -354,7 +354,7 @@ describe("checkReviewAnswer", () => {
     // Assert
     deepStrictEqual(problems, [
       "row 2: severity must be Blocking or Major",
-      "row 2: the question must be one closed question ending with ? (it does not end with ?)",
+      "row 2: the question must be one closed question ending with a question mark (it does not end with a question mark)",
       "row 2: target 'x' is not one of plan, F1…F3",
     ]);
   });

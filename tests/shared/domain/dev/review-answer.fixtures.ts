@@ -43,7 +43,7 @@ export const distinctRows = (count: number): Record<string, unknown>[] =>
   Array.from({ length: count }, (_, i) => row({ question: `Is case ${i} covered?` }));
 
 /** The refusal of a question that is not one closed question. */
-export const REFUSED_QUESTION = "row 1: the question must be one closed question ending with ?";
+export const REFUSED_QUESTION = "row 1: the question must be one closed question ending with a question mark";
 
 export interface QuestionCase {
   question: string;
@@ -52,7 +52,7 @@ export interface QuestionCase {
 
 export const BAD_QUESTIONS: readonly QuestionCase[] = [
   { question: "", fault: "it is empty" },
-  { question: "The refund keeps the currency.", fault: "it does not end with ?" },
+  { question: "The refund keeps the currency.", fault: "it does not end with a question mark" },
   { question: `${"Is it long ".repeat(30)}?`, fault: "it is longer than 300 characters" },
 ];
 

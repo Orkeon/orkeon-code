@@ -19,8 +19,8 @@ export const LEARN_INSTRUCTIONS: string = [
   "- Give each motif one preventive line, concrete enough for an agent to follow or for a check to enforce, that " +
     "would have caught each of its rows before the audit ran. A line too loose to be checked is no prevention: " +
     "drop such a motif under the filter prevention.",
-  "- Novelty: skip any motif that matches the refused list. topic is a short kebab slug of the cause (lowercase " +
-    `letters, digits and dashes, at most ${MAX_TOPIC_CHARS} characters); a candidate with the subject of a refused ` +
+  "- Novelty: skip any motif that matches the refused list. topic is a short kebab slug of the cause, ASCII " +
+    `and in English (lowercase a-z, digits and dashes, at most ${MAX_TOPIC_CHARS} characters); a candidate with the subject of a refused ` +
     "motif reuses the slug that motif is listed under, so code drops it.",
   "- The owner files are listed by path only, so a first answer gives every motif status new. In novelty, say what " +
     "the candidate adds that the listed owner files, by their paths, do not cover; in key_term, give " +

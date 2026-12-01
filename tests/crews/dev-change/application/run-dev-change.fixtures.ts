@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { FakeCodeIndex } from "../../../support/doubles/fake-code-index.ts";
 import { FakeFiles } from "../../../support/doubles/fake-files.ts";
 import { FakeHumanInput } from "../../../support/doubles/fake-human-input.ts";
+import type { HumanAnswer } from "../../../support/doubles/fake-human-input.ts";
 import { FakeLlm } from "../../../support/doubles/fake-llm.ts";
 import { FakeLogger } from "../../../support/doubles/fake-logger.ts";
 import { FakeSessionStore } from "../../../support/doubles/fake-session-store.ts";
@@ -53,7 +54,7 @@ export const PERF_ANSWER = answer({
  * A checkout with the pack, a reproduction that fails, a model answering the brief then a CLEAR review, a built
  * index, and a human answering `script` in turn (null: unanswered); each question records the brief as it stood.
  */
-export function devChangeSetup(script: Array<string | null> = []) {
+export function devChangeSetup(script: HumanAnswer[] = []) {
   const files = new FakeFiles();
   files.listings.set(WORKSPACE, ["workbench/", ".orkeon/", "src/"]);
   files.listings.set(W, ["cache/"]);

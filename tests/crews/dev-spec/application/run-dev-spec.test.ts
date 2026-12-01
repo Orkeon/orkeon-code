@@ -10,6 +10,7 @@ import { GIT_TOPLEVEL } from "../../../../src/shared/application/dev/resolve-wor
 import { parseDecisions, parseOpenQuestions } from "../../../../src/shared/domain/dev/questions.ts";
 import { runDevSpec } from "../../../../src/crews/dev-spec/application/run-dev-spec.ts";
 import { DEV_SPEC_NEXT } from "../../../../src/crews/dev-spec/application/messages.ts";
+import { formNotShown } from "../../../../src/shared/application/dev/messages.ts";
 import { LEFT_OPEN } from "../../../support/doubles/fake-human-input.ts";
 import { FakePrecedents, PRECEDENTS_SAMPLE } from "../../../support/doubles/fake-precedents.ts";
 import { assertEachMentions, assertMentions } from "../../../support/assertions/text.ts";
@@ -26,7 +27,7 @@ import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
 describe("runDevSpec — a new spec settled with the person", () => {
   it("ends its summary on the time each phase took, the person's questions apart from the model's fold", async () => {
     // Arrange
-    const f = timedSetup(["No", LEFT_OPEN]);
+    const f = timedSetup([["No"], LEFT_OPEN]);
     f.llm.extractions = [ANSWER, CLEAR, folded()];
 
     // Act
@@ -38,7 +39,7 @@ describe("runDevSpec — a new spec settled with the person", () => {
 
   it("runs the reviewer's act on the profile its route answers", async () => {
     // Arrange
-    const f = devSpecSetup(["No", LEFT_OPEN]);
+    const f = devSpecSetup([["No"], LEFT_OPEN]);
     f.llm.extractions = [ANSWER, CLEAR, folded()];
 
     // Act
@@ -50,7 +51,7 @@ describe("runDevSpec — a new spec settled with the person", () => {
 
   it("asks Blocking first in one form, writes its decisions, reviews, folds, ends on /dev-plan", async () => {
     // Arrange
-    const f = devSpecSetup(["No", LEFT_OPEN]);
+    const f = devSpecSetup([["No"], LEFT_OPEN]);
     f.llm.extractions = [ANSWER, CLEAR, folded()];
 
     // Act
@@ -78,7 +79,7 @@ describe("runDevSpec — a new spec settled with the person", () => {
 
   it("rewrites the spec once, after the review's questions, with the decisions of both rounds", async () => {
     // Arrange
-    const f = devSpecSetup(["No", "Refuse", "Yes, a pinned entry is reported"]);
+    const f = devSpecSetup([["No"], ["Refuse"], "Yes, a pinned entry is reported"]);
     f.llm.extractions = [ANSWER, GAPS_REVIEW, { ...ANSWER, questions: [] }];
 
     // Act
@@ -90,7 +91,7 @@ describe("runDevSpec — a new spec settled with the person", () => {
 
   it("asks a Blocking review row as text and records its answer", async () => {
     // Arrange
-    const f = devSpecSetup(["No", "Refuse", "Yes, a pinned entry is reported"]);
+    const f = devSpecSetup([["No"], ["Refuse"], "Yes, a pinned entry is reported"]);
     f.llm.extractions = [ANSWER, GAPS_REVIEW, { ...ANSWER, questions: [] }];
 
     // Act
@@ -135,14 +136,14 @@ describe("runDevSpec — nobody to answer", () => {
     const text = await run(f);
 
     // Assert
-    assertMentions(text, ["the form could not be shown: no tty", "dev-spec: BLOCKED — a question went unanswered"]);
+    assertMentions(text, [formNotShown("no tty"), "dev-spec: BLOCKED — a question went unanswered"]);
   });
 });
 
 describe("runDevSpec — a revision", () => {
   it("keeps the decisions of the file, never asks them again, and passes them to the model", async () => {
     // Arrange
-    const f = devSpecSetup(["Refuse"]);
+    const f = devSpecSetup([["Refuse"]]);
     f.files.files.set(SPEC, await specWithQ1Decided());
     f.files.listings.set(CODE, ["SPEC-prune.md"]);
     f.llm.extractions = [ANSWER, CLEAR, folded()];
@@ -234,7 +235,7 @@ describe("runDevSpec — refusals", () => {
 
   it("reports a write that fails as such", async () => {
     // Arrange
-    const f = devSpecSetup(["No"]);
+    const f = devSpecSetup([["No"]]);
     f.files.write = async () => { throw new Error("disk full"); };
 
     // Act
@@ -286,7 +287,7 @@ describe("runDevSpec — refusals", () => {
 
   it("T1: recalls decisions and methods once from the code and the brief, the block in every extract and named at the end", async () => {
     // Arrange
-    const f = devSpecSetup(["No", LEFT_OPEN]);
+    const f = devSpecSetup([["No"], LEFT_OPEN]);
     f.llm.extractions = [ANSWER, CLEAR, folded()];
     const precedents = FakePrecedents.hits();
 
@@ -318,7 +319,7 @@ describe("runDevSpec — refusals", () => {
 describe("runDevSpec — the language of the free text", () => {
   it("reads answer.language once and asks the draft and the fold in it", async () => {
     // Arrange
-    const f = devSpecSetup(["No", LEFT_OPEN]);
+    const f = devSpecSetup([["No"], LEFT_OPEN]);
     f.llm.extractions = [ANSWER, CLEAR, folded()];
     const config = new FakeConfigStore();
     config.values[ANSWER_LANGUAGE_CONFIG_KEY] = "French";
@@ -334,7 +335,7 @@ describe("runDevSpec — the language of the free text", () => {
 
   it("hands the reviewer answer.language", async () => {
     // Arrange
-    const f = devSpecSetup(["No", LEFT_OPEN]);
+    const f = devSpecSetup([["No"], LEFT_OPEN]);
     f.llm.extractions = [ANSWER, CLEAR, folded()];
     const config = new FakeConfigStore();
     config.values[ANSWER_LANGUAGE_CONFIG_KEY] = "French";
@@ -349,7 +350,7 @@ describe("runDevSpec — the language of the free text", () => {
 
   it("asks the draft and the fold in the request's language when answer.language is unset", async () => {
     // Arrange
-    const f = devSpecSetup(["No", LEFT_OPEN]);
+    const f = devSpecSetup([["No"], LEFT_OPEN]);
     f.llm.extractions = [ANSWER, CLEAR, folded()];
 
     // Act

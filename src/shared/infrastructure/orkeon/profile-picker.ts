@@ -6,14 +6,15 @@
 // System One pick serves no `pick` service, a crew's always has `ctx.llm.pick`, which then rejects with its own
 // sentence (JsLlmFacade.Pick.cs), read as no pick. A cancelled call is null too, without a word: the run stops anyway,
 // as a cancelled decision call reads as no answer. A refusal, and anything else thrown on the way (the lookup
-// included), is `{ refused }` with its message, and the part of the options the message names (`profile`, `effort`),
-// when it names one: the port never throws. The runtime spells the host's default model
-// `default` (the value of a pick whose fallback was left out); the port says null. Asked for a thinking level too
+// included), is `{ refused }` with its message (on one line, as errorText gives it), and the part of the options the
+// message names (`profile`, `effort`), when it names one: the port never throws. The runtime spells the host's
+// default model `default` (the value of a pick whose fallback was left out); the port says null. Asked for a thinking level too
 // (`effort`, in the same call), the reply's `effort` is read the same way; one that does not read is left out.
 /// <reference path="../../../crews/.orkeon/orkeon.d.ts" />
 import type { EffortPick, PickPart, ProfilePick, ProfilePickRefusal, ProfilePicker } from "../../application/ports.ts";
 import { NO_PICK_WIRED } from "./markers.ts";
 import { isCancellation } from "../../domain/cancellation.ts";
+import { errorText } from "../../domain/error-text.ts";
 import { isEffortLevel } from "../../domain/agent-policy/behavior-flags.ts";
 import { EFFORT_PICK_REASONS, ROUTE_REASONS } from "../../domain/agents/model-route.ts";
 import type { EffortBounds, EffortPickReason, RouteBounds, RouteReason } from "../../domain/agents/model-route.ts";
@@ -74,11 +75,6 @@ function answerOf(reply: unknown): ProfilePick | null {
     probability: typeof probability === "number" ? probability : null,
     ...(effort === undefined ? {} : { effort }),
   };
-}
-
-/** The text of what a call threw: an Error's message, else the value as a string (a wrapped CLR exception). */
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 /** What `find`'s call answers; `find` runs inside the guard, so a lookup that throws is a refusal like the call's.

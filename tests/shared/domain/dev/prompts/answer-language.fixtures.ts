@@ -9,8 +9,8 @@ import type { FreeTextScope } from "../../../../../src/shared/domain/dev/prompts
 export const SCOPES: ReadonlyArray<{ crew: string; scope: FreeTextScope; fallback: string }> = [
   { crew: "/dev-spec and /dev-change", scope: SPEC_LANGUAGE, fallback: "in the language of the request" },
   { crew: "/dev-plan", scope: PLAN_LANGUAGE, fallback: "in the language the source (the spec or the change brief) is written in" },
-  { crew: "/dev-implement", scope: IMPLEMENT_LANGUAGE, fallback: "in the language the batch sheet is written in" },
-  { crew: "/dev-verify", scope: AUDIT_LANGUAGE, fallback: "in the language the batch sheet is written in" },
+  { crew: "/dev-implement", scope: IMPLEMENT_LANGUAGE, fallback: "in the language of the batch sheet's free text (its intent and its descriptions" },
+  { crew: "/dev-verify", scope: AUDIT_LANGUAGE, fallback: "in the language of the batch sheet's free text (its intent and its descriptions" },
   { crew: "the reviewer", scope: REVIEW_LANGUAGE, fallback: "in the language the files under review are written in" },
   { crew: "/dev-learn", scope: LEARN_LANGUAGE, fallback: "in the language the rows of the table are written in" },
 ];
@@ -27,15 +27,17 @@ export const KEPT_MARKERS: ReadonlyArray<[rule: string, marker: string]> = [
   ["the copied text kept", "text copied from the material stay exactly as given"],
   ["the verdicts and axes kept", "axes, verdicts"],
   ["the paths and code names kept", "paths, code names"],
+  ["the markers code parses kept", "the markers code parses (the labels of a line, a heading, a mark it gives)"],
 ];
 
 /** The rules a scope states of its own, one marker each. */
 export const OWN_RULES: ReadonlyArray<{ name: string; scope: FreeTextScope; marker: string }> = [
   { name: "keeps the Cost: and Assumption: labels of the implement roles", scope: IMPLEMENT_LANGUAGE, marker: "The labels `Cost:` and `Assumption:`" },
-  { name: "keeps the access words of the Cost line", scope: IMPLEMENT_LANGUAGE, marker: "the words reads, writes and none of the Cost line stay as given" },
+  { name: "writes the whole Cost line in English, its where part included", scope: IMPLEMENT_LANGUAGE, marker: "The whole Cost line, its counts and where a port call sits included, is written in English" },
+  { name: "writes the none of an empty Assumption line in English", scope: IMPLEMENT_LANGUAGE, marker: "An Assumption line that assumes nothing says none, in English" },
   { name: "writes a learn motif's lines in its owner file's language", scope: LEARN_LANGUAGE, marker: "lines_added and preventive_line follow the language and the conventions of the owner file" },
   { name: "writes a learn key_term as its owner file words it", scope: LEARN_LANGUAGE, marker: "key_term is written as the owner file words it" },
-  { name: "keeps a learn topic a kebab slug", scope: LEARN_LANGUAGE, marker: "topic is a kebab slug of lowercase letters, digits and dashes" },
+  { name: "keeps a learn topic an ASCII kebab-case slug in English", scope: LEARN_LANGUAGE, marker: "topic is an ASCII kebab-case slug, in English" },
 ];
 
 /** What a scope leaves out of its free text, because code or the repository fixes it. */

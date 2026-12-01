@@ -53,12 +53,12 @@ export const TARGETS: readonly string[] = ["plan", "F1", "F2"];
 
 /** What the answer prompt asks for. */
 export const ANSWER_ASKS: readonly string[] = [
-  "invent no", "Blocking or Major", "ending with ?", "a path:line, a § n or a section heading",
+  "invent no", "Blocking or Major", "ending with a question mark", "a path:line, a § n or a section heading",
   "its target is the id alone, one of", "never the id with a qualifier",
 ];
 
 /** A problem of a refused answer. */
-export const PROBLEM = "row 1: the question must be one closed question ending with ?";
+export const PROBLEM = "row 1: the question must be one closed question ending with a question mark";
 
 /** A spec brief: an origin, the index's rows, its targets. */
 export const SPEC_INPUT: ReviewBriefInput = {

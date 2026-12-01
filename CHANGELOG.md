@@ -14,13 +14,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   recommended one first, and every tab also takes a free answer. The answers of a form are written under Decisions
   before the next form opens.
 - "Leave it open" is gone: a tab left without an answer keeps its question open. Nobody answering still leaves every
-  question in the file and the step reads `BLOCKED`.
+  question in the file and the step reads `BLOCKED`; so does a form whose every tab is left without an answer (the
+  observed runner, nobody replying, returns one), and no further form opens.
 - A form the runtime could not show (an error, or a host without `human_input`) now says why in a warning of the
   end message, beside `BLOCKED`, instead of reading as nobody answering in silence.
-- A decision records the option picked with its description (`Label — description`), every pick when several are.
-- The recommended option of each tab is marked by the runtime (Orkeon #517), though the form carries a default
-  answer. An options cell edited by hand loses an option without a label and a
-  label repeating an earlier one, so the form no longer refuses its question. A form withdrawn because the command
+- The form needs Orkeon #514, which the pin carries and no release does yet: on `1.4.0` (the tool and docker modes)
+  every question round reads `BLOCKED` with the warning `the form could not be shown: Unknown input_type 'form'…`.
+- A decision records the option picked with its description (`Label — description`).
+- The recommended option of each tab is marked as such in the form. An options cell edited by hand loses an option
+  without a label and a label repeating an earlier one, so the form never refuses its question. A form withdrawn because the command
   stopped leaves its questions open without a warning.
 - The open-questions table gains a Topic column and writes each option as `Label — description`; a file written before
   still reads, its questions without topic and their options without description.
@@ -65,8 +67,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed — the pin moves to Orkeon `049961d` (#518)
 
 - The pin is Orkeon `main` after #518 ([ADR 0055](docs/adr/0055-orkeon-after-514.md), note on #518): the form marks
-  its recommended option although it carries a default answer (#517), so the dev forms no longer write
-  `(recommended)` into the first option's description. The rest of #518 is a Sonar cleanup with no behaviour change.
+  its recommended option although it carries a default answer (#517). The rest of #518 is a Sonar cleanup with no behaviour change.
 
 ### Changed — the pin moves to Orkeon `5565bca` (#516, untagged 1.5.0)
 

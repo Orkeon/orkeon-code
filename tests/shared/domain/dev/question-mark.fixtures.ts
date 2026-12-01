@@ -10,3 +10,14 @@ export const ENDING_CASES: readonly EndingCase[] = [
   { name: "refuses a mark followed by text", text: "Keep the cache? yes", expected: false },
   { name: "refuses an empty text", text: "", expected: false },
 ];
+
+export interface StripCase { name: string; text: string; expected: string }
+
+export const STRIP_CASES: readonly StripCase[] = [
+  { name: "strips a final ASCII question mark", text: "Keep the cache?", expected: "Keep the cache" },
+  { name: "strips a final full-width question mark", text: "缓存保留吗？", expected: "缓存保留吗" },
+  { name: "strips a final Arabic question mark", text: "هل نبقي؟", expected: "هل نبقي" },
+  { name: "strips repeated marks and the spaces before them", text: "Keep the cache ? ？", expected: "Keep the cache" },
+  { name: "keeps a mark followed by text", text: "Keep the cache? yes", expected: "Keep the cache? yes" },
+  { name: "keeps a text without a mark", text: "Keep the cache.", expected: "Keep the cache." },
+];

@@ -6,7 +6,7 @@ import { describe, it } from "node:test";
 import { deepStrictEqual, ok, strictEqual } from "node:assert";
 
 import {
-  askingOrder, decide, draftQuestionProblems, formQuestions, numberQuestions, optionsCell, parseDecisions,
+  askingOrder, decide, draftQuestionProblems, foldQuestion, formQuestions, numberQuestions, optionsCell, parseDecisions,
   parseOpenQuestions, parseOptionsCell, questionRow, reviewDrafts, tidyOptions, tidyTopic, withQuestionSections,
 } from "../../../../src/shared/domain/dev/questions.ts";
 import { blockingRows } from "../../../../src/shared/domain/dev/spec-format.ts";
@@ -149,6 +149,28 @@ describe("questions — rows", () => {
 
     // Assert
     assertRewrittenInPlace(after);
+  });
+
+  it("folds a question ending in a full-width mark as the same question ending in '?'", () => {
+    // Arrange
+    const fullWidth = "Is a pinned entry pruned？";
+
+    // Act
+    const folded = foldQuestion(fullWidth);
+
+    // Assert
+    strictEqual(folded, foldQuestion("Is a pinned entry pruned?"));
+  });
+
+  it("cuts a long answer to 300 characters, the ellipsis included", () => {
+    // Arrange
+    const answer = "a".repeat(400);
+
+    // Act
+    const decision = decide(Q1, answer, "2026-10-24");
+
+    // Assert
+    deepStrictEqual([decision.answer.length, decision.answer.endsWith("…")], [300, true]);
   });
 
   it("fits an answer in its cell", () => {

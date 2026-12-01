@@ -3,6 +3,7 @@
 // Run:  node --test tests/shared/domain/dev/prompts/answer-language.test.ts
 import { describe, it } from "node:test";
 import { ok } from "node:assert";
+import { assertMentions } from "../../../../support/assertions/text.ts";
 
 import { CODE_KEEPS_REPOSITORY_CONVENTIONS, freeTextLanguageLine } from "../../../../../src/shared/domain/dev/prompts/answer-language.ts";
 import { CODE_MARKER, KEPT_MARKERS, NOT_FREE, OWN_RULES, SCOPES, SET_MARKER } from "./answer-language.fixtures.ts";
@@ -17,7 +18,7 @@ describe("freeTextLanguageLine — the language of the free text", () => {
       const line = freeTextLanguageLine(language, scope);
 
       // Assert
-      ok(line.includes(SET_MARKER), line);
+      assertMentions(line, [SET_MARKER]);
     });
   }
 
@@ -30,7 +31,7 @@ describe("freeTextLanguageLine — the language of the free text", () => {
       const line = freeTextLanguageLine(language, scope);
 
       // Assert
-      ok(line.includes(fallback), line);
+      assertMentions(line, [fallback]);
     });
   }
 });
@@ -46,7 +47,7 @@ describe("freeTextLanguageLine — what stays as given", () => {
         const line = freeTextLanguageLine(language, scope);
 
         // Assert
-        ok(line.includes(marker), line);
+        assertMentions(line, [marker]);
       });
     }
   }
@@ -62,7 +63,7 @@ describe("freeTextLanguageLine — the rules of a scope", () => {
       const line = freeTextLanguageLine(language, c.scope);
 
       // Assert
-      ok(line.includes(c.marker), line);
+      assertMentions(line, [c.marker]);
     });
   }
 
@@ -89,6 +90,6 @@ describe("CODE_KEEPS_REPOSITORY_CONVENTIONS — the code of a prompt that asks f
     const line = CODE_KEEPS_REPOSITORY_CONVENTIONS;
 
     // Assert
-    ok(line.includes(expected), line);
+    assertMentions(line, [expected]);
   });
 });

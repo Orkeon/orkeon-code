@@ -43,10 +43,12 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
 ## Rôles d'un lot (`dev-implement`)
 
 - L'auteur des tests et l'implémenteur rédigent les raisons, les notes et les hypothèses de leur réponse dans la
-  langue `answer.language` de la session quand elle est réglée, sinon dans la langue de la fiche du lot ; le code
-  qu'ils écrivent, ses commentaires et les noms de ses tests suivent les conventions du dépôt, quelle que soit cette
-  langue, et les libellés `Cost:` et `Assumption:` et les mots `reads`, `writes` et `none` de la ligne Cost restent
-  tels quels.
+  langue `answer.language` de la session quand elle est réglée, sinon dans la langue du texte libre de la fiche du
+  lot (son intention et ses descriptions, le code écrivant ses titres en anglais) ; le code qu'ils écrivent, ses
+  commentaires et les noms de ses tests suivent les conventions du dépôt, quelle que soit cette langue, et les
+  libellés `Cost:` et `Assumption:` restent tels quels. Toute la ligne Cost, ses comptes et l'endroit où se trouve un
+  appel de port compris, est rédigée en anglais, le code ne la lisant qu'en anglais ; de même le `none` d'une ligne
+  `Assumption:` qui ne suppose rien.
 
 ## Audit (`dev-verify`)
 
@@ -86,7 +88,8 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
 - Sa réponse finit par les validations qu'il demande et les vérifications et mécanismes qu'il laisse indécis, et
   l'extraction les garde tous.
 - Ses constats, correctifs, raisons et notes sont rédigés dans la langue `answer.language` de la session quand elle
-  est réglée, sinon dans la langue de la fiche du lot, dans le brief et sa relance ; les sévérités, les axes, le verdict, les
+  est réglée, sinon dans la langue du texte libre de la fiche du lot (son intention et ses descriptions), dans le
+  brief et sa relance ; les sévérités, les axes, le verdict, les
   chemins et les commandes restent tels quels.
 
 ## Apprentissage (`dev-learn`)
@@ -95,7 +98,7 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
   cause et couvrant au moins trois lots, sans ligne ajoutée qui ne la partage pas.
 - Chaque motif porte une ligne préventive assez concrète pour avoir arrêté toutes ses lignes, et chaque ligne qu'il
   ajoute nomme la situation qui la déclenche et l'échec qu'elle prévient.
-- Le `topic` d'un motif est un court slug kebab de sa cause, et un candidat sur le sujet d'un motif refusé reprend
+- Le `topic` d'un motif est un court slug kebab-case ASCII de sa cause, en anglais, et un candidat sur le sujet d'un motif refusé reprend
   le slug de ce motif tel qu'il est écrit (un refus du harness est listé sous le slug de son texte), si bien que le
   code l'écarte même quand le modèle ne le fait pas.
 - Les fichiers propriétaires n'atteignent le modèle que par leur chemin, si bien qu'une première réponse ne fait
@@ -145,7 +148,7 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
 - Son texte libre (les titres, la nouveauté, les raisons) est rédigé dans la langue `answer.language` de la session
   quand elle est réglée, sinon dans la langue des lignes de la table ; `lines_added` et `preventive_line` suivent la
   langue et les conventions du fichier propriétaire où elles vont, `key_term` est écrit comme ce fichier le dit,
-  `topic` reste un slug kebab, et les clés JSON, les valeurs fixes que le prompt énumère (les statuts, les filtres,
+  `topic` reste un slug kebab-case ASCII en anglais, et les clés JSON, les valeurs fixes que le prompt énumère (les statuts, les filtres,
   les sévérités) et une ligne copiée du matériau restent telles quelles.
 
 ## Plan (`dev-plan`)
@@ -237,8 +240,8 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
   retire une telle option sans second appel.
 - Ses questions ouvertes sont posées ensemble, dans des formulaires de quatre onglets au plus, Blocking d'abord,
   l'option recommandée en tête de chaque onglet, que le runtime marque comme recommandée, et chaque onglet accepte
-  aussi une réponse libre. Un onglet laissé
-  sans réponse laisse sa question ouverte ; les réponses de chaque formulaire sont écrites sous `## 13. Decisions`
+  aussi une réponse libre. Un onglet laissé sans réponse laisse sa question ouverte, et un formulaire laissé sans
+  aucune réponse arrête les questions comme quand personne ne répond ; les réponses de chaque formulaire sont écrites sous `## 13. Decisions`
   avant le formulaire suivant.
 - Le corps est réécrit avec les réponses une seule fois, à la fin de l'exécution, après les questions de la
   relecture : un tour de questions ne réécrit rien, ses réponses restent sous `## 13. Decisions` jusque-là.
@@ -249,8 +252,9 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
   dans la langue de la demande (du matériau quand il n'y a pas de demande), dans chaque mode (brouillon, révision,
   intégration, nouvelle demande) ; les clés JSON et les valeurs fixes que le prompt énumère (sévérités, sources,
   importance, `UC-01`, `cross-cutting`, `TBD`, `Blocking`, `Major`) restent telles quelles, de même que les
-  marqueurs que le code analyse. Une question peut se clore par le point d'interrogation pleine chasse (`？`) ou
-  arabe (`؟`).
+  marqueurs que le code analyse, ce que le prompt dit. Une question finit par un point d'interrogation, le point
+  pleine chasse (`？`) ou arabe (`؟`) aussi bien que `?`, et les prompts et les refus disent « un point
+  d'interrogation » ("a question mark"), jamais `?` seul.
 
 ## Changement (`dev-change`)
 

@@ -37,9 +37,11 @@ Every system prompt below ends with the runtime's `## File system` section when 
 ## Roles of a batch (`dev-implement`)
 
 - The test author and the implementer write their answer's reasons, notes and assumptions in the session's
-  `answer.language` when one is set, else in the language the batch sheet is written in; the code they write, its
-  comments and the names of its tests follow the repository's conventions, whatever that language, and the labels
-  `Cost:` and `Assumption:` and the words `reads`, `writes` and `none` of the Cost line stay as given.
+  `answer.language` when one is set, else in the language of the batch sheet's free text (its intent and its
+  descriptions, code writing its headings in English); the code they write, its comments and the names of its tests
+  follow the repository's conventions, whatever that language, and the labels `Cost:` and `Assumption:` stay as
+  given. The whole Cost line, its counts and where a port call sits included, is written in English, code reading it
+  in English only; so is the `none` of an `Assumption:` line that assumes nothing.
 
 ## Audit (`dev-verify`)
 
@@ -78,7 +80,7 @@ Every system prompt below ends with the runtime's `## File system` section when 
 - Its reply ends with the validations it asks for and the checks and mechanisms it leaves undecided, and the
   extraction keeps them all.
 - Its findings, fixes, reasons and notes are written in the session's `answer.language` when one is set, else in
-  the language the batch sheet is written in, in the brief and its follow-up; the severities, the axes, the verdict, the paths and
+  the language of the batch sheet's free text (its intent and its descriptions), in the brief and its follow-up; the severities, the axes, the verdict, the paths and
   the commands stay as given.
 
 ## Learn (`dev-learn`)
@@ -87,7 +89,7 @@ Every system prompt below ends with the runtime's `## File system` section when 
   spanning at least three batches, with no row added that does not share it.
 - Each motif carries one preventive line concrete enough to have stopped all of its rows, and each line it adds
   names the situation that triggers it and the failure it prevents.
-- A motif's `topic` is a short kebab slug of its cause, and a candidate on the subject of a refused motif reuses
+- A motif's `topic` is a short ASCII kebab-case slug of its cause, in English, and a candidate on the subject of a refused motif reuses
   that motif's slug as written (a harness refusal is listed under the slug of its text), so code skips it even when
   the model does not.
 - The owner files reach the model by path only, so a first answer only adds lines (status `new`; code refuses
@@ -131,7 +133,7 @@ Every system prompt below ends with the runtime's `## File system` section when 
 - Its free text (the titles, the novelty, the reasons) is written in the session's `answer.language` when one is
   set, else in the language the rows of the table are written in; `lines_added` and `preventive_line` follow the
   language and the conventions of the owner file they go into, `key_term` is written as that file words it, `topic`
-  stays a kebab slug, and the JSON keys, the fixed values the prompt lists (the statuses, the filters, the
+  stays an ASCII kebab-case slug in English, and the JSON keys, the fixed values the prompt lists (the statuses, the filters, the
   severities) and a line copied from the material stay as given.
 
 ## Plan (`dev-plan`)
@@ -212,7 +214,7 @@ Every system prompt below ends with the runtime's `## File system` section when 
 - No option offers to leave the question open: a tab left without an answer already does. Code drops such an
   option without a second call.
 - Its open questions are asked together, in forms of at most four tabs, Blocking first, the recommended option
-  first in each tab, which the runtime marks as recommended, and every tab also takes a free answer. A tab left without an answer leaves its question open;
+  first in each tab, which the runtime marks as recommended, and every tab also takes a free answer. A tab left without an answer leaves its question open, and a form left with no answer at all stops the asking as when nobody answers;
   the answers of each form are written under `## 13. Decisions` before the next form.
 - The body is rewritten with the answers once, at the end of the run, after the questions of the review: a round of
   questions rewrites nothing, its answers stay under `## 13. Decisions` until then.
@@ -221,8 +223,9 @@ Every system prompt below ends with the runtime's `## File system` section when 
   impacts, reasons, notes) is written in the session's `answer.language` when one is set, else in the language of
   the request (of the material when there is no request), in every mode (draft, revision, fold, re-ask); the JSON
   keys and the fixed values the prompt lists (severities, sources, importance, `UC-01`, `cross-cutting`, `TBD`,
-  `Blocking`, `Major`) stay as given, and so do the markers code parses. A question may close with the full-width
-  (`？`) or the Arabic (`؟`) question mark.
+  `Blocking`, `Major`) stay as given, and so do the markers code parses, which the prompt says. A question ends with
+  a question mark, the full-width (`？`) or the Arabic (`؟`) one as well as `?`, and the prompts and the refusals say
+  "a question mark", never `?` alone.
 
 ## Change (`dev-change`)
 

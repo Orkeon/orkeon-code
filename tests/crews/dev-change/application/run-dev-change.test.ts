@@ -12,6 +12,7 @@ import { parseDecisions, parseOpenQuestions } from "../../../../src/shared/domai
 import { parsePlanSource } from "../../../../src/shared/domain/dev/spec-format.ts";
 import { knownIn, runDevChange } from "../../../../src/crews/dev-change/application/run-dev-change.ts";
 import { DEV_CHANGE_NEXT, FEATURE_LINE, issueNamesNoRepository } from "../../../../src/crews/dev-change/application/messages.ts";
+import { formNotShown } from "../../../../src/shared/application/dev/messages.ts";
 import { inSubfolder } from "../../../../src/shared/domain/git/close.ts";
 import { REPRO_TIMEOUT_SECONDS, issueCommand } from "../../../../src/crews/dev-change/application/evidence.ts";
 import {
@@ -30,7 +31,7 @@ import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
 describe("runDevChange — a bug", () => {
   it("runs the reviewer's act on the profile its route answers", async () => {
     // Arrange
-    const f = devChangeSetup(["Yes"]);
+    const f = devChangeSetup([["Yes"]]);
     f.llm.extractions = [answer(), answer({ questions: [] }), CLEAR];
 
     // Act
@@ -42,7 +43,7 @@ describe("runDevChange — a bug", () => {
 
   it("runs the reproduction first, writes its output and facts, asks and records the answer, ends on /dev-plan", async () => {
     // Arrange
-    const f = devChangeSetup(["Yes"]);
+    const f = devChangeSetup([["Yes"]]);
     f.llm.extractions = [answer(), answer({ questions: [] }), CLEAR];
 
     // Act
@@ -145,14 +146,14 @@ describe("runDevChange — a bug", () => {
     const text = await run(f);
 
     // Assert
-    assertMentions(text, ["the form could not be shown: no tty", "dev-change: BLOCKED — a question went unanswered"]);
+    assertMentions(text, [formNotShown("no tty"), "dev-change: BLOCKED — a question went unanswered"]);
   });
 });
 
 describe("runDevChange — failures", () => {
   it("tells the second attempt the whole parse error, on one line", async () => {
     // Arrange
-    const f = devChangeSetup(["Yes"]);
+    const f = devChangeSetup([["Yes"]]);
     f.llm.extractions = [new Error('not JSON. Raw: {\n  "route": "bug"'), answer({ questions: [] }), CLEAR];
 
     // Act
@@ -164,7 +165,7 @@ describe("runDevChange — failures", () => {
 
   it("reports a write of the brief that fails as such", async () => {
     // Arrange
-    const f = devChangeSetup(["Yes"]);
+    const f = devChangeSetup([["Yes"]]);
     f.deps.llm.extractions = [answer(), CLEAR];
     f.files.write = async () => { throw new Error("disk full"); };
 
@@ -315,7 +316,7 @@ describe("runDevChange — other kinds and origins", () => {
 
   it("T1: recalls decisions and methods from the code, the kind and the origin, the block in the brief's extract, named at the end", async () => {
     // Arrange
-    const f = devChangeSetup(["Yes"]);
+    const f = devChangeSetup([["Yes"]]);
     f.llm.extractions = [answer(), answer({ questions: [] }), CLEAR];
     const precedents = FakePrecedents.hits();
 
@@ -332,7 +333,7 @@ describe("runDevChange — other kinds and origins", () => {
 
   it("T1: no block and no line when nothing is recalled", async () => {
     // Arrange
-    const f = devChangeSetup(["Yes"]);
+    const f = devChangeSetup([["Yes"]]);
     f.llm.extractions = [answer(), answer({ questions: [] }), CLEAR];
 
     // Act
@@ -347,7 +348,7 @@ describe("runDevChange — other kinds and origins", () => {
 describe("runDevChange — the language of the free text", () => {
   it("reads answer.language once and asks the brief and its fold in it", async () => {
     // Arrange
-    const f = devChangeSetup(["Yes"]);
+    const f = devChangeSetup([["Yes"]]);
     f.llm.extractions = [answer(), answer({ questions: [] }), CLEAR];
     const config = new FakeConfigStore();
     config.values[ANSWER_LANGUAGE_CONFIG_KEY] = "French";
@@ -363,7 +364,7 @@ describe("runDevChange — the language of the free text", () => {
 
   it("hands the reviewer answer.language", async () => {
     // Arrange
-    const f = devChangeSetup(["Yes"]);
+    const f = devChangeSetup([["Yes"]]);
     f.llm.extractions = [answer(), answer({ questions: [] }), CLEAR];
     const config = new FakeConfigStore();
     config.values[ANSWER_LANGUAGE_CONFIG_KEY] = "French";
@@ -378,7 +379,7 @@ describe("runDevChange — the language of the free text", () => {
 
   it("asks the brief and its fold in the request's language when answer.language is unset", async () => {
     // Arrange
-    const f = devChangeSetup(["Yes"]);
+    const f = devChangeSetup([["Yes"]]);
     f.llm.extractions = [answer(), answer({ questions: [] }), CLEAR];
 
     // Act

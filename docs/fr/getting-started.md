@@ -88,7 +88,10 @@ sous WSL un programme Windows n'est joignable que sans confinement, et reçoit e
   ancien nom `firefox`, qu'Orkeon Code n'offre plus), les outils de chat, `--effort` sur le fournisseur
   `agent-cli`, et l'agent en lecture seule, que l'explorateur de la boucle principale est déclaré être : sur `1.4.0`
   chaque lancement de la boucle principale échoue, jusqu'à ce qu'une release du runtime porte Orkeon #503 : un tour de
-  la conversation (`/assistant`, texte libre), `/verify`, `/summary`, `/transcribe --then` et `/voice`. `/status` dit
+  la conversation (`/assistant`, texte libre), `/verify`, `/summary`, `/transcribe --then` et `/voice` ; et le
+  formulaire de questions d'Orkeon #514 : `1.4.0` refuse `input_type: "form"`, si bien que chaque tour de questions de
+  `/dev-spec` et `/dev-change` laisse ses questions dans le fichier et se lit `BLOCKED` avec l'avertissement
+  `the form could not be shown: Unknown input_type 'form'…`. `/status` dit
   quel runtime tourne
   ([ADR 0013](../adr/0013-pin-on-orkeon-commit.md)).
 - Les typings sont ceux de l'épingle ([Développement](development.md#typings)).

@@ -4,9 +4,11 @@
 // its one value), a string array answers a multi-select (a choice or a text gets its first value), null, an empty
 // script or a missing first value is nobody answering. A `pick` that throws makes the question throw.
 // A form lands in `forms` (its title and questions) and asks each of its questions in turn, as a question of kind
-// "form" with its option labels and its tab's header: a string that is one of its labels picks it, another string is
-// a free answer, a string array picks those labels, LEFT_OPEN leaves the tab unanswered (null), and nobody answering
-// one question is nobody answering the whole form (`answered: false`, the questions after it not asked). A
+// "form" with its option labels and its tab's header, read as the HumanInput adapter reads the runtime's reply: a
+// string is a free answer, trimmed, even when it equals a label (the panel returns typed text as such), a string
+// array picks those of its values that are labels, in the options' order, LEFT_OPEN (or a blank string, or an array
+// holding no label) leaves the tab unanswered (null), and nobody answering one question is nobody answering the whole
+// form (`answered: false`, the questions after it not asked), as is a form whose every tab is left unanswered. A
 // `formFailure` set is a form that could not be shown: none of its questions asked, `answered: false` with that reason.
 import type { FormAnswer, FormQuestion, HumanInput } from "../../../src/shared/application/ports.ts";
 
@@ -58,10 +60,14 @@ export class FakeHumanInput implements HumanInput {
       const labels = q.options.map((o) => o.label);
       const a = this.answer({ kind: "form", prompt: q.prompt, options: labels, header: q.header });
       if (a === null || a === undefined) return { answered: false };
-      if (Array.isArray(a)) answers.push({ values: a });
-      else if (a === LEFT_OPEN) answers.push(null);
-      else answers.push(labels.includes(a) ? { values: [a] } : { text: a });
+      if (Array.isArray(a)) {
+        const values = labels.filter((label) => a.includes(label));
+        answers.push(values.length === 0 ? null : { values });
+      } else {
+        const text = a.trim();
+        answers.push(text === LEFT_OPEN ? null : { text });
+      }
     }
-    return { answered: true, answers };
+    return answers.every((x) => x === null) ? { answered: false } : { answered: true, answers };
   }
 }

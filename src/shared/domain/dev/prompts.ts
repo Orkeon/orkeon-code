@@ -229,7 +229,7 @@ export function reviewAnswerPrompt(text: string, problems: readonly string[], ta
     "Turn the review below into the JSON answer. Take the rows from the review as written; invent no row it does not",
     "hold. The verdict follows the rows: GAPS when the review asks one question or more, CLEAR when it asks none,",
     "whatever word the review opens with. A row's severity is Blocking or Major; its question is one closed question",
-    "of at most 300 characters ending with ? (shorten a longer one to what it asks); its evidence is a path:line, a § n or a section heading; its target is the id alone, one of",
+    "of at most 300 characters ending with a question mark (shorten a longer one to what it asks); its evidence is a path:line, a § n or a section heading; its target is the id alone, one of",
     `${targets.join(", ")} (never the id with a qualifier, such as "F2 (step 1)").`,
     ...(problems.length > 0 ? ["", "The previous answer was refused; fix each of these:", ...problems.map((p) => `- ${p}`)] : []),
     "",

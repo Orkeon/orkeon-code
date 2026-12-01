@@ -4,7 +4,8 @@
 // its question open. The file is written (`save`) after each form that decided something, before the next form.
 // When nobody answers (an unattended run) the asking stops at once: nothing is decided on anyone's behalf, the
 // questions stay in the file and the step reads BLOCKED; a form that could not be shown says why (`reason`).
-// A decision records the option picked with its description (`label — description`), every pick of a multi.
+// A decision records the option picked with its description (`label — description`), or the person's own text: a
+// tab asks for one pick, so one option at most.
 import type { FormAnswer, HumanInput } from "../ports.ts";
 import { OPTION_SEPARATOR } from "../../domain/dev/markers.ts";
 import { askingOrder, decide, formQuestions } from "../../domain/dev/questions.ts";
@@ -33,8 +34,8 @@ export interface Settled {
 }
 
 /** The answer a decision records: each option picked with its description (`label — description`), joined by
- *  ", ", or the person's own text; null when there is none. */
-function answerText(q: Question, a: FormAnswer | null | undefined): string | null {
+ *  ", ", or the person's own text; null when there is none. A value that is no option is recorded as it is. */
+export function answerText(q: Question, a: FormAnswer | null | undefined): string | null {
   if (a === null || a === undefined) return null;
   const described = (label: string): string => {
     const option = q.options.find((o) => o.label === label);

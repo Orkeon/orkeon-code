@@ -29,14 +29,18 @@ regenerated file differs from the hand edit only by the tool's description. Thos
 - **A form withdrawn by the run's cancellation is a quiet stop.** When the crew stops while its form is shown, the
   runtime throws `OperationCanceledException`; the adapter reads it as nobody answering without a reason, so the end
   message carries no warning for it.
+- **The release modes cannot show the form.** `1.4.0`, which the tool and docker modes run, refuses
+  `input_type: "form"` (`Unknown input_type 'form'`): the call throws, so every question round of `/dev-spec` and
+  `/dev-change` there keeps its questions in the file and reads `BLOCKED` with the warning
+  `the form could not be shown: …`, until a release carries #514.
 - **Nothing else is adopted.** No command uses the form prompt of the scripted commands yet.
 
 ## Note: `5565bca` (#516)
 
-The pin then moves to `5565bca`, the merge of #516, eighteen commits past `1.4.0`: it carries the version 1.5.0, but
+The pin then moves to `5565bca`, the merge of #516, seventeen commits past `1.4.0`: it carries the version 1.5.0, but
 `v1.5.0` is not tagged yet, so the release modes still run `1.4.0`. It fixes #515 (the "Indexing codebase" bar left
 the status line only when the calling crew ended; it now leaves when `index_codebase` ends, and only the instance that
-drew it clears it) and refuses a form whose option labels repeat, trimmed and ignoring case. `IndexBuildPhase.Done`,
+drew it clears it) and makes the form's refusal of repeated option labels trim them too (#514 already ignored case). `IndexBuildPhase.Done`,
 marked breaking, does not reach Orkeon Code, which consumes no `IndexBuildProgress`. The typings did not change. The
 labels a model gives are trimmed and deduplicated ignoring case (`tidyOptions`), and so are those read back from a
 hand-edited Options cell (`parseOptionsCell`), which also drops an option without a label: no row can make the form

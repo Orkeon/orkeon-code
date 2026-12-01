@@ -15,6 +15,7 @@ export const MARKERS: readonly MarkerCase[] = [
   { behaviour: "3 preventive line", marker: "would have caught each of its rows" },
   { behaviour: "4 novelty", marker: "skip any motif that matches the refused list" },
   { behaviour: "4 topic a slug of the cause", marker: "topic is a short kebab slug of the cause" },
+  { behaviour: "4 topic ASCII and in English", marker: "ASCII and in English (lowercase a-z, digits and dashes" },
   { behaviour: "4 topic length", marker: `at most ${MAX_TOPIC_CHARS} characters` },
   { behaviour: "4 a refused slug reused", marker: "reuses the slug that motif is listed under" },
   { behaviour: "5 first answer new", marker: "a first answer gives every motif status new" },

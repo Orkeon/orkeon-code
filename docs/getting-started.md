@@ -88,7 +88,9 @@ under WSL a Windows program is reachable without confinement only, and still rec
   former name `firefox`, which Orkeon Code no longer offers), the chat tools, `--effort` on the `agent-cli`
   provider, and the read-only agent the main loop's explorer is declared as: on `1.4.0` every launch of the main
   loop fails, until a runtime release carries Orkeon #503: a turn of the conversation (`/assistant`, free text),
-  `/verify`, `/summary`, `/transcribe --then` and `/voice`. `/status` says which runtime runs
+  `/verify`, `/summary`, `/transcribe --then` and `/voice`; and the question form of Orkeon #514: `1.4.0` refuses
+  `input_type: "form"`, so every question round of `/dev-spec` and `/dev-change` leaves its questions in the file and
+  reads `BLOCKED` with the warning `the form could not be shown: Unknown input_type 'form'…`. `/status` says which runtime runs
   ([ADR 0013](adr/0013-pin-on-orkeon-commit.md)).
 - The typings are those of the pin ([Development](development.md#typings)).
 

@@ -1,5 +1,6 @@
 // The markers of the change brief writer's prompt: one per rule of a question's form it states.
 export const QUESTION_MARKERS: ReadonlyArray<[rule: string, marker: string]> = [
+  ["a question's closing mark, whatever the script", "Each question is one line ending with a question mark"],
   ["a question's topic", "topic: a word or two of at most 12 characters"],
   ["the recommended option first", "two to four with the one you recommend first"],
   ["an option's label", "a label of at most 60 characters"],
