@@ -22,3 +22,12 @@ export function cutAtBreak(name: string, max: number): string | undefined {
   const cut = at < 0 ? "" : head.slice(0, at).replace(/[_ ]+$/, "");
   return cut.length > max / 2 ? cut : undefined;
 }
+
+/** The cuts of `texts` (`cut` of each), a text kept whole where its cut would equal another text of the list, or
+ *  another's cut, that differed before: a cut never makes two names one, so the check of their uniqueness refuses
+ *  only the names the model repeated, and a name kept whole is refused for its length, which the model can mend. */
+export function cutsApart(texts: readonly string[], cut: (text: string, i: number) => string): string[] {
+  const cuts = texts.map(cut);
+  return texts.map((t, i) => (cuts[i] === t || !texts.some((o, j) => o !== t && (o === cuts[i] || cuts[j] === cuts[i]))
+    ? cuts[i] : t));
+}

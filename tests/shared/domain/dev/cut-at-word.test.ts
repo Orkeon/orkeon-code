@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
-import { strictEqual } from "node:assert";
-import { cutAtBreak, cutAtWord } from "../../../../src/shared/domain/dev/cut-at-word.ts";
-import { CUT_AT_BREAK_CASES, CUT_AT_WORD_CASES } from "./cut-at-word.fixtures.ts";
+import { deepStrictEqual, strictEqual } from "node:assert";
+import { cutAtBreak, cutAtWord, cutsApart } from "../../../../src/shared/domain/dev/cut-at-word.ts";
+import { CUTS_APART_CASES, CUT_AT_BREAK_CASES, CUT_AT_WORD_CASES } from "./cut-at-word.fixtures.ts";
 
 describe("cutAtWord", () => {
   for (const c of CUT_AT_WORD_CASES) {
@@ -29,6 +29,21 @@ describe("cutAtBreak", () => {
 
       // Assert
       strictEqual(cut, c.expected);
+    });
+  }
+});
+
+describe("cutsApart", () => {
+  for (const c of CUTS_APART_CASES) {
+    it(c.name, () => {
+      // Arrange
+      const { texts, max } = c;
+
+      // Act
+      const cuts = cutsApart(texts, (t) => cutAtWord(t, max));
+
+      // Assert
+      deepStrictEqual(cuts, c.expected);
     });
   }
 });

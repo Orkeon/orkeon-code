@@ -30,6 +30,8 @@ export const NOT_RELATIVE = "write it from the repository's root, with / between
 export const anchorPathColon = (at: string, path: string): string => `${at}: anchor path "${path}" holds ":"`;
 export const inInventory = (at: string, path: string): string => `${at}: ${path} is in the inventory: use its ref`;
 export const titleEmpty = (at: string): string => `${at}: the title is empty`;
+export const titleTooLong = (at: string, length: number, max: number): string =>
+  `${at}: the title is ${length} characters, longer than ${max}`;
 export const titleIsBuildStep = (at: string, build: string): string => `${at}: the title is ${build}, the step code adds`;
 export const titleRepeats = (at: string, step: number): string => `${at}: the title repeats step ${step}`;
 export const noTest = (at: string): string => `${at}: no test`;

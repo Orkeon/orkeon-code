@@ -139,6 +139,17 @@ export const RULES_2_TO_7_CASES: readonly RuleCase[] = [
     edit: (a) => { a.batches[0].steps.push(extraStep(1), extraStep(2), extraStep(3)); },
   },
   { name: "5: a step title that repeats another", problems: [`${F1} S2 "An entry older than the cut-off is removed": the title repeats step 1`], edit: (a) => { a.batches[0].steps[1].title = a.batches[0].steps[0].title; } },
+  {
+    name: "5: two step titles the same once cut at 100 characters stay whole, refused for their length",
+    problems: [
+      `${F1} S1 "Rejette une demande de remboursement dont le montant dépasse…": the title is 103 characters, longer than 100`,
+      `${F1} S2 "Rejette une demande de remboursement dont le montant dépasse…": the title is 104 characters, longer than 100`,
+    ],
+    edit: (a) => {
+      a.batches[0].steps[0].title = `${LONG_TITLE_HEAD} premium`;
+      a.batches[0].steps[1].title = `${LONG_TITLE_HEAD} standard`;
+    },
+  },
   { name: "5: a step title that is Build and tests", problems: [`${F1} S1 "Build and tests": the title is Build and tests, the step code adds`], edit: (a) => { a.batches[0].steps[0].title = "Build and tests"; } },
   { name: "5: an empty step title", problems: [`${F1} S1: the title is empty`], edit: (a) => { a.batches[0].steps[0].title = ""; } },
   { name: "6: a step without a test", problems: [`${F1S2}: no test`, "BR-02: no test carries it"], edit: (a) => { a.batches[0].steps[1].tests = []; } },
@@ -148,7 +159,8 @@ export const RULES_2_TO_7_CASES: readonly RuleCase[] = [
     edit: (a) => { a.batches[0].steps[0].tests[1].name = a.batches[0].steps[0].tests[0].name; },
   },
   {
-    name: "6: two test names the same once cut at 120 characters", problems: [`${F1S1} T2: the name repeats ${F1S1} T1`],
+    name: "6: two test names the same once cut at 120 characters stay whole, refused for their length",
+    problems: [`${F1S1} T1: the name is 140 characters, longer than 120`, `${F1S1} T2: the name is 139 characters, longer than 120`],
     edit: (a) => {
       a.batches[0].steps[0].tests[0].name = `${LONG_TEST_NAME_HEAD}_lors_du_premier_passage`;
       a.batches[0].steps[0].tests[1].name = `${LONG_TEST_NAME_HEAD}_lors_du_second_passage`;
@@ -544,6 +556,9 @@ export function answerWithLongStepTitle(): { answer: PlanAnswer; expected: strin
   answer.batches[0].steps[0].title = "Faire passer chaque déclencheur d'export par le service unique et retirer les anciens chemins d'export";
   return { answer, expected: "Faire passer chaque déclencheur d'export par le service unique et retirer les anciens chemins…" };
 }
+
+/** The head of two French step titles over 100 characters that differ only past a cut at a word. */
+const LONG_TITLE_HEAD = "Rejette une demande de remboursement dont le montant dépasse le plafond autorisé pour le client";
 
 /** The first 116 characters of a test name a French plan words as an identifier: what a cut at 120 keeps of it. */
 const LONG_TEST_NAME_HEAD = "retire_les_entrees_plus_anciennes_que_la_date_limite_quand_le_lot_est_exporte_par_le_service_unique_de_la_plateforme";

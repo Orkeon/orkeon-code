@@ -58,7 +58,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `/dev-change` cut the same way a name longer than 80 characters (the spec's or the brief's, a use case's, a rule's, a
   criterion's): a plan, a spec or a brief written in a language that words a behaviour longer than English was refused
   twice and nothing was written. A pinned test's name, and one with no break to cut at, are still refused when too
-  long: a cut would no longer name the test.
+  long: a cut would no longer name the test. Two step titles of a batch, or two test names of the plan, that a cut
+  would make the same stay whole and are refused for their length, which the model can mend, rather than as a repeat
+  it never wrote.
 
 ### Added — the dev chain on a folder of several repositories
 
