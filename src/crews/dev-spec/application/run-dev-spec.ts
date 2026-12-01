@@ -23,7 +23,7 @@ import {
 } from "../../../shared/application/dev/source-step.ts";
 import { resolveCheckouts } from "../../../shared/application/dev/resolve-checkouts.ts";
 import { buildOutputsOf, repositoryPacks } from "../../../shared/application/dev/find-repo-pack.ts";
-import { numberQuestions, parseDecisions, parseOpenQuestions } from "../../../shared/domain/dev/questions.ts";
+import { addedQuestions, numberQuestions, parseDecisions, parseOpenQuestions } from "../../../shared/domain/dev/questions.ts";
 import type { Decision, Question } from "../../../shared/domain/dev/questions.ts";
 import { errorText } from "../../../shared/domain/error-text.ts";
 import { parsePlanSource } from "../../../shared/domain/dev/spec-format.ts";
@@ -204,10 +204,20 @@ export async function runDevSpec(input: DevSpecInputs, deps: DevSpecDeps): Promi
       }
     }
 
-    // 7. One fold: the body rewritten with every decision of the run.
+    // 7. One fold: the body rewritten with every decision of the run. A question the fold added is asked once, unless
+    // the run is blocked; its answers stay under Decisions, which the plan reads, and the body is not folded again.
+    const before = state.open;
     const folded = await foldDecisions(state, made, fold, write);
     state = folded.state;
     warnings.push(...folded.warnings);
+    const added = new Set(addedQuestions(before, state.open).map((q) => q.id));
+    if (!blocked && added.size > 0) {
+      const last = await timer.time("questions", () => questionRound(state, round, (q) => added.has(q.id)), "round");
+      state = last.state;
+      warnings.push(...last.warnings);
+      made.push(...last.made);
+      blocked = last.blocked;
+    }
 
     // 8. The end message.
     const parsed = parsePlanSource(state.text, "spec");

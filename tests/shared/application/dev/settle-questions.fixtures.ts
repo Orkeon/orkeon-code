@@ -1,7 +1,7 @@
 // The questions and the scripted person settleQuestions and questionRound are tested with.
 import { FakeHumanInput } from "../../../support/doubles/fake-human-input.ts";
-import type { Question } from "../../../../src/shared/domain/dev/questions.ts";
-import type { RoundState } from "../../../../src/shared/application/dev/question-round.ts";
+import type { Decision, Question } from "../../../../src/shared/domain/dev/questions.ts";
+import type { Folded, RoundState } from "../../../../src/shared/application/dev/question-round.ts";
 import type { FormAnswer } from "../../../../src/shared/application/ports.ts";
 
 const yesNo = [{ label: "Yes", description: "keep it" }, { label: "No", description: "" }];
@@ -72,3 +72,17 @@ export const ANSWER_TEXTS: ReadonlyArray<{ name: string; answer: FormAnswer | nu
   { name: "keeps the tab open on a pick of blank values only", answer: { values: [" "] }, expected: null },
   { name: "keeps the tab open on no answer", answer: null, expected: null },
 ];
+
+/**
+ * A fold that keeps the questions still open and adds a new one, Q9 then Q10 and on, each time it folds, `times` times
+ * at most; `fresh` logs the ids of the decisions each fold received.
+ */
+export function addingFold(times: number): { fold: (st: RoundState, fresh: readonly Decision[]) => Promise<Folded>; fresh: string[][] } {
+  const fresh: string[][] = [];
+  const fold = async (st: RoundState, made: readonly Decision[]): Promise<Folded> => {
+    fresh.push(made.map((d) => d.id));
+    const added: Question[] = fresh.length > times ? [] : [{ ...Q2, id: `Q${8 + fresh.length}`, severity: "Major", question: `Added ${fresh.length}?` }];
+    return { ok: true, text: st.text, open: [...st.open, ...added] };
+  };
+  return { fold, fresh };
+}

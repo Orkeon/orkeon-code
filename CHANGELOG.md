@@ -37,6 +37,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the code a batch writes and the names of its tests follow the repository's conventions, and the lines `/dev-learn`
   proposes follow their owner file. A question may close with the full-width (`？`) or the Arabic (`؟`) question mark.
 
+### Fixed — the question form
+
+- A question the rewrite of a spec or a change brief adds after the answers is now asked before the run ends, instead
+  of staying open unseen. `/dev-change` asks it and folds its answer again, twice at most a round; `/dev-spec` asks it
+  once after its single rewrite and keeps its answer under Decisions.
+
 ### Fixed — a spec or a plan refused for a word or a long title
 
 - `/dev-spec` no longer refuses a spec whose vocabulary defines a term only an open question names (a term kept for

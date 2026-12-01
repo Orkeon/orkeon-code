@@ -6,12 +6,12 @@ import { describe, it } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert";
 
 import {
-  askingOrder, decide, draftQuestionProblems, foldQuestion, formQuestions, numberQuestions, optionsCell, parseDecisions,
+  addedQuestions, askingOrder, decide, draftQuestionProblems, foldQuestion, formQuestions, numberQuestions, optionsCell, parseDecisions,
   parseOpenQuestions, parseOptionsCell, questionRow, reviewDrafts, tidyOptions, tidyTopic, withQuestionSections,
 } from "../../../../src/shared/domain/dev/questions.ts";
 import { blockingRows } from "../../../../src/shared/domain/dev/spec-format.ts";
 import {
-  CONTEXT_ONLY, DRAFTS, FULL_WIDTH_QUESTION, H, HAND_EDITED_OPTIONS, HAND_WRITTEN_ROWS, OLDER_ROWS, ONE_PROBLEM_DRAFTS, Q1, Q1_Q2_TABS, Q2, REPEATED_IDS, REVIEW_CHOICE_ROW, REVIEW_ROWS,
+  ADDED_QUESTIONS, CONTEXT_ONLY, DRAFTS, FULL_WIDTH_QUESTION, H, HAND_EDITED_OPTIONS, HAND_WRITTEN_ROWS, OLDER_ROWS, ONE_PROBLEM_DRAFTS, Q1, Q1_Q2_TABS, Q2, REPEATED_IDS, REVIEW_CHOICE_ROW, REVIEW_ROWS,
   TIDY_OPTIONS, TIDY_TOPIC, UNDESCRIBED_FIRST, draft, option, rewrittenSections, writtenSections,
 } from "./questions.fixtures.ts";
 import { assertRewrittenInPlace } from "./questions.assertions.ts";
@@ -354,4 +354,19 @@ describe("formQuestions", () => {
     // Assert
     deepStrictEqual(tabs[0].options, [{ label: "Refuse" }, { label: "90 days", description: "a window" }]);
   });
+});
+
+describe("addedQuestions", () => {
+  for (const c of ADDED_QUESTIONS) {
+    it(c.name, () => {
+      // Arrange
+      const { before, after } = c;
+
+      // Act
+      const added = addedQuestions(before, after);
+
+      // Assert
+      deepStrictEqual(added.map((q) => q.id), c.expected);
+    });
+  }
 });

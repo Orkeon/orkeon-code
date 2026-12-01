@@ -218,7 +218,8 @@ Every system prompt below ends with the runtime's `## File system` section when 
   first in each tab, which the runtime marks as recommended, and every tab also takes a free answer. A tab left without an answer leaves its question open;
   the answers of each form are written under `## 13. Decisions` before the next form.
 - The body is rewritten with the answers once, at the end of the run, after the questions of the review: a round of
-  questions rewrites nothing, its answers stay under `## 13. Decisions` until then.
+  questions rewrites nothing, its answers stay under `## 13. Decisions` until then. A question this rewrite adds is
+  asked once, before the run ends; its answer stays under `## 13. Decisions` and the body is not rewritten again.
 - Nobody to answer (an unattended run) leaves them in the file and the step reads `BLOCKED`, never a default answer.
 - Every free text of the answer (names, statements, scenarios, questions, topics, options and their descriptions,
   impacts, reasons, notes) is written in the session's `answer.language` when one is set, else in the language of
@@ -242,7 +243,8 @@ Every system prompt below ends with the runtime's `## File system` section when 
 - Each criterion has its proof.
 - What must not change names the test the index shows, or `unpinned`, never an invented one.
 - A new promise goes to `/dev-spec`.
-- Questions as for a spec (§ 9 Decisions).
+- Questions as for a spec (§ 9 Decisions), except that the body is rewritten after each round of questions; a
+  question a rewrite adds is asked in turn and its answer folded, twice at most a round, after which it stays open.
 - Its free text in the session's `answer.language`, or the request's language, as for a spec.
 
 ## Review (`dev-reviewer`)

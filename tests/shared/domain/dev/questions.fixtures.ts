@@ -145,3 +145,11 @@ export const TIDY_TOPIC: ReadonlyArray<{ name: string; topic: string; expected: 
 
 /** A question written in Chinese, closed by the full-width question mark (U+FF1F). */
 export const FULL_WIDTH_QUESTION = "\u4FDD\u7559\u7F13\u5B58\u5417\uFF1F";
+
+/** The questions open before a rewrite and after it, and the ids the rewrite added. */
+export const ADDED_QUESTIONS: ReadonlyArray<{ name: string; before: readonly Question[]; after: readonly Question[]; expected: readonly string[] }> = [
+  { name: "finds a question whose id was not open before", before: [Q1], after: [Q1, { ...Q2, id: "Q3" }], expected: ["Q3"] },
+  { name: "finds none when the rewrite only settled questions", before: [Q1, Q2], after: [Q2], expected: [] },
+  { name: "finds none when the rewrite kept the questions, reworded", before: [Q1], after: [{ ...Q1, question: "Refuse?" }], expected: [] },
+  { name: "finds every question when none was open before", before: [], after: [Q1, Q2], expected: ["Q1", "Q2"] },
+];

@@ -261,6 +261,12 @@ export function numberQuestions(
   return out;
 }
 
+/** The questions of `after` whose id was not open in `before`: those a rewrite of the file added. */
+export function addedQuestions(before: readonly Question[], after: readonly Question[]): Question[] {
+  const open = new Set(before.map((q) => q.id));
+  return after.filter((q) => !open.has(q.id));
+}
+
 /** Blocking first, then Major, each in its order. */
 export function askingOrder(questions: readonly Question[]): Question[] {
   return [...questions.filter((q) => q.severity === "Blocking"), ...questions.filter((q) => q.severity !== "Blocking")];

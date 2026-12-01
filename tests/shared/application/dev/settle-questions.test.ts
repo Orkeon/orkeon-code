@@ -8,12 +8,12 @@ import { deepStrictEqual, ok, strictEqual } from "node:assert";
 import { parseDecisions } from "../../../../src/shared/domain/dev/questions.ts";
 import { answerText, settleQuestions } from "../../../../src/shared/application/dev/settle-questions.ts";
 import type { SettleDeps } from "../../../../src/shared/application/dev/settle-questions.ts";
-import { questionRound } from "../../../../src/shared/application/dev/question-round.ts";
+import { MAX_ADDED_ASKS, questionRound } from "../../../../src/shared/application/dev/question-round.ts";
 import type { RoundDeps } from "../../../../src/shared/application/dev/question-round.ts";
 import { formNotShown } from "../../../../src/shared/application/dev/messages.ts";
 import { LEFT_OPEN } from "../../../support/doubles/fake-human-input.ts";
 import {
-  ANSWER_TEXTS, FIVE, FORM_COUNTS, answeringAll, failingForm, loggingSave, person, Q1, Q2, Q3, questions, ROUND_HEADINGS, roundStart,
+  ANSWER_TEXTS, FIVE, FORM_COUNTS, addingFold, answeringAll, failingForm, loggingSave, person, Q1, Q2, Q3, questions, ROUND_HEADINGS, roundStart,
 } from "./settle-questions.fixtures.ts";
 
 describe("settleQuestions", () => {
@@ -236,6 +236,61 @@ describe("questionRound", () => {
 
     // Assert
     deepStrictEqual([writes, out.warnings, out.state.decisions.map((d) => d.answer)], [[out.state.text], [], ["No"]]);
+  });
+});
+
+describe("questionRound — a question the fold adds", () => {
+  it("asks a question the fold added, then folds its answer", async () => {
+    // Arrange
+    const log: string[] = [];
+    const fold = addingFold(1);
+    const deps: RoundDeps = { human: person([["Yes"], "free"], log), today: "d", label: "x", headings: ROUND_HEADINGS, write: async () => {}, fold: fold.fold };
+
+    // Act
+    const out = await questionRound(roundStart(), deps);
+
+    // Assert
+    deepStrictEqual([log, fold.fresh, out.made.map((d) => d.id), out.state.open], [["ask Q1", "ask Q9"], [["Q1"], ["Q9"]], ["Q1", "Q9"], []]);
+  });
+
+  it("asks only the added question in a round limited to some questions", async () => {
+    // Arrange
+    const log: string[] = [];
+    const start = { ...roundStart(), open: [Q1, Q3] };
+    const deps: RoundDeps = { human: person([["Yes"], "free"], log), today: "d", label: "x", headings: ROUND_HEADINGS, write: async () => {}, fold: addingFold(1).fold };
+
+    // Act
+    await questionRound(start, deps, (q) => q.id === "Q1");
+
+    // Assert
+    deepStrictEqual(log, ["ask Q1", "ask Q9"]);
+  });
+
+  it(`stops asking after ${MAX_ADDED_ASKS} folds that each added a question, the last one left open`, async () => {
+    // Arrange
+    const log: string[] = [];
+    const human = answeringAll();
+    human.onAsk = (q) => log.push(q.prompt.split(" ")[0]);
+    const deps: RoundDeps = { human, today: "d", label: "x", headings: ROUND_HEADINGS, write: async () => {}, fold: addingFold(10).fold };
+
+    // Act
+    const out = await questionRound(roundStart(), deps);
+
+    // Assert
+    deepStrictEqual([log, out.state.open.map((q) => q.id)], [["Q1", "Q9", "Q10"], ["Q11"]]);
+  });
+
+  it("asks no added question when nobody answered", async () => {
+    // Arrange
+    const log: string[] = [];
+    const start = { ...roundStart(), open: [...FIVE] };
+    const deps: RoundDeps = { human: person(["Yes", "Yes", "Yes", "Yes", null], log), today: "d", label: "x", headings: ROUND_HEADINGS, write: async () => {}, fold: addingFold(1).fold };
+
+    // Act
+    const out = await questionRound(start, deps);
+
+    // Assert
+    deepStrictEqual([out.blocked, log.length, out.state.open.map((q) => q.id)], [true, 5, ["Q15", "Q9"]]);
   });
 });
 

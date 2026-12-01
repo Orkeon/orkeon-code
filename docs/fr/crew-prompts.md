@@ -245,7 +245,9 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
   aussi une réponse libre. Un onglet laissé sans réponse laisse sa question ouverte ; les réponses de chaque formulaire sont écrites sous `## 13. Decisions`
   avant le formulaire suivant.
 - Le corps est réécrit avec les réponses une seule fois, à la fin de l'exécution, après les questions de la
-  relecture : un tour de questions ne réécrit rien, ses réponses restent sous `## 13. Decisions` jusque-là.
+  relecture : un tour de questions ne réécrit rien, ses réponses restent sous `## 13. Decisions` jusque-là. Une
+  question que cette réécriture ajoute est posée une fois, avant la fin de l'exécution ; sa réponse reste sous
+  `## 13. Decisions` et le corps n'est pas réécrit de nouveau.
 - Sans personne pour répondre (une exécution sans opérateur), elles restent dans le fichier et l'étape se lit
   `BLOCKED`, jamais une réponse par défaut.
 - Tout texte libre de la réponse (noms, énoncés, scénarios, questions, sujets, options et leurs descriptions,
@@ -272,7 +274,9 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
 - Chaque critère a sa preuve.
 - Ce qui ne doit pas changer nomme le test que l'index montre, ou `unpinned`, jamais un test inventé.
 - Une promesse nouvelle part vers `/dev-spec`.
-- Questions comme pour une spécification (§ 9 Decisions).
+- Questions comme pour une spécification (§ 9 Decisions), sauf que le corps est réécrit après chaque tour de
+  questions ; une question qu'une réécriture ajoute est posée à son tour et sa réponse intégrée, deux fois au plus par
+  tour, après quoi elle reste ouverte.
 - Son texte libre dans la langue `answer.language` de la session, ou celle de la demande, comme pour une spécification.
 
 ## Revue (`dev-reviewer`)
