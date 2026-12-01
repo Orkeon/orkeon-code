@@ -58,6 +58,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   follows its batches' branch pattern (its pack's, else the opened folder's), and the close stops (BLOCKED) while a
   batch names no repository or an unknown one.
 
+### Changed — the pin moves to Orkeon `d42e257` (#514)
+
+- The pin is Orkeon `main` after Orkeon #514 ([ADR 0055](docs/adr/0055-orkeon-after-514.md)): `human_input` asks
+  questions together in a tabbed form, which /dev-spec and /dev-change now use; the typings are regenerated from it.
+
 ### Changed — the pin moves to Orkeon `3673423` (#513)
 
 - The pin is Orkeon `main` after Orkeon #513, fifteen commits past `1.4.0`

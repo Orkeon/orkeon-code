@@ -3892,7 +3892,7 @@ declare global {
             readonly status_description: string;
         }>;
 
-        /** `human_input` - Ask the human user for input (text, approval, or a choice). The runtime suspends until the user responds. */
+        /** `human_input` - Ask the human user for input (text, approval, a choice, several choices, or a form of questions asked together). The runtime suspends until the user responds. */
         humanInput(input: {
             /** Allowed choices when input_type=choice */
             choices?: readonly string[];
