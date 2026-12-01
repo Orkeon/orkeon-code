@@ -10,7 +10,7 @@ import {
   ANCHOR_CASES, ANSWER, F1S1, BATCH_COUNT_CASES, BRIEF_ANSWER, BRIEF_CASES, BRIEF_CTX, CELL_CASES, CTX, DESCRIPTION_CASES, FIX_PASS_CASES,
   LABEL_CASES,
   RULES_18_TO_24_CASES, RULES_2_TO_7_CASES, RULES_8_TO_12_CASES, SHAPE_CASES, SIXTY_ONE_UNKNOWN_IDS, TOP_LEVEL_FIELDS,
-  answerWithIdInCovers, answerWithRefPathAndWordyReuse, copy, descriptionAt, edited, paddedAnswer, undescribedProperties, UNDESCRIBED_PROPERTIES, REPOSITORY_CASES, answerNamingRepositoryInOneCheckout
+  answerWithIdInCovers, answerWithLongStepTitle, answerWithRefPathAndWordyReuse, copy, descriptionAt, edited, paddedAnswer, undescribedProperties, UNDESCRIBED_PROPERTIES, REPOSITORY_CASES, answerNamingRepositoryInOneCheckout
 } from "./plan-answer.fixtures.ts";
 import type { SchemaView } from "./plan-answer.fixtures.ts";
 import { assertAccepted, assertBatchRepositories, assertHasProblem, assertProblems, assertSchemaHolds } from "./plan-answer.assertions.ts";
@@ -276,6 +276,18 @@ describe("rules 22 and 23: a change brief", () => {
       assertProblems(r, c.problems);
     });
   }
+
+  it("cuts a step title longer than 100 characters at a word", () => {
+    // Arrange
+    const { answer, expected } = answerWithLongStepTitle();
+
+    // Act
+    const r = checkPlanAnswer(answer, CTX);
+
+    // Assert
+    assertProblems(r, []);
+    if (r.ok) strictEqual(r.value.batches[0].steps[0].title, expected);
+  });
 
   it("mends a source id written in covers into the test's ids", () => {
     // Arrange

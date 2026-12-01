@@ -140,7 +140,6 @@ export const RULES_2_TO_7_CASES: readonly RuleCase[] = [
   },
   { name: "5: a step title that repeats another", problems: [`${F1} S2 "An entry older than the cut-off is removed": the title repeats step 1`], edit: (a) => { a.batches[0].steps[1].title = a.batches[0].steps[0].title; } },
   { name: "5: a step title that is Build and tests", problems: [`${F1} S1 "Build and tests": the title is Build and tests, the step code adds`], edit: (a) => { a.batches[0].steps[0].title = "Build and tests"; } },
-  { name: "5: a step title longer than 100 characters", problems: [`${F1} S1 "${"t".repeat(LABEL_QUOTE)}…": the title is 101 characters, longer than 100`], edit: (a) => { a.batches[0].steps[0].title = "t".repeat(101); } },
   { name: "5: an empty step title", problems: [`${F1} S1: the title is empty`], edit: (a) => { a.batches[0].steps[0].title = ""; } },
   { name: "6: a step without a test", problems: [`${F1S2}: no test`, "BR-02: no test carries it"], edit: (a) => { a.batches[0].steps[1].tests = []; } },
   { name: "6: a test name too long", problems: [`${F1S1} T1: the name is 121 characters, longer than 120`], edit: (a) => { a.batches[0].steps[0].tests[0].name = "n".repeat(121); } },
@@ -532,3 +531,10 @@ export const REPOSITORY_CASES: readonly RuleCase[] = [
     edit: (a) => { inSrc(a, "src"); a.batches[0].steps[0].tests[0].project = "src/../tests/x"; }, ctx: REPOSITORIES_CTX,
   },
 ];
+
+/** A step title of 102 characters, French as a plan written in that language words it, and the title it is cut to. */
+export function answerWithLongStepTitle(): { answer: PlanAnswer; expected: string } {
+  const answer = copy(ANSWER);
+  answer.batches[0].steps[0].title = "Faire passer chaque déclencheur d'export par le service unique et retirer les anciens chemins d'export";
+  return { answer, expected: "Faire passer chaque déclencheur d'export par le service unique et retirer les anciens chemins…" };
+}

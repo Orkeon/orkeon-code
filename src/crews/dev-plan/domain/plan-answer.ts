@@ -10,7 +10,7 @@ import { DESIGN_RULE_IDS } from "../../../shared/domain/dev/design-rules.ts";
 import type { ChangeKind, SourceKind } from "../../../shared/domain/dev/spec-format.ts";
 import { BUILD_STEP } from "../../../shared/domain/dev/markers.ts";
 import { anchorOutsideRepository, batchNamesNoRepository, batchRepositoryUnknown, projectOutsideRepository } from "./messages.ts";
-import { ANCHOR_KINDS, DESIGN_RULE_ID, ELEMENT_LAYERS, FEATURE_EMPTY, LAYERS_EMPTY, NOT_RELATIVE, TEST_LEVELS, TOOLS_FOLDER, WORK_FOLDER, anchorNeedsPath, anchorNotShown, anchorPathColon, appliedAndNa, batchCount, cannotBeAnchored, docsAndCode, elementHoldsBody, elementTooLong, featureTooLong, holdsBreak, holdsCodeBreak, holdsLabel, inInventory, memberIsNot, missingOrNot, moreProblems, naTwice, naWithoutReason, nameEmpty, nameRepeats, nameTooLong, namesNoId, neitherAppliedNorNa, noCharacterisation, noCodeElement, noCodeOwner, noProductionAnchor, noTest, noTestAnchor, noTestCarries, notBatchOfPlan, notDesignRuleId, notEarlierBatch, notInFirstStep, notUnpinnedRow, ownerIsPath, pinnedNotInPlan, projectEmpty, refAnchorNeedsRef, reuseNotShown, shareUnordered, startsWithMarker, stepCount, titleEmpty, titleIsBuildStep, titleRepeats, titleTooLong, traceNotSourceId, traceTwice } from "./messages.ts";
+import { ANCHOR_KINDS, DESIGN_RULE_ID, ELEMENT_LAYERS, FEATURE_EMPTY, LAYERS_EMPTY, NOT_RELATIVE, TEST_LEVELS, TOOLS_FOLDER, WORK_FOLDER, anchorNeedsPath, anchorNotShown, anchorPathColon, appliedAndNa, batchCount, cannotBeAnchored, docsAndCode, elementHoldsBody, elementTooLong, featureTooLong, holdsBreak, holdsCodeBreak, holdsLabel, inInventory, memberIsNot, missingOrNot, moreProblems, naTwice, naWithoutReason, nameEmpty, nameRepeats, nameTooLong, namesNoId, neitherAppliedNorNa, noCharacterisation, noCodeElement, noCodeOwner, noProductionAnchor, noTest, noTestAnchor, noTestCarries, notBatchOfPlan, notDesignRuleId, notEarlierBatch, notInFirstStep, notUnpinnedRow, ownerIsPath, pinnedNotInPlan, projectEmpty, refAnchorNeedsRef, reuseNotShown, shareUnordered, startsWithMarker, stepCount, titleEmpty, titleIsBuildStep, titleRepeats, traceNotSourceId, traceTwice } from "./messages.ts";
 import {
   ANSWER_NOT_AN_OBJECT as NOT_AN_OBJECT, fieldEmpty, notASourceId as notSourceId,
 } from "../../../shared/domain/dev/messages.ts";
@@ -372,7 +372,17 @@ function trimAnchor(a: AnchorRef): AnchorRef {
 /** The slips a model makes in the shape, mended where they have a single reading: a source id
  *  written in a test's covers moves to its ids, a ref anchor's path equal to its ref's path is
  *  dropped, a reuse entry that starts with a shown ref ("I3 class Account") keeps the ref alone, a repository named
- *  in one checkout (no repositories listed) is blanked: there is none to name (ADR 0054). */
+ *  in one checkout (no repositories listed) is blanked: there is none to name (ADR 0054), a step title longer than
+ *  MAX_TITLE is cut at a word (a language that words a behaviour longer than English would refuse the plan). */
+/** `text` when it holds at most `max` characters, else cut at its last word that fits, with an ellipsis. */
+function cutAtWord(text: string, max: number): string {
+  const chars = Array.from(text);
+  if (chars.length <= max) return text;
+  const head = chars.slice(0, max - 1).join("");
+  const at = head.lastIndexOf(" ");
+  return `${(at > max / 2 ? head.slice(0, at) : head).trimEnd()}…`;
+}
+
 function mended(a: PlanAnswer, ctx: PlanCheckContext): PlanAnswer {
   const single = (ctx.repositories ?? []).length === 0;
   const test = (t: PlanTest): PlanTest => {
@@ -397,6 +407,7 @@ function mended(a: PlanAnswer, ctx: PlanCheckContext): PlanAnswer {
       repository: single ? "" : b.repository,
       steps: b.steps.map((s) => ({
         ...s,
+        title: cutAtWord(s.title, MAX_TITLE),
         tests: s.tests.map(test),
         anchors: { tests: s.anchors.tests.map(anchor), doubles: s.anchors.doubles.map(anchor), production: s.anchors.production.map(anchor) },
       })),
@@ -571,7 +582,6 @@ function stepProblems(b: PlanBatch, k: number, ctx: PlanCheckContext, inventoryP
     const at = stepLabel(b, k, j);
     // 5: the title.
     if (s.title === "") out.push(titleEmpty(at));
-    else if (s.title.length > MAX_TITLE) out.push(titleTooLong(at, s.title.length, MAX_TITLE));
     else if (s.title === BUILD_STEP) out.push(titleIsBuildStep(at, BUILD_STEP));
     const first = titles.get(s.title);
     if (s.title !== "" && first !== undefined) out.push(titleRepeats(at, first + 1));

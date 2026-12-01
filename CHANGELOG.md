@@ -34,11 +34,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the code a batch writes and the names of its tests follow the repository's conventions, and the lines `/dev-learn`
   proposes follow their owner file. A question may close with the full-width (`？`) or the Arabic (`؟`) question mark.
 
-### Fixed — a spec term only an open question names
+### Fixed — a spec or a plan refused for a word or a long title
 
 - `/dev-spec` no longer refuses a spec whose vocabulary defines a term only an open question names (a term kept for
   what is still undecided): the check that each term is used now reads the open questions too. Twice refused, the
   draft wrote nothing before.
+- `/dev-plan` cuts a step title longer than 100 characters at its last word that fits, where it refused the plan: a
+  plan written in a language that words a behaviour longer than English was refused twice and nothing was written.
 
 ### Added — the dev chain on a folder of several repositories
 
