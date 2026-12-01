@@ -1,4 +1,4 @@
-# ADR 0055: Orkeon main after #514, #516, #518 and #520 (`b1b92b5`), questions asked together in a form
+# ADR 0055: Orkeon main after #514, #516, #518, #520 and #522 (`847cda1`), questions asked together in a form
 
 - **Status**: accepted
 - **Date**: 2026-12-01
@@ -61,3 +61,11 @@ reply of a person who submits the form empty. It now carries `was_default: true`
 the adapter already reads as nobody answering. The adapter's reading of a reply with no answer at all as nobody, added
 while #519 was open, is removed: a person who leaves every tab of a form empty keeps those questions open and is asked
 the next form, as a tab left empty always did. The typings did not change.
+
+## Note: `847cda1` (#522)
+
+The pin then moves to `847cda1`, the merge of #522, twenty commits past `1.4.0`. It fixes #521: a script `orkeon run`
+starts, and a crew it runs (a declarative `.ork.ts` among them), now reaches `tools.humanInput`, as the shared runner
+and the REPL do, so the dev crews launched by `orkeon-code run` ask their questions in a form instead of saying the
+form could not be shown. A crew handed off through an alias of `globalThis` is now declarative too; Orkeon Code's
+crews assign `globalThis.crew` directly and are not affected. The typings did not change.

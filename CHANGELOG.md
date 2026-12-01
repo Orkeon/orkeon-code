@@ -73,6 +73,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   follows its batches' branch pattern (its pack's, else the opened folder's), and the close stops (BLOCKED) while a
   batch names no repository or an unknown one.
 
+### Changed — the pin moves to Orkeon `847cda1` (#522)
+
+- The pin is Orkeon `main` after #522, twenty commits past `1.4.0`
+  ([ADR 0055](docs/adr/0055-orkeon-after-514.md), note on #522): a dev crew launched by `orkeon-code run` reaches the
+  human input tool (#521), so it asks its questions in a form where it said the form could not be shown. The typings
+  did not change.
+
 ### Changed — the pin moves to Orkeon `b1b92b5` (#520)
 
 - The pin is Orkeon `main` after #520, nineteen commits past `1.4.0`
