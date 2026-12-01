@@ -14,8 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   recommended one first, and every tab also takes a free answer. The answers of a form are written under Decisions
   before the next form opens.
 - "Leave it open" is gone: a tab left without an answer keeps its question open. Nobody answering still leaves every
-  question in the file and the step reads `BLOCKED`; so does a form whose every tab is left without an answer (the
-  observed runner, nobody replying, returns one), and no further form opens.
+  question in the file and the step reads `BLOCKED`.
 - A form the runtime could not show (an error, or a host without `human_input`) now says why in a warning of the
   end message, beside `BLOCKED`, instead of reading as nobody answering in silence.
 - The form needs Orkeon #514, which the pin carries and no release does yet: on `1.4.0` (the tool and docker modes)
@@ -63,6 +62,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `-`); a run again after a close that failed part way skips the repositories already closed. Each repository's close
   follows its batches' branch pattern (its pack's, else the opened folder's), and the close stops (BLOCKED) while a
   batch names no repository or an unknown one.
+
+### Changed — the pin moves to Orkeon `b1b92b5` (#520)
+
+- The pin is Orkeon `main` after #520 ([ADR 0055](docs/adr/0055-orkeon-after-514.md), note on #520): under the
+  observed runner (`orkeon run --events`), a form nobody replies to now comes back as nobody answering (#519), so
+  `/dev-spec` and `/dev-change` stop at once and read `BLOCKED` there too, while a person who submits a form with every
+  tab empty keeps those questions open and is asked the next form.
 
 ### Changed — the pin moves to Orkeon `049961d` (#518)
 

@@ -8,7 +8,8 @@
 // string is a free answer, trimmed, even when it equals a label (the panel returns typed text as such), a string
 // array picks those of its values that are labels, in the options' order, LEFT_OPEN (or a blank string, or an array
 // holding no label) leaves the tab unanswered (null), and nobody answering one question is nobody answering the whole
-// form (`answered: false`, the questions after it not asked), as is a form whose every tab is left unanswered. A
+// form (`answered: false`, the questions after it not asked); a form whose every tab is left unanswered is answered with
+// every answer null. A
 // `formFailure` set is a form that could not be shown: none of its questions asked, `answered: false` with that reason.
 import type { FormAnswer, FormQuestion, HumanInput } from "../../../src/shared/application/ports.ts";
 
@@ -68,6 +69,6 @@ export class FakeHumanInput implements HumanInput {
         answers.push(text === LEFT_OPEN ? null : { text });
       }
     }
-    return answers.every((x) => x === null) ? { answered: false } : { answered: true, answers };
+    return { answered: true, answers };
   }
 }

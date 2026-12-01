@@ -74,6 +74,16 @@ export const FORM_ANSWERS: ReadonlyArray<{ name: string; reply: unknown; expecte
     expected: [null, { text: "x" }],
   },
   {
+    name: "reads a form submitted with every tab unanswered as each tab left open",
+    reply: { cancelled: false, was_default: false, answers: [{ id: "Q1", answered: false, values: [] }, { id: "Q2", answered: false, values: [] }] },
+    expected: [null, null],
+  },
+  {
+    name: "reads a reply whose every answer is the default or no option as each tab left open",
+    reply: { answers: [{ id: "Q1", answered: true, values: ["C"] }, { id: "Q2", answered: true, values: [], other: NO_ANSWER }] },
+    expected: [null, null],
+  },
+  {
     name: "reads a question the reply leaves out as null",
     reply: { answers: [{ id: "Q2", answered: true, values: [], other: "x" }] },
     expected: [null, { text: "x" }],
@@ -101,12 +111,8 @@ export const FORM_NOBODY: readonly NobodyCase[] = [
   { name: "reads a form left as nobody", human: () => stub({ answers: [{ id: "Q1", answered: true, values: ["A"] }], cancelled: true }).human },
   { name: "reads a reply without answers as nobody", human: () => stub({ response: "" }).human },
   {
-    name: "reads a reply with every tab unanswered as nobody, as the observed runner returns it when nobody replies",
-    human: () => stub({ cancelled: false, was_default: false, answers: [{ id: "Q1", answered: false, values: [] }, { id: "Q2", answered: false, values: [] }] }).human,
-  },
-  {
-    name: "reads a reply whose every answer is the default or no option as nobody",
-    human: () => stub({ answers: [{ id: "Q1", answered: true, values: ["C"] }, { id: "Q2", answered: true, values: [], other: NO_ANSWER }] }).human,
+    name: "reads the observed runner's form nobody replied to as nobody",
+    human: () => stub({ cancelled: false, was_default: true, answers: [{ id: "Q1", answered: false, values: [] }, { id: "Q2", answered: false, values: [] }] }).human,
   },
   { name: "reads a form withdrawn by the run's cancellation as nobody, without a reason", human: () => stub(cancellation()).human },
 ];

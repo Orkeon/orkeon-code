@@ -6,11 +6,10 @@
 // nobody answering too; a form says why (the error's message, or that the host has no tool), but not when the call
 // threw the run's cancellation (a crew stopped withdraws its form): that is a quiet stop. The REPL marks the
 // recommended option even with a default value set (Orkeon #517), without preselecting it; an empty `text` is no
-// answer. A `form` carries the same default: the auto-approver answers it with nothing and `was_default`, a form left
-// (`cancelled`) or a reply without answers is nobody answering; a question its tab left unanswered comes back null,
-// a free answer equal to the default is none, and only labels of its options count. A reply in which no tab carries
-// an answer is nobody answering too, without a reason: the observed runner, nobody replying, asks the tabs one by one
-// and returns each unanswered, with no `was_default`, which would otherwise read as a person leaving every tab open.
+// answer. A `form` carries the same default: the auto-approver, and the observed runner when nobody replies (Orkeon
+// #519), answer it with `was_default`; that, a form left (`cancelled`) or a reply without answers is nobody
+// answering. A question its tab left unanswered comes back null (every tab of a form a person submits empty
+// included), a free answer equal to the default is none, and only labels of its options count.
 import type { FormAnswer, FormQuestion, HumanInput } from "../../application/ports.ts";
 import { pick } from "./tool-results.ts";
 import { DECIDE_LATER, NO_ANSWER } from "./markers.ts";
@@ -98,8 +97,7 @@ export function createHumanInput(tools: HumanInputTools): HumanInput {
       if (!Array.isArray(entries)) return NOBODY;
       const byId = new Map<string, unknown>();
       for (const e of entries) byId.set(textOf(pick(e, "id", "Id")), e);
-      const answers = questions.map((q) => formAnswer(byId.get(q.id), q));
-      return answers.every((a) => a === null) ? NOBODY : { answered: true, answers };
+      return { answered: true, answers: questions.map((q) => formAnswer(byId.get(q.id), q)) };
     },
   };
 }

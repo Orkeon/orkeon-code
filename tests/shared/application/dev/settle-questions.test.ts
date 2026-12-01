@@ -129,7 +129,7 @@ describe("settleQuestions", () => {
     deepStrictEqual([out.blocked, out.reason], [true, "no tty"]);
   });
 
-  it("stops when every tab of a form is left open, saving nothing, the questions kept", async () => {
+  it("goes on when every tab of a form is left open, saving nothing, the questions kept", async () => {
     // Arrange
     const log: string[] = [];
     const deps: SettleDeps = { human: person([LEFT_OPEN, LEFT_OPEN], log), today: "d", save: loggingSave(log) };
@@ -139,7 +139,7 @@ describe("settleQuestions", () => {
 
     // Assert
     deepStrictEqual(log, ["ask Q1", "ask Q3"]);
-    deepStrictEqual([out.open.map((q) => q.id), out.blocked], [["Q1", "Q3"], true]);
+    deepStrictEqual([out.open.map((q) => q.id), out.blocked], [["Q1", "Q3"], false]);
   });
 
   it("stops at once when nobody answers, deciding nothing", async () => {

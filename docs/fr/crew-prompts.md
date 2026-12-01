@@ -240,8 +240,7 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
   retire une telle option sans second appel.
 - Ses questions ouvertes sont posées ensemble, dans des formulaires de quatre onglets au plus, Blocking d'abord,
   l'option recommandée en tête de chaque onglet, que le runtime marque comme recommandée, et chaque onglet accepte
-  aussi une réponse libre. Un onglet laissé sans réponse laisse sa question ouverte, et un formulaire laissé sans
-  aucune réponse arrête les questions comme quand personne ne répond ; les réponses de chaque formulaire sont écrites sous `## 13. Decisions`
+  aussi une réponse libre. Un onglet laissé sans réponse laisse sa question ouverte ; les réponses de chaque formulaire sont écrites sous `## 13. Decisions`
   avant le formulaire suivant.
 - Le corps est réécrit avec les réponses une seule fois, à la fin de l'exécution, après les questions de la
   relecture : un tour de questions ne réécrit rien, ses réponses restent sous `## 13. Decisions` jusque-là.

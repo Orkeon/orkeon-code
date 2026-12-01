@@ -1,4 +1,4 @@
-# ADR 0055: Orkeon main after #514, #516 and #518 (`049961d`), questions asked together in a form
+# ADR 0055: Orkeon main after #514, #516, #518 and #520 (`b1b92b5`), questions asked together in a form
 
 - **Status**: accepted
 - **Date**: 2026-12-01
@@ -52,3 +52,12 @@ The pin then moves to `049961d`, the merge of #518. It fixes #517: from #514 to 
 value lost its recommendation in the REPL, so the dev forms wrote `(recommended)` at the head of the first option's
 description; the runtime now marks the recommended option whether a default is set or not (preselected only without
 one), and that workaround is removed. The rest of #518 is a Sonar cleanup with no behaviour change.
+
+## Note: `b1b92b5` (#520)
+
+The pin then moves to `b1b92b5`, the merge of #520, nineteen commits past `1.4.0`. It fixes #519: under the observed
+runner, a form whose questions got no reply came back with `was_default: false` and every question unanswered, the
+reply of a person who submits the form empty. It now carries `was_default: true`, as under the auto-approver, which
+the adapter already reads as nobody answering. The adapter's reading of a reply with no answer at all as nobody, added
+while #519 was open, is removed: a person who leaves every tab of a form empty keeps those questions open and is asked
+the next form, as a tab left empty always did. The typings did not change.
