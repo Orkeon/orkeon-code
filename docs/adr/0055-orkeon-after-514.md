@@ -24,3 +24,10 @@ regenerated file differs from the hand edit only by the tool's description. Thos
 - **The default answer still means nobody.** Every form carries `NO_ANSWER` as its default: `was_default`, `cancelled`,
   a reply without answers and a free answer equal to the default all read as no answer.
 - **Nothing else is adopted.** No command uses the form prompt of the scripted commands yet.
+
+## Note: `5565bca` (#516)
+
+The pin then moves to `5565bca`, the merge of #516: the 1.5.0 release commit, which also fixes #515 (the
+"Indexing codebase" bar left the status line only when the calling crew ended; it now leaves when `index_codebase`
+ends, and only the instance that drew it clears it) and matches a form's duplicate option labels trimmed. The
+typings did not change; Orkeon Code's option labels are already trimmed and deduplicated ignoring case.

@@ -58,6 +58,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   follows its batches' branch pattern (its pack's, else the opened folder's), and the close stops (BLOCKED) while a
   batch names no repository or an unknown one.
 
+### Changed — the pin moves to Orkeon `5565bca` (#516, 1.5.0)
+
+- The pin is Orkeon `main` at the 1.5.0 release commit ([ADR 0055](docs/adr/0055-orkeon-after-514.md), note on
+  #516): the "Indexing codebase" bar leaves the status line once the index is built (#515), no longer at the end of
+  the command that built it, such as `/dev-spec` in a project without an index.
+
 ### Changed — the pin moves to Orkeon `d42e257` (#514)
 
 - The pin is Orkeon `main` after Orkeon #514 ([ADR 0055](docs/adr/0055-orkeon-after-514.md)): `human_input` asks
