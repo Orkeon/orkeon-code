@@ -212,7 +212,8 @@ Every system prompt below ends with the runtime's `## File system` section when 
 - No option offers to leave the question open: a tab left without an answer already does. Code drops such an
   option without a second call.
 - Its open questions are asked together, in forms of at most four tabs, Blocking first, the recommended option
-  first in each tab, and every tab also takes a free answer. A tab left without an answer leaves its question open;
+  first in each tab, its description opening with `(recommended)` (the form carries a default answer, so the runtime
+  marks no option itself), and every tab also takes a free answer. A tab left without an answer leaves its question open;
   the answers of each form are written under `## 13. Decisions` before the next form.
 - The body is rewritten with the answers once, at the end of the run, after the questions of the review: a round of
   questions rewrites nothing, its answers stay under `## 13. Decisions` until then.

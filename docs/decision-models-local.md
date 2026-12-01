@@ -20,9 +20,9 @@ profile does not see: the escalation judges an answer, the fallback replaces a c
 
 ## The runtime: source mode
 
-The pin (`3673423`, fifteen commits of Orkeon's `main` past `1.4.0`) serves Liquid and Kev, and so does every release since `1.0.0`: the tool mode
+The pin (`5565bca`, seventeen commits of Orkeon's `main` past `1.4.0`) serves Liquid and Kev, and so does every release since `1.0.0`: the tool mode
 knows `Orkeon:Liquid`, `Orkeon:Kev` and `Orkeon:Decision:Provider`. The docker mode runs the image of
-the last release, `1.4.0` at this writing, fifteen commits behind the pin; none of the fifteen changes what a decision model is asked nor how it is served. This page was written in source mode, on an
+the last release, `1.4.0` at this writing, seventeen commits behind the pin; none of the seventeen changes what a decision model is asked nor how it is served. This page was written in source mode, on an
 Orkeon checkout at the pin or after it ([Getting started](getting-started.md#source-mode-an-orkeon-checkout)):
 
 ```bash

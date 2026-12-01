@@ -236,7 +236,9 @@ leurs droits, l'endroit où se résolvent les chemins relatifs.
 - Aucune option ne propose de laisser la question ouverte : un onglet laissé sans réponse le fait déjà. Le code
   retire une telle option sans second appel.
 - Ses questions ouvertes sont posées ensemble, dans des formulaires de quatre onglets au plus, Blocking d'abord,
-  l'option recommandée en tête de chaque onglet, et chaque onglet accepte aussi une réponse libre. Un onglet laissé
+  l'option recommandée en tête de chaque onglet, sa description ouverte par `(recommended)` (le formulaire porte une
+  réponse par défaut, si bien que le runtime ne marque lui-même aucune option), et chaque onglet accepte aussi une
+  réponse libre. Un onglet laissé
   sans réponse laisse sa question ouverte ; les réponses de chaque formulaire sont écrites sous `## 13. Decisions`
   avant le formulaire suivant.
 - Le corps est réécrit avec les réponses une seule fois, à la fin de l'exécution, après les questions de la

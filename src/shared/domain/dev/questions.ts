@@ -54,20 +54,24 @@ export function optionsCell(options: readonly QuestionOption[]): string {
     .join("; ");
 }
 
-/** The options of a cell written by optionsCell (or before descriptions, labels alone), LEAVE_OPEN dropped as a
- *  hand edit may add it, or [] when the cell does not read as such a list. */
+/** The options of a cell written by optionsCell (or before descriptions, labels alone), or [] when the cell does not
+ *  read as such a list or keeps fewer than two. What a hand edit may add is dropped, so that the form never refuses
+ *  the question: LEAVE_OPEN, an option without a label, a label an earlier one already holds (trimmed, ignoring case). */
 export function parseOptionsCell(cell: string): QuestionOption[] {
   const text = cell.trim();
   if (text === "" || text === "—" || text === "-") return [];
   const parts = text.split(/;\s*/).map((p) => p.trim()).filter((p) => p !== "");
   const out: QuestionOption[] = [];
+  const seen = new Set<string>();
   for (const [i, part] of parts.entries()) {
     const m = /^(\d+)\.\s+(.+)$/.exec(part);
     if (m === null || Number(m[1]) !== i + 1) return [];
     const option = m[2].replace(/\s*\(recommended\)\s*$/i, "").trim();
     const at = option.indexOf(OPTION_SEPARATOR);
     const label = at < 0 ? option : option.slice(0, at).trim();
-    if (label.toLowerCase() === LEAVE_OPEN.toLowerCase()) continue;
+    const key = label.toLowerCase();
+    if (label === "" || key === LEAVE_OPEN.toLowerCase() || seen.has(key)) continue;
+    seen.add(key);
     out.push({ label, description: at < 0 ? "" : option.slice(at + OPTION_SEPARATOR.length).trim() });
   }
   return out.length >= 2 ? out : [];
@@ -286,14 +290,19 @@ export function decide(q: Question, answer: string, date: string): Decision {
 }
 
 /** The tabs of `questions`, in their order: each labelled by its topic (its id when it has none), its impact under
- *  the prompt, its options described, the first one recommended, one pick each. A question without options takes a free answer. */
+ *  the prompt, its options described, the first one recommended, one pick each. A question without options takes a free answer.
+ *  The first option's description opens with the recommended mark: the form carries a default answer (nobody
+ *  answering), and the runtime then marks no option recommended itself (Orkeon #514). */
 export function formQuestions(questions: readonly Question[]): FormQuestion[] {
   return questions.map((q) => ({
     id: q.id,
     header: q.topic === "" ? q.id : q.topic,
     prompt: formQuestionPrompt(q.id, q.severity, q.question),
     ...(q.impact === "" ? {} : { detail: q.impact }),
-    options: q.options.map((o) => (o.description === "" ? { label: o.label } : { label: o.label, description: o.description })),
+    options: q.options.map((o, i) => {
+      const description = i === 0 ? `${RECOMMENDED_MARK.trim()} ${o.description}`.trimEnd() : o.description;
+      return description === "" ? { label: o.label } : { label: o.label, description };
+    }),
     multi: false,
     ...(q.options.length === 0 ? {} : { recommended: 0 }),
   }));

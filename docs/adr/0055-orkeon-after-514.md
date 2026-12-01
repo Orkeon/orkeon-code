@@ -1,4 +1,4 @@
-# ADR 0055: Orkeon main after #514, questions asked together in a form
+# ADR 0055: Orkeon main after #514 and #516 (`5565bca`), questions asked together in a form
 
 - **Status**: accepted
 - **Date**: 2026-12-01
@@ -23,11 +23,22 @@ regenerated file differs from the hand edit only by the tool's description. Thos
   the runtime cannot show is a warning beside BLOCKED, never a silent "nobody answered".
 - **The default answer still means nobody.** Every form carries `NO_ANSWER` as its default: `was_default`, `cancelled`,
   a reply without answers and a free answer equal to the default all read as no answer.
+- **The recommendation is written in the option.** Since #514 the REPL marks and preselects the recommended option
+  only when the question carries no default, and every form carries one; so the first option's description opens
+  with `(recommended)` (`formQuestions`, `dev/questions.ts`). A decision records the option from the question as the
+  file holds it, without the mark.
+- **A form withdrawn by the run's cancellation is a quiet stop.** When the crew stops while its form is shown, the
+  runtime throws `OperationCanceledException`; the adapter reads it as nobody answering without a reason, so the end
+  message carries no warning for it.
 - **Nothing else is adopted.** No command uses the form prompt of the scripted commands yet.
 
 ## Note: `5565bca` (#516)
 
-The pin then moves to `5565bca`, the merge of #516: the 1.5.0 release commit, which also fixes #515 (the
-"Indexing codebase" bar left the status line only when the calling crew ended; it now leaves when `index_codebase`
-ends, and only the instance that drew it clears it) and matches a form's duplicate option labels trimmed. The
-typings did not change; Orkeon Code's option labels are already trimmed and deduplicated ignoring case.
+The pin then moves to `5565bca`, the merge of #516, seventeen commits past `1.4.0`: it carries the version 1.5.0, but
+`v1.5.0` is not tagged yet, so the release modes still run `1.4.0`. It fixes #515 (the "Indexing codebase" bar left
+the status line only when the calling crew ended; it now leaves when `index_codebase` ends, and only the instance that
+drew it clears it) and refuses a form whose option labels repeat, trimmed and ignoring case. `IndexBuildPhase.Done`,
+marked breaking, does not reach Orkeon Code, which consumes no `IndexBuildProgress`. The typings did not change. The
+labels a model gives are trimmed and deduplicated ignoring case (`tidyOptions`), and so are those read back from a
+hand-edited Options cell (`parseOptionsCell`), which also drops an option without a label: no row can make the form
+refuse its question.

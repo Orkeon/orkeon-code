@@ -16,11 +16,24 @@ export const Q2: Question = { id: "Q2", severity: "Blocking", topic: "", questio
 export const Q1_Q2_TABS: readonly FormQuestion[] = [
   {
     id: "Q1", header: "Cut-off", prompt: "Q1 (Major): Refuse without a cut-off?", detail: "the command",
-    options: [{ label: "Refuse", description: "the command stops and names the flag" }, { label: "90 days" }], multi: false,
+    options: [{ label: "Refuse", description: "(recommended) the command stops and names the flag" }, { label: "90 days" }], multi: false,
     recommended: 0,
   },
   { id: "Q2", header: "Q2", prompt: "Q2 (Blocking): Prune a pinned entry?", options: [], multi: false },
 ];
+
+/** Hand-edited options cells, and the options read from them. */
+export const HAND_EDITED_OPTIONS: ReadonlyArray<{ name: string; cell: string; expected: readonly QuestionOption[] }> = [
+  {
+    name: "drops a later option repeating an earlier label, trimmed and ignoring case",
+    cell: "1. Yes (recommended); 2. No; 3.  yes — again", expected: [option("Yes"), option("No")],
+  },
+  { name: "drops an option without a label", cell: "1. Yes (recommended); 2. (recommended); 3. No", expected: [option("Yes"), option("No")] },
+  { name: "reads no option when the repeats dropped leave fewer than two", cell: "1. Yes (recommended); 2. YES", expected: [] },
+];
+
+/** A question whose recommended option has no description. */
+export const UNDESCRIBED_FIRST: Question = { ...Q1, options: [option("Refuse"), option("90 days", "a window")] };
 
 /** The headings of the two sections. */
 export const H = { questions: "## 12. Open questions", decisions: "## 13. Decisions" };

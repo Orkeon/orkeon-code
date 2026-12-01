@@ -11,8 +11,8 @@ import {
 } from "../../../../src/shared/domain/dev/questions.ts";
 import { blockingRows } from "../../../../src/shared/domain/dev/spec-format.ts";
 import {
-  CONTEXT_ONLY, DRAFTS, FULL_WIDTH_QUESTION, H, HAND_WRITTEN_ROWS, OLDER_ROWS, ONE_PROBLEM_DRAFTS, Q1, Q1_Q2_TABS, Q2, REPEATED_IDS, REVIEW_ROWS,
-  TIDY_OPTIONS, TIDY_TOPIC, draft, option, rewrittenSections, writtenSections,
+  CONTEXT_ONLY, DRAFTS, FULL_WIDTH_QUESTION, H, HAND_EDITED_OPTIONS, HAND_WRITTEN_ROWS, OLDER_ROWS, ONE_PROBLEM_DRAFTS, Q1, Q1_Q2_TABS, Q2, REPEATED_IDS, REVIEW_ROWS,
+  TIDY_OPTIONS, TIDY_TOPIC, UNDESCRIBED_FIRST, draft, option, rewrittenSections, writtenSections,
 } from "./questions.fixtures.ts";
 import { assertRewrittenInPlace } from "./questions.assertions.ts";
 
@@ -60,6 +60,19 @@ describe("questions — rows", () => {
     // Assert
     deepStrictEqual(options, [option("Refuse"), option("90 days")]);
   });
+
+  for (const c of HAND_EDITED_OPTIONS) {
+    it(c.name, () => {
+      // Arrange
+      const { cell } = c;
+
+      // Act
+      const options = parseOptionsCell(cell);
+
+      // Assert
+      deepStrictEqual(options, c.expected);
+    });
+  }
 
   it("writes the topic in its own column, after the severity", () => {
     // Arrange
@@ -296,5 +309,16 @@ describe("formQuestions", () => {
 
     // Assert
     deepStrictEqual(tabs, Q1_Q2_TABS);
+  });
+
+  it("gives a recommended option without description the recommended mark alone, the others untouched", () => {
+    // Arrange
+    const questions = [UNDESCRIBED_FIRST];
+
+    // Act
+    const tabs = formQuestions(questions);
+
+    // Assert
+    deepStrictEqual(tabs[0].options, [{ label: "Refuse", description: "(recommended)" }, { label: "90 days", description: "a window" }]);
   });
 });

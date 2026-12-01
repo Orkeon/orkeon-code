@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A form the runtime could not show (an error, or a host without `human_input`) now says why in a warning of the
   end message, beside `BLOCKED`, instead of reading as nobody answering in silence.
 - A decision records the option picked with its description (`Label — description`), every pick when several are.
+- The recommended option of each tab is shown by `(recommended)` at the head of its description, the form's default
+  answer keeping the runtime from marking it. An options cell edited by hand loses an option without a label and a
+  label repeating an earlier one, so the form no longer refuses its question. A form withdrawn because the command
+  stopped leaves its questions open without a warning.
 - The open-questions table gains a Topic column and writes each option as `Label — description`; a file written before
   still reads, its questions without topic and their options without description.
 - `/dev-spec`, `/dev-change`, `/dev-learn`, `/dev-plan`, `/dev-implement`, `/dev-verify` and `/dev-batches` write
@@ -58,10 +62,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   follows its batches' branch pattern (its pack's, else the opened folder's), and the close stops (BLOCKED) while a
   batch names no repository or an unknown one.
 
-### Changed — the pin moves to Orkeon `5565bca` (#516, 1.5.0)
+### Changed — the pin moves to Orkeon `5565bca` (#516, untagged 1.5.0)
 
-- The pin is Orkeon `main` at the 1.5.0 release commit ([ADR 0055](docs/adr/0055-orkeon-after-514.md), note on
-  #516): the "Indexing codebase" bar leaves the status line once the index is built (#515), no longer at the end of
+- The pin is Orkeon `main` after #516, seventeen commits past `1.4.0`, at the untagged 1.5.0
+  ([ADR 0055](docs/adr/0055-orkeon-after-514.md), note on #516): the "Indexing codebase" bar leaves the status line once the index is built (#515), no longer at the end of
   the command that built it, such as `/dev-spec` in a project without an index.
 
 ### Changed — the pin moves to Orkeon `d42e257` (#514)

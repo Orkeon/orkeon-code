@@ -100,7 +100,15 @@ export const FORM_NOBODY: readonly NobodyCase[] = [
   { name: "reads the auto-approver's empty form as nobody", human: () => stub({ answers: [], was_default: true, cancelled: false }).human },
   { name: "reads a form left as nobody", human: () => stub({ answers: [{ id: "Q1", answered: true, values: ["A"] }], cancelled: true }).human },
   { name: "reads a reply without answers as nobody", human: () => stub({ response: "" }).human },
+  { name: "reads a form withdrawn by the run's cancellation as nobody, without a reason", human: () => stub(cancellation()).human },
 ];
+
+/** What the runtime throws when the crew stops while its form is shown. */
+function cancellation(): Error {
+  const e = new Error("The operation was canceled.");
+  e.name = "OperationCanceledException";
+  return e;
+}
 
 /** A form that could not be shown, and the reason the adapter gives. */
 export const FORM_FAILED: ReadonlyArray<NobodyCase & { reason: string }> = [

@@ -13,6 +13,7 @@
 /// <reference path="../../../crews/.orkeon/orkeon.d.ts" />
 import type { EffortPick, PickPart, ProfilePick, ProfilePickRefusal, ProfilePicker } from "../../application/ports.ts";
 import { NO_PICK_WIRED } from "./markers.ts";
+import { isCancellation } from "../../domain/cancellation.ts";
 import { isEffortLevel } from "../../domain/agent-policy/behavior-flags.ts";
 import { EFFORT_PICK_REASONS, ROUTE_REASONS } from "../../domain/agents/model-route.ts";
 import type { EffortBounds, EffortPickReason, RouteBounds, RouteReason } from "../../domain/agents/model-route.ts";
@@ -22,11 +23,6 @@ import type { ServiceLocator } from "../../../commands/.orkeon/orkeon-cli.d.ts";
 const PICK_SERVICE = "pick";
 /** The runtime's name for the host's default model. */
 const HOST_DEFAULT_PROFILE = "default";
-
-/** A cancellation as the runtime passes it through: .NET's OperationCanceledException (its name, or its sentence once
- *  wrapped), or the DOM's abort. Not TaskCanceled: .NET raises it for an HTTP timeout too, which is a failure. */
-const CANCEL_NAME = /^OperationCanceled(?:Exception)?$|^AbortError$/;
-const CANCEL_MESSAGE = /\bOperationCanceledException\b|\bthe operation was cancell?ed\b/i;
 
 /** The option a refusal names, as the runtime writes it after what was called (ScriptPick.cs: `<prefix> { <option> }
  *  <message>`, the prefix `ctx.llm.pick` or `services.get("pick").pick`): its part, `profile` or `effort`, first. */
@@ -85,12 +81,6 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** Whether what a call threw is the run's cancellation. */
-function cancelled(error: unknown): boolean {
-  const { name, clrType } = (typeof error === "object" && error !== null ? error : {}) as { name?: unknown; clrType?: unknown };
-  return [name, clrType].some((n) => typeof n === "string" && CANCEL_NAME.test(n)) || CANCEL_MESSAGE.test(errorText(error));
-}
-
 /** What `find`'s call answers; `find` runs inside the guard, so a lookup that throws is a refusal like the call's.
  *  `noPick` says whether a rejection is the host's word that it wires no pick. */
 async function asked(
@@ -102,7 +92,7 @@ async function asked(
     if (call === null) return null;
     return answerOf(await call(request, { profile: profileOptions(options), ...(effort === undefined ? {} : { effort: { ...effort } }) }));
   } catch (error) {
-    return cancelled(error) || noPick(error) ? null : refusalOf(error);
+    return isCancellation(error) || noPick(error) ? null : refusalOf(error);
   }
 }
 

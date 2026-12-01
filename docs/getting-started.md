@@ -79,12 +79,12 @@ with the bash launcher ([WSL tutorial](wsl-tutorial.md)). On both, a path spelle
 model's calls and in what a command prints ([architecture](architecture.md#the-vfs-and-the-host-platform));
 under WSL a Windows program is reachable without confinement only, and still receives `/mnt/c/…` paths.
 
-- Orkeon Code is checked against Orkeon's sources at the commit in `.orkeon-version` (`3673423`, `main` after
-  Orkeon/orkeon#513, fifteen commits after Orkeon `1.4.0`, 2026-11-30): the [source mode](#source-mode-an-orkeon-checkout) runs that commit, the reference runtime.
+- Orkeon Code is checked against Orkeon's sources at the commit in `.orkeon-version` (`5565bca`, `main` after
+  Orkeon/orkeon#516, seventeen commits after Orkeon `1.4.0`, 2026-12-01): the [source mode](#source-mode-an-orkeon-checkout) runs that commit, the reference runtime.
 - The [tool mode](#tool-mode-orkeon-repl-installed) (the Debian package on the apt `stable` channel, the release
   archives) runs Orkeon's last release, `1.4.0`, and the
   [docker mode](#docker-mode-nothing-to-install-but-docker) its image, `ghcr.io/orkeon/orkeon:latest`: both are
-  fifteen commits behind the pin at this writing, and lack what it adds: the `browser` tool (they have it under its
+  seventeen commits behind the pin at this writing, and lack what it adds: the `browser` tool (they have it under its
   former name `firefox`, which Orkeon Code no longer offers), the chat tools, `--effort` on the `agent-cli`
   provider, and the read-only agent the main loop's explorer is declared as: on `1.4.0` every launch of the main
   loop fails, until a runtime release carries Orkeon #503: a turn of the conversation (`/assistant`, free text),
@@ -96,7 +96,7 @@ The launcher picks the first available mode, in this order, unless `--mode` says
 
 ### Tool mode: `orkeon-repl` installed
 
-The REPL is `orkeon-repl` (`Orkeon.ConsoleApp`) of the last release, `1.4.0`, fifteen commits behind the pin at this writing (see above). The
+The REPL is `orkeon-repl` (`Orkeon.ConsoleApp`) of the last release, `1.4.0`, seventeen commits behind the pin at this writing (see above). The
 Debian package and the
 release archives carry it self-contained, with its own esbuild: no .NET to install.
 
@@ -131,7 +131,7 @@ overrides it).
 
 ### Docker mode: nothing to install but Docker
 
-The launcher runs `ghcr.io/orkeon/orkeon:latest`, the image of the last release (`1.4.0` at this writing, fifteen
+The launcher runs `ghcr.io/orkeon/orkeon:latest`, the image of the last release (`1.4.0` at this writing, seventeen
 commits behind the pin; `ORKEON_CODE_IMAGE` names another image), which carries the
 REPL and esbuild; the image is built for `linux/amd64` and `linux/arm64`, and Docker pulls the one of your machine. The project is mounted in the
 container; on Linux the container runs with your uid, so the files the agent writes belong to you. The shell tool
@@ -161,9 +161,9 @@ whose `global.json` pins another SDK still works. It needs the .NET 10 SDK, the 
 The checkout should sit at the commit of `.orkeon-version`, the one the commands were checked against. The launcher
 moves it there itself when nothing of yours is in the way: no tracked file changed, on `main` or detached, and behind
 the pin (fetched from `origin main` when missing). It then says `orkeon-code: ORKEON_SOURCE moved from <sha7> to the pin
-3673423.` and the build restores the solution. Otherwise (a branch of your own, uncommitted work, commits ahead of the
+5565bca.` and the build restores the solution. Otherwise (a branch of your own, uncommitted work, commits ahead of the
 pin, or `ORKEON_SOURCE_FOLLOW_PIN=0`) it leaves the checkout alone, warns (`orkeon-code: warning: ORKEON_SOURCE is at
-<sha7>, the pin of .orkeon-version is 3673423: the commands were checked against the pin.`) and runs anyway.
+<sha7>, the pin of .orkeon-version is 5565bca: the commands were checked against the pin.`) and runs anyway.
 
 ### No runtime on the machine: the one Orkeon Code downloads
 
