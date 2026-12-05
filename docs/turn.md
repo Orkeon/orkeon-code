@@ -20,7 +20,10 @@ The body of the `main-loop` crew's agent, `coder`, is the loop (`crews/main-loop
    once a session (state key `gate.warned`), above the answer, never stored, and never in `bypassPermissions`.
 4. Read the behaviour flags once (`/model`, `/effort`, `/passes` of `/review`, `/fast`, `/proactive`,
    `/output-style`). Under a session `llm.profile` the profile names the model: a `/model` choice is dropped for the
-   turn, with a warning.
+   turn, with a warning. An `effort` input of the crew (a headless run) wins over `/effort` for this turn, its
+   iterations and its thinking level, and is not stored; the flags line of the log then says the level came from the
+   input. With `route.effort` on, the agents the turn spawns keep the level `/effort` stored as their ceiling, not
+   the input's.
 5. Run the turn-start chain (`domain/turn-chains.ts`) on the request: a guard may refuse the turn, which ends before
    anything is stored or any model is called. On the first turn of a session, what its start script printed is
    stored as a `[turn-context]` message just before the request.
@@ -410,7 +413,8 @@ of them at once, below.
 - **Its route**: with `route.agents` on, its act is routed as a reviewer's is
   ([Routing a crew to a profile](#routing-a-crew-to-a-profile)). The pick reads the brief, under the name
   `explorer`, and answers a rung of the ladder, never above the profile the explorer is built on. With `route.effort`
-  on it answers the thinking level of that act too, never above the one `/effort` stored. Without a decision the act
+  on it answers the thinking level of that act too, never above the one `/effort` stored (an `effort` input of the
+  turn does not move that ceiling). Without a decision the act
   stays on the explorer's own profile and level, save for a session on the host's default model under a rule's floor
   (`.orkeon/route-rules.json`), which takes the floor's rung as a launch does. The choice is logged, but `/route why`
   does not list it: the record is a write of the session's state, which a read-only agent's run cannot make.

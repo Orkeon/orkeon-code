@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `main-loop` takes an `effort` input (`low`, `medium`, `high`, `xhigh` or `max`): a headless turn
   (`orkeon-code run main-loop --inputs '{…}'`) runs at that level, its iterations and the provider's thinking
-  included, over the session's `/effort`, which it does not change. A value that names no level is ignored.
+  included, over the session's `/effort`, which it does not change. A value that names no level is ignored; the log's flags
+  line says the level came from the input.
 
 ## [1.1.0] - 2026-12-01
 

@@ -51,6 +51,11 @@ export function stopCheckRetryFailed(guard: string, error: string): string {
   return `stop check '${guard}': the retry failed (${error}); the first answer stands`;
 }
 
+/** The log line naming the flags off their defaults, all read from the session. */
+export const sessionFlagsLine = (active: string): string => `session flags — ${active}`;
+/** The same line when the turn's `effort` input set the level over the session's `/effort`. */
+export const inputFlagsLine = (active: string): string => `turn flags (effort from the input) — ${active}`;
+
 /** The log line of the effort an act was given, and what the provider receives when it is not that level. */
 export function actEffort(level: string, maxIterations: number, sent: string): string {
   return `act — effort: ${level}${sent}, maxIterations: ${maxIterations}`;

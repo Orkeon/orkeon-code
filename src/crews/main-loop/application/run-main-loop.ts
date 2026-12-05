@@ -38,7 +38,7 @@ import { autoCompactGuarded } from "./auto-compact.ts";
 import type { AutoCompactDeps } from "./auto-compact.ts";
 import { buildTurnPrompt } from "./turn-context.ts";
 import {
-  actEffort, actHostEffort, BUDGET_EXHAUSTED_LINE, budgetRanOut, turnsRanOut, effortNotSent, effortSentAs, gateOffWarning, MODE_ORIGIN_BUILT_IN, modelOverrideIgnored, NO_PROMPT,
+  actEffort, actHostEffort, inputFlagsLine, sessionFlagsLine, BUDGET_EXHAUSTED_LINE, budgetRanOut, turnsRanOut, effortNotSent, effortSentAs, gateOffWarning, MODE_ORIGIN_BUILT_IN, modelOverrideIgnored, NO_PROMPT,
   nothingToSend, preludeRunning, rulesRemoved, ruleWithoutEffect, stopCheckRetryFailed, stopCheckSendsBack,
 } from "./messages.ts";
 import type { TurnContextDeps, TurnPrompt } from "./turn-context.ts";
@@ -184,7 +184,7 @@ function sentOf(report: EffortReport | null): string {
  *
  * `permissionMode` is consumed by the host's per-tool-call gate, which reads the
  * session's rules first and asks the operator when the mode says so. `maxIterations` and, when /effort stored a level,
- * the provider's `effort` come from `/effort` (B-9, A-3), and the optional
+ * the provider's `effort` come from `/effort` (B-9, A-3), or from the turn's `effort` input over it, and the optional
  * model from `/model` (B-10) — the latter PATCHES the provider's own
  * configuration, so the boot credentials and endpoint are preserved and only the
  * model name changes for this call.
@@ -199,7 +199,7 @@ export async function runAct(
   const active = describeActiveFlags(flags);
   // Anything off-default is announced: a turn that stops after 10 iterations, or
   // answers from a different model, must not read as the model being erratic.
-  if (active) deps.log.info(`session flags — ${active}`);
+  if (active) deps.log.info(flags.effortFromInput === true ? inputFlagsLine(active) : sessionFlagsLine(active));
   const maxIterations = maxIterationsFor(flags.effort);
   // A level /effort stored reaches the provider (A-3); the line says what this act was given.
   // Judged on the agent's own provider and model (its profile included), the /model override over them. With no

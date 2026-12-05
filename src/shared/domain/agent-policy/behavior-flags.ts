@@ -117,6 +117,8 @@ export interface BehaviorFlags {
   proactive: boolean;
   /** `/model` override for this turn; empty ⇒ the boot model (B-10). */
   model: string;
+  /** `true` when the turn's `effort` input set the level over the session's `/effort`. */
+  effortFromInput?: boolean;
 }
 
 /** The unconfigured session — the pre-B-9 behaviour, byte for byte. */
@@ -152,7 +154,7 @@ export const EFFORT_INPUT_KEY = "effort";
 export function withEffortInput(flags: BehaviorFlags, input: Readonly<Record<string, unknown>>): BehaviorFlags {
   const raw = input[EFFORT_INPUT_KEY];
   const level = typeof raw === "string" ? providerEffort(raw) : undefined;
-  return level === undefined ? flags : { ...flags, effort: level, thinking: level };
+  return level === undefined ? flags : { ...flags, effort: level, thinking: level, effortFromInput: true };
 }
 
 /**
