@@ -90,6 +90,9 @@ is the only directory of your machine it can write ([SECURITY.md](../SECURITY.md
 - A standalone run has no session to take them from, so pass them only when you know what the catalogue should hold.
 - No session rule exists outside the REPL: `permissionRules` only shapes the catalogue (a deny rule on a whole tool
   removes it), and an allow rule spares no question.
+- `effort` (`low`, `medium`, `high`, `xhigh` or `max`) sets the level of the turn, as `/effort` would: from 10 to 160
+  iterations of the loop, and the provider's thinking at that level. A run without it stays at `medium`; a value that
+  is no level is ignored.
 - No flag of `orkeon run` sets the mode.
 - It belongs to the crew's inputs (`--inputs '{"prompt":"…","permissionMode":"acceptEdits"}'`); the launcher turns
   the gate on, as for the REPL (`Orkeon__Security__PermissionGate__Enabled`, unless your environment sets it).

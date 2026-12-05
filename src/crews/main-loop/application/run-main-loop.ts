@@ -14,7 +14,7 @@ import { verifierReachable } from "../domain/verifier-charter.ts";
 import type { CatalogueDecision, ExtraTool, PermissionRule, ToolFamilies } from "../../../shared/domain/agent-policy/permission.ts";
 import { parseExtraTools } from "../../../shared/domain/agent-policy/extra-tools.ts";
 import {
-  DEFAULT_BEHAVIOR_FLAGS, describeActiveFlags, maxIterationsFor,
+  DEFAULT_BEHAVIOR_FLAGS, describeActiveFlags, maxIterationsFor, withEffortInput,
 } from "../../../shared/domain/agent-policy/behavior-flags.ts";
 import type { BehaviorFlags } from "../../../shared/domain/agent-policy/behavior-flags.ts";
 import type { Llm, Logger, ToolCatalogue } from "../../../shared/application/ports.ts";
@@ -76,6 +76,9 @@ export interface MainLoopInputs {
   /** The session's `agents.<kind>.profile`, by kind, as launchMainLoop hands it: the spawned agents of a kind are
    *  built on theirs over `agentsLlmProfile` (the crew's entry point). */
   agentKindProfiles?: unknown;
+  /** The effort of this turn (`low`…`max`), over the session's `/effort`: a headless run has no session to store one.
+   *  A value that names no level is ignored. */
+  effort?: unknown;
   /** A tool call the launching command asks for before the turn ({ tool, args, label, as? }):
    *  /transcribe --then hands over the transcription this way, its result following the
    *  request under its label in the message the model reads and the session keeps;
@@ -368,7 +371,8 @@ export async function runMainLoop(input: MainLoopInputs, loaded: LoadedCatalogue
 
   // B-9 / B-10: the persisted behavior flags, read ONCE per turn so prompt
   // assembly and the act() call cannot disagree about them mid-turn.
-  const flags = underProfile(await readBehaviorFlags(session), llmProfileOf(input as Record<string, unknown>), log);
+  const chosen = withEffortInput(await readBehaviorFlags(session), input as Record<string, unknown>);
+  const flags = underProfile(chosen, llmProfileOf(input as Record<string, unknown>), log);
 
   // turn-start: a refusal ends the turn before anything is stored or any model is
   // called; the context lines are stored just before the request, so this turn and

@@ -43,3 +43,20 @@ export const THINKING_CASES: readonly { name: string; bag: { effort?: string }; 
   { name: "an unset effort sends no thinking", bag: {}, thinking: null },
   { name: "a stored high effort sends high thinking", bag: { effort: "high" }, thinking: "high" },
 ];
+
+/** Crew inputs, the effort stored in the session, and the level and thinking the turn runs at. */
+export const EFFORT_INPUT_CASES: readonly {
+  name: string; stored?: string; input: Record<string, unknown>; effort: EffortLevel; thinking: EffortLevel | null;
+}[] = [
+  { name: "keeps the default when the input names no effort", input: {}, effort: "medium", thinking: null },
+  { name: "keeps the stored level when the input names no effort", stored: "high", input: {}, effort: "high", thinking: "high" },
+  { name: "runs at low when the input names low", input: { effort: "low" }, effort: "low", thinking: "low" },
+  { name: "runs at medium when the input names medium", input: { effort: "medium" }, effort: "medium", thinking: "medium" },
+  { name: "runs at high when the input names high", input: { effort: "high" }, effort: "high", thinking: "high" },
+  { name: "runs at xhigh when the input names xhigh", input: { effort: "xhigh" }, effort: "xhigh", thinking: "xhigh" },
+  { name: "runs at max when the input names max", input: { effort: "max" }, effort: "max", thinking: "max" },
+  { name: "reads the input's level whatever its case and spaces", input: { effort: " HIGH " }, effort: "high", thinking: "high" },
+  { name: "ignores an unknown word and keeps the stored level", stored: "high", input: { effort: "extreme" }, effort: "high", thinking: "high" },
+  { name: "ignores a value that is not a string", input: { effort: ["low"] }, effort: "medium", thinking: null },
+  { name: "lets the input's level win over the stored one", stored: "max", input: { effort: "low" }, effort: "low", thinking: "low" },
+];

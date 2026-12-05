@@ -11,11 +11,14 @@
 // Input (globalThis.inputs): { prompt: string, permissionMode?: "default"|"acceptEdits"|"bypassPermissions"|"plan"|"dontAsk",
 //                              permissionModeVia?: string, permissionRules?: string[], extraTools?: string[],
 //                              prelude?: { tool, args, label, as? }, epilogue?: { tool, args, textArg, label },
-//                              sessionStart?: { script, lines }, closingLine?: string }
+//                              sessionStart?: { script, lines }, closingLine?: string,
+//                              effort?: "low"|"medium"|"high"|"xhigh"|"max" }
 // sessionStart is what the session's start script printed (first turn only): the
 // turn-start chain stores it as a [turn-context] message before the request. The stop
 // chain sends a blank answer back once, and one without a line starting with
 // closingLine when the launching command names one (domain/turn-chains).
+// effort sets the level of this turn over the session's /effort (the iterations and the
+// provider's thinking); a value that names no level is ignored, and nothing is stored.
 // The launching command resolves the mode (the session's when the request names
 // none) and the extra tools the host registers: without a mode the turn runs in
 // `default`. A prelude is its tool call before the turn (the transcription of

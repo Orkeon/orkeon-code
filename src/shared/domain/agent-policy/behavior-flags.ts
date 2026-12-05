@@ -143,6 +143,18 @@ export function resolveBehaviorFlags(raw: {
   };
 }
 
+/** The field of the main loop's input that names the effort of one turn, over the session's `/effort`. */
+export const EFFORT_INPUT_KEY = "effort";
+
+/** The flags of a turn whose input names an effort level: that level drives the iterations and the provider's
+ *  thinking, over the stored one. An input that names no level (absent, not a string, an unknown word) changes
+ *  nothing, as an `llmProfile` that names no profile does. */
+export function withEffortInput(flags: BehaviorFlags, input: Readonly<Record<string, unknown>>): BehaviorFlags {
+  const raw = input[EFFORT_INPUT_KEY];
+  const level = typeof raw === "string" ? providerEffort(raw) : undefined;
+  return level === undefined ? flags : { ...flags, effort: level, thinking: level };
+}
+
 /**
  * One line naming every flag that is NOT at its default, or "" when the session
  * is unconfigured. The loop logs it: a turn that behaves differently must say

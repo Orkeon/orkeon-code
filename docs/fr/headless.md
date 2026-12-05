@@ -95,6 +95,9 @@ le projet est le seul dossier de votre machine qu'il peut écrire ([SECURITY.md]
   doit contenir.
 - Aucune règle de session n'existe hors du REPL : `permissionRules` ne fait que façonner le catalogue (une règle
   deny sur un outil entier le retire), et une règle allow n'épargne aucune question.
+- `effort` (`low`, `medium`, `high`, `xhigh` ou `max`) fixe le niveau du tour, comme `/effort` le ferait : de 10 à
+  160 itérations de la boucle, et la réflexion du fournisseur à ce niveau. Sans lui, l'exécution reste à `medium` ; une
+  valeur qui n'est pas un niveau est ignorée.
 - Aucune option d'`orkeon run` ne fixe le mode.
 - Il appartient aux entrées du crew (`--inputs '{"prompt":"…","permissionMode":"acceptEdits"}'`) ; le lanceur
   allume la garde, comme pour le REPL (`Orkeon__Security__PermissionGate__Enabled`, sauf si votre environnement la
