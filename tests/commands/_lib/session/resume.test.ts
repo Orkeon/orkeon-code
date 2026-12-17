@@ -5,22 +5,25 @@
 import { describe, it } from "node:test";
 import { deepStrictEqual, ok, strictEqual } from "node:assert";
 
-import { SHOWN_SESSIONS, chooseSaved, runResume } from "../../../../src/commands/_lib/session/resume.ts";
-import { NO_SWITCH } from "../../../../src/commands/_lib/session/messages.ts";
+import { SHOWN_SESSIONS, runResume } from "../../../../src/commands/_lib/session/resume.ts";
+import { HOW_TO_RESUME, NO_SWITCH, RESUME_CHOICE, RESUME_LEFT, resumeMatches } from "../../../../src/commands/_lib/session/messages.ts";
 import { LOADED_SESSION_STATE_KEY } from "../../../../src/shared/domain/session-keys.ts";
 import {
   ARCHIVE,
-  CHOICE_CASES,
-  historyWith,
-  manySessions,
+  LOADED_OLDER,
+  NEWER,
+  OLDER,
+  panelDeps,
   resumeDeps,
   TWO_SESSIONS,
   TWO_SESSIONS_LINES,
+  TWO_SESSIONS_OPTIONS,
   TWO_SESSIONS_TABLE,
 } from "./resume.fixtures.ts";
+import { historyWith, manySessions } from "../../../support/fixtures/saved-sessions.ts";
 
 describe("/resume — the saved sessions", () => {
-  it("lists them newest first, with the date, the title and the number of messages, and says how to bring one back", async () => {
+  it("lists them numbered, newest first, with what each is recognised by, and says how to bring one back", async () => {
     // Arrange
     const deps = resumeDeps();
     historyWith(deps.files, TWO_SESSIONS, ["notes.txt"]);
@@ -56,8 +59,8 @@ describe("/resume — the saved sessions", () => {
     const view = await runResume(deps);
 
     // Assert
-    const [row] = view.table as Array<{ title: string; messages: string }>;
-    ok(row.title.startsWith("(unreadable: "), row.title);
+    const [row] = view.table as Array<{ session: string; messages: string }>;
+    ok(row.session.startsWith("(unreadable: "), row.session);
     strictEqual(row.messages, "?");
   });
 
@@ -92,44 +95,110 @@ describe("/resume — the session loaded in place is marked", () => {
     // Arrange
     const deps = resumeDeps();
     historyWith(deps.files, TWO_SESSIONS);
-    deps.session.state.set(LOADED_SESSION_STATE_KEY, "20261023T080000Z-aaa.json");
+    deps.session.state.set(LOADED_SESSION_STATE_KEY, OLDER);
 
     // Act
     const view = await runResume(deps);
 
     // Assert
-    strictEqual((view.table as Array<{ title: string }>)[1].title, "(untitled) (this session)");
+    strictEqual((view.table as Array<{ session: string }>)[1].session, "(this session) why does the parser fail?");
   });
 });
 
-describe("/resume <n | id> — the choice", () => {
-  for (const c of CHOICE_CASES) {
-    it(`names the file of ${c.name}`, () => {
-      // Arrange
-      const names = Object.keys(TWO_SESSIONS).sort().reverse();
-
-      // Act
-      const chosen = chooseSaved(names, c.choice);
-
-      // Assert
-      deepStrictEqual(chosen, c.expected);
-    });
-  }
-
-  it("refuses a start of an id that matches more than one session", () => {
+describe("/resume — the panel", () => {
+  it("offers each session with its age, its length, what it is recognised by and its last request", async () => {
     // Arrange
-    const names = ["20261024T101500Z-abc2.json", "20261023T080000Z-abc1.json"];
+    const deps = panelDeps(null);
+    historyWith(deps.files, TWO_SESSIONS);
 
     // Act
-    const chosen = chooseSaved(names, "abc");
+    await runResume(deps);
 
     // Assert
-    deepStrictEqual(chosen, { refused: "more than one saved session starts with 'abc': give more of its id." });
+    deepStrictEqual(deps.chooser.asked, [{ message: RESUME_CHOICE, options: TWO_SESSIONS_OPTIONS }]);
+  });
+
+  it("loads the session picked", async () => {
+    // Arrange
+    const deps = panelDeps(OLDER);
+    historyWith(deps.files, TWO_SESSIONS);
+
+    // Act
+    const view = await runResume(deps);
+
+    // Assert
+    deepStrictEqual([deps.switch.loads, view], [[`/session-history/${OLDER}`], { text: LOADED_OLDER }]);
+  });
+
+  it("leaves the session as it is when the panel is left", async () => {
+    // Arrange
+    const deps = panelDeps(null);
+    historyWith(deps.files, TWO_SESSIONS);
+
+    // Act
+    const view = await runResume(deps);
+
+    // Assert
+    deepStrictEqual([deps.switch.saves, deps.switch.loads, view], [[], [], { text: RESUME_LEFT }]);
+  });
+
+  it("lists the sessions instead when the host could not load the one picked", async () => {
+    // Arrange
+    const deps = { ...panelDeps(OLDER), switch: undefined };
+    historyWith(deps.files, TWO_SESSIONS);
+
+    // Act
+    const view = await runResume(deps);
+
+    // Assert
+    deepStrictEqual([deps.chooser.asked, view.table], [[], TWO_SESSIONS_TABLE]);
+  });
+});
+
+describe("/resume <words>", () => {
+  it("loads the one session that matches, without asking", async () => {
+    // Arrange
+    const deps = panelDeps();
+    historyWith(deps.files, TWO_SESSIONS);
+
+    // Act
+    await runResume(deps, "parser fail");
+
+    // Assert
+    deepStrictEqual([deps.chooser.asked, deps.switch.loads], [[], [`/session-history/${OLDER}`]]);
+  });
+
+  it("asks which one when several match", async () => {
+    // Arrange
+    const deps = panelDeps(NEWER);
+    historyWith(deps.files, TWO_SESSIONS);
+
+    // Act
+    await runResume(deps, "parser");
+
+    // Assert
+    deepStrictEqual(
+      [deps.chooser.asked, deps.switch.loads],
+      [[{ message: resumeMatches("parser"), options: TWO_SESSIONS_OPTIONS }], [`/session-history/${NEWER}`]],
+    );
+  });
+
+  it("lists those that match on a console without panels, and loads none", async () => {
+    // Arrange
+    const deps = resumeDeps();
+    historyWith(deps.files, TWO_SESSIONS);
+
+    // Act
+    const view = await runResume(deps, "parser");
+
+    // Assert
+    deepStrictEqual([deps.switch.loads, view],
+      [[], { lines: ["2 saved sessions match 'parser', newest first."], table: TWO_SESSIONS_TABLE, text: HOW_TO_RESUME }]);
   });
 });
 
 describe("/resume <n | id> — the load in place (Orkeon #227)", () => {
-  it("archives the session of now beside its own file, then loads the chosen one, and says so", async () => {
+  it("archives the session of now beside its own file, then loads the chosen one, and shows where it stopped", async () => {
     // Arrange
     const deps = resumeDeps();
     historyWith(deps.files, TWO_SESSIONS);
@@ -140,8 +209,7 @@ describe("/resume <n | id> — the load in place (Orkeon #227)", () => {
     // Assert
     deepStrictEqual(
       [deps.switch.saves, deps.switch.loads, view.text],
-      [[undefined, ARCHIVE], ["/session-history/20261023T080000Z-aaa.json"],
-        `loaded aaa (5 message(s)): the next turn continues it. The session you left is archived at ${ARCHIVE}; the next start of orkeon-code moves it to the history.`],
+      [[undefined, ARCHIVE], [`/session-history/${OLDER}`], LOADED_OLDER],
     );
   });
 
@@ -154,7 +222,7 @@ describe("/resume <n | id> — the load in place (Orkeon #227)", () => {
     await runResume(deps, "1");
 
     // Assert
-    strictEqual(deps.session.state.get(LOADED_SESSION_STATE_KEY), "20261024T101500Z-bbb.json");
+    strictEqual(deps.session.state.get(LOADED_SESSION_STATE_KEY), NEWER);
   });
 
   it("says the session is unchanged when the load is refused, the archive kept", async () => {
@@ -168,7 +236,7 @@ describe("/resume <n | id> — the load in place (Orkeon #227)", () => {
 
     // Assert
     strictEqual(view.text,
-      `could not load aaa: session.load: /session-history/20261023T080000Z-aaa.json is not a session file. This session is unchanged; its archive ${ARCHIVE} stays.`);
+      `could not resume "why does the parser fail?": session.load: /session-history/20261023T080000Z-aaa.json is not a session file. This session is unchanged; its archive ${ARCHIVE} stays.`);
   });
 
   it("loads nothing when the archive cannot be written", async () => {
@@ -181,7 +249,7 @@ describe("/resume <n | id> — the load in place (Orkeon #227)", () => {
     const view = await runResume(deps, "aaa");
 
     // Assert
-    deepStrictEqual([deps.switch.loads, view.text], [[], "could not load aaa: session.save: /sessions is read-only. This session is unchanged."]);
+    deepStrictEqual([deps.switch.loads, view.text], [[], 'could not resume "why does the parser fail?": session.save: /sessions is read-only. This session is unchanged.']);
   });
 
   it("says how to switch when the host does not persist the session", async () => {
@@ -205,7 +273,7 @@ describe("/resume <n | id> — the load in place (Orkeon #227)", () => {
     const view = await runResume(deps, "zzz");
 
     // Assert
-    deepStrictEqual([deps.switch.saves, view.text], [[], "no saved session 'zzz' (/resume lists them)."]);
+    deepStrictEqual([deps.switch.saves, view.text], [[], "no saved session matches 'zzz' (/resume shows them)."]);
   });
 
   it("says there is nothing to load when the project has no saved session", async () => {

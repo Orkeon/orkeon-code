@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — `/resume` picks a session by what was asked in it
+
+- `/resume` opens a panel over the project's saved sessions: how long ago, how many messages, the title or, without one,
+  the first request, and the last request. Enter resumes, Esc changes nothing. A console without panels keeps a list,
+  now numbered and with the same headings in place of `(untitled)`.
+- `/resume <words>` searches the titles and the requests, case and accents aside: one match is resumed at once, several
+  are offered. A number and an id, or the start of one, still work; a start of an id several sessions share
+  now offers them instead of being refused.
+- Once resumed, the session's last request and answer are shown.
+
 ## [1.1.0] - 2026-12-01
 
 ### Changed — the pin moves to Orkeon 1.5.0

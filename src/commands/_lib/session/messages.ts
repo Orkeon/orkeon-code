@@ -2,24 +2,43 @@
 
 // /resume
 
+/** What the panel asks, over every saved session and over those a search found. */
+export const RESUME_CHOICE = "Resume a session (`/resume <words>` searches them)";
+export const resumeMatches = (choice: string): string => `Resume a session matching '${choice}'`;
+/** Said when the panel is left without a pick. */
+export const RESUME_LEFT = "no session resumed: this one goes on.";
+
+/** A session's line in the panel; `last`, its last request, is "" when the heading says it already. */
+export const sessionOption = (age: string, count: string, heading: string, last: string): string =>
+  `${age}  ${count} msg  ${heading}${last ? ` → ${last}` : ""}`;
+export const sessionHeading = (heading: string, current: boolean): string => (current ? `(this session) ${heading}` : heading);
+export const NO_REQUEST = "(no request)";
+export const unreadableSession = (reason: string): string => `(unreadable: ${reason})`;
+
+export const JUST_NOW = "just now";
+export const minutesAgo = (n: number): string => `${n} min ago`;
+export const hoursAgo = (n: number): string => `${n} h ago`;
+export const daysAgo = (n: number): string => `${n} day${n === 1 ? "" : "s"} ago`;
+
 /** What the listing says under the table. */
 export const HOW_TO_RESUME =
-  "`/resume <number or id>` brings one back in place of this session, which is archived; " +
+  "`/resume <number, words of the session or id>` brings one back in place of this session, which is archived; " +
   "`orkeon-code --resume <id>` does the same at start, `orkeon-code --continue` brings back the session you quit.";
 
-/** What a host that does not persist the session leaves `/resume <n|id>` with. */
+/** What a host that does not persist the session leaves `/resume <choice>` with. */
 export const NO_SWITCH =
   "cannot switch in place: the REPL runs without a persisted session (Orkeon:Cli:Session:Persist off); " +
   "quit (/exit), then start `orkeon-code --resume <id>`.";
 
-export const ambiguousSession = (choice: string): string =>
-  `more than one saved session starts with '${choice}': give more of its id.`;
-export const noSavedSession = (choice: string): string => `no saved session '${choice}' (/resume lists them).`;
-export const sessionLoaded = (id: string, count: number, archive: string): string =>
-  `loaded ${id} (${count} message(s)): the next turn continues it. ` +
-  `The session you left is archived at ${archive}; the next start of orkeon-code moves it to the history.`;
-export const loadFailed = (id: string, reason: string, archive: string): string =>
-  `could not load ${id}: ${reason}. This session is unchanged${archive ? `; its archive ${archive} stays` : ""}.`;
+export const severalSessions = (count: number, choice: string): string => `${count} saved sessions match '${choice}', newest first.`;
+export const noSavedSession = (choice: string): string => `no saved session matches '${choice}' (/resume shows them).`;
+export const sessionLoaded = (heading: string, count: number, lastRequest: string, lastAnswer: string): string =>
+  `resumed "${heading}" (${count} message(s)): the next turn continues it.` +
+  (lastRequest ? `\n  you: ${lastRequest}` : "") +
+  (lastAnswer ? `\n  assistant: ${lastAnswer}` : "") +
+  "\nThe session you left is kept: /resume shows it from the next start of orkeon-code.";
+export const loadFailed = (heading: string, reason: string, archive: string): string =>
+  `could not resume "${heading}": ${reason}. This session is unchanged${archive ? `; its archive ${archive} stays` : ""}.`;
 export const historyNotMountedToLoad = (root: string): string =>
   `no saved session to load: ${root} is not mounted (start the REPL with orkeon-code).`;
 export const NOTHING_TO_LOAD = "no saved session to load: this project has none yet.";

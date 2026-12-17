@@ -763,10 +763,21 @@ partagent jamais ; `project.json` y nomme le chemin. Rien n'est écrit sous `.or
 Sans terminal, `--resume` seul affiche la liste et sort avec le code 2. Les 50 sessions gardées les plus récentes
 restent (`ORKEON_CODE_SESSIONS_KEEP`, de 1 à 9999) ; une session sans message n'est pas gardée. Un second démarrage
 pendant qu'une session est ouverte sur le même projet avertit, laisse l'ouverte en paix et garde la sienne à côté,
-dans l'historique dès le démarrage suivant. Dans le REPL, `/resume` liste les sessions gardées (le lanceur monte
-`history/` en lecture seule sur `/session-history`) et `/resume <numéro ou id>` en ramène une sur place : la session en cours est enregistrée dans une archive à côté de son propre fichier, que le démarrage suivant
-passe dans l'historique, puis celle choisie remplace la conversation, son état et son titre, et le tour suivant la
-continue. L'historique de l'éditeur de ligne (la flèche du haut) n'est pas gardé.
+dans l'historique dès le démarrage suivant.
+
+- Dans le REPL, `/resume` ouvre un panneau sur les 50 sessions gardées les plus récentes (le lanceur monte `history/`
+  en lecture seule sur `/session-history`). Chaque ligne montre depuis combien de temps la session est gardée, son
+  nombre de messages, son titre (`/rename`), ou sa première demande si elle n'en a pas, et sa dernière demande. Entrée
+  reprend celle qui est sélectionnée, Échap laisse tout en l'état. Une console sans panneau liste les 10 plus récentes,
+  numérotées.
+- `/resume <mots>` cherche dans les titres et les demandes, sans tenir compte de la casse ni des accents : une seule
+  correspondance est reprise aussitôt, plusieurs sont proposées dans le panneau. `/resume <numéro>` (1 est la plus
+  récente) et `/resume <id>`, ou un début d'id, vont droit à une session.
+- La session est reprise sur place : la session en cours est enregistrée dans une archive à côté de son propre fichier,
+  que le démarrage suivant passe dans l'historique, puis celle choisie remplace la conversation, son état et son titre.
+  Sa dernière demande et sa dernière réponse s'affichent, et le tour suivant la continue.
+
+L'historique de l'éditeur de ligne (la flèche du haut) n'est pas gardé.
 
 - La mémoire typée (`/memory`, et les faits qu'une compaction sauve) est gardée par projet elle aussi, dans
   `<Orkeon:Cli:Memory:RootDirectory>/<projet>/memory.json` : `Orkeon:Cli:Memory:Persist` vaut `true`

@@ -718,10 +718,16 @@ settings), and the launcher keeps it outside the project: in `~/.orkeon-code/pro
 - A session without a message is not kept.
 - A second start while a session is open on the same project warns, leaves the open one alone and keeps its own
   beside it, in the history from the next start.
-- Inside the REPL, `/resume` lists the saved sessions (the launcher mounts `history/` read-only on
-  `/session-history`) and `/resume <number or id>` brings one back in place: the session of now is
-  saved to an archive beside its own file, which the next start moves to the history, then the chosen one replaces
-  the conversation, its state and its title, and the next turn continues it.
+- Inside the REPL, `/resume` opens a panel over the newest 50 saved sessions (the launcher mounts `history/` read-only
+  on `/session-history`). Each line shows how long ago the session was saved, its number of messages, its title (`/rename`),
+  or its first request when it has none, and its last request. Enter resumes the one selected, Esc leaves
+  everything as it is. A console without panels lists the newest 10, numbered.
+- `/resume <words>` searches the titles and the requests, case and accents aside: one match is resumed at once,
+  several are offered in the panel. `/resume <number>` (1 is the newest) and `/resume <id>`, or the start of an id,
+  go straight to one.
+- The session is resumed in place: the session of now is saved to an archive beside its own file, which the next start
+  moves to the history, then the chosen one replaces the conversation, its state and its title. Its last request and
+  answer are shown, and the next turn continues it.
 - The line editor's history (the up arrow) is not kept.
 
 - The typed memory (`/memory`, and the facts a compaction saves) is kept per project too, in
