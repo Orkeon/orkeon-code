@@ -13,7 +13,8 @@ import type { PermissionRule } from "../../../../src/shared/domain/agent-policy/
 import {
   GIT_CURRENT_BRANCH_COMMAND, GIT_DEFAULT_BRANCH_COMMAND, gitPushCommand, gitPushedCheckCommand, inSubfolder, shellQuote,
 } from "../../../../src/shared/domain/git/close.ts";
-import type { MergedBatch, PlanCloseInput } from "../../../../src/crews/dev-batches/application/plan-close.ts";
+import type { PlanCloseInput } from "../../../../src/crews/dev-batches/application/plan-close.ts";
+import type { MergedBatch } from "../../../../src/crews/dev-batches/domain/batch-progress.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
 
 export const BRANCH = "feat/demo";

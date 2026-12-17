@@ -28,6 +28,7 @@ import type { WorktreePlace } from "../../../shared/domain/git/worktree.ts";
 import { shellQuote } from "../../../shared/domain/git/close.ts";
 import { markPlanBatchDone } from "../../dev-implement/domain/sheet-edits.ts";
 import { eventLine, lastEntryOf } from "../domain/batches-log.ts";
+import { auditsDetail } from "../domain/markers.ts";
 import { harvestBatch, optionalSources, seedWorktree } from "./seed-harvest.ts";
 import type { SeedSnapshot, SeedTarget } from "./seed-harvest.ts";
 import { WORKSPACE } from "../../../shared/domain/vfs.ts";
@@ -336,7 +337,7 @@ export async function runWave(req: WaveRequest, deps: WaveDeps): Promise<WaveRes
   const running = slots.filter((s) => !s.done);
   for (const slot of running) {
     const event = slot.reopened ? "relaunched" : "launched";
-    req.book.add(eventLine(req.clock(), slot.batch, event, `${slot.place.name} audits ${req.audits(slot.batch)}`));
+    req.book.add(eventLine(req.clock(), slot.batch, event, `${slot.place.name} ${auditsDetail(req.audits(slot.batch))}`));
     lines.push(launchedIn(slot.batch, event, shownOf(req, slot.place)));
   }
   for (const slot of slots.filter((s) => s.done)) lines.push(doneBeforeStop(slot.batch, shownOf(req, slot.place)));
@@ -371,7 +372,7 @@ export async function runWave(req: WaveRequest, deps: WaveDeps): Promise<WaveRes
       const finding = gapsFinding(text);
       const fix = finding === undefined ? "" : ` — correction: ${finding}`;
       req.book.add(eventLine(req.clock(), slot.batch, "returned", `GAPS${fix}`));
-      req.book.add(eventLine(req.clock(), slot.batch, "relaunched", `${slot.place.name} audits ${parseVerdictFile(text).sections.length}, round ${rounds + 1}${fix}`));
+      req.book.add(eventLine(req.clock(), slot.batch, "relaunched", `${slot.place.name} ${auditsDetail(parseVerdictFile(text).sections.length)}, round ${rounds + 1}${fix}`));
       slot.said.push(relaunchedAfterGaps(slot.batch, shownOf(req, slot.place), rounds + 1, GAPS_ROUNDS_MAX) +
         (finding === undefined ? NO_CORRECTION_RESUMES : fix));
       if (deps.afterGaps !== undefined) slot.said.push(...await deps.afterGaps(`${slot.place.root}/${req.work}`));
