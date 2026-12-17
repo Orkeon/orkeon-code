@@ -22,7 +22,10 @@ Le corps de l'agent du crew `main-loop`, `coder`, est la boucle (`crews/main-loo
    réponse, jamais stocké, et jamais en `bypassPermissions`.
 4. Lire les drapeaux de comportement une fois (`/model`, `/effort`, `/passes` de `/review`, `/fast`, `/proactive`,
    `/output-style`). Sous un `llm.profile` de session, le profil nomme le modèle : un choix de `/model` est écarté
-   pour le tour, avec un avertissement.
+   pour le tour, avec un avertissement. Une entrée `effort` du crew (une exécution sans console) l'emporte sur
+   `/effort` pour ce tour, ses itérations et son niveau de réflexion, et n'est pas enregistrée ; la ligne des drapeaux
+   du journal dit alors que le niveau vient de l'entrée. Avec `route.effort` sur `on`, les agents que le tour lance
+   gardent comme plafond le niveau que `/effort` a enregistré, pas celui de l'entrée.
 5. Faire passer la requête par la chaîne de début de tour (`domain/turn-chains.ts`) : une garde peut refuser le tour,
    qui s'arrête avant que rien ne soit stocké ni aucun modèle appelé. Au premier tour d'une session, ce que son script
    de démarrage a affiché est stocké comme message `[turn-context]` juste avant la requête.
@@ -455,7 +458,7 @@ les lectures qu'il a faites restent dans son propre contexte. `explore_parallel`
   ([Router un crew vers un profil](#router-un-crew-vers-un-profil)). Le choix lit le brief, sous le nom `explorer`,
   et répond un barreau de l'échelle, jamais au-dessus du profil sur lequel l'explorateur est construit. Avec
   `route.effort` sur `on`, il répond aussi le niveau de réflexion de cet act, jamais au-dessus de celui que `/effort` a
-  enregistré. Sans décision, l'act reste sur le profil et le niveau de l'explorateur, sauf pour une session sur le
+  enregistré (une entrée `effort` du tour ne déplace pas ce plafond). Sans décision, l'act reste sur le profil et le niveau de l'explorateur, sauf pour une session sur le
   modèle par défaut de l'hôte sous le plancher d'une règle (`.orkeon/route-rules.json`), qui prend le barreau du
   plancher comme un lancement. Le choix est journalisé, mais `/route why` ne le liste pas : l'enregistrement est une
   écriture de l'état de la session, que le run d'un agent en lecture seule ne peut pas faire.

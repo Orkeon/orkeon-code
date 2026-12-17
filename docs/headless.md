@@ -44,7 +44,7 @@ What bounds a turn, whatever the mode:
 
 - the crew budget of `main-loop`: 200 tool calls, 30 minutes, 700k context tokens (the context counted once), 12 spawned
   agents ([The explorer](turn.md#the-explorer)), 40 iterations of the loop at the default effort (10 to 160 with
-  `/effort`);
+  `/effort` or the `effort` input);
 - the script timeout of the settings: `Orkeon:Cli:ScriptCommands:Limits` for the REPL, `Orkeon:Scripting:Limits` for
   the `orkeon run` of a standalone run (30 minutes each in the example);
 - the host gate (`Orkeon:Security:PermissionGate:Enabled`), which checks every call against the mode behind the
@@ -90,6 +90,13 @@ is the only directory of your machine it can write ([SECURITY.md](../SECURITY.md
 - A standalone run has no session to take them from, so pass them only when you know what the catalogue should hold.
 - No session rule exists outside the REPL: `permissionRules` only shapes the catalogue (a deny rule on a whole tool
   removes it), and an allow rule spares no question.
+- `effort` (`low`, `medium`, `high`, `xhigh` or `max`) sets the level of the turn, as `/effort` would: the
+  iterations of the loop (10 to 160) and the thinking level the provider receives both follow it. Without it the turn
+  has 40 iterations and the provider receives the host's own thinking level (`Llm:Thinking:Effort`); a value that is
+  no level is ignored.
+- At `xhigh` or `max` a run can reach the crew's 200 tool calls or its 30 minutes before the iteration cap. Those two
+  limits end the run with an error and no answer, where the iteration cap ends it with a notice in place of the
+  answer.
 - No flag of `orkeon run` sets the mode.
 - It belongs to the crew's inputs (`--inputs '{"prompt":"…","permissionMode":"acceptEdits"}'`); the launcher turns
   the gate on, as for the REPL (`Orkeon__Security__PermissionGate__Enabled`, unless your environment sets it).

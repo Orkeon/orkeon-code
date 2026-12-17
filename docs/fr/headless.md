@@ -46,7 +46,8 @@ Ce qui borne un tour, quel que soit le mode :
 
 - le budget du crew `main-loop` : 200 appels d'outils, 30 minutes, 700k tokens de contexte (le contexte compté une
   fois), 12 agents lancés ([L'explorateur](turn.md#lexplorateur)), 40 itérations de la boucle à l'effort par
-  défaut (10 à 160 avec `/effort`) ;
+  défaut (10 à 160 avec `/effort`
+  ou l'entrée `effort`) ;
 - le délai d'exécution des scripts dans les settings : `Orkeon:Cli:ScriptCommands:Limits` pour le REPL,
   `Orkeon:Scripting:Limits` pour l'`orkeon run` d'une exécution indépendante (30 minutes chacun dans l'exemple) ;
 - la garde du runtime (`Orkeon:Security:PermissionGate:Enabled`), qui confronte chaque appel au mode derrière le
@@ -95,6 +96,13 @@ le projet est le seul dossier de votre machine qu'il peut écrire ([SECURITY.md]
   doit contenir.
 - Aucune règle de session n'existe hors du REPL : `permissionRules` ne fait que façonner le catalogue (une règle
   deny sur un outil entier le retire), et une règle allow n'épargne aucune question.
+- `effort` (`low`, `medium`, `high`, `xhigh` ou `max`) fixe le niveau du tour, comme `/effort` le ferait : les
+  itérations de la boucle (10 à 160) et le niveau de réflexion que reçoit le fournisseur le suivent tous deux. Sans
+  lui, le tour a 40 itérations et le fournisseur reçoit le niveau de réflexion propre à l'hôte
+  (`Llm:Thinking:Effort`) ; une valeur qui n'est pas un niveau est ignorée.
+- À `xhigh` ou `max`, une exécution peut atteindre les 200 appels d'outils ou les 30 minutes du crew avant le plafond
+  d'itérations. Ces deux limites terminent l'exécution sur une erreur et sans réponse, là où le plafond d'itérations
+  la termine sur un avis à la place de la réponse.
 - Aucune option d'`orkeon run` ne fixe le mode.
 - Il appartient aux entrées du crew (`--inputs '{"prompt":"…","permissionMode":"acceptEdits"}'`) ; le lanceur
   allume la garde, comme pour le REPL (`Orkeon__Security__PermissionGate__Enabled`, sauf si votre environnement la

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — the effort of a headless turn
+
+- `main-loop` takes an `effort` input (`low`, `medium`, `high`, `xhigh` or `max`): a headless turn
+  (`orkeon-code run main-loop --inputs '{…}'`) runs at that level, its iterations and the provider's thinking
+  included, over the session's `/effort`, which it does not change. A value that names no level is ignored; the log's flags
+  line says the level came from the input.
+
 ### Changed — `/resume` and `--resume` find a session by what was asked in it
 
 - `/resume` opens a panel over the project's saved sessions: how long ago, how many messages, the title or, without one,

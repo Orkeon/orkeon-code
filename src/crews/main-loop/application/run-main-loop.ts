@@ -14,7 +14,7 @@ import { verifierReachable } from "../domain/verifier-charter.ts";
 import type { CatalogueDecision, ExtraTool, PermissionRule, ToolFamilies } from "../../../shared/domain/agent-policy/permission.ts";
 import { parseExtraTools } from "../../../shared/domain/agent-policy/extra-tools.ts";
 import {
-  DEFAULT_BEHAVIOR_FLAGS, describeActiveFlags, maxIterationsFor,
+  DEFAULT_BEHAVIOR_FLAGS, describeActiveFlags, maxIterationsFor, withEffortInput,
 } from "../../../shared/domain/agent-policy/behavior-flags.ts";
 import type { BehaviorFlags } from "../../../shared/domain/agent-policy/behavior-flags.ts";
 import type { Llm, Logger, ToolCatalogue } from "../../../shared/application/ports.ts";
@@ -38,7 +38,7 @@ import { autoCompactGuarded } from "./auto-compact.ts";
 import type { AutoCompactDeps } from "./auto-compact.ts";
 import { buildTurnPrompt } from "./turn-context.ts";
 import {
-  actEffort, actHostEffort, BUDGET_EXHAUSTED_LINE, budgetRanOut, turnsRanOut, effortNotSent, effortSentAs, gateOffWarning, MODE_ORIGIN_BUILT_IN, modelOverrideIgnored, NO_PROMPT,
+  actEffort, actHostEffort, inputFlagsLine, sessionFlagsLine, BUDGET_EXHAUSTED_LINE, budgetRanOut, turnsRanOut, effortNotSent, effortSentAs, gateOffWarning, MODE_ORIGIN_BUILT_IN, modelOverrideIgnored, NO_PROMPT,
   nothingToSend, preludeRunning, rulesRemoved, ruleWithoutEffect, stopCheckRetryFailed, stopCheckSendsBack,
 } from "./messages.ts";
 import type { TurnContextDeps, TurnPrompt } from "./turn-context.ts";
@@ -76,6 +76,9 @@ export interface MainLoopInputs {
   /** The session's `agents.<kind>.profile`, by kind, as launchMainLoop hands it: the spawned agents of a kind are
    *  built on theirs over `agentsLlmProfile` (the crew's entry point). */
   agentKindProfiles?: unknown;
+  /** The effort of this turn (`low`…`max`), over the session's `/effort`: a headless run has no session to store one.
+   *  A value that names no level is ignored. */
+  effort?: unknown;
   /** A tool call the launching command asks for before the turn ({ tool, args, label, as? }):
    *  /transcribe --then hands over the transcription this way, its result following the
    *  request under its label in the message the model reads and the session keeps;
@@ -181,7 +184,7 @@ function sentOf(report: EffortReport | null): string {
  *
  * `permissionMode` is consumed by the host's per-tool-call gate, which reads the
  * session's rules first and asks the operator when the mode says so. `maxIterations` and, when /effort stored a level,
- * the provider's `effort` come from `/effort` (B-9, A-3), and the optional
+ * the provider's `effort` come from `/effort` (B-9, A-3), or from the turn's `effort` input over it, and the optional
  * model from `/model` (B-10) — the latter PATCHES the provider's own
  * configuration, so the boot credentials and endpoint are preserved and only the
  * model name changes for this call.
@@ -196,7 +199,7 @@ export async function runAct(
   const active = describeActiveFlags(flags);
   // Anything off-default is announced: a turn that stops after 10 iterations, or
   // answers from a different model, must not read as the model being erratic.
-  if (active) deps.log.info(`session flags — ${active}`);
+  if (active) deps.log.info(flags.effortFromInput === true ? inputFlagsLine(active) : sessionFlagsLine(active));
   const maxIterations = maxIterationsFor(flags.effort);
   // A level /effort stored reaches the provider (A-3); the line says what this act was given.
   // Judged on the agent's own provider and model (its profile included), the /model override over them. With no
@@ -368,7 +371,8 @@ export async function runMainLoop(input: MainLoopInputs, loaded: LoadedCatalogue
 
   // B-9 / B-10: the persisted behavior flags, read ONCE per turn so prompt
   // assembly and the act() call cannot disagree about them mid-turn.
-  const flags = underProfile(await readBehaviorFlags(session), llmProfileOf(input as Record<string, unknown>), log);
+  const chosen = withEffortInput(await readBehaviorFlags(session), input as Record<string, unknown>);
+  const flags = underProfile(chosen, llmProfileOf(input as Record<string, unknown>), log);
 
   // turn-start: a refusal ends the turn before anything is stored or any model is
   // called; the context lines are stored just before the request, so this turn and
