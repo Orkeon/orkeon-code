@@ -110,8 +110,8 @@ export const AUDIT_UNFINISHED_GAP = "the audit did not finish: the step's budget
 
 /** The line dev-verify writes once the verdict file is written: that file, then the capture's folder. */
 export const verdictWrittenLine = (verdict: string, capture: string): string => `written: ${verdict} — capture: ${capture}/`;
-/** That line read back: the verdict file's folder, its prefix and its batch. */
-export const WRITTEN_LINE = /^written: (\S+)\/([A-Za-z0-9][A-Za-z0-9._-]*)-VERIFY-(F\d+)\.md\b/m;
+/** That line read back: the verdict file's folder (a work folder may hold a space), its prefix and its batch. */
+export const WRITTEN_LINE = /^written: (.+)\/([A-Za-z0-9][A-Za-z0-9._-]*)-VERIFY-(F\d+)\.md\b/m;
 
 /** The opening of the line dev-verify writes when a batch is VALID. */
 export const batchValidOpening = (batch: string): string => `→ Batch ${batch} VALID.`;

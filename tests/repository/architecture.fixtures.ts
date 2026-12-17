@@ -55,6 +55,8 @@ export function specifiersOf(fileName: string, text: string): string[] {
       out.push(arg && ts.isStringLiteralLike(arg) ? arg.text : `<computed: ${arg?.getText() ?? ""}>`);
     } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) {
       out.push(node.argument.literal.text);
+    } else if (ts.isExternalModuleReference(node) && ts.isStringLiteral(node.expression)) {
+      out.push(node.expression.text);
     }
     ts.forEachChild(node, visit);
   };
@@ -193,11 +195,11 @@ export const CREW_EDGES: readonly CrewEdge[] = [
 
 const crewOf = (file: string): string | null => /^src\/crews\/([^/]+)\//u.exec(file)?.[1] ?? null;
 
-/** Whether a runtime import reaches a crew from another crew or from shared/. commands/ launches the crews: its own
- *  rules hold it (COMMAND_CREWS_RULE). */
+/** Whether a runtime import reaches a crew from outside it. commands/_lib/ launches the crews and reads their domain; a
+ *  *.cmd.ts does neither. */
 export function reachesACrew(imp: Import): boolean {
   const target = imp.to === null ? null : crewOf(imp.to);
-  if (target === null || !imp.from.startsWith("src/") || imp.from.startsWith(COMMANDS)) return false;
+  if (target === null || !imp.from.startsWith("src/") || imp.from.startsWith(COMMANDS_LIB)) return false;
   return crewOf(imp.from) !== target;
 }
 
@@ -431,6 +433,7 @@ export const IMPORT_FORMS_SOURCE = [
   `const text = 'import { y } from "./quoted.ts"';`,
   `type E = import("./e.ts").E;`,
   `async function f() { return import("./f.ts"); }`,
+  `import g = require("./g.ts");`,
 ].join("\n");
 
 /** A file and the layer its innermost layer folder gives it. */
@@ -499,6 +502,7 @@ export const CREW_EDGE_CASES: ReadonlyArray<{
     unlisted: [edge("src/crews/a/domain/a.ts", CREW_B)], unused: [],
   },
   { name: "refuses an adapter that imports a crew along no listed edge", imports: [taking(WIRING, CREW_B)], allowed: [], unlisted: [edge(WIRING, CREW_B)], unused: [] },
+  { name: "refuses a command entry point that imports a crew", imports: [taking("src/commands/dev/x.cmd.ts", CREW_B)], allowed: [], unlisted: [edge("src/commands/dev/x.cmd.ts", CREW_B)], unused: [] },
   { name: "lets a listed edge be taken", imports: [taking(CREW_A, CREW_B)], allowed: [CREW_EDGE], unlisted: [], unused: [] },
   { name: "names a listed edge no import takes", imports: [], allowed: [CREW_EDGE], unlisted: [], unused: [edge(CREW_A, CREW_B)] },
   { name: "leaves a crew's own imports alone", imports: [taking("src/crews/b/application/run-b.ts", CREW_B)], allowed: [], unlisted: [], unused: [] },

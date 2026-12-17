@@ -133,8 +133,8 @@ export function severityCounts(section: VerdictSection): Record<Severity, number
   return counts;
 }
 
-// The next step a verdict hands on, one shape per line: the audit prints them, the chain of /dev-batches and its
-// waves read them back with the parsers below, so the printer and the readers cannot drift. `code` is the plan's
+// The next step a verdict hands on, one shape per line: the audit prints them for the person, and the
+// waves tell them from the rest of its lines with isNextStepLine below. `code` is the plan's
 // code, or its `<path>/<CODE>-PLAN.md` when the line comes from a chain that holds the path.
 
 /** The command that runs a batch again with an audit's gap appended to its sheet as a new step. */

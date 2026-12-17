@@ -292,7 +292,7 @@ async function tidyChanged(run: Run, changed: readonly string[]): Promise<void> 
       await run.deps.files.write(`${WORKSPACE}/${path}`, tidy.text);
       run.lines.push(whitespaceFixed(path, tidy.fixed));
     } catch (error) {
-      run.lines.push(whitespaceNotWritten(path, tidy.fixed, error instanceof Error ? error.message.split("\n")[0] : String(error)));
+      run.lines.push(whitespaceNotWritten(path, tidy.fixed, firstLineOf(error)));
     }
   }
 }

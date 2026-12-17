@@ -39,6 +39,7 @@ export function chainStep(payload: string): ChainStep {
   const answer = parseChainAnswer(payload);
   if (answer !== null) {
     const { lines, hash } = answer;
+    // A close that committed nothing answers without a hash, as steps that name no audit do: the chain stops after both.
     const hop = nextBatchHop(hash === undefined ? { after: "steps", audit: auditNamedBy(answer) } : { after: "close", committed: true });
     if (hop.to === "audit") {
       const { batch, plan, mode } = hop.input;

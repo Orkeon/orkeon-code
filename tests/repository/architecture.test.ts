@@ -66,7 +66,7 @@ import {
 } from "./architecture.fixtures.ts";
 
 describe("architecture: import parsing", () => {
-  it("sees static, re-export, type-only and dynamic imports, and ignores comments and strings", () => {
+  it("sees static, re-export, type-only, dynamic and require imports, and ignores comments and strings", () => {
     // Arrange
     const source = IMPORT_FORMS_SOURCE;
 
@@ -74,7 +74,7 @@ describe("architecture: import parsing", () => {
     const specifiers = specifiersOf("probe.ts", source);
 
     // Assert
-    deepStrictEqual(specifiers, ["./a.ts", "./b.ts", "./c.ts", "./d.ts", "./e.ts", "./f.ts"]);
+    deepStrictEqual(specifiers, ["./a.ts", "./b.ts", "./c.ts", "./d.ts", "./e.ts", "./f.ts", "./g.ts"]);
   });
 
   for (const c of LAYER_CASES) {

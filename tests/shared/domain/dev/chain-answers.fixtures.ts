@@ -22,6 +22,11 @@ const VALID = `${batchValidOpening("F1")} The close commits`;
 
 export const AUDIT_CASES: ReadonlyArray<{ name: string; text: string; expected: { batch: string; plan: string } | null }> = [
   { name: "reads the batch and the plan off the lines dev-verify writes", text: `GREEN\n${WRITTEN}\n${VALID}`, expected: { batch: "F1", plan: "w/demo/DEMO-PLAN.md" } },
+  {
+    name: "reads the plan of a work folder with a space",
+    text: `${verdictWrittenLine("my notes/demo/DEMO-VERIFY-F1.md", "my notes/demo/capture-F1")}\n${VALID}`,
+    expected: { batch: "F1", plan: "my notes/demo/DEMO-PLAN.md" },
+  },
   { name: "reads nothing without the verdict file's line", text: VALID, expected: null },
   { name: "reads nothing of a VALID line before the verdict file's", text: `${VALID}\n${WRITTEN}`, expected: null },
   { name: "reads nothing of another batch's VALID line", text: `${WRITTEN}\n${batchValidOpening("F2")}`, expected: null },
