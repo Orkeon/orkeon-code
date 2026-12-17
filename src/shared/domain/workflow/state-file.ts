@@ -9,7 +9,7 @@
 // script names it again at the next start (scripts/session-start.sh reads its
 // `First open:` line and its header's date).
 import type { BatchSheet } from "../dev/plan-format.ts";
-import { isCode } from "../dev/artefacts.ts";
+import { isBatchId, isCode } from "../dev/artefacts.ts";
 import { earlierLinesLeftOut, eventsHeading, NO_OPEN_STEP, NO_STEP_WITH_TDD, readThisFirst, reportsHeading, REWRITTEN_AT_EVERY_COMPACTION, stateFileTitle, STEPS_HEADING, TICK_NOTHING_UNOBSERVED, WORKING_TREE_HEADING } from "./prompts.ts";
 import { moreLinesLeftOut } from "../prompts.ts";
 
@@ -22,8 +22,6 @@ export interface ActiveWorkflow {
   phase: string;
 }
 
-const PHASE = /^F\d+$/;
-
 /** The pointer as stored (JSON), or null when absent or malformed. */
 export function parseActiveWorkflow(raw: string | null): ActiveWorkflow | null {
   if (raw === null || raw.trim().length === 0) return null;
@@ -35,7 +33,7 @@ export function parseActiveWorkflow(raw: string | null): ActiveWorkflow | null {
   }
   if (value === null || typeof value !== "object") return null;
   const v = value as { code?: unknown; phase?: unknown };
-  if (typeof v.phase !== "string" || !PHASE.test(v.phase)) return null;
+  if (typeof v.phase !== "string" || !isBatchId(v.phase)) return null;
   const code = typeof v.code === "string" && isCode(v.code) ? v.code : null;
   return { code, phase: v.phase };
 }

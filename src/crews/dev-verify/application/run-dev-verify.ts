@@ -13,7 +13,7 @@ import { batchRunsInItsRepository } from "../../../shared/application/dev/messag
 import type { DevContext } from "../../../shared/application/dev/load-dev-context.ts";
 import { workFolderLabel } from "../../../shared/application/dev/resolve-work-folder.ts";
 import { costSummary } from "../../../shared/domain/dev/access-cost.ts";
-import { classifyArtefact, codeOfPlanInput, isCode } from "../../../shared/domain/dev/artefacts.ts";
+import { classifyArtefact, codeOfPlanInput, isBatchId, isCode } from "../../../shared/domain/dev/artefacts.ts";
 import type { RepoPack } from "../../../shared/domain/dev/repo-pack.ts";
 import {
   auditCommand, closeLine, correctionLine, isAuditUnfinishedGap, isUnfinishedSection, lastFinishedVerdict,
@@ -127,7 +127,7 @@ function shown(path: string): string {
 
 function checkInputs(input: DevVerifyInputs): Checked | string {
   const { batch, plan, mode, gateOnly } = input;
-  if (typeof batch !== "string" || !/^F\d+$/.test(batch)) return BATCH_INPUT;
+  if (typeof batch !== "string" || !isBatchId(batch)) return BATCH_INPUT;
   if (plan !== undefined && plan !== null && (typeof plan !== "string" || plan === "")) {
     return PLAN_INPUT;
   }

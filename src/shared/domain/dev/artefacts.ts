@@ -11,6 +11,13 @@ export function isCode(value: string): boolean {
   return CODE_PATTERN.test(value) && !value.includes("..");
 }
 
+const BATCH_ID = /^F(\d+)$/;
+
+/** A batch id of a plan: F and its number. */
+export function isBatchId(value: string): boolean {
+  return BATCH_ID.test(value);
+}
+
 const PREFIX = "([A-Za-z0-9][\\w.-]*)";
 
 // Order matters: a sheet (`-PLAN-F1.md`) is tried before a plan so it never reads as one.
@@ -44,8 +51,6 @@ export function codeOfPlanInput(plan: string | null): string | null {
   const folder = parts[parts.length - 2];
   return isCode(folder) ? folder : null;
 }
-
-const BATCH_ID = /^F(\d+)$/;
 
 /** F2 before F10; non-F ids last, by text. */
 export function compareBatchIds(a: string, b: string): number {

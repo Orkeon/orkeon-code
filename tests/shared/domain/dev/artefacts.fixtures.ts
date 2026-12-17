@@ -29,6 +29,17 @@ export const OTHER_NAMES: readonly string[] = [
   "PLAN.md", "notes.md", "DEMO-PLAN.txt", "-PLAN.md", "DEMO-VERIFY-1.md", "DEMO-PLAN-Fx.md",
 ];
 
+/** Texts, and whether each is the id of a batch: F and a number, alone. */
+export const BATCH_ID_CASES: ReadonlyArray<{ value: string; expected: boolean }> = [
+  { value: "F1", expected: true },
+  { value: "F12", expected: true },
+  { value: "F", expected: false },
+  { value: "f1", expected: false },
+  { value: "F1a", expected: false },
+  { value: " F1", expected: false },
+  { value: "F1-F2", expected: false },
+];
+
 /** Plain folder names isCode accepts. */
 export const PLAIN_CODES: readonly string[] = ["demo", "STUDIO-71", "a.b_c"];
 

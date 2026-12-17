@@ -21,7 +21,7 @@
 // pure functions (batchesChainStep); batchesNextLaunch and launchBatchesHop orchestrate the ports of the `completed`.
 import type { CrewLaunchOptions, SessionStore } from "../../../shared/application/ports.ts";
 import { DEV_BATCHES_CHAIN_STATE_KEY } from "../../../shared/domain/session-keys.ts";
-import { isCode } from "../../../shared/domain/dev/artefacts.ts";
+import { isBatchId, isCode } from "../../../shared/domain/dev/artefacts.ts";
 import { checkConcurrency, concurrencyModeRefusal } from "../../../shared/domain/dev/batches-concurrency.ts";
 import { correctionCommand } from "../../../shared/domain/dev/verdict-format.ts";
 import { workspaceRelative } from "../../../shared/domain/vfs.ts";
@@ -53,7 +53,6 @@ export type DevBatchesParse =
 export const DEV_IMPLEMENT_ALIAS = "dev-implement";
 export const DEV_VERIFY_ALIAS = "dev-verify";
 
-const BATCH = /^F\d+$/;
 const AUDIT_MODES: readonly string[] = ["fast", "full", "resume"];
 const CORRECTION_WORD = /^correction:?(.*)$/i;
 /** The options that name a batch: refused on the run of a plan. */
@@ -167,7 +166,7 @@ function parseAudit(batch: string, rest: readonly string[]): DevBatchesParse {
 export function parseDevBatchesArgs(tokens: readonly string[], typed = "dev-batches"): DevBatchesParse {
   const { before, finding } = splitCorrection(tokens);
   if (before.includes("--help") || before.includes("-h")) return { ok: false, text: DEV_BATCHES_USAGE };
-  const at = before.findIndex((t) => BATCH.test(t));
+  const at = before.findIndex(isBatchId);
   const audit = typed === DEV_VERIFY_ALIAS || before.includes("--audit");
   if (at < 0) {
     if (typed === DEV_IMPLEMENT_ALIAS || typed === DEV_VERIFY_ALIAS) {
@@ -178,7 +177,7 @@ export function parseDevBatchesArgs(tokens: readonly string[], typed = "dev-batc
   }
   const batch = before[at];
   const rest = [...before.slice(0, at), ...before.slice(at + 1)];
-  const other = rest.find((t) => BATCH.test(t));
+  const other = rest.find(isBatchId);
   if (other !== undefined) return refuse(oneBatchAtMost(batch, other));
   if (rest.some(isConcurrency)) return refuse(concurrencyNotWithBatch(batch));
   if (!audit) return parseBatch(batch, rest, finding);

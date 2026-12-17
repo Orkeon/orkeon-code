@@ -18,7 +18,7 @@ import type { PullRequestOpener } from "../../../shared/application/git/commit-f
 import { readLanguage } from "../../../shared/application/answer-language.ts";
 import { loadDevContext } from "../../../shared/application/dev/load-dev-context.ts";
 import { batchStepRefusal } from "../../../shared/application/dev/resolve-checkouts.ts";
-import { codeOfPlanInput } from "../../../shared/domain/dev/artefacts.ts";
+import { codeOfPlanInput, isBatchId } from "../../../shared/domain/dev/artefacts.ts";
 import { createWrappedTools } from "../../../shared/application/dev/wrapped-tools.ts";
 import { measureAccessCost } from "../../../shared/application/dev/measure-access-cost.ts";
 import type { CostFile } from "../../../shared/application/dev/measure-access-cost.ts";
@@ -128,7 +128,6 @@ export interface ImplementAnswer {
 }
 
 const RESTORE_TIMEOUT_SECONDS = 900;
-const BATCH = /^F\d+$/;
 const GAPS_ROUNDS_WARNED = 2;
 
 const answer = (lines: string[], next?: ImplementAnswer["next"]): string =>
@@ -689,7 +688,7 @@ async function verdictState(files: Pick<Files, "read">, path: string): Promise<{
 
 export async function runDevImplement(input: DevImplementInputs, deps: DevImplementDeps): Promise<string> {
   const batch = String(input.batch ?? "").trim();
-  if (!BATCH.test(batch)) return blocked([], batchIsFn(batch));
+  if (!isBatchId(batch)) return blocked([], batchIsFn(batch));
   const plan = typeof input.plan === "string" && input.plan.trim() !== "" ? input.plan.trim() : null;
   const inputContext = prContextOf(input);
   const mode = typeof input.permissionMode === "string" ? input.permissionMode.trim() : "";
