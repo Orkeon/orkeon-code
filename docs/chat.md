@@ -9,13 +9,13 @@ application in Microsoft Entra, the scopes, every setting and every error. This 
 Code.
 
 > [!WARNING]
-> Orkeon states that the family was tested against a scripted Microsoft Graph and never run on a real Microsoft 365
-> tenant. Orkeon Code had no tenant either: what is checked here is the catalogue, the permission rules and the
+> Orkeon's guide states that the family was tested against a scripted Microsoft Graph and never run on a real Microsoft
+> 365 tenant; Orkeon #542 fixes what a campaign on a real tenant then found. Orkeon Code had no tenant: what is checked here is the catalogue, the permission rules and the
 > listing of the accounts, which makes no request. Report what differs on your tenant.
 
 ## What you need
 
-- Orkeon `1.5.0`, the release at the pin of `.orkeon-version`, in any mode. An older release has no chat tool.
+- Orkeon `1.5.0` or later, in any mode. An older release has no chat tool.
 - A Microsoft Entra application for an account that signs in as you or as an application; none for a webhook.
 
 ## Three kinds of account
@@ -84,6 +84,13 @@ terminal. `/permissions` lists the tools with the rest.
 /permissions add deny chat_delete
 ```
 
+- An empty list is not always an empty account. `chat_list` adds `left_out` when the service listed places your
+  allowed places leave out: how many, said once per list (for chats, once per page the service returns). `note` comes
+  with it and names the setting that opens them, `Read:AllowedPlaces` or `Send:AllowedPlaces` of the account. Both are
+  absent when nothing is left out, and on the release `1.5.0`, which the tool and docker modes run: Orkeon #542 adds
+  them at the pin.
+- A team's `place` is the form of an allowed place: no call takes it. `chat_list` with `team` lists its channels, whose
+  `place` a call takes.
 - Only the main agent has the tools: the agents it spawns (explorer, writer, verifier) and the other crews do not.
 - A message read from Teams is text written by someone else. The runtime screens it and the agent is told to treat
   it as data; neither is a guarantee. The boundary is yours: the rights and the two lists of places. Do not give
@@ -91,9 +98,8 @@ terminal. `/permissions` lists the tools with the rest.
 
 ## Limits
 
-- Not run on a real tenant, by Orkeon nor here.
+- Not run on a real tenant from Orkeon Code.
 - No file is uploaded or downloaded, and the content of an adaptive card is not read.
 - `Send:MaxPerHour` is counted per process: each session starts from zero.
-- Docker mode: the image of the last release has no chat tool, and the launcher passes neither the variables an
-  account names nor a folder for the tokens yet.
+- Docker mode: the launcher passes neither the variables an account names nor a folder for the tokens yet.
 - Talking to Orkeon Code from Teams (a bot) is `orkeon-host`'s channel, which Orkeon Code does not run.

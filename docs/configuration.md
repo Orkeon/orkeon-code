@@ -194,7 +194,7 @@ the file sets. A key linked to an identity refuses every call that does not name
 - A CLI that still runs on a key rather than its login is refused before it answers, and the call does not fall back
   (`Llm:AgentCli:RequireLogin`, `true`).
 - Before the first run: `claude` on the `PATH`, signed in once (`claude /login`).
-- Any mode but docker: Orkeon `1.5.0`, the pin, carries the provider, so the tool and source modes run it. The image
+- Any mode but docker: Orkeon `1.5.0` carries the provider, and so does the pin, so the tool and source modes run it. The image
   has neither `claude` nor its login.
 - Every verb of `orkeon` takes these settings, `orkeon runs list` among them (Orkeon #472).
 - [`config/appsettings.agent-cli.example.json`](../config/appsettings.agent-cli.example.json) is the example: the
@@ -343,7 +343,7 @@ What the table leaves out:
     is closed by hand or the console stops.
   - A browser the `host` keeps stays open when the session switches to `plan` or `dontAsk`, which withhold the tool:
     the agent cannot drive it from there.
-  - It needs Orkeon `1.5.0`, the pin: the tool and source modes run it on your machine; in docker mode the
+  - It needs Orkeon `1.5.0` or later: the tool and source modes run it on your machine; in docker mode the
     [tool bridge](tool-bridge.md) carries it into the container, since the image has no browser.
 - **`Orkeon:Cli:ConsoleStreaming:Enabled`**:
   - The example enables it.
@@ -482,7 +482,7 @@ What the table leaves out:
     | the runtime's circuit was off, or it had no ladder | `configured, but the runtime asked it nothing for a test pick just now (its decision circuit is off for this run): nothing is routed` |
     | the launch profile is off the ladder; no call | `configured, not tried: a launch of this session asks it nothing, its profile being off the ladder` |
     | the launch profile is the lowest rung; no call | `configured, not tried: a launch of this session asks it nothing, <key> being '<profile>', the lowest rung, which no pick lowers` |
-- **`compaction.prune`, `route.agents` and `route.effort` run in every mode**: Orkeon `1.5.0`, the pin, has the
+- **`compaction.prune`, `route.agents` and `route.effort` run in every mode**: Orkeon `1.5.0`, like the pin, has the
   pruning and the pick, its thinking level included, a pruned turn that does not fail on Anthropic (Orkeon #498), and
   the level reaching the `agent-cli` provider ([above](#claude-on-a-subscription-the-agent-cli-provider)).
 - **`verify.rank`** asks nothing for fewer than two confirmed claims, and needs a
