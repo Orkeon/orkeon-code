@@ -209,7 +209,7 @@ celui de la section).
 - Une CLI qui tourne malgré tout sur une clé plutôt que sur sa connexion est refusée avant de répondre, et l'appel
   ne bascule pas (`Llm:AgentCli:RequireLogin`, `true`).
 - Avant le premier lancement : `claude` sur le `PATH`, connecté une fois (`claude /login`).
-- Tout mode sauf docker : Orkeon `1.5.0`, l'épingle, porte le fournisseur, si bien que les modes tool et source
+- Tout mode sauf docker : Orkeon `1.5.0` porte le fournisseur, et l'épingle aussi, si bien que les modes tool et source
   l'exécutent. L'image n'a ni `claude` ni sa connexion.
 - Chaque verbe d'`orkeon` accepte ces settings, `orkeon runs list` compris (Orkeon #472).
 - [`config/appsettings.agent-cli.example.json`](../../config/appsettings.agent-cli.example.json) est l'exemple :
@@ -303,7 +303,8 @@ Ce que le tableau laisse de côté :
     (`dependency_graph`, `sub_graph`, `edge_list`, `codebase_search`, `symbol_detail`…), dont le JSON
     place `truncated`, les comptes et le curseur en tête, si bien qu'un résultat coupé dit encore qu'il est partiel.
 - **`Orkeon:Tools:Browser:*`** :
-  - `Engine` : `firefox` par défaut, `chrome`, `edge`, `brave`, ou `safari` sous macOS. Les actions et les réponses
+  - `Engine` : `firefox` par défaut, `chrome`, `edge`, `brave`, ou `safari` sous macOS. L'épingle accepte aussi `obscura`, un moteur
+    sans fenêtre à installer soi-même, expérimental ; `1.5.0` le refuse. Les actions et les réponses
     sont les mêmes sur chacun, et chaque réponse nomme son `engine`.
   - `ExecutablePath` quand il n'est pas dans le `PATH`, `Headless` pour masquer sa fenêtre, visible par défaut (sans
     affichage il démarre sans fenêtre), `Profile`, `AllowedProfiles` et `DeniedProfiles` pour un profil autre que le
@@ -370,7 +371,7 @@ Ce que le tableau laisse de côté :
     fermeture de la fenêtre à la main ou l'arrêt de la console.
   - Un navigateur que `host` garde reste ouvert quand la session passe en `plan` ou `dontAsk`, qui retirent l'outil
     : l'agent ne peut pas le piloter de là.
-  - Il demande Orkeon `1.5.0`, l'épingle : les modes tool et source l'exécutent sur votre machine ; en mode docker
+  - Il demande Orkeon `1.5.0` ou plus récent : les modes tool et source l'exécutent sur votre machine ; en mode docker
     le [pont d'outils](tool-bridge.md) le porte dans le conteneur, puisque l'image n'a pas de navigateur.
 - **`Orkeon:Cli:ConsoleStreaming:Enabled`** :
   - L'exemple l'active.
@@ -518,7 +519,7 @@ Ce que le tableau laisse de côté :
     | le profil de lancement est hors de l'échelle ; aucun appel | `configured, not tried: a launch of this session asks it nothing, its profile being off the ladder` |
     | le profil de lancement est le barreau le plus bas ; aucun appel | `configured, not tried: a launch of this session asks it nothing, <key> being '<profile>', the lowest rung, which no pick lowers` |
 - **`compaction.prune`, `route.agents` et `route.effort` tournent dans tous les modes** : Orkeon `1.5.0`,
-  l'épingle, a l'élagage et le choix, son niveau de réflexion compris, un tour élagué qui n'échoue pas sur Anthropic
+  comme l'épingle, a l'élagage et le choix, son niveau de réflexion compris, un tour élagué qui n'échoue pas sur Anthropic
   (Orkeon #498), et le niveau qui atteint le fournisseur `agent-cli`
   ([plus haut](#claude-sur-un-abonnement--le-fournisseur-agent-cli)).
 - **`verify.rank`** ne demande rien pour moins de deux affirmations confirmées, et demande un
