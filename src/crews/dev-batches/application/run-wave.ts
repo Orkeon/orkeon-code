@@ -17,7 +17,8 @@ import { createBatchWorktree, mergeValidBatch, removeBatchWorktree } from "../..
 import { concurrencyGitRefusal } from "../../../shared/domain/dev/batches-concurrency.ts";
 import type { BatchesLogEntry } from "../../../shared/domain/dev/batches-state.ts";
 import { parseBatchSheet } from "../../../shared/domain/dev/plan-format.ts";
-import { parseChainAnswer } from "../../../shared/domain/dev/chain-answers.ts";
+import { nextBatchHop } from "../../../shared/domain/dev/batch-hop.ts";
+import { auditNamedBy, parseChainAnswer } from "../../../shared/domain/dev/chain-answers.ts";
 import type { BatchAudit, ChainAnswer } from "../../../shared/domain/dev/chain-answers.ts";
 import {
   batchBranch, batchWorktreeName, gitBranchExists, gitCommitsNotIn, gitIsIgnored, gitIsIgnoredFolder, gitIsMergedInto, gitWorktreeHead,
@@ -362,7 +363,8 @@ export async function runWave(req: WaveRequest, deps: WaveDeps): Promise<WaveRes
       // Only a verdict this audit wrote last is relaunched: one the file does not end with is a human's to read.
       if (text === null || parseVerdictFile(text).sections.at(-1)?.verdict !== "GAPS") return outcome;
       const rounds = gapsRoundsOf(text);
-      if (rounds >= GAPS_ROUNDS_MAX || round >= GAPS_ROUNDS_MAX) {
+      // The launches of this wave count too, should the file say fewer.
+      if (nextBatchHop({ after: "audit", verdict: "GAPS", gapsRounds: Math.max(rounds, round) }).to !== "correction") {
         slot.said.push(gapsRoundsHuman(slot.batch, rounds));
         return outcome;
       }
@@ -461,8 +463,8 @@ export async function runBatchChain(run: BatchRun, launch: Readonly<Record<strin
   const lines: string[] = [];
   const answer = (verdict: BatchOutcome["verdict"], extra: string[] = [], hash?: string): BatchOutcome =>
     ({ batch: run.batch, verdict, ...(hash === undefined ? {} : { hash }), lines: [...lines, ...extra], spent: chain.spend.calls() });
-  const spent = (): BatchOutcome | null =>
-    chain.spend.exhausted() ? answer("BLOCKED", [budgetStop(chain.spend.limit)]) : null;
+  const spent = (): boolean => chain.spend.exhausted();
+  const outOfBudget = (): BatchOutcome => answer("BLOCKED", [budgetStop(chain.spend.limit)]);
 
   const implemented = parsed(await chain.implement({
     ...launch, batch: run.batch, ...(run.steps !== undefined ? { steps: run.steps } : {}),
@@ -470,14 +472,14 @@ export async function runBatchChain(run: BatchRun, launch: Readonly<Record<strin
     ...(run.stale !== undefined && run.stale.length > 0 ? { stale: run.stale } : {}),
   }));
   lines.push(...implemented.lines);
-  const after = spent();
-  if (after !== null) return after;
-  if (implemented.next?.crew !== "dev-verify" || implemented.next.input === undefined) return answer("BLOCKED");
+  const afterSteps = nextBatchHop({ after: "steps", audit: auditNamedBy(implemented), spent: spent() });
+  if (afterSteps.to === "budget") return outOfBudget();
+  if (afterSteps.to !== "audit") return answer("BLOCKED");
 
-  const audit = await chain.verify({ ...implemented.next.input });
+  const audit = await chain.verify({ ...afterSteps.input });
   lines.push(...audit.text.split("\n"));
-  const audited = spent();
-  if (audited !== null) return audited;
+  const afterAudit = nextBatchHop({ after: "audit", verdict: audit.verdict ?? null, spent: spent() });
+  if (afterAudit.to === "budget") return outOfBudget();
   if (audit.verdict === undefined) {
     const trimmed = audit.text.split("\n").map((l) => l.trim()).filter((l) => l !== "");
     const last = trimmed.at(-1) ?? IT_ANSWERED_NOTHING;
@@ -485,11 +487,14 @@ export async function runBatchChain(run: BatchRun, launch: Readonly<Record<strin
     const fails = trimmed.filter((l) => l.startsWith("FAIL ")).map((l) => l.slice(5));
     return answer("BLOCKED", [stoppedNoVerdict(last, fails)]);
   }
-  if (audit.verdict === "GAPS") return { ...answer("GAPS"), ...(audit.finding === undefined ? {} : { correction: audit.finding }) };
+  // The rounds of GAPS are counted on the verdict file, by the wave (runSlot).
+  if (afterAudit.to !== "close") return { ...answer("GAPS"), ...(audit.finding === undefined ? {} : { correction: audit.finding }) };
 
   const closed = parsed(await chain.implement({ ...launch, batch: run.batch, close: true, push: false }));
   lines.push(...closed.lines);
-  if (closed.hash !== undefined) return answer("VALID", [], closed.hash);
+  const afterClose = nextBatchHop({ after: "close", committed: closed.hash !== undefined, spent: spent() });
+  if (afterClose.to === "done") return answer("VALID", [], closed.hash);
+  if (afterClose.to === "budget") return outOfBudget();
   const failed = closed.lines.map((l) => l.trim()).find((l) => l.startsWith("✗"));
-  return spent() ?? answer("BLOCKED", [closeStop(failed?.replace(/^✗\s*/, ""))]);
+  return answer("BLOCKED", [closeStop(failed?.replace(/^✗\s*/, ""))]);
 }

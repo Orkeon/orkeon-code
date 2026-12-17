@@ -30,6 +30,11 @@ export function parseChainAnswer(payload: string): ChainAnswer | null {
   };
 }
 
+/** The input of the audit dev-implement's answer names, its steps green; null when it names none. */
+export function auditNamedBy(answer: ChainAnswer): Record<string, unknown> | null {
+  return answer.next?.crew === "dev-verify" ? answer.next.input ?? null : null;
+}
+
 /** An audit of a batch: the text printed, and the verdict it wrote. */
 export interface BatchAudit {
   text: string;

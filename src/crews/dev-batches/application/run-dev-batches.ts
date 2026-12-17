@@ -66,6 +66,7 @@ import { WORKSPACE, workspaceRelative } from "../../../shared/domain/vfs.ts";
 import { listProjectFiles } from "../../../shared/application/dev/project-files.ts";
 import { firstLineOf } from "../../../shared/domain/error-text.ts";
 import { isCommitHash } from "../../../shared/domain/git/close.ts";
+import { nextBatchHop } from "../../../shared/domain/dev/batch-hop.ts";
 
 export const ACTIVE_RECORD = BATCHES_ACTIVE_RECORD;
 const AFTER_LINES = 20;
@@ -565,7 +566,7 @@ export async function runDevBatches(input: DevBatchesInputs, deps: DevBatchesDep
     if (stop.detail === "GAPS" && latestVerdict(dev, node.id) === "GAPS") {
       const text = await verdictText(deps.files, ctx.work.vfsPath, dev, node.id);
       rounds = text === null ? null : gapsRoundsOf(text);
-      if (text !== null && rounds !== null && rounds < GAPS_ROUNDS_MAX) {
+      if (text !== null && rounds !== null && nextBatchHop({ after: "audit", verdict: "GAPS", gapsRounds: rounds }).to === "correction") {
         const finding = gapsFinding(text);
         book.add(eventLine(now(), node.id, "relaunched", gapsRelaunchDetail(rounds + 1, auditsOf(dev, node.id), finding)));
         return finish(

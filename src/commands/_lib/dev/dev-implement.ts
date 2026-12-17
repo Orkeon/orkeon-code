@@ -13,7 +13,8 @@ import type { CrewLaunchOptions, Files, PermissionRules, Shell, ToolCatalogue } 
 import type { ConfigStore } from "../../../shared/application/config-store.ts";
 import type { SessionIo } from "../../../shared/application/session-io.ts";
 import { auditCommand, closeCommand } from "../../../shared/domain/dev/verdict-format.ts";
-import { parseChainAnswer, validAuditOf } from "../../../shared/domain/dev/chain-answers.ts";
+import { nextBatchHop } from "../../../shared/domain/dev/batch-hop.ts";
+import { auditNamedBy, parseChainAnswer, validAuditOf } from "../../../shared/domain/dev/chain-answers.ts";
 import type { DevStep } from "../../../shared/domain/dev/step-rules.ts";
 import { countOpenSteps } from "../../../crews/dev-implement/application/count-open-steps.ts";
 import { markActiveWorkflow, startDevStep, writeModeRefusal } from "../dev-step.ts";
@@ -37,18 +38,20 @@ export interface ChainStep { lines: string[]; launch?: ChainLaunch; hash?: strin
 export function chainStep(payload: string): ChainStep {
   const answer = parseChainAnswer(payload);
   if (answer !== null) {
-    const { lines, next, hash } = answer;
-    if (next?.crew === "dev-verify" && next.input !== undefined) {
-      const { batch, plan, mode } = next.input;
+    const { lines, hash } = answer;
+    const hop = nextBatchHop(hash === undefined ? { after: "steps", audit: auditNamedBy(answer) } : { after: "close", committed: true });
+    if (hop.to === "audit") {
+      const { batch, plan, mode } = hop.input;
       const instead = auditCommand(String(plan ?? "<code>"), String(batch), mode === "resume" ? "resume" : undefined);
-      return { lines, launch: { crew: "dev-verify", input: { ...next.input }, instead } };
+      return { lines, launch: { crew: "dev-verify", input: { ...hop.input }, instead } };
     }
     return { lines, ...(hash === undefined ? {} : { hash }) };
   }
   // The audit's own answer, drained here by the chain.
   const lines = payload.split("\n");
   const valid = validAuditOf(payload);
-  if (valid === null) return { lines };
+  const hop = nextBatchHop({ after: "audit", verdict: valid === null ? null : "VALID" });
+  if (valid === null || hop.to !== "close") return { lines };
   const { batch, plan } = valid;
   return {
     lines: [...lines, closeFollows(closeCommand(plan, batch))],
