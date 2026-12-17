@@ -21,7 +21,7 @@ Tool and source modes need none of this: the runtime runs on your machine and dr
 - On your machine, the browser of the engine the bridge drives: Firefox by default; `Orkeon:Tools:Browser:Engine` in
   the bridge's settings picks Chrome, Edge, Brave or Safari instead.
 
-The pin of `.orkeon-version` is seven commits ahead of that release at this writing. To run the pin instead, build
+The pin of `.orkeon-version` is ahead of that release at this writing. To run the pin instead, build
 both sides from an Orkeon checkout at the pin
 (`git -C ~/src/orkeon checkout "$(cat .orkeon-version)"`, run from this checkout), then name the image with
 `ORKEON_CODE_IMAGE=orkeon-local:pin` and serve with

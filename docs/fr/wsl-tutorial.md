@@ -98,7 +98,7 @@ mkdir -p ~/audio && timeout 20 parecord --channels=1 --rate=16000 --file-format=
 
 ## 3. Orkeon depuis son paquet apt
 
-Le canal `stable` porte la dernière release d'Orkeon, `1.5.0` : elle est à ce jour sept commits derrière le commit
+Le canal `stable` porte la dernière release d'Orkeon, `1.5.0` : elle est à ce jour derrière le commit
 contre lequel Orkeon Code est vérifié (`.orkeon-version`), et ce tutoriel n'en demande aucun ([Premiers pas](getting-started.md)).
 Le canal `dev` publie un paquet par commit de `main` validé par la CI, versionné `<patch suivant>~dev.<n>`
 (`1.5.1~dev.<n>` après `1.5.0` ; `n` est le numéro de l'exécution CI), les trois derniers builds seulement : il sert à suivre
@@ -189,12 +189,12 @@ Premier REPL, sans la voix, sur le dépôt d'exemple jetable (`--demo`), en mode
 ```
 
 Le bandeau affiche `orkeon-code <version> on Orkeon (tool: a release, the pin is bdf6953)` : le mode tool exécute
-la release du paquet, `1.5.0`, à ce jour sept commits derrière l'épingle de `.orkeon-version`. Viennent ensuite le projet et le fichier de
+la release du paquet, `1.5.0`, à ce jour derrière l'épingle de `.orkeon-version`. Viennent ensuite le projet et le fichier de
 réglages. Dans le REPL :
 
 | Commande | Attendu |
 |---|---|
-| `/doctor` | La configuration LLM, les outils et les montages verts ; `toolchain: node` et `toolchain: dotnet` peuvent rester rouges (section 9), sans effet en mode `tool` ; `version` avertit dès que l'épingle a dépassé la release du paquet |
+| `/doctor` | La configuration LLM, les outils et les montages verts ; `toolchain: node` et `toolchain: dotnet` peuvent rester rouges (section 9), sans effet en mode `tool` ; `version` avertit : la release du paquet est derrière l'épingle |
 | `/permissions` | L'état de la garde : `on` (un `main` d'Orkeon récent ; `unknown` voudrait dire un build trop vieux) |
 | `plan: que fait ce projet ?` | Une réponse du modèle (sinon : la clé n'arrive pas, le lanceur l'a dit au démarrage) |
 | `/exit` | Sortie |

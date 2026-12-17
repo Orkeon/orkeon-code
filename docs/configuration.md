@@ -280,7 +280,8 @@ What the table leaves out:
     (`dependency_graph`, `sub_graph`, `edge_list`, `codebase_search`, `symbol_detail`…), whose JSON
     puts `truncated`, the counts and the cursor first, so a cut result still says it is partial.
 - **`Orkeon:Tools:Browser:*`**:
-  - `Engine`: `firefox` by default, `chrome`, `edge`, `brave`, or `safari` on macOS. The actions and the answers are the
+  - `Engine`: `firefox` by default, `chrome`, `edge`, `brave`, or `safari` on macOS. The pin also takes `obscura`, a headless engine you
+    install yourself, experimental; `1.5.0` refuses it. The actions and the answers are the
     same on each, and every answer names its `engine`.
   - `ExecutablePath` when it is not on the `PATH`, `Headless` to hide its window, which shows by default (without a
     display it starts headless), `Profile`, `AllowedProfiles` and `DeniedProfiles` for a profile other than the

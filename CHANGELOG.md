@@ -16,13 +16,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   versions before it fall under the denial-of-service advisory GHSA-jhxf-6qff-p2jg (Orkeon #543).
 - A file deleted while a folder is being listed or searched no longer ends the listing: the entry is skipped and the
   rest follows (Orkeon #538).
-- A file that an agent's file scope leaves out of a listing, such as a `.dll` of a build folder, is one Debug line in
-  the log instead of two warnings. An access the agent attempts itself still warns when it is refused (Orkeon #541).
+- A file left out of a listing made under an agent's file scope, such as a `.dll` of a build folder, is logged at Debug
+  instead of as two warnings. An access the agent attempts itself still warns when it is refused (Orkeon #541).
 - `chat_list` says what the allowed places leave out: `left_out` counts those places and `note` names the setting that
   opens them, so an empty list no longer reads as an account without chats (Orkeon #542). The typings change on these
   two fields and one comment, nothing else.
 - [Chat](docs/chat.md) explains the two fields, and no longer says that the image of the last release lacks the chat
   tools: `1.5.0` has them.
+- The `browser` tool takes the engine `obscura`, headless and experimental, in the source mode (Orkeon #549).
 - `/release-notes` names the pin, and `1.5.0` as the release the tool and docker modes run.
 
 ## [1.1.0] - 2026-12-01

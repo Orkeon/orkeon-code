@@ -10,8 +10,8 @@ Code.
 
 > [!WARNING]
 > Orkeon's guide states that the family was tested against a scripted Microsoft Graph and never run on a real Microsoft
-> 365 tenant; Orkeon #542 fixes what a campaign on a real tenant then found. Orkeon Code had no tenant: what is checked here is the catalogue, the permission rules and the
-> listing of the accounts, which makes no request. Report what differs on your tenant.
+> 365 tenant. A campaign on a real tenant has since found problems, and the pin fixes part of them. Orkeon Code had no
+> tenant: what is checked here is the catalogue, the permission rules and the listing of the accounts, which makes no request. Report what differs on your tenant.
 
 ## What you need
 

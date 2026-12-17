@@ -84,7 +84,7 @@ under WSL a Windows program is reachable without confinement only, and still rec
 - The [tool mode](#tool-mode-orkeon-repl-installed) (the Debian package on the apt `stable` channel, the release
   archives) runs Orkeon's last release, `1.5.0`, and the
   [docker mode](#docker-mode-nothing-to-install-but-docker) its image, `ghcr.io/orkeon/orkeon:latest`: both are
-  seven commits behind the pin at this writing. Orkeon Code works on either; the release lacks the security pin of
+  behind the pin at this writing. Orkeon Code works on either; the release lacks the security pin of
   `Microsoft.Bcl.Cryptography` (Orkeon #543) and the `left_out` count of [`chat_list`](chat.md#3-in-a-session).
   `/status` says which runtime runs ([ADR 0013](adr/0013-pin-on-orkeon-commit.md)).
 - The typings are those of the pin ([Development](development.md#typings)).
@@ -93,7 +93,7 @@ The launcher picks the first available mode, in this order, unless `--mode` says
 
 ### Tool mode: `orkeon-repl` installed
 
-The REPL is `orkeon-repl` (`Orkeon.ConsoleApp`) of the last release, `1.5.0`, seven commits behind the pin at this writing (see above). The
+The REPL is `orkeon-repl` (`Orkeon.ConsoleApp`) of the last release, `1.5.0`, behind the pin at this writing (see above). The
 Debian package and the
 release archives carry it self-contained, with its own esbuild: no .NET to install.
 
@@ -128,8 +128,7 @@ overrides it).
 
 ### Docker mode: nothing to install but Docker
 
-The launcher runs `ghcr.io/orkeon/orkeon:latest`, the image of the last release (`1.5.0` at this writing, seven
-commits behind the pin; `ORKEON_CODE_IMAGE` names another image), which carries the
+The launcher runs `ghcr.io/orkeon/orkeon:latest`, the image of the last release (`1.5.0` at this writing, behind the pin; `ORKEON_CODE_IMAGE` names another image), which carries the
 REPL and esbuild; the image is built for `linux/amd64` and `linux/arm64`, and Docker pulls the one of your machine. The project is mounted in the
 container; on Linux the container runs with your uid, so the files the agent writes belong to you. The shell tool
 runs inside the container.

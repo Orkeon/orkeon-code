@@ -98,7 +98,7 @@ mkdir -p ~/audio && timeout 20 parecord --channels=1 --rate=16000 --file-format=
 
 ## 3. Orkeon from its apt package
 
-The `stable` channel carries the last release of Orkeon, `1.5.0`: at this writing it is seven commits behind the
+The `stable` channel carries the last release of Orkeon, `1.5.0`: at this writing it is behind the
 commit Orkeon Code is checked against (`.orkeon-version`), and this tutorial needs none of them ([Getting started](getting-started.md)). The
 `dev` channel publishes one package per commit of `main` the CI validated, versioned `<next patch>~dev.<n>`
 (`1.5.1~dev.<n>` after `1.5.0`; `n` is the number of the CI run), the last three builds only: it is for following `main` ahead of the pin, not for this
@@ -190,11 +190,11 @@ A first REPL, without speech, on the throwaway sample repository (`--demo`), in 
 ```
 
 The banner shows `orkeon-code <version> on Orkeon (tool: a release, the pin is bdf6953)`: the tool mode runs the
-package's release, `1.5.0`, seven commits behind the pin of `.orkeon-version` at this writing. Then come the project and the settings file. In the REPL:
+package's release, `1.5.0`, behind the pin of `.orkeon-version` at this writing. Then come the project and the settings file. In the REPL:
 
 | Command | Expected |
 |---|---|
-| `/doctor` | The LLM configuration, the tools and the mounts green; `toolchain: node` and `toolchain: dotnet` may stay red (section 9), without effect in `tool` mode; `version` warns once the pin has moved past the package's release |
+| `/doctor` | The LLM configuration, the tools and the mounts green; `toolchain: node` and `toolchain: dotnet` may stay red (section 9), without effect in `tool` mode; `version` warns: the release of the package is behind the pin |
 | `/permissions` | The gate's state: `on` (a recent `main` of Orkeon; `unknown` would mean a build too old) |
 | `plan: what does this project do?` | An answer from the model (otherwise: the key does not arrive, the launcher said so at start) |
 | `/exit` | Exit |

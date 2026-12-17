@@ -22,7 +22,7 @@ Les modes outil et source n'en ont pas besoin : le runtime tourne sur votre mach
 - Sur votre machine, le navigateur du moteur que le pont pilote : Firefox par défaut ;
   `Orkeon:Tools:Browser:Engine` dans les réglages du pont choisit Chrome, Edge, Brave ou Safari à la place.
 
-L'épingle de `.orkeon-version` est à ce jour sept commits devant cette release. Pour exécuter l'épingle à la place,
+L'épingle de `.orkeon-version` est à ce jour devant cette release. Pour exécuter l'épingle à la place,
 construisez les deux côtés depuis un checkout d'Orkeon à l'épingle
 (`git -C ~/src/orkeon checkout "$(cat .orkeon-version)"`, lancé depuis ce checkout-ci), puis nommez l'image par
 `ORKEON_CODE_IMAGE=orkeon-local:pin` et servez avec

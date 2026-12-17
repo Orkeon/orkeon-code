@@ -303,7 +303,8 @@ Ce que le tableau laisse de côté :
     (`dependency_graph`, `sub_graph`, `edge_list`, `codebase_search`, `symbol_detail`…), dont le JSON
     place `truncated`, les comptes et le curseur en tête, si bien qu'un résultat coupé dit encore qu'il est partiel.
 - **`Orkeon:Tools:Browser:*`** :
-  - `Engine` : `firefox` par défaut, `chrome`, `edge`, `brave`, ou `safari` sous macOS. Les actions et les réponses
+  - `Engine` : `firefox` par défaut, `chrome`, `edge`, `brave`, ou `safari` sous macOS. L'épingle accepte aussi `obscura`, un moteur
+    sans fenêtre à installer soi-même, expérimental ; `1.5.0` le refuse. Les actions et les réponses
     sont les mêmes sur chacun, et chaque réponse nomme son `engine`.
   - `ExecutablePath` quand il n'est pas dans le `PATH`, `Headless` pour masquer sa fenêtre, visible par défaut (sans
     affichage il démarre sans fenêtre), `Profile`, `AllowedProfiles` et `DeniedProfiles` pour un profil autre que le

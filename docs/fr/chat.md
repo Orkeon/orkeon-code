@@ -11,8 +11,8 @@ pour Orkeon Code.
 
 > [!WARNING]
 > Le guide d'Orkeon indique que la famille a été testée contre un Microsoft Graph scénarisé et n'a jamais tourné sur un
-> vrai tenant Microsoft 365 ; Orkeon #542 corrige ce qu'une campagne sur un vrai tenant a trouvé ensuite. Orkeon Code
-> n'avait pas de tenant : ce qui est vérifié ici est le catalogue, les
+> vrai tenant Microsoft 365. Une campagne sur un vrai tenant a trouvé des problèmes depuis, et l'épingle en corrige une
+> partie. Orkeon Code n'avait pas de tenant : ce qui est vérifié ici est le catalogue, les
 > règles de permission et la liste des comptes, qui ne fait aucune requête. Signalez ce qui diffère sur votre tenant.
 
 ## Ce qu'il faut
