@@ -14,7 +14,7 @@ Les modes outil et source n'en ont pas besoin : le runtime tourne sur votre mach
 ## Ce qu'il faut
 
 - Les deux côtés au même commit d'Orkeon : le pont refuse un outil dont le contrat diffère. Orkeon `1.5.0`,
-  l'épingle de `.orkeon-version`, porte le pont et l'outil `browser` :
+  la dernière release, porte le pont et l'outil `browser` :
   - dans le conteneur, l'image de la dernière release, `ghcr.io/orkeon/orkeon:latest` (`docker pull` si la vôtre est
     plus ancienne) ;
   - sur votre machine, la CLI `orkeon` de la même release (le paquet Debian `orkeon`, une archive de release d'Orkeon
@@ -22,7 +22,8 @@ Les modes outil et source n'en ont pas besoin : le runtime tourne sur votre mach
 - Sur votre machine, le navigateur du moteur que le pont pilote : Firefox par défaut ;
   `Orkeon:Tools:Browser:Engine` dans les réglages du pont choisit Chrome, Edge, Brave ou Safari à la place.
 
-Quand l'épingle devance la release, construisez les deux côtés depuis un checkout d'Orkeon à l'épingle
+L'épingle de `.orkeon-version` est à ce jour devant cette release. Pour exécuter l'épingle à la place,
+construisez les deux côtés depuis un checkout d'Orkeon à l'épingle
 (`git -C ~/src/orkeon checkout "$(cat .orkeon-version)"`, lancé depuis ce checkout-ci), puis nommez l'image par
 `ORKEON_CODE_IMAGE=orkeon-local:pin` et servez avec
 `dotnet ~/src/orkeon/src/scripting/Orkeon.Scripting.Cli/bin/Debug/net10.0/orkeon.dll` à la place d'`orkeon` :

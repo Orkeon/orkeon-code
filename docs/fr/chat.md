@@ -10,14 +10,14 @@ l'application dans Microsoft Entra, les scopes, chaque réglage et chaque erreur
 pour Orkeon Code.
 
 > [!WARNING]
-> Orkeon indique que la famille a été testée contre un Microsoft Graph scénarisé et n'a jamais tourné sur un vrai
-> tenant Microsoft 365. Orkeon Code n'avait pas de tenant non plus : ce qui est vérifié ici est le catalogue, les
+> Le guide d'Orkeon indique que la famille a été testée contre un Microsoft Graph scénarisé et n'a jamais tourné sur un
+> vrai tenant Microsoft 365. Une campagne sur un vrai tenant a trouvé des problèmes depuis, et l'épingle en corrige une
+> partie. Orkeon Code n'avait pas de tenant : ce qui est vérifié ici est le catalogue, les
 > règles de permission et la liste des comptes, qui ne fait aucune requête. Signalez ce qui diffère sur votre tenant.
 
 ## Ce qu'il faut
 
-- Orkeon `1.5.0`, la release à l'épingle de `.orkeon-version`, dans n'importe quel mode. Une release plus ancienne
-  n'a aucun outil de chat.
+- Orkeon `1.5.0` ou plus récent, dans n'importe quel mode. Une release plus ancienne n'a aucun outil de chat.
 - Une application Microsoft Entra pour un compte qui se connecte en votre nom ou comme application ; aucune pour un
   webhook.
 
@@ -88,6 +88,13 @@ définir, la connexion à lancer dans un terminal. `/permissions` liste les outi
 /permissions add deny chat_delete
 ```
 
+- Une liste vide n'est pas toujours un compte vide. `chat_list` ajoute `left_out` quand le service a listé des lieux
+  que vos lieux autorisés écartent : leur nombre, dit une fois par liste (pour les chats, une fois par page que rend le
+  service). `note` l'accompagne et nomme le réglage qui les ouvre, `Read:AllowedPlaces` ou `Send:AllowedPlaces` du
+  compte. Les deux sont absents quand rien n'est écarté, et sur la release `1.5.0`, qu'exécutent les modes tool et
+  docker : Orkeon #542 les ajoute à l'épingle.
+- Le `place` d'une équipe est la forme d'un lieu autorisé : aucun appel ne le prend. `chat_list` avec `team` liste ses
+  canaux, dont un appel prend le `place`.
 - Seul l'agent principal a les outils : les agents qu'il lance (explorateur, rédacteur, vérificateur) et les autres crews ne les ont pas.
 - Un message lu dans Teams est un texte écrit par quelqu'un d'autre. Le runtime le filtre et l'agent a pour consigne
   de le traiter comme une donnée ; ni l'un ni l'autre n'est une garantie. La frontière est la vôtre : les droits et
@@ -95,9 +102,8 @@ définir, la connexion à lancer dans un terminal. `/permissions` liste les outi
 
 ## Limites
 
-- Jamais exécuté sur un vrai tenant, ni par Orkeon ni ici.
+- Jamais exécuté sur un vrai tenant depuis Orkeon Code.
 - Aucun fichier n'est envoyé ni téléchargé, et le contenu d'une carte adaptative n'est pas lu.
 - `Send:MaxPerHour` est compté par processus : chaque session repart de zéro.
-- Mode docker : l'image de la dernière release n'a aucun outil de chat, et le lanceur ne passe encore ni les
-  variables qu'un compte nomme ni un dossier pour les jetons.
+- Mode docker : le lanceur ne passe encore ni les variables qu'un compte nomme ni un dossier pour les jetons.
 - Parler à Orkeon Code depuis Teams (un bot) est le canal d'`orkeon-host`, qu'Orkeon Code n'exécute pas.

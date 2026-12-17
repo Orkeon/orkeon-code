@@ -37,6 +37,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When the runtime stored the messages under `Role` and `Content`, `/export` wrote each one as `**?:**` with no text. It
   now reads them in either casing.
 
+### Changed — the pin moves to Orkeon `bdf6953` (#552)
+
+- The pin is Orkeon `main` after Orkeon #552, seven commits past `1.5.0`. The source mode runs it. The tool, docker and
+  package modes run the release `1.5.0`, seven commits behind, and `.config/dotnet-tools.json` still names it. Orkeon
+  Code adopts nothing from the pin, so every command runs on either.
+- `Microsoft.Bcl.Cryptography`, which the runtime pulls in through another package, is held at `10.0.16`: the
+  versions before it fall under the denial-of-service advisory GHSA-jhxf-6qff-p2jg (Orkeon #543).
+- A file deleted while a folder is being listed or searched no longer ends the listing: the entry is skipped and the
+  rest follows (Orkeon #538).
+- A file left out of a listing made under an agent's file scope, such as a `.dll` of a build folder, is logged at Debug
+  instead of as two warnings. An access the agent attempts itself still warns when it is refused (Orkeon #541).
+- `chat_list` says what the allowed places leave out: `left_out` counts those places and `note` names the setting that
+  opens them, so an empty list no longer reads as an account without chats (Orkeon #542). The typings change on these
+  two fields and one comment, nothing else.
+- [Chat](docs/chat.md) explains the two fields, and no longer says that the image of the last release lacks the chat
+  tools: `1.5.0` has them.
+- The `browser` tool takes the engine `obscura`, headless and experimental, in the source mode (Orkeon #549).
+- `/release-notes` names the pin, and `1.5.0` as the release the tool and docker modes run.
+
 ## [1.1.0] - 2026-12-01
 
 ### Changed — the pin moves to Orkeon 1.5.0
