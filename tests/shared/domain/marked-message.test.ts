@@ -4,8 +4,8 @@
 import { describe, it } from "node:test";
 import { strictEqual } from "node:assert";
 
-import { isMarkedMessage, pendingRequestLength } from "../../../src/shared/domain/marked-message.ts";
-import { MARKED_CASES, PENDING_CASES } from "./marked-message.fixtures.ts";
+import { isMarkedMessage, isTypedRequest, pendingRequestLength } from "../../../src/shared/domain/marked-message.ts";
+import { MARKED_CASES, PENDING_CASES, TYPED_CASES } from "./marked-message.fixtures.ts";
 
 describe("isMarkedMessage", () => {
   for (const c of MARKED_CASES) {
@@ -18,6 +18,21 @@ describe("isMarkedMessage", () => {
 
       // Assert
       strictEqual(marked, c.marked);
+    });
+  }
+});
+
+describe("isTypedRequest", () => {
+  for (const c of TYPED_CASES) {
+    it(c.name, () => {
+      // Arrange
+      const { message } = c;
+
+      // Act
+      const typed = isTypedRequest(message);
+
+      // Assert
+      strictEqual(typed, c.typed);
     });
   }
 });

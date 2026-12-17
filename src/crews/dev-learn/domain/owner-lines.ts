@@ -3,7 +3,7 @@
 // when the answer cannot stand as it is, the problems and owner lines a re-ask shows.
 // The learner sees the owner files by path only, so these lines are the first it sees
 // of their content. Pure, no IO: the file is read by the use case.
-import { foldText } from "../../../shared/domain/shared-memory/verdict-rows.ts";
+import { foldText } from "../../../shared/domain/text.ts";
 import type { AnswerMotif } from "./learn-answer.ts";
 import {
   OWNER_MAY_SAY_IT, keyTermFindsNoLine, keyTermFound, keyTermNotFound, keyTermOnLines, nearestLine, removedNotFound,

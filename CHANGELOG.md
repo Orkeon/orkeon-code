@@ -7,15 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed — `/resume` picks a session by what was asked in it
+### Changed — `/resume` and `--resume` find a session by what was asked in it
 
 - `/resume` opens a panel over the project's saved sessions: how long ago, how many messages, the title or, without one,
-  the first request, and the last request. Enter resumes, Esc changes nothing. A console without panels keeps a list,
-  now numbered and with the same headings in place of `(untitled)`.
-- `/resume <words>` searches the titles and the requests, case and accents aside: one match is resumed at once, several
-  are offered. A number and an id, or the start of one, still work; a start of an id several sessions share
-  now offers them instead of being refused.
-- Once resumed, the session's last request and answer are shown.
+  the first request, and the last request. Enter resumes, Esc changes nothing. `/resume show`, or a console without
+  panels, keeps the list, now numbered.
+- `/resume <words>` and `orkeon-code --resume <words>` search the titles and the requests: one match is resumed,
+  several are offered. A number and an id, or the start of one, still work.
+- `orkeon-code --resume` shows the first request in place of `(untitled)`, and a readable date. Closing its question
+  with Ctrl-D starts nothing; it used to resume the newest session.
+- Once resumed, the session's last request and answer are shown, and the session left is in `/resume` at once.
+
+### Fixed — a resumed session could lose turns
+
+- Resuming a session, carrying it on, leaving it, then coming back to it loaded its old version, and the next start deleted the
+  newer one. `/resume` now offers the newest version, and a start deletes a version only when a newer one holds all
+  its messages.
+- A saved session is dated by its last save, no longer by the start that filed it.
+- While a turn runs or is queued, `/resume` says so and loads nothing. The answer used to land in the
+  session just loaded.
 
 ## [1.1.0] - 2026-12-01
 

@@ -19,9 +19,10 @@ import { readMemoryDir } from "../../../shared/application/shared-memory/memory-
 import { workFolderLabel } from "../../../shared/application/dev/resolve-work-folder.ts";
 import type { WorkFolder } from "../../../shared/application/dev/resolve-work-folder.ts";
 import {
-  MIN_MOTIF_BATCHES, axisListing, backlogByAxis, canonicalAxis, foldText,
+  MIN_MOTIF_BATCHES, axisListing, backlogByAxis, canonicalAxis,
 } from "../../../shared/domain/shared-memory/verdict-rows.ts";
 import type { AxisBacklog, LearnRow } from "../../../shared/domain/shared-memory/verdict-rows.ts";
+import { foldText } from "../../../shared/domain/text.ts";
 import { topicOf } from "../../../shared/domain/shared-memory/refused.ts";
 import {
   LEARN_FOLDER_PATTERN, PROPOSALS_JSON, PROPOSALS_MD, deployedHarnessPath, learnFolderName, motifId,

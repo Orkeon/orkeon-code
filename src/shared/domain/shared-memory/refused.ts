@@ -2,7 +2,7 @@
 // `.orkeon/memory/refused.md`, read so the learning pass leaves them out, appended to
 // when one is refused. Pure, no IO, never throws.
 import { sha1Hex } from "../sha1.ts";
-import { foldText } from "./verdict-rows.ts";
+import { foldText } from "../text.ts";
 import { notARefusedLine } from "./messages.ts";
 import { REFUSED_HEADER } from "./markers.ts";
 

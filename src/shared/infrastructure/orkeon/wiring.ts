@@ -17,7 +17,7 @@
 
 import type {
   AnchorIndex, Chooser, Clock, CodeIndex, CostIndex, DecisionModel, Files, HumanInput, Llm, Logger, MemoryStore, Progress,
-  SessionStore, SharedMemory, Shell, ShellJobs, Telemetry, ToolCatalogue,
+  SessionHistory, SessionStore, SharedMemory, Shell, ShellJobs, Telemetry, ToolCatalogue,
   ReasoningReader,
 } from "../../application/ports.ts";
 import type { CompactDeps } from "../../application/compaction/compact-session.ts";
@@ -46,6 +46,7 @@ import type { PromptConsole } from "./chooser.ts";
 import { createHumanInput } from "./human-input.ts";
 import { createMemoryStore } from "./memory-store.ts";
 import { createProgress } from "./progress.ts";
+import { createSessionHistory } from "./session-history.ts";
 import { createSessionStore } from "./session-store.ts";
 import { createShell } from "./shell.ts";
 import { createShellJobs } from "./shell-jobs.ts";
@@ -106,6 +107,8 @@ export const orkeonToolCalls = (tools: OrkeonTools = Tools): Pick<ToolCatalogue,
 /** The host's decision model, when its settings configure one: absent, every question is left unanswered. */
 export const orkeonDecisionModel = (tools: OrkeonTools = Tools): DecisionModel => createDecisionModel(tools);
 const orkeonSessionStore = (tools: OrkeonTools = Tools): SessionStore => createSessionStore(tools);
+/** The saved sessions of this project: the history, and the ones /resume left in this REPL. */
+export const orkeonSessionHistory = (tools: OrkeonTools = Tools): SessionHistory => createSessionHistory(orkeonFiles(tools));
 /** What routing a crew's launch reads besides the settings and the log (shared/application/agents/route-agent.ts):
  *  the runtime's pick among the command's `services` (the handler's `ctx.services`, read at each pick). */
 export const orkeonRouting = (services: ServiceLocator, tools: OrkeonTools = Tools) => ({

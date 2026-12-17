@@ -9,7 +9,7 @@
 // `readStateFailure` makes readState alone throw it (a state bag that cannot be
 // read, but can be written), a `writeStateFailure` writeState alone (one that
 // cannot be written), a `writeMessagesFailure` writeMessages alone (a buffer that can be
-// read and snipped, but not rewritten). The batch read (readStates) fails with readState, or alone
+// read and snipped, but not rewritten), a `readMessagesFailure` readMessages alone. The batch read (readStates) fails with readState, or alone
 // with `readStatesFailure` (a host without the batch). The
 // counters say what a caller asked: `readStateCalls` the key of each single read,
 // `readStatesCalls` the keys of each batch read, `readMessagesCalls` and
@@ -34,6 +34,7 @@ export class FakeSessionStore implements SessionStore {
   writeStateFailure: Error | null = null;
   readStatesFailure: Error | null = null;
   writeMessagesFailure: Error | null = null;
+  readMessagesFailure: Error | null = null;
   readStateCalls: string[] = [];
   readStatesCalls: string[][] = [];
   readMessagesCalls = 0;
@@ -47,6 +48,7 @@ export class FakeSessionStore implements SessionStore {
   async readMessages(): Promise<SessionMessages> {
     this.readMessagesCalls++;
     this.check();
+    if (this.readMessagesFailure) throw this.readMessagesFailure;
     return { stored: [...this.messages], messages: this.messages.map((m) => ({ role: m.role, content: m.content })) };
   }
 

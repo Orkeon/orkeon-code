@@ -353,6 +353,8 @@ rend le texte, ou le message d'échec propre à l'outil sans l'enrobage du runti
 | `Files` | Lire, écrire et lister par chemin virtuel, les montages du VFS (`file_read`, `file_write`, `directory_read`, `list_mounts`) | `files.ts` | `fake-files.ts` |
 | `Progress` | La ligne de progression du runtime, au mieux (`progress_report`) | `progress.ts` | `fake-progress.ts` |
 | `SessionStore` | Le tampon de conversation, le sac d'état, le titre, la coupe, le budget de tokens par sorte (`session_store`, `session_snip`, `token_budget`) | `session-store.ts` | `fake-session-store.ts` |
+| `SessionHistory` | Les sessions gardées du projet, et ce que l'une contient | `session-history.ts` (sur `Files`) | `fake-session-history.ts` |
+| `SessionActivity` | Si un tour ou une compaction écrit la conversation en ce moment (le service `commands`) | `session-activity.ts` | `fake-session-activity.ts` |
 | `SessionSwitch` | La session enregistrée maintenant, une session gardée chargée sur place (le service `session`) | `session-switch.ts` | `fake-session-switch.ts` |
 | `RuntimeInfoReader` | Le runtime qui exécute la commande : version, commit, canal (le service `runtime`) | `runtime-info.ts` | `fake-runtime-info.ts` |
 | `UsageReader` | L'usage LLM de la session, en tout, par modèle et par commande (le service `usage`) | `usage.ts` | `fake-usage-reader.ts` |
@@ -451,7 +453,7 @@ defineCommand({
   diff unifié, dans son `diff`, un bloc typé que la console colore : les deux sont écrits avant le tableau et le
   message.
 - Une commande qui propose un choix prend le port `Chooser` : sans argument, dans une console interactive, elle
-  ouvre un panneau (`/model`, `/effort`, `/output-style`, `/mode`, `/theme`) et, sur un rejeu ou une console simple,
+  ouvre un panneau (`/model`, `/effort`, `/output-style`, `/mode`, `/theme`, `/resume`) et, sur un rejeu ou une console simple,
   garde son comportement en texte.
 - Une commande async lance un crew à la place : `dispatch` rend `launchCrew({ crews: createCrewHost(ctx.services),
   log: ctx.log }, "<crew>", input)` (le ticket, de `_lib/dispatch.ts`) et `completed` imprime le résultat avec

@@ -2,15 +2,19 @@
 
 // /resume
 
+/** Where the older sessions are left out: how many were looked at; 0 says they all were. */
+const amongNewest = (limit: number): string => (limit > 0 ? ` among the ${limit} newest` : "");
+
 /** What the panel asks, over every saved session and over those a search found. */
-export const RESUME_CHOICE = "Resume a session (`/resume <words>` searches them)";
-export const resumeMatches = (choice: string): string => `Resume a session matching '${choice}'`;
+export const resumeChoice = (limit: number): string => `Resume a session${amongNewest(limit)} (\`/resume <words>\` searches them)`;
+export const resumeMatches = (choice: string, limit: number): string => `Resume a session${amongNewest(limit)} matching '${choice}'`;
 /** Said when the panel is left without a pick. */
 export const RESUME_LEFT = "no session resumed: this one goes on.";
 
-/** A session's line in the panel; `last`, its last request, is "" when the heading says it already. */
-export const sessionOption = (age: string, count: string, heading: string, last: string): string =>
-  `${age}  ${count} msg  ${heading}${last ? ` → ${last}` : ""}`;
+/** A session's line in the panel: `number`, its number of the list, is "" where the panel's own rows say it; `last`, its
+ *  last request, is "" when the heading says it already. */
+export const sessionOption = (s: { number: string; age: string; count: string; heading: string; last: string }): string =>
+  `${s.number ? `#${s.number}  ` : ""}${s.age}  ${s.count} msg  ${s.heading}${s.last ? ` → ${s.last}` : ""}`;
 export const sessionHeading = (heading: string, current: boolean): string => (current ? `(this session) ${heading}` : heading);
 export const NO_REQUEST = "(no request)";
 export const unreadableSession = (reason: string): string => `(unreadable: ${reason})`;
@@ -30,20 +34,26 @@ export const NO_SWITCH =
   "cannot switch in place: the REPL runs without a persisted session (Orkeon:Cli:Session:Persist off); " +
   "quit (/exit), then start `orkeon-code --resume <id>`.";
 
-export const severalSessions = (count: number, choice: string): string => `${count} saved sessions match '${choice}', newest first.`;
-export const noSavedSession = (choice: string): string => `no saved session matches '${choice}' (/resume shows them).`;
-export const sessionLoaded = (heading: string, count: number, lastRequest: string, lastAnswer: string): string =>
+export const severalSessions = (count: number, choice: string, limit: number, hidden: number): string =>
+  `${count} saved sessions match '${choice}'${amongNewest(limit)}, newest first${hidden > 0 ? ` (${hidden} older not shown: add a word to narrow it)` : ""}.`;
+export const alreadyLoaded = (heading: string): string => `"${heading}" is the session open now: nothing changed.`;
+/** Said instead of a load while a turn, or a line waiting for its turn, is to write the conversation. */
+export const conversationBusy = (command: string, ticket: string, waiting: boolean): string =>
+  (waiting ? `a line of /${command} (${ticket}) waits for its turn in this session` : `/${command} (${ticket}) is still running in this session`) +
+  ": no session can be resumed until it has ended. /resume again then.";
+export const noSavedSession = (choice: string, limit: number): string => `no saved session matches '${choice}'${amongNewest(limit)} (/resume shows them).`;
+export const sessionLoaded = (heading: string, count: number, lastRequest: string, lastAnswer: string, kept: boolean): string =>
   `resumed "${heading}" (${count} message(s)): the next turn continues it.` +
   (lastRequest ? `\n  you: ${lastRequest}` : "") +
   (lastAnswer ? `\n  assistant: ${lastAnswer}` : "") +
-  "\nThe session you left is kept: /resume shows it from the next start of orkeon-code.";
+  (kept ? "\nThe session you left is kept: /resume shows it." : "");
 export const loadFailed = (heading: string, reason: string, archive: string): string =>
   `could not resume "${heading}": ${reason}. This session is unchanged${archive ? `; its archive ${archive} stays` : ""}.`;
-export const historyNotMountedToLoad = (root: string): string =>
-  `no saved session to load: ${root} is not mounted (start the REPL with orkeon-code).`;
+export const HISTORY_NOT_MOUNTED_TO_LOAD =
+  "no saved session to load: the session history is not mounted (start the REPL with orkeon-code).";
 export const NOTHING_TO_LOAD = "no saved session to load: this project has none yet.";
-export const historyNotMountedToList = (root: string): string =>
-  `no saved sessions to list: ${root} is not mounted (start the REPL with orkeon-code).`;
+export const HISTORY_NOT_MOUNTED_TO_LIST =
+  "no saved sessions to list: the session history is not mounted (start the REPL with orkeon-code).";
 export const NO_SAVED_SESSIONS = "no saved session for this project yet: the next start of orkeon-code keeps this one.";
 export const savedSessionsHeader = (count: number, more: number): string =>
   `${count} saved session(s) of this project, newest first${more > 0 ? ` (${more} more: orkeon-code --resume lists them all)` : ""}.`;

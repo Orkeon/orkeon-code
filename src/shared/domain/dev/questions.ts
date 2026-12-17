@@ -11,7 +11,7 @@ import {
 import { formQuestionPrompt, impactOneLine, questionOneLine, severityMustBe } from "./messages.ts";
 import type { FormQuestion } from "../human-form.ts";
 import { endsWithQuestionMark, withoutFinalQuestionMark } from "./question-mark.ts";
-import { sliceWhole } from "./cut-at-word.ts";
+import { sliceWhole } from "../text.ts";
 
 export type QuestionSeverity = "Blocking" | "Major";
 export const QUESTION_SEVERITIES: readonly QuestionSeverity[] = ["Blocking", "Major"];

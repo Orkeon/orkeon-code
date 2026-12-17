@@ -7,7 +7,7 @@ import type { Checked } from "../../../shared/domain/agents/charter.ts";
 import type { ChangeKind } from "../../../shared/domain/dev/spec-format.ts";
 import { MAX_QUESTIONS, QUESTION_SCHEMA, breaksCell, draftQuestionProblems, tidyOptions, tidyTopic } from "../../../shared/domain/dev/questions.ts";
 import type { DraftQuestion } from "../../../shared/domain/dev/questions.ts";
-import { cutAtWord } from "../../../shared/domain/dev/cut-at-word.ts";
+import { cutAtWord } from "../../../shared/domain/text.ts";
 import { NO_CRITERION, NO_CHANGE_SUMMARY, PERF_NEEDS_NUMBER, REFACTOR_NEEDS_PIN, cellOneLine, noBehaviour, noDesign, noProof, severityIsBlockingOrWarning, tooManyCriteria, tooManyLines } from "./messages.ts";
 import {
   ANSWER_NOT_AN_OBJECT as NOT_AN_OBJECT, idNameOneLine, nameOneLine, rowIsEmpty, statementOneLine, TBD_WITHOUT_QUESTION, tooManyQuestions,

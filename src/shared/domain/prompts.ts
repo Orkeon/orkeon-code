@@ -1,5 +1,6 @@
 // The prompts of shared/domain: the text the model reads (ADR 0026). The compaction prompts are written from the
 // specification in docs/turn.md, "Compaction and memory"; the session requests from docs/crew-prompts.md.
+import { SUMMARY_REQUEST_LABEL, SUMMARY_REQUEST_OPENING, VERIFY_REQUEST_OPENING } from "./markers.ts";
 
 // ── Compaction: the summary ─────────────────────────────────────────────
 
@@ -18,7 +19,7 @@ export const SUMMARY_INSTRUCTIONS: readonly string[] = [
   "",
   "Write for a reader who resumes cold. Keep these parts, in this order, and leave out " +
     "a part with nothing to say:",
-  "1. The request: what the user asked for, and how they will judge it done.",
+  `1. ${SUMMARY_REQUEST_LABEL} what the user asked for, and how they will judge it done.`,
   "2. The user's own words that still apply: requests, corrections and preferences, " +
     "close to how they put them, above all an instruction to work differently; what they " +
     "allowed or forbade, in their words and with the scope they gave it, so that no " +
@@ -135,7 +136,7 @@ export const matchesInFiles = (matches: number, files: number): string => `${mat
 
 /** The request /summary sends to the main loop. */
 export const SUMMARY_PROMPT =
-  "Summarise this session for the user from the conversation so far, which is complete: calling a tool " +
+  SUMMARY_REQUEST_OPENING + ", which is complete: calling a tool " +
   "would only spend this turn. Start with where things stand (done, in progress, blocked), then the " +
   "decisions taken, the files touched (each path and what changed) and what is still open, as a few short " +
   "bullets under each heading, leaving out a heading with nothing under it and adding no next-steps list " +
@@ -212,7 +213,7 @@ export const everyVerificationSkill = (dir: string): string => `every verificati
 export const IF_THAT_FILE_IS_MISSING = "If that file does not exist";
 export const IF_THERE_IS_NONE = "If there is none";
 export const verifyRequest = (which: string, missing: string): string =>
-  `Check that the project works by running it: follow ${which}, written by /init-verifiers, step by ` +
+  `${VERIFY_REQUEST_OPENING}${which}, written by /init-verifiers, step by ` +
   "step. Run each step's command, compare what you observe with the skill's Pass section, and report " +
   "as its Report section says, quoting the output of a failure. A failed check ends in that report: a " +
   "fix is a separate request, so never edit code to make a step pass. " +

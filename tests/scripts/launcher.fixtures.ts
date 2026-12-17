@@ -189,6 +189,8 @@ export interface LaunchOptions {
   tty?: string;
   /** The project folder's name under the scratch folder (`project` by default). */
   projectName?: string;
+  /** The project to start on, rather than one made under the scratch folder. */
+  workspace?: string;
   /** The folders of PATH after the stand-ins (`/usr/bin:/bin` by default): one without Docker, for instance. */
   systemPath?: string;
   /** The words before the --settings and --workspace a launch gives: a subcommand (`run <crew>`). */
@@ -228,7 +230,8 @@ export function launch(opts: LaunchOptions): Run {
     chmodSync(join(bin, name), 0o755);
   }
   const given = opts.bare ? []
-    : opts.shell === "pwsh" ? ["-Settings", settings, "-Workspace", project] : ["--settings", settings, "--workspace", project];
+    : opts.shell === "pwsh" ? ["-Settings", settings, "-Workspace", opts.workspace ?? project]
+      : ["--settings", settings, "--workspace", opts.workspace ?? project];
   const [command, args] = opts.shell === "pwsh"
     ? [PWSH, ["-NoProfile", "-File", join(root, "orkeon-code.ps1"), ...given, ...opts.args]]
     : ["bash", [join(root, "orkeon-code"), ...(opts.before ?? []), ...given,
@@ -551,12 +554,12 @@ export const writtenSettings = (r: Run) => join(r.root, "..", ".orkeon-code/apps
 // ── Per-project state and sessions ──────────────────────────────────────────
 
 /** A project and a state folder that outlive one launch, so that several launches see what the last one left. */
-export function sessionScene() {
+export function sessionScene(shell: "bash" | "pwsh" = "bash") {
   const project = scratchDir("orkeon-code-project-");
   const state = scratchDir("orkeon-code-state-");
   const own = join(state, "projects", slugOf(project));
-  const run = (args: string[], env: Record<string, string> = {}, bin: Record<string, string> = TOOL_REPL) =>
-    launch({ args: ["--mode", "tool", "--trust", "--workspace", project, ...args], bin, env: { ...ESBUILD, ORKEON_CODE_STATE: state, ...env } });
+  const run = (args: string[], env: Record<string, string> = {}, bin: Record<string, string> = TOOL_REPL, tty?: string) =>
+    launch({ shell, tty, workspace: project, args: ["--mode", "tool", "--trust", ...args], bin, env: { ...ESBUILD, ORKEON_CODE_STATE: state, ...env } });
   /** What the runtime leaves when the REPL ends. */
   const save = (id: string, title: string, messages: number) => {
     mkdirSync(join(own, "sessions", slugOf(project)), { recursive: true });
@@ -719,7 +722,7 @@ export const PS1_BRIDGE: readonly Mention[] = [
 
 /** The ps1 refuses the bash launcher's `run` and `runtime` (#114, #115), with exit 1 and where to run them. */
 export const PS1_BASH_ONLY: readonly Mention[] = [
-  ["if ($Extra.Count -gt 0 -and $Extra[0] -cin @('run', 'runtime')) {", "run and runtime, the first argument, refused"],
+  ["if (-not $Resume -and $Extra.Count -gt 0 -and $Extra[0] -cin @('run', 'runtime')) {", "run and runtime, the first argument, refused"],
   ["is not available in orkeon-code.ps1 yet: run the bash launcher", "the refusal says where they run"],
   ["(./orkeon-code $($Extra[0]) ...) from Git Bash or WSL (docs/headless.md, docs/getting-started.md).\")\n  exit 1\n}", "then ends with 1"],
 ];
@@ -831,14 +834,14 @@ export const PS1_MEMORY_MOUNT: readonly Mention[] = [
 
 export const PS1_SESSIONS: readonly Mention[] = [
   ["elseif ($Continue) { $sessionNote = 'continued'; Move-SessionsToHistory $sessions $history $side $true }\n  else { Move-SessionsToHistory $sessions $history $side $false }", "fresh by default"],
-  ["-match '\"Messages\"\\s*:\\s*\\[\\s*\\]'", "an empty session dropped"],
+  ["if ($session.Readable -and $session.Messages.Count -eq 0)", "an empty session dropped"],
   ["elseif ($name -cin @('--continue', '-c')) { $Continue = [switch] $true }", "--continue and -c"],
   ["[Console]::Error.WriteLine('orkeon-code: no terminal to choose in: pass --resume <number or id>.')", "no terminal"],
   ["exit 2", "no terminal"],
-  ["Get-HistoryFiles $history | Select-Object -Skip $keep | Remove-Item -Force", "retention"],
+  ["Remove-OldSessions $history $keep", "retention"],
   ["is not a whole number from 1 to 9999: 50 sessions are kept.", "a bad ORKEON_CODE_SESSIONS_KEEP"],
   ["-match '^[0-9]{1,4}$'", "a bad ORKEON_CODE_SESSIONS_KEEP"],
-  ["if ($resumeChoice -match '^[1-9][0-9]{0,3}$' -and [int] $resumeChoice -le $files.Count)", "a number, else an id"],
+  ["if ($choice -match '^[1-9][0-9]{0,3}$' -and [int] $choice -le $list.Count)", "a number, else an id"],
   ["another session is open on this project (pid $other)", "the lock"],
   ["if ($a -ceq '--llm-log') { if (-not $named) { '--llm-log-path'; \"$projectState/llm-logs\" } }", "--llm-log"],
 ];
