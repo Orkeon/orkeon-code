@@ -151,12 +151,6 @@ export const correctionLine = (code: string, batch: string, finding: string): st
 /** The line a VALID verdict ends on: the close to run. */
 export const closeLine = (code: string, batch: string): string => `→ ${closeCommand(code, batch)}`;
 
-/** The first correction line of `text`: its code, batch and finding; null when it holds none. */
-export function parseCorrectionLine(text: string): { code: string; batch: string; finding: string } | null {
-  const m = CORRECTION_LINE.exec(text);
-  return m === null ? null : { code: m[1], batch: m[2], finding: m[3].trim() };
-}
-
 /** True for a line that names a batch's next step: its correction or its close. */
 export function isNextStepLine(line: string): boolean {
   return CORRECTION_LINE.test(line.split("\n")[0]) || CLOSE_LINE.test(line);

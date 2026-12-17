@@ -65,6 +65,7 @@ import type { MergedBatch, PlanClose } from "./plan-close.ts";
 import { WORKSPACE, workspaceRelative } from "../../../shared/domain/vfs.ts";
 import { listProjectFiles } from "../../../shared/application/dev/project-files.ts";
 import { firstLineOf } from "../../../shared/domain/error-text.ts";
+import { isCommitHash } from "../../../shared/domain/git/close.ts";
 
 export const ACTIVE_RECORD = BATCHES_ACTIVE_RECORD;
 const AFTER_LINES = 20;
@@ -84,6 +85,8 @@ export interface DevBatchesInputs {
   pr?: unknown;
   /** The last lines of what the batch's chain answered: this run logs what came of it. */
   after?: unknown;
+  /** The commit the close of the batch made, when its chain ended with one. */
+  committed?: unknown;
   /** How many batches at once, 1 to 4: 1 (absent) is the sequential run; a chained run reads the record's. */
   concurrency?: unknown;
   /** True: the crew was built with a wave's budget (batches-budget.ts driverBudget), as a run in a folder of several
@@ -300,7 +303,7 @@ const openedPath = (git: BatchGit, batch: string, path: string): string => {
 async function closedInventory(git: BatchGit, merged: readonly MergedBatch[], deps: readonly string[]): Promise<string> {
   const out: string[] = [];
   for (const m of merged.filter((x) => deps.includes(x.batch))) {
-    if (!/^[0-9a-f]{4,40}$/i.test(m.hash)) continue;
+    if (!isCommitHash(m.hash)) continue;
     const r = await runGit(git.shellOf(m.batch), gitShowNamesCommand(m.hash));
     const files = r.exitCode === 0 ? r.stdout.split("\n").map((l) => l.trim()).filter((l) => l !== "").map((p) => openedPath(git, m.batch, p)) : [];
     out.push(`${m.batch} ${m.hash}: ${files.slice(0, 20).join(", ") || FILES_NOT_READ}${files.length > 20 ? `, and ${files.length - 20} more` : ""}`);
@@ -327,7 +330,7 @@ async function reviewMaterial(
   };
   await planFile(sheetName);
   for (const m of merged.filter((x) => dependsOn.includes(x.batch))) {
-    if (!/^[0-9a-f]{4,40}$/i.test(m.hash)) continue;
+    if (!isCommitHash(m.hash)) continue;
     const r = await runGit(git.shellOf(m.batch), gitShowPatchCommand(m.hash, git.subfolderOf(m.batch)));
     if (r.exitCode === 0 && r.stdout.trim() !== "") out.push({ title: changedTitle(m.batch, m.hash.slice(0, 7)), text: r.stdout });
   }
@@ -518,15 +521,15 @@ export async function runDevBatches(input: DevBatchesInputs, deps: DevBatchesDep
   // 3. What came of the batches the log leaves launched: a batch done since is logged returned and merged;
   //    back from the chain, a batch not done is a stop (a human decides); typed, only a GAPS audit is logged.
   const after = strings(input.after).slice(-AFTER_LINES);
+  const committed = isCommitHash(input.committed) ? input.committed : undefined;
   // A parallel run leaves no launched batch to a chain: its wave picks up what the log leaves open (run-wave.ts).
   for (const node of parallel > 1 ? [] : nodes) {
     const last = lastEntryOf(book.entries(), node.id);
     if (last === undefined || !OPENING.has(last.event)) continue;
     if (node.done) {
-      // The close's own line names the batch's commit; a batch closed by hand is read at its repository's HEAD.
-      const said = after.map((l) => /^✓ committed ([0-9a-f]{4,40}) on /i.exec(l.trim())?.[1]).find((h) => h !== undefined);
-      const head = said === undefined ? await runGit(shellOf(node.id), GIT_HEAD_COMMAND) : null;
-      const hash = said ?? (head !== null && head.exitCode === 0 ? head.stdout.trim() : HASH_NOT_READ);
+      // The close names the batch's commit; a batch closed by hand is read at its repository's HEAD.
+      const head = committed === undefined ? await runGit(shellOf(node.id), GIT_HEAD_COMMAND) : null;
+      const hash = committed ?? (head !== null && head.exitCode === 0 ? head.stdout.trim() : HASH_NOT_READ);
       book.add(eventLine(now(), node.id, "returned", "VALID"));
       book.add(eventLine(now(), node.id, "merged", hash));
       lines.push(doneAndCommitted(node.id));
@@ -536,7 +539,6 @@ export async function runDevBatches(input: DevBatchesInputs, deps: DevBatchesDep
     // An audit written since the launch says what came of it, as that answer would have; with none, it is relaunched.
     if (input.after === undefined && auditsOf(dev, node.id) <= auditsAtLaunch(last.detail)) continue;
     // Committed, but its sheet or the plan could not be marked done: the commit stands, the marking is the human's.
-    const committed = after.map((l) => /^✓ committed ([0-9a-f]{4,40}) on /i.exec(l.trim())?.[1]).find((h) => h !== undefined);
     if (committed !== undefined) {
       book.add(eventLine(now(), node.id, "returned", "VALID"));
       book.add(eventLine(now(), node.id, "merged", committed));

@@ -13,6 +13,7 @@
 //
 // Input (globalThis.inputs): { code?: string (absent: the run .orkeon/dev/batches-active.json names),
 //                              pr?: boolean, after?: string[] (the last lines the batch's chain answered),
+//                              committed?: string (the commit its close made),
 //                              concurrency?: 1 to 4 (absent: 1, or the record's; above 1 in bypassPermissions),
 //                              wave?: true (a wave's budget: a folder of several repositories), probe?: true,
 //                              permissionMode?, permissionRules?, githubTool?, hooks?, effort?, memoryRecall? }
@@ -48,7 +49,7 @@ import { parseSessionRules } from "../../shared/domain/git/pull-request.ts";
 import { CREW_TOOLS } from "../dev-implement/domain/roles.ts";
 import { implementInputs, runDevImplement } from "../dev-implement/application/run-dev-implement.ts";
 import { AUDITOR_CHARTER } from "../dev-verify/domain/auditor-charter.ts";
-import { runDevVerify } from "../dev-verify/application/run-dev-verify.ts";
+import { auditBatch } from "../dev-verify/application/run-dev-verify.ts";
 import { batchLimits, driverBudget } from "./domain/batches-budget.ts";
 import { outcomeOf, runBatchChain } from "./application/run-wave.ts";
 import type { BatchRun } from "./application/run-wave.ts";
@@ -87,7 +88,7 @@ function batchAgent(run: BatchRun, context: BatchesContext, routes: RouteRun) {
       // GAPS is the driver's, on the main checkout.
       const outcome = await runBatchChain(run, launch, {
         implement: (input) => runDevImplement(implementInputs(input), implementDeps(ctx, { ...options, toolSlot })),
-        verify: (input) => runDevVerify(input, { ...verifyDeps(ctx, { ...options, validationSlot }), route: orkeonActRoute(ctx, ctx.tools, run.root, routes) }),
+        verify: (input) => auditBatch(input, { ...verifyDeps(ctx, { ...options, validationSlot }), route: orkeonActRoute(ctx, ctx.tools, run.root, routes) }),
         spend,
       });
       return JSON.stringify(outcome);

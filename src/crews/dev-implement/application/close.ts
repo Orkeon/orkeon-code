@@ -70,10 +70,13 @@ async function prAuto(config: Pick<ConfigStore, "readValue">): Promise<boolean> 
   }
 }
 
+/** What a close says, and the commit it made. */
+export interface BatchClose { lines: string[]; hash?: string }
+
 export async function closeDevBatch(
   deps: { files: Files; shell: Shell; config: Pick<ConfigStore, "readValue">; opener?: PullRequestOpener },
   input: CloseInput,
-): Promise<string[]> {
+): Promise<BatchClose> {
   const { located, batch } = input;
   const rerun = closeCommand(located.code, batch);
   const verdictName = `${located.prefix}-VERIFY-${batch}.md`;
@@ -81,32 +84,32 @@ export async function closeDevBatch(
   try {
     verdictText = await deps.files.read(`${WORKSPACE}/${located.dir}/${verdictName}`);
   } catch {
-    return [notAudited(`${located.dir}/${verdictName}`, auditCommand(located.code, batch))];
+    return { lines: [notAudited(`${located.dir}/${verdictName}`, auditCommand(located.code, batch))] };
   }
   const verdict = lastVerdict(parseVerdictFile(verdictText));
   if (verdict?.verdict !== "VALID") {
-    return [notValid(verdictName, verdict?.verdict ?? "missing")];
+    return { lines: [notValid(verdictName, verdict?.verdict ?? "missing")] };
   }
   if (input.touched.length === 0) {
-    return [noFileRecorded(batch, located.code)];
+    return { lines: [noFileRecorded(batch, located.code)] };
   }
   if (input.verdictMark === null || input.verdictMark === verdictMarkOf(verdictText)) {
-    return [verdictNotRewritten(verdictName, batch, auditCommand(located.code, batch))];
+    return { lines: [verdictNotRewritten(verdictName, batch, auditCommand(located.code, batch))] };
   }
   let sheetText: string;
   try {
     sheetText = await deps.files.read(`${WORKSPACE}/${located.dir}/${located.name}`);
   } catch {
-    return [sheetUnreadableAtClose(`${located.dir}/${located.name}`)];
+    return { lines: [sheetUnreadableAtClose(`${located.dir}/${located.name}`)] };
   }
   const open = openSteps(parseImplementSheet(sheetText)).map((s) => s.number);
   if (open.length > 0) {
-    return [tddBoxOpen(open.join(", "), located.name, located.code, batch)];
+    return { lines: [tddBoxOpen(open.join(", "), located.name, located.code, batch)] };
   }
 
   const current = await runGit(deps.shell, GIT_CURRENT_BRANCH_COMMAND);
   const branch = current.exitCode === 0 ? current.stdout.trim() : "";
-  if (branch === "") return [NO_CURRENT_BRANCH + rerun];
+  if (branch === "") return { lines: [NO_CURRENT_BRANCH + rerun] };
   const base = await runGit(deps.shell, GIT_DEFAULT_BRANCH_COMMAND);
   const defaultBranch = base.exitCode === 0 ? parseDefaultBranch(base.stdout) : null;
   const wanted = input.pack.contrib.branch?.trim();
@@ -114,7 +117,7 @@ export async function closeDevBatch(
   const notes: string[] = [];
   if (wanted && defaultBranch !== null && branch === defaultBranch) {
     const made = await createWorkBranch(deps.shell, wanted, located.code, batch);
-    if (!made.ok) return [defaultBranchAsksWorkBranch(branch, wanted, made.reason, rerun)];
+    if (!made.ok) return { lines: [defaultBranchAsksWorkBranch(branch, wanted, made.reason, rerun)] };
     onBranch = made.branch;
     notes.push(branchCreated(made.branch, branch, wanted));
   }
@@ -137,8 +140,8 @@ export async function closeDevBatch(
       push: input.push, ...(input.rules === undefined ? {} : { rules: input.rules }), openPr: input.openPr || (await prAuto(deps.config)), summary, rerun,
     },
   );
-  if (!result.committed) return [...notes, ...result.lines];
-  return [...notes, ...result.lines, ...await markDone(deps.files, located, batch, sheetText, input.today)];
+  if (!result.committed) return { lines: [...notes, ...result.lines] };
+  return { hash: result.hash, lines: [...notes, ...result.lines, ...await markDone(deps.files, located, batch, sheetText, input.today)] };
 }
 
 /** The work branch's name from the pack's pattern: its first alternative before `/`, then `<code>-f<n>`. */

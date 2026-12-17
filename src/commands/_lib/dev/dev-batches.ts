@@ -37,6 +37,7 @@ import { neitherCodeNorPlan as notACodeNorPlan } from "../../../shared/applicati
 import { failedLine } from "../messages.ts";
 import { firstLineOf } from "../../../shared/domain/error-text.ts";
 import { oneLine } from "../../../shared/domain/text.ts";
+import { parseChainAnswer } from "../../../shared/domain/dev/chain-answers.ts";
 
 /** `concurrency` only when the option is typed: without it the run goes on as the plan's run in progress was (one at a
  *  time when none is); `--concurrency 1` goes back to one at a time. */
@@ -212,15 +213,9 @@ const parallelAgain = (input: Record<string, unknown>): string =>
 export interface BatchesChainStep { lines: string[]; launch?: ChainLaunch }
 
 function batchesAnswer(payload: string): BatchesChainStep {
-  let parsed: unknown = null;
-  try {
-    parsed = JSON.parse(payload);
-  } catch {
-    return { lines: payload.split("\n") };
-  }
-  const a = parsed as { lines?: unknown; next?: { crew?: unknown; input?: Record<string, unknown> } } | null;
-  if (a === null || typeof a !== "object" || !Array.isArray(a.lines)) return { lines: payload.split("\n") };
-  const lines = a.lines.map(String);
+  const a = parseChainAnswer(payload);
+  if (a === null) return { lines: payload.split("\n") };
+  const { lines } = a;
   // The next wave of a parallel run: the crew again, with the input it gave.
   if (a.next?.crew === "dev-batches" && a.next.input !== undefined) {
     return { lines, launch: { crew: "dev-batches", input: { ...a.next.input }, instead: parallelAgain(a.next.input) } };
@@ -241,7 +236,7 @@ export function batchesChainStep(intent: string, payload: string): BatchesChainS
     return close ? { lines: step.lines, launch: { ...step.launch, input: { ...step.launch.input, push: false, githubTool: false } } } : step;
   }
   const after = step.lines.filter((l) => l.trim() !== "").slice(-AFTER_LINES);
-  return { lines: step.lines, launch: { crew: "dev-batches", input: { after }, instead: DEV_BATCHES_AGAIN } };
+  return { lines: step.lines, launch: { crew: "dev-batches", input: { after, ...(step.hash === undefined ? {} : { committed: step.hash }) }, instead: DEV_BATCHES_AGAIN } };
 }
 
 /** Every hop of the run keeps the depth of the instance whose `completed` launches it (Orkeon #221). */

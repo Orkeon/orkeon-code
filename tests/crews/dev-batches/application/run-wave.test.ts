@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import { deepStrictEqual, ok, strictEqual } from "node:assert";
 
 import { outcomeOf, runBatchChain, runWave } from "../../../../src/crews/dev-batches/application/run-wave.ts";
+import type { BatchAudit } from "../../../../src/shared/domain/dev/chain-answers.ts";
 import type { BatchOutcome, BatchRun } from "../../../../src/crews/dev-batches/application/run-wave.ts";
 import { FakeFiles } from "../../../support/doubles/fake-files.ts";
 import {
@@ -546,9 +547,9 @@ describe("runBatchChain", () => {
     const inputs: unknown[] = [];
     const implement = async (input: Record<string, unknown>): Promise<string> => {
       inputs.push(input);
-      return input.close ? JSON.stringify({ lines: ["✓ committed 1a2b3c4 on batches/prune/F2: 3 file(s)"] }) : implemented;
+      return input.close ? JSON.stringify({ lines: ["✓ committed 1a2b3c4 on batches/prune/F2: 3 file(s)"], hash: "1a2b3c4" }) : implemented;
     };
-    const verify = async (input: Record<string, unknown>): Promise<string> => { inputs.push(input); return AUDIT_VALID; };
+    const verify = async (input: Record<string, unknown>): Promise<BatchAudit> => { inputs.push(input); return AUDIT_VALID; };
 
     // Act
     const out = await runBatchChain(RUN, LAUNCH, { implement, verify, spend: spend() });
@@ -568,7 +569,7 @@ describe("runBatchChain", () => {
     // Arrange
     const inputs: unknown[] = [];
     const implement = async (input: Record<string, unknown>): Promise<string> => { inputs.push(input); return implemented; };
-    const verify = async (): Promise<string> => AUDIT_GAPS;
+    const verify = async () => AUDIT_GAPS;
 
     // Act
     await runBatchChain({ ...RUN, stale: ["stale: q — e"] }, LAUNCH, { implement, verify, spend: spend() });
@@ -625,7 +626,7 @@ describe("runBatchChain", () => {
 
   it("says why an audit that wrote no verdict stopped: its last line, a dev-verify refusal", async () => {
     // Arrange
-    const verify = async () => "dev-verify: BLOCKED — the gate could not run 'git status'\n";
+    const verify = async () => ({ text: "dev-verify: BLOCKED — the gate could not run 'git status'\n" });
 
     // Act
     const other = await runBatchChain(RUN, LAUNCH, { implement: async () => implemented, verify, spend: spend() });
@@ -649,7 +650,7 @@ describe("runBatchChain", () => {
   it("stops the batch once its tool calls are spent: stopped BLOCKED — budget", async () => {
     // Arrange
     let audits = 0;
-    const verify = async (): Promise<string> => { audits++; return AUDIT_VALID; };
+    const verify = async () => { audits++; return AUDIT_VALID; };
 
     // Act
     const out = await runBatchChain(RUN, LAUNCH, { implement: async () => implemented, verify, spend: spend(120, 120) });

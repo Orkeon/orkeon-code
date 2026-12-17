@@ -125,14 +125,16 @@ export interface DevImplementDeps {
 
 export interface ImplementAnswer {
   lines: string[];
+  /** The commit of a close. */
+  hash?: string;
   next?: { crew: "dev-verify"; input: { batch: string; plan: string; mode: "fast" | "resume"; hooks?: unknown; effort?: unknown; memoryRecall?: false } };
 }
 
 const RESTORE_TIMEOUT_SECONDS = 900;
 const GAPS_ROUNDS_WARNED = 2;
 
-const answer = (lines: string[], next?: ImplementAnswer["next"]): string =>
-  JSON.stringify(next === undefined ? { lines } : { lines, next });
+const answer = (lines: string[], rest: Omit<ImplementAnswer, "lines"> = {}): string =>
+  JSON.stringify({ lines, ...rest } satisfies ImplementAnswer);
 const blocked = (lines: string[], line: string): string => answer([...lines, blockedLine(line)]);
 
 interface Run {
@@ -722,11 +724,12 @@ export async function runDevImplement(input: DevImplementInputs, deps: DevImplem
     // GAPS stop, a refused hop): the run's own close pushes the plan's branch once.
     const inRun = input.push !== false && batchesRunCode(await deps.files.read(BATCHES_ACTIVE_RECORD).catch(() => "")) === located.code;
     if (inRun) lines.push(notPushedInRun(located.code));
-    return answer([...lines, ...await closeDevBatch({ ...deps, opener }, {
+    const closed = await closeDevBatch({ ...deps, opener }, {
       pack, work: context.work, located, batch, touched: record.touched, verdictMark: record.verdictMark,
       openPr: input.pr === true, push: input.push !== false && !inRun, today: isoDay(deps.clock()),
       ...(pr === null ? {} : { rules: parseSessionRules(pr.permissionRules) }),
-    })]);
+    });
+    return answer([...lines, ...closed.lines], { hash: closed.hash });
   }
 
   if (!hasTestLayout(pack.layout)) {
@@ -819,12 +822,12 @@ export async function runDevImplement(input: DevImplementInputs, deps: DevImplem
   const planArg = plan ?? located.code;
   const auditMode = verdicts.last === "GAPS" ? "resume" : "fast";
   run.lines.push(batchGreen(batch, auditCommand(planArg, batch, auditMode)));
-  return answer(run.lines, {
+  return answer(run.lines, { next: {
     crew: "dev-verify",
     input: {
       batch, plan: planArg, mode: auditMode,
       ...(input.hooks === undefined ? {} : { hooks: input.hooks }), ...(input.effort === undefined || input.effort === null ? {} : { effort: input.effort }),
       ...(input.memoryRecall === false ? { memoryRecall: false as const } : {}),
     },
-  });
+  } });
 }

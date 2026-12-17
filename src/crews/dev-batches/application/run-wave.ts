@@ -17,7 +17,8 @@ import { createBatchWorktree, mergeValidBatch, removeBatchWorktree } from "../..
 import { concurrencyGitRefusal } from "../../../shared/domain/dev/batches-concurrency.ts";
 import type { BatchesLogEntry } from "../../../shared/domain/dev/batches-state.ts";
 import { parseBatchSheet } from "../../../shared/domain/dev/plan-format.ts";
-import { batchValidLine } from "../../../shared/domain/dev/markers.ts";
+import { parseChainAnswer } from "../../../shared/domain/dev/chain-answers.ts";
+import type { BatchAudit, ChainAnswer } from "../../../shared/domain/dev/chain-answers.ts";
 import {
   batchBranch, batchWorktreeName, gitBranchExists, gitCommitsNotIn, gitIsIgnored, gitIsIgnoredFolder, gitIsMergedInto, gitWorktreeHead,
   repositoryName, worktreePlace,
@@ -37,7 +38,7 @@ import {
 } from "./messages.ts";
 import { worktreeCreated as worktreeMade } from "../../../shared/application/git/messages.ts";
 import {
-  GAPS_ROUNDS_MAX, gapsFinding, gapsRoundsOf, isNextStepLine, parseCorrectionLine, parseVerdictFile,
+  GAPS_ROUNDS_MAX, gapsFinding, gapsRoundsOf, isNextStepLine, parseVerdictFile,
 } from "../../../shared/domain/dev/verdict-format.ts";
 import { firstLineOf } from "../../../shared/domain/error-text.ts";
 
@@ -442,24 +443,14 @@ export async function runWave(req: WaveRequest, deps: WaveDeps): Promise<WaveRes
 export interface BatchChain {
   /** dev-implement's use case: its JSON answer. */
   implement(input: Record<string, unknown>): Promise<string>;
-  /** dev-verify's, its audit inline in the batch agent (L8P-D2): its lines. */
-  verify(input: Record<string, unknown>): Promise<string>;
+  /** dev-verify's, its audit inline in the batch agent (L8P-D2). */
+  verify(input: Record<string, unknown>): Promise<BatchAudit>;
   /** The tool calls the batch made and the bound past which its callbacks deny them (L8P-D12). */
   spend: { limit: number; calls(): number; exhausted(): boolean };
 }
 
-const WRITTEN = /^written: \S+-VERIFY-(F\d+)\.md\b/m;
-const COMMITTED = /^✓ committed ([0-9a-f]{4,40}) on /m;
-
-function parsed(payload: string): { lines: string[]; next?: { crew?: unknown; input?: Record<string, unknown> } } {
-  try {
-    const value = JSON.parse(payload) as { lines?: unknown; next?: { crew?: unknown; input?: Record<string, unknown> } };
-    if (value !== null && Array.isArray(value.lines)) return { lines: value.lines.map(String), ...(value.next ? { next: value.next } : {}) };
-  } catch {
-    // Not the use case's JSON: its text as lines.
-  }
-  return { lines: payload.split("\n") };
-}
+/** An answer of dev-implement; a text that is not its JSON as lines. */
+const parsed = (payload: string): ChainAnswer => parseChainAnswer(payload) ?? { lines: payload.split("\n") };
 
 /**
  * The chain one batch runs in code, as the command's `completed` chains it for a sequential run: its steps
@@ -483,28 +474,22 @@ export async function runBatchChain(run: BatchRun, launch: Readonly<Record<strin
   if (after !== null) return after;
   if (implemented.next?.crew !== "dev-verify" || implemented.next.input === undefined) return answer("BLOCKED");
 
-  const verified = await chain.verify({ ...implemented.next.input });
-  lines.push(...verified.split("\n"));
+  const audit = await chain.verify({ ...implemented.next.input });
+  lines.push(...audit.text.split("\n"));
   const audited = spent();
   if (audited !== null) return audited;
-  const written = WRITTEN.exec(verified);
-  if (written === null || written[1] !== run.batch) {
-    const trimmed = verified.split("\n").map((l) => l.trim()).filter((l) => l !== "");
+  if (audit.verdict === undefined) {
+    const trimmed = audit.text.split("\n").map((l) => l.trim()).filter((l) => l !== "");
     const last = trimmed.at(-1) ?? IT_ANSWERED_NOTHING;
     // The gate's RED names only its own line: the checks that failed say why.
     const fails = trimmed.filter((l) => l.startsWith("FAIL ")).map((l) => l.slice(5));
     return answer("BLOCKED", [stoppedNoVerdict(last, fails)]);
   }
-  const rest = verified.slice(written.index + written[0].length);
-  if (!batchValidLine(run.batch).test(rest)) {
-    const correction = parseCorrectionLine(rest)?.finding;
-    return { ...answer("GAPS"), ...(correction === undefined ? {} : { correction }) };
-  }
+  if (audit.verdict === "GAPS") return { ...answer("GAPS"), ...(audit.finding === undefined ? {} : { correction: audit.finding }) };
 
   const closed = parsed(await chain.implement({ ...launch, batch: run.batch, close: true, push: false }));
   lines.push(...closed.lines);
-  const hash = COMMITTED.exec(closed.lines.join("\n"))?.[1];
-  if (hash !== undefined) return answer("VALID", [], hash);
+  if (closed.hash !== undefined) return answer("VALID", [], closed.hash);
   const failed = closed.lines.map((l) => l.trim()).find((l) => l.startsWith("✗"));
   return spent() ?? answer("BLOCKED", [closeStop(failed?.replace(/^✗\s*/, ""))]);
 }

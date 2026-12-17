@@ -1,5 +1,5 @@
 // One batch of /dev-batches (`/dev-batches <code> F<n> …`, its alias /dev-implement): its dispatch, and what its
-// `completed` does with each answer of the batch's chain. The dev-implement crew answers JSON `{ lines, next? }`: the
+// `completed` does with each answer of the batch's chain. The dev-implement crew answers JSON `{ lines, next?, hash? }`: the
 // lines are printed and `next` (the audit, its input as the crew wrote it: mode, hooks, effort) is launched. The
 // audit (the dev-verify crew), launched from here, drains to the same `completed` as plain text: printed, and on its
 // VALID line the close is launched (`/dev-batches <plan> F<n> --close`). A launch that cannot run prints the command
@@ -13,6 +13,7 @@ import type { CrewLaunchOptions, Files, PermissionRules, Shell, ToolCatalogue } 
 import type { ConfigStore } from "../../../shared/application/config-store.ts";
 import type { SessionIo } from "../../../shared/application/session-io.ts";
 import { auditCommand, closeCommand } from "../../../shared/domain/dev/verdict-format.ts";
+import { parseChainAnswer, validAuditOf } from "../../../shared/domain/dev/chain-answers.ts";
 import type { DevStep } from "../../../shared/domain/dev/step-rules.ts";
 import { countOpenSteps } from "../../../crews/dev-implement/application/count-open-steps.ts";
 import { markActiveWorkflow, startDevStep, writeModeRefusal } from "../dev-step.ts";
@@ -20,7 +21,6 @@ import type { CrewCompletion, LaunchResult } from "../dispatch.ts";
 import { storedEffort } from "../effort.ts";
 import { readPullRequestContext } from "../pr-context.ts";
 import type { PullRequestContext } from "../pr-context.ts";
-import { VALID_LINE, WRITTEN_LINE } from "./markers.ts";
 import { CLOSE_COMMITS, CONTEXT_NOT_READ_LINE, WRITES_COMMITS_PUSHES, batchChainFailed, closeFollows, couldNotBeLaunched, thenType } from "./messages.ts";
 import { failedLine } from "../messages.ts";
 import { firstLineOf } from "../../../shared/domain/error-text.ts";
@@ -30,38 +30,29 @@ import { firstLineOf } from "../../../shared/domain/error-text.ts";
 export interface DevImplementArgs { batch: string; plan: string | null; close: boolean; pr: boolean; correction: string | null }
 
 export interface ChainLaunch { crew: string; input: Record<string, unknown>; instead: string }
-export interface ChainStep { lines: string[]; launch?: ChainLaunch }
+/** `hash`: the commit of a close. */
+export interface ChainStep { lines: string[]; launch?: ChainLaunch; hash?: string }
 
 /** What `completed` prints and launches for one answer of the chain. */
 export function chainStep(payload: string): ChainStep {
-  let parsed: unknown = null;
-  try {
-    parsed = JSON.parse(payload);
-  } catch {
-    parsed = null;
-  }
-  const answer = parsed as { lines?: unknown; next?: { crew?: unknown; input?: Record<string, unknown> } } | null;
-  if (answer !== null && typeof answer === "object" && Array.isArray(answer.lines)) {
-    const lines = answer.lines.map(String);
-    const next = answer.next;
+  const answer = parseChainAnswer(payload);
+  if (answer !== null) {
+    const { lines, next, hash } = answer;
     if (next?.crew === "dev-verify" && next.input !== undefined) {
       const { batch, plan, mode } = next.input;
       const instead = auditCommand(String(plan ?? "<code>"), String(batch), mode === "resume" ? "resume" : undefined);
       return { lines, launch: { crew: "dev-verify", input: { ...next.input }, instead } };
     }
-    return { lines };
+    return { lines, ...(hash === undefined ? {} : { hash }) };
   }
   // The audit's own answer, drained here by the chain.
   const lines = payload.split("\n");
-  // The VALID line is the audit's own: at the start of a line, after the verdict file's, for that file's batch; a
-  // gap that quotes it from model text launches nothing.
-  const written = WRITTEN_LINE.exec(payload);
-  const valid = written === null ? null : VALID_LINE.exec(payload.slice(written.index + written[0].length));
-  if (valid === null || written === null || valid[1] !== written[3]) return { lines };
-  const plan = `${written[1]}/${written[2]}-PLAN.md`;
+  const valid = validAuditOf(payload);
+  if (valid === null) return { lines };
+  const { batch, plan } = valid;
   return {
-    lines: [...lines, closeFollows(closeCommand(plan, valid[1]))],
-    launch: { crew: "dev-implement", input: { batch: valid[1], plan, close: true }, instead: closeCommand(plan, valid[1]) },
+    lines: [...lines, closeFollows(closeCommand(plan, batch))],
+    launch: { crew: "dev-implement", input: { batch, plan, close: true }, instead: closeCommand(plan, batch) },
   };
 }
 

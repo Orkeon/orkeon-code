@@ -15,7 +15,8 @@
 //                              memoryRecall?: false (a session rule denies it: the agent gets none),
 //                              permissionMode?, permissionRules?, githubTool? (the close's pull request;
 //                              the run saves them in the batch record, the chained close reads them back) }
-// Answer: JSON { lines: string[], next?: { crew: "dev-verify", input } }, read by the command's completed.
+// Answer: JSON { lines: string[], next?: { crew: "dev-verify", input }, hash?: string (the close's commit) }, read by the
+//   command's completed.
 //
 // Budget (G-29): sized to the steps of the run, implement-budget.ts; the close has its own.
 
