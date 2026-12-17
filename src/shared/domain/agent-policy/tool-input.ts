@@ -69,3 +69,26 @@ function missedSpelling(input: Readonly<Record<string, unknown>>, undeclared: re
   }
   return null;
 }
+
+function plainText(value: unknown): string | undefined {
+  return typeof value === "string" && value !== "" ? value : undefined;
+}
+
+function joinPath(base: string | undefined, tail: string): string {
+  if (base === undefined) return tail;
+  const head = base.endsWith("/") ? base.slice(0, -1) : base;
+  return tail.startsWith("/") ? tail : `${head}/${tail}`;
+}
+
+/** The paths a folder reader reaches beyond its `path`: glob's pattern under it, grep's glob under it (or the
+ *  whole folder), count_pattern's and directory_search's whole folder. */
+export function reachedPaths(tool: string, input: Readonly<Record<string, unknown>>): string[] {
+  const base = plainText(input.path);
+  if (tool === "glob") {
+    const pattern = plainText(input.pattern);
+    return pattern === undefined ? [] : [joinPath(base, pattern)];
+  }
+  if (tool === "grep") return [joinPath(base, plainText(input.glob) ?? "**")];
+  if (tool === "count_pattern" || tool === "directory_search") return [joinPath(base, "**")];
+  return [];
+}

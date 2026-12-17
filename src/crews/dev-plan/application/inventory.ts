@@ -12,6 +12,7 @@ import {
   INDEX_EMPTY, anchorsFailed, callersAsked, closureTruncated, droppedOutside, entriesLocated, graphFailed, graphJoined,
   indexCannotBeBuilt, indexStatus, searchFailedUnquoted, titlesNotSearched, titlesSearched as titlesSearchedLine,
 } from "./messages.ts";
+import { firstLineOf } from "../../../shared/domain/error-text.ts";
 
 export interface InventoryRequest {
   titles: ReadonlyArray<{ id: string; title: string }>;  // source order: UC, BR, CH
@@ -23,7 +24,6 @@ export interface InventoryRequest {
 const TOP = `${WORKSPACE}/`;
 const GRAPH_SCOPE = "L2_Module";
 
-const firstLine = (e: unknown): string => (e instanceof Error ? e.message : String(e)).split("\n")[0];
 const pathPart = (fqn: string): string => {
   const cut = fqn.indexOf("::");
   return cut >= 0 ? fqn.slice(0, cut) : fqn;
@@ -50,7 +50,7 @@ async function search(
       const found = await index.search(t.title, INVENTORY_CAPS.topK);
       hits.push(found.filter((h) => keep(pathPart(h.fqn)) !== null));
     } catch (e) {
-      state.warnings.push(searchFailedUnquoted(t.id, firstLine(e)));
+      state.warnings.push(searchFailedUnquoted(t.id, firstLineOf(e)));
       hits.push([]);
     }
   }
@@ -83,7 +83,7 @@ export async function buildInventory(
   const state = { calls: 0, warnings: [] as string[] };
   const refuse = (e: unknown) => ({
     ok: false as const,
-    text: indexCannotBeBuilt(firstLine(e)),
+    text: indexCannotBeBuilt(firstLineOf(e)),
   });
 
   // 1. The index: present, or built now.
@@ -133,7 +133,7 @@ export async function buildInventory(
         score: k.score, origin: k.origin, callers: [], imports: [],
       });
     } catch (e) {
-      state.warnings.push(`${k.fqn} dropped: ${firstLine(e)}`);
+      state.warnings.push(`${k.fqn} dropped: ${firstLineOf(e)}`);
     }
   }
   log.info(entriesLocated(entries.length));
@@ -150,7 +150,7 @@ export async function buildInventory(
         if (closure.truncated) state.warnings.push(closureTruncated(e.fqn));
         if (closure.unresolved.length > 0) state.warnings.push(`${e.fqn} unknown to batch_anchors`);
       } catch (err) {
-        state.warnings.push(anchorsFailed(e.fqn, firstLine(err)));
+        state.warnings.push(anchorsFailed(e.fqn, firstLineOf(err)));
       }
     }
     log.info(callersAsked(best.length));
@@ -166,7 +166,7 @@ export async function buildInventory(
       }
       log.info(graphJoined(graph.edges.length));
     } catch (e) {
-      state.warnings.push(graphFailed(firstLine(e)));
+      state.warnings.push(graphFailed(firstLineOf(e)));
     }
   }
 

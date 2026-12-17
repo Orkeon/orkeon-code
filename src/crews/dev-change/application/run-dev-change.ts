@@ -22,7 +22,7 @@ import type { Folded, RoundState } from "../../../shared/application/dev/questio
 import { reviewLine, reviewSource } from "../../../shared/application/dev/source-review.ts";
 import type { SourceReviewOutcome } from "../../../shared/application/dev/source-review.ts";
 import {
-  codeFolder, dateOf, firstLine, inputCode, inputText, openLine, plural, problemLines, sourceSelfCheck,
+  codeFolder, dateOf, inputCode, inputText, openLine, plural, problemLines, sourceSelfCheck,
   SourceWriteFailure, sourceWriter, warningLines,
 } from "../../../shared/application/dev/source-step.ts";
 import { resolveCheckouts } from "../../../shared/application/dev/resolve-checkouts.ts";
@@ -51,7 +51,7 @@ import {
 import { cannotBeReadNothingWritten, specNotWrittenAnswersKept, decisionsThisRun } from "../../dev-spec/application/messages.ts";
 import { PERMISSION_GATE_OFF } from "../../../shared/application/dev/messages.ts";
 import { answerDidNotParse } from "../../../shared/application/agents/messages.ts";
-import { errorText } from "../../../shared/domain/error-text.ts";
+import { errorText, firstLineOf } from "../../../shared/domain/error-text.ts";
 
 export interface DevChangeInputs { code?: unknown; kind?: unknown; run?: unknown; text?: unknown }
 export interface DevChangeDeps {
@@ -140,7 +140,7 @@ export async function runDevChange(input: DevChangeInputs, deps: DevChangeDeps):
     try {
       existing = await deps.files.read(brief.vfs);
     } catch (e) {
-      return cannotBeReadNothingWritten(STEP, brief.shown, firstLine(e));
+      return cannotBeReadNothingWritten(STEP, brief.shown, firstLineOf(e));
     }
   }
   const fileKind = existing === null ? undefined : parsePlanSource(existing, "change").changeKind;
@@ -191,7 +191,7 @@ export async function runDevChange(input: DevChangeInputs, deps: DevChangeDeps):
     try {
       await deps.files.write(repro.vfs, reproFile(result, today));
     } catch (e) {
-      return reproNotWritten(STEP, repro.shown, firstLine(e));
+      return reproNotWritten(STEP, repro.shown, firstLineOf(e));
     }
     const stop = runStop(STEP, kind, result, repro.shown);
     if (stop !== null) return stop;

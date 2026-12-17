@@ -73,3 +73,4 @@ changes for Orkeon Code: what is adopted, what is set aside, what is removed.
 | [0053](0053-orkeon-after-505.md) | Orkeon main after #505: read-only spawns of one message run together, a wait that hands the permit back, rule keys folded, cancelled children silent |
 | [0054](0054-repositories-under-the-workspace.md) | The dev chain on a folder whose subfolders are repositories: one repository per batch, worktrees and pushes by repository |
 | [0055](0055-orkeon-after-514.md) | Orkeon main after #514, #516, #518, #520 and #522 (`847cda1`): the dev questions asked together in a tabbed form |
+| [0056](0056-imports-between-crews.md) | The imports between crews, and from the adapters to a crew, are an exact list with their reasons |

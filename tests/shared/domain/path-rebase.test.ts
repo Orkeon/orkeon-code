@@ -1,9 +1,9 @@
 // The logical /workspace of a batch, rebased on its working root and back. Run:
-//   node --test tests/shared/domain/dev/path-rebase.test.ts
+//   node --test tests/shared/domain/path-rebase.test.ts
 import { describe, it } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert";
 
-import { briefToRoot, fromRoot, mapStrings, textFromRoot, textToRoot, toRoot } from "../../../../src/shared/domain/dev/path-rebase.ts";
+import { briefToRoot, fromRoot, mapStrings, textFromRoot, textToRoot, toRoot } from "../../../src/shared/domain/path-rebase.ts";
 import {
   AT_A_DOT, BRIEF, BRIEF_ON_ROOT, FENCED_BRIEF, FENCED_BRIEF_ON_ROOT, FROM_ROOT_KEPT, FROM_ROOT_MAPPED, FROM_ROOT_TEXTS,
   IN_COMMANDS, MIXED_TEXT, MIXED_TEXT_ON_ROOT, QUOTED_BRIEF, QUOTED_BRIEF_ON_ROOT, ROOT, TO_ROOT_KEPT, TO_ROOT_MAPPED,

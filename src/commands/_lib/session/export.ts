@@ -7,11 +7,12 @@ import type {
   Files, MemoryStore, SessionCost, SessionMessages, SessionStore, Telemetry,
 } from "../../../shared/application/ports.ts";
 import { MEMORY_CATEGORIES } from "../../../shared/domain/agent-policy/memory-categories.ts";
+import type { SessionMsg } from "../../../shared/domain/types.ts";
 import type { CommandView } from "../view.ts";
 import { EMPTY_SESSION_BUFFER, exported } from "./messages.ts";
 
 export interface ExportInputs {
-  messages: ReadonlyArray<{ role?: unknown; content?: unknown }>;
+  messages: readonly SessionMsg[];
   memory: Readonly<Record<string, readonly string[]>>;
   cost: { totalTokens?: unknown; costUsd?: unknown; calls?: unknown };
   /** Passed in rather than read here: this module is pure. */
@@ -58,7 +59,7 @@ export function renderSessionExport(i: ExportInputs): string {
     out.push(EMPTY_SESSION_BUFFER, "");
   } else {
     for (const m of i.messages) {
-      out.push(`**${String(m.role ?? "?")}:** ${String(m.content ?? "")}`, "");
+      out.push(`**${m.role || "?"}:** ${m.content}`, "");
     }
   }
   return out.join("\n");
@@ -92,7 +93,7 @@ export async function runExport(tokens: readonly string[], deps: ExportDeps): Pr
     } catch { /* category unavailable → omitted, not empty-headed */ }
   }
 
-  const messages = buffer.stored as Array<{ role?: unknown; content?: unknown }>;
+  const { messages } = buffer;
   const md = renderSessionExport({
     messages,
     memory,

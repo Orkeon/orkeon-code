@@ -9,6 +9,7 @@ import { pendingCandidates, refusedTopics, storedEntries } from "./memory-files.
 import { writeCandidate } from "./push-candidate.ts";
 import type { PushDeps } from "./push-candidate.ts";
 import { mistakeAlreadyHeld, refusedUnreadableNothingHarvested } from "./messages.ts";
+import { firstLineOf } from "../../domain/error-text.ts";
 
 export interface HarvestOutcome {
   written: string[];
@@ -24,7 +25,7 @@ export async function harvestMistakes(
   try {
     refused = await refusedTopics(deps.files, memory.layout);
   } catch (error) {
-    outcome.skipped.push(refusedUnreadableNothingHarvested(String((error as Error)?.message ?? error).split("\n")[0]));
+    outcome.skipped.push(refusedUnreadableNothingHarvested(firstLineOf(error)));
     return outcome;
   }
   const date = deps.clock().toISOString().slice(0, 10);

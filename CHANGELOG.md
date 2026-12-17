@@ -27,6 +27,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - While a turn runs or is queued, `/resume` says so and loads nothing. The answer used to land in the
   session just loaded.
 
+### Fixed — an audit in a work folder with a space
+
+- A VALID batch whose work folder has a space in its name (`HARNESS_WORK_DIR`) goes on to its close: the chain did not
+  read the audit's line, and a parallel wave answered that no verdict was written.
+
+### Fixed — `/export` wrote a conversation without its messages
+
+- When the runtime stored the messages under `Role` and `Content`, `/export` wrote each one as `**?:**` with no text. It
+  now reads them in either casing.
+
 ### Changed — the pin moves to Orkeon `bdf6953` (#552)
 
 - The pin is Orkeon `main` after Orkeon #552, seven commits past `1.5.0`. The source mode runs it. The tool, docker and

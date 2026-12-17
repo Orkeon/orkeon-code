@@ -258,7 +258,7 @@ describe("runDevBatches — back from a batch", () => {
     await run({ code: "demo", permissionMode: "acceptEdits", permissionRules: [], githubTool: true, hooks: [{ n: 1 }], effort: "high" }, deps);
 
     // Act
-    const out = await run({ after: ["✓ committed 1111111 on feat/demo: 2 file(s)"], ...FRESH_SESSION }, { ...deps, reviewerFor: () => clearReviewer() });
+    const out = await run({ after: ["✓ committed 1111111 on feat/demo: 2 file(s)"], committed: "1111111", ...FRESH_SESSION }, { ...deps, reviewerFor: () => clearReviewer() });
 
     // Assert
     deepStrictEqual(
@@ -301,7 +301,7 @@ describe("runDevBatches — back from a batch", () => {
     const after = ["✓ committed 3333333 on feat/demo: 1 file(s)", "⚠ DEMO-PLAN-F2.md could not be marked done: EACCES"];
 
     // Act
-    const out = await run({ after }, deps);
+    const out = await run({ after, committed: "3333333" }, deps);
 
     // Assert
     assertHasLine(out.lines, "⚠ F2 is not marked done in its sheet or the plan: mark it by hand");
@@ -313,7 +313,7 @@ describe("runDevBatches — back from a batch", () => {
     // Arrange
     const { deps } = setup();
     await run({ code: "demo" }, deps);
-    await run({ after: ["✓ committed 3333333 on feat/demo: 1 file(s)", "⚠ DEMO-PLAN-F2.md could not be marked done: EACCES"] }, deps);
+    await run({ after: ["✓ committed 3333333 on feat/demo: 1 file(s)", "⚠ DEMO-PLAN-F2.md could not be marked done: EACCES"], committed: "3333333" }, deps);
 
     // Act
     const later = await run({ code: "demo" }, deps);
@@ -345,7 +345,7 @@ describe("runDevBatches — back from a batch", () => {
     markDone(files, "F1");
 
     // Act
-    const out = await run({ after: ["✓ committed 1111111 on feat/demo: 2 file(s)"] }, { ...deps, reviewerFor: () => llm });
+    const out = await run({ after: ["✓ committed 1111111 on feat/demo: 2 file(s)"], committed: "1111111" }, { ...deps, reviewerFor: () => llm });
 
     // Assert
     strictEqual(out.next?.input.batch, "F2");
@@ -369,7 +369,7 @@ describe("runDevBatches — back from a batch", () => {
     markDone(files, "F1");
 
     // Act
-    await run({ after: ["✓ committed 1111111 on feat/demo: 2 file(s)"] }, { ...deps, reviewerFor: () => llm, route: async () => ({ profile: "small", effort: null }) });
+    await run({ after: ["✓ committed 1111111 on feat/demo: 2 file(s)"], committed: "1111111" }, { ...deps, reviewerFor: () => llm, route: async () => ({ profile: "small", effort: null }) });
 
     // Assert
     strictEqual(llm.acts[0].request.profile, "small");
@@ -1179,7 +1179,7 @@ describe("runDevBatches — the language of the review", () => {
     config.values[ANSWER_LANGUAGE_CONFIG_KEY] = "French";
 
     // Act
-    await run({ after: ["✓ committed 1111111 on feat/demo: 2 file(s)"] }, { ...deps, config, reviewerFor: () => llm });
+    await run({ after: ["✓ committed 1111111 on feat/demo: 2 file(s)"], committed: "1111111" }, { ...deps, config, reviewerFor: () => llm });
 
     // Assert
     strictEqual(config.reads.filter((k) => k === ANSWER_LANGUAGE_CONFIG_KEY).length, 1);
@@ -1196,7 +1196,7 @@ describe("runDevBatches — the language of the review", () => {
     markDone(files, "F1");
 
     // Act
-    await run({ after: ["✓ committed 1111111 on feat/demo: 2 file(s)"] }, { ...deps, reviewerFor: () => llm });
+    await run({ after: ["✓ committed 1111111 on feat/demo: 2 file(s)"], committed: "1111111" }, { ...deps, reviewerFor: () => llm });
 
     // Assert
     assertEachMentions(llm.acts.map((a) => a.prompt), freeTextLanguageLine("", REVIEW_LANGUAGE), 1);

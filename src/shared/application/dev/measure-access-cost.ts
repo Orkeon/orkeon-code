@@ -8,6 +8,7 @@ import { COST_NOT_WIRED, isTestFile, isTestRoot, measuredCost, notComputed, notI
 import type { RepoPack } from "../../domain/dev/repo-pack.ts";
 import { WORKSPACE } from "../../domain/vfs.ts";
 import { NO_READABLE_REPORT, accessCostErrorJudgeFromDiff, reindexErrorJudgeFromDiff, toolFailedJudgeFromDiff } from "./prompts.ts";
+import { firstLineOf } from "../../domain/error-text.ts";
 
 const firstLine = (text: string): string => (text.split("\n")[0] ?? "").trim();
 
@@ -20,7 +21,7 @@ export function costRoots(pack: RepoPack | null): string[] {
 }
 
 function failed(tool: string, error: unknown): AccessCost {
-  return notComputed(toolFailedJudgeFromDiff(tool, firstLine(error instanceof Error ? error.message : String(error))));
+  return notComputed(toolFailedJudgeFromDiff(tool, firstLineOf(error).trim()));
 }
 
 function normalRoot(root: string): string {

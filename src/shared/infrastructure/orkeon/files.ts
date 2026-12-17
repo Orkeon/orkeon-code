@@ -1,13 +1,13 @@
 // Files adapter over file_read, file_write, directory_read and list_mounts. A
 // failed read is rethrown with the tool's own message, the runtime's wrapping gone
 // (withToolMessage): callers tell an absent file from an unreadable one by it. Given a batch's working root, each
-// `/workspace` path is read and written under it (shared/domain/dev/path-rebase.ts). Given the host's context, a path
+// `/workspace` path is read and written under it (shared/domain/path-rebase.ts). Given the host's context, a path
 // spelled as the disk does comes back to the VFS first, and a failure's message comes back with the VFS spellings
 // (shared/domain/host-paths.ts).
 
 import type { Files } from "../../application/ports.ts";
 import type { HostSource } from "../../application/host-context.ts";
-import { toRoot } from "../../domain/dev/path-rebase.ts";
+import { toRoot } from "../../domain/path-rebase.ts";
 import { textToVirtual, toVirtual } from "../../domain/host-paths.ts";
 import type { HostLayout } from "../../domain/host-layout.ts";
 import { layoutOf } from "./host-context.ts";

@@ -9,7 +9,7 @@ import { scriptToolSlot } from "../../../../src/shared/application/dev/script-to
 import { FakePrecedents, PRECEDENTS_SAMPLE } from "../../../support/doubles/fake-precedents.ts";
 import { GIT_DIFF_CHECK } from "../../../../src/crews/dev-verify/domain/commands.ts";
 import type { ValidationRunner } from "../../../../src/crews/dev-verify/application/audit.ts";
-import { runDevVerify } from "../../../../src/crews/dev-verify/application/run-dev-verify.ts";
+import { auditBatch, runDevVerify } from "../../../../src/crews/dev-verify/application/run-dev-verify.ts";
 import { assertBefore } from "./run-dev-verify.assertions.ts";
 import { assertEachMentions, assertMentions, assertOmits } from "../../../support/assertions/text.ts";
 import { FakeConfigStore } from "../../../support/doubles/fake-config-store.ts";
@@ -154,6 +154,43 @@ describe("runDevVerify — the verdict", () => {
       "→ /dev-batches demo F2 — correction: Major Reuse: parses dates by hand",
       "  it appends the gap to the sheet as a new step and runs it; the audit follows by itself (/dev-batches demo F2 --audit resume)",
     ]);
+  });
+
+  it("gives a GAPS verdict and its correction beside the text", async () => {
+    // Arrange
+    const f = setup();
+    f.llm.answers = ["gaps"];
+    f.llm.extractions = [answer([MINOR, MAJOR])];
+
+    // Act
+    const audit = await auditBatch({ batch: "F2" }, f.deps);
+
+    // Assert
+    deepStrictEqual([audit.verdict, audit.finding], ["GAPS", "Major Reuse: parses dates by hand"]);
+  });
+
+  it("gives a VALID verdict beside the text", async () => {
+    // Arrange
+    const f = setup();
+    f.llm.answers = ["fine"];
+    f.llm.extractions = [answer([])];
+
+    // Act
+    const audit = await auditBatch({ batch: "F2" }, f.deps);
+
+    // Assert
+    deepStrictEqual([audit.verdict, audit.finding], ["VALID", undefined]);
+  });
+
+  it("gives no verdict when no audit ran", async () => {
+    // Arrange
+    const f = setup();
+
+    // Act
+    const audit = await auditBatch({ batch: "F2", gateOnly: true }, f.deps);
+
+    // Assert
+    strictEqual(audit.verdict, undefined);
   });
 
   it("T4: recalls mistakes from the sheet's title and the changed code paths, the block in the auditor's brief", async () => {

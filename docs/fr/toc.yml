@@ -71,3 +71,5 @@
       href: ../adr/0028-runtime-downloaded-at-first-start.md
     - name: "ADR 0032 : Les acts des crews dev portent l'élagage de leur boucle d'outils (en anglais)"
       href: ../adr/0032-pruning-in-the-dev-acts.md
+    - name: "ADR 0056 : Les imports entre crews sont une liste exacte (en anglais)"
+      href: ../adr/0056-imports-between-crews.md

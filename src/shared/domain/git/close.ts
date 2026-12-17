@@ -34,6 +34,11 @@ export function isNotFastForward(stderr: string): boolean {
   return /fast-forward/i.test(String(stderr ?? ""));
 }
 
+/** A commit's hash, short or whole. */
+export function isCommitHash(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9a-f]{4,40}$/i.test(value);
+}
+
 export interface GitIdent { name: string; email: string }
 
 /** The identity of `git var GIT_AUTHOR_IDENT` (`Name <email> <time> <tz>`), null when it holds no usable email. */

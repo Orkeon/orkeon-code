@@ -17,7 +17,9 @@ import { createBatchWorktree, mergeValidBatch, removeBatchWorktree } from "../..
 import { concurrencyGitRefusal } from "../../../shared/domain/dev/batches-concurrency.ts";
 import type { BatchesLogEntry } from "../../../shared/domain/dev/batches-state.ts";
 import { parseBatchSheet } from "../../../shared/domain/dev/plan-format.ts";
-import { batchValidLine } from "../../../shared/domain/dev/markers.ts";
+import { nextBatchHop } from "../../../shared/domain/dev/batch-hop.ts";
+import { auditNamedBy, parseChainAnswer } from "../../../shared/domain/dev/chain-answers.ts";
+import type { BatchAudit, ChainAnswer } from "../../../shared/domain/dev/chain-answers.ts";
 import {
   batchBranch, batchWorktreeName, gitBranchExists, gitCommitsNotIn, gitIsIgnored, gitIsIgnoredFolder, gitIsMergedInto, gitWorktreeHead,
   repositoryName, worktreePlace,
@@ -26,6 +28,7 @@ import type { WorktreePlace } from "../../../shared/domain/git/worktree.ts";
 import { shellQuote } from "../../../shared/domain/git/close.ts";
 import { markPlanBatchDone } from "../../dev-implement/domain/sheet-edits.ts";
 import { eventLine, lastEntryOf } from "../domain/batches-log.ts";
+import { auditsDetail } from "../domain/markers.ts";
 import { harvestBatch, optionalSources, seedWorktree } from "./seed-harvest.ts";
 import type { SeedSnapshot, SeedTarget } from "./seed-harvest.ts";
 import { WORKSPACE } from "../../../shared/domain/vfs.ts";
@@ -37,8 +40,9 @@ import {
 } from "./messages.ts";
 import { worktreeCreated as worktreeMade } from "../../../shared/application/git/messages.ts";
 import {
-  GAPS_ROUNDS_MAX, gapsFinding, gapsRoundsOf, isNextStepLine, parseCorrectionLine, parseVerdictFile,
+  GAPS_ROUNDS_MAX, gapsFinding, gapsRoundsOf, isNextStepLine, parseVerdictFile,
 } from "../../../shared/domain/dev/verdict-format.ts";
+import { firstLineOf } from "../../../shared/domain/error-text.ts";
 
 /** What the crew's batch agent is run with. */
 export interface BatchRun {
@@ -153,7 +157,6 @@ interface Slot {
   verdict?: string | null;
 }
 
-const reasonOf = (e: unknown): string => String((e as Error)?.message ?? e).split("\n")[0];
 const stop = (lines: string[], line: string): WaveResult => ({ lines: [...lines, line], stopped: true, refused: true });
 
 /** The name of the wave's repository in a folder of several; undefined in one checkout. */
@@ -222,7 +225,7 @@ async function markPlanDone(files: Pick<Files, "read" | "write">, req: WaveReque
     if (marked !== plan) await files.write(path, marked);
     return [];
   } catch (e) {
-    return [planNotMarked(name, batch, reasonOf(e))];
+    return [planNotMarked(name, batch, firstLineOf(e))];
   }
 }
 
@@ -247,7 +250,7 @@ async function probeRefusal(deps: WaveDeps, req: WaveRequest, place: WorktreePla
     const seen = await deps.probe(place.root);
     if (seen.exitCode === 0 && seen.top.trim() === place.root) return null;
   } catch (e) {
-    return `BLOCKED — ${reasonOf(e)}`;
+    return `BLOCKED — ${firstLineOf(e)}`;
   }
   const repository = repoOf(req);
   return repository === undefined ? `BLOCKED — ${concurrencyGitRefusal(req.concurrency)}` : worktreeGitFailsIn(repository);
@@ -334,7 +337,7 @@ export async function runWave(req: WaveRequest, deps: WaveDeps): Promise<WaveRes
   const running = slots.filter((s) => !s.done);
   for (const slot of running) {
     const event = slot.reopened ? "relaunched" : "launched";
-    req.book.add(eventLine(req.clock(), slot.batch, event, `${slot.place.name} audits ${req.audits(slot.batch)}`));
+    req.book.add(eventLine(req.clock(), slot.batch, event, `${slot.place.name} ${auditsDetail(req.audits(slot.batch))}`));
     lines.push(launchedIn(slot.batch, event, shownOf(req, slot.place)));
   }
   for (const slot of slots.filter((s) => s.done)) lines.push(doneBeforeStop(slot.batch, shownOf(req, slot.place)));
@@ -361,14 +364,15 @@ export async function runWave(req: WaveRequest, deps: WaveDeps): Promise<WaveRes
       // Only a verdict this audit wrote last is relaunched: one the file does not end with is a human's to read.
       if (text === null || parseVerdictFile(text).sections.at(-1)?.verdict !== "GAPS") return outcome;
       const rounds = gapsRoundsOf(text);
-      if (rounds >= GAPS_ROUNDS_MAX || round >= GAPS_ROUNDS_MAX) {
+      // The launches of this wave count too, should the file say fewer.
+      if (nextBatchHop({ after: "audit", verdict: "GAPS", gapsRounds: Math.max(rounds, round) }).to !== "correction") {
         slot.said.push(gapsRoundsHuman(slot.batch, rounds));
         return outcome;
       }
       const finding = gapsFinding(text);
       const fix = finding === undefined ? "" : ` — correction: ${finding}`;
       req.book.add(eventLine(req.clock(), slot.batch, "returned", `GAPS${fix}`));
-      req.book.add(eventLine(req.clock(), slot.batch, "relaunched", `${slot.place.name} audits ${parseVerdictFile(text).sections.length}, round ${rounds + 1}${fix}`));
+      req.book.add(eventLine(req.clock(), slot.batch, "relaunched", `${slot.place.name} ${auditsDetail(parseVerdictFile(text).sections.length)}, round ${rounds + 1}${fix}`));
       slot.said.push(relaunchedAfterGaps(slot.batch, shownOf(req, slot.place), rounds + 1, GAPS_ROUNDS_MAX) +
         (finding === undefined ? NO_CORRECTION_RESUMES : fix));
       if (deps.afterGaps !== undefined) slot.said.push(...await deps.afterGaps(`${slot.place.root}/${req.work}`));
@@ -386,7 +390,7 @@ export async function runWave(req: WaveRequest, deps: WaveDeps): Promise<WaveRes
   const outcomes = new Map<string, BatchOutcome>();
   running.forEach((slot, i) => {
     const s = settled[i];
-    outcomes.set(slot.batch, s.status === "fulfilled" ? s.value : { batch: slot.batch, verdict: "BLOCKED", lines: [`BLOCKED — ${reasonOf(s.reason)}`], spent: 0 });
+    outcomes.set(slot.batch, s.status === "fulfilled" ? s.value : { batch: slot.batch, verdict: "BLOCKED", lines: [`BLOCKED — ${firstLineOf(s.reason)}`], spent: 0 });
   });
   for (const slot of slots.filter((s) => s.done)) outcomes.set(slot.batch, { batch: slot.batch, verdict: "VALID", lines: [], spent: 0 });
 
@@ -442,24 +446,14 @@ export async function runWave(req: WaveRequest, deps: WaveDeps): Promise<WaveRes
 export interface BatchChain {
   /** dev-implement's use case: its JSON answer. */
   implement(input: Record<string, unknown>): Promise<string>;
-  /** dev-verify's, its audit inline in the batch agent (L8P-D2): its lines. */
-  verify(input: Record<string, unknown>): Promise<string>;
+  /** dev-verify's, its audit inline in the batch agent (L8P-D2). */
+  verify(input: Record<string, unknown>): Promise<BatchAudit>;
   /** The tool calls the batch made and the bound past which its callbacks deny them (L8P-D12). */
   spend: { limit: number; calls(): number; exhausted(): boolean };
 }
 
-const WRITTEN = /^written: \S+-VERIFY-(F\d+)\.md\b/m;
-const COMMITTED = /^✓ committed ([0-9a-f]{4,40}) on /m;
-
-function parsed(payload: string): { lines: string[]; next?: { crew?: unknown; input?: Record<string, unknown> } } {
-  try {
-    const value = JSON.parse(payload) as { lines?: unknown; next?: { crew?: unknown; input?: Record<string, unknown> } };
-    if (value !== null && Array.isArray(value.lines)) return { lines: value.lines.map(String), ...(value.next ? { next: value.next } : {}) };
-  } catch {
-    // Not the use case's JSON: its text as lines.
-  }
-  return { lines: payload.split("\n") };
-}
+/** An answer of dev-implement; a text that is not its JSON as lines. */
+const parsed = (payload: string): ChainAnswer => parseChainAnswer(payload) ?? { lines: payload.split("\n") };
 
 /**
  * The chain one batch runs in code, as the command's `completed` chains it for a sequential run: its steps
@@ -470,8 +464,8 @@ export async function runBatchChain(run: BatchRun, launch: Readonly<Record<strin
   const lines: string[] = [];
   const answer = (verdict: BatchOutcome["verdict"], extra: string[] = [], hash?: string): BatchOutcome =>
     ({ batch: run.batch, verdict, ...(hash === undefined ? {} : { hash }), lines: [...lines, ...extra], spent: chain.spend.calls() });
-  const spent = (): BatchOutcome | null =>
-    chain.spend.exhausted() ? answer("BLOCKED", [budgetStop(chain.spend.limit)]) : null;
+  const spent = (): boolean => chain.spend.exhausted();
+  const outOfBudget = (): BatchOutcome => answer("BLOCKED", [budgetStop(chain.spend.limit)]);
 
   const implemented = parsed(await chain.implement({
     ...launch, batch: run.batch, ...(run.steps !== undefined ? { steps: run.steps } : {}),
@@ -479,32 +473,29 @@ export async function runBatchChain(run: BatchRun, launch: Readonly<Record<strin
     ...(run.stale !== undefined && run.stale.length > 0 ? { stale: run.stale } : {}),
   }));
   lines.push(...implemented.lines);
-  const after = spent();
-  if (after !== null) return after;
-  if (implemented.next?.crew !== "dev-verify" || implemented.next.input === undefined) return answer("BLOCKED");
+  const afterSteps = nextBatchHop({ after: "steps", audit: auditNamedBy(implemented), spent: spent() });
+  if (afterSteps.to === "budget") return outOfBudget();
+  if (afterSteps.to !== "audit") return answer("BLOCKED");
 
-  const verified = await chain.verify({ ...implemented.next.input });
-  lines.push(...verified.split("\n"));
-  const audited = spent();
-  if (audited !== null) return audited;
-  const written = WRITTEN.exec(verified);
-  if (written === null || written[1] !== run.batch) {
-    const trimmed = verified.split("\n").map((l) => l.trim()).filter((l) => l !== "");
+  const audit = await chain.verify({ ...afterSteps.input });
+  lines.push(...audit.text.split("\n"));
+  const afterAudit = nextBatchHop({ after: "audit", verdict: audit.verdict ?? null, spent: spent() });
+  if (afterAudit.to === "budget") return outOfBudget();
+  if (audit.verdict === undefined) {
+    const trimmed = audit.text.split("\n").map((l) => l.trim()).filter((l) => l !== "");
     const last = trimmed.at(-1) ?? IT_ANSWERED_NOTHING;
     // The gate's RED names only its own line: the checks that failed say why.
     const fails = trimmed.filter((l) => l.startsWith("FAIL ")).map((l) => l.slice(5));
     return answer("BLOCKED", [stoppedNoVerdict(last, fails)]);
   }
-  const rest = verified.slice(written.index + written[0].length);
-  if (!batchValidLine(run.batch).test(rest)) {
-    const correction = parseCorrectionLine(rest)?.finding;
-    return { ...answer("GAPS"), ...(correction === undefined ? {} : { correction }) };
-  }
+  // The rounds of GAPS are counted on the verdict file, by the wave (runSlot).
+  if (afterAudit.to !== "close") return { ...answer("GAPS"), ...(audit.finding === undefined ? {} : { correction: audit.finding }) };
 
   const closed = parsed(await chain.implement({ ...launch, batch: run.batch, close: true, push: false }));
   lines.push(...closed.lines);
-  const hash = COMMITTED.exec(closed.lines.join("\n"))?.[1];
-  if (hash !== undefined) return answer("VALID", [], hash);
+  const afterClose = nextBatchHop({ after: "close", committed: closed.hash !== undefined, spent: spent() });
+  if (afterClose.to === "done") return answer("VALID", [], closed.hash);
+  if (afterClose.to === "budget") return outOfBudget();
   const failed = closed.lines.map((l) => l.trim()).find((l) => l.startsWith("✗"));
-  return spent() ?? answer("BLOCKED", [closeStop(failed?.replace(/^✗\s*/, ""))]);
+  return answer("BLOCKED", [closeStop(failed?.replace(/^✗\s*/, ""))]);
 }

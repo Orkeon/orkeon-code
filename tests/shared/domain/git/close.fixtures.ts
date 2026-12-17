@@ -83,3 +83,13 @@ export const PUSHED_CHECKS: ReadonlyArray<{ name: string; out: string; pushed: b
   { name: "HEAD alone", out: "abc\n", pushed: false },
   { name: "nothing", out: "", pushed: false },
 ];
+
+/** Values, and whether each is a commit's hash. */
+export const COMMIT_HASHES: ReadonlyArray<{ value: unknown; expected: boolean }> = [
+  { value: "1a2b3c4", expected: true },
+  { value: "0123456789abcdef0123456789abcdef01234567", expected: true },
+  { value: "", expected: false },
+  { value: "abc", expected: false },
+  { value: "HEAD", expected: false },
+  { value: null, expected: false },
+];

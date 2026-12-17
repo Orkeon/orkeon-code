@@ -217,10 +217,10 @@ qu'un programme imprime, dans ce que l'utilisateur tape et dans ce que le modèl
 ### Ce que contrôle le test d'architecture
 
 `tests/repository/architecture.test.ts` analyse chaque import de `src/` et des tests qui en sont le miroir sous `tests/`
-(statique, réexport, de type seul et dynamique) et échoue sur tout import qui enfreint l'une de ces règles ; il n'y a
-pas de liste d'exceptions. Un test du miroir est jugé là où se tient son module : `tests/<path>/<m>.test.ts` garde la
-couche et le groupe de `commands/_lib/` de `src/<path>/<m>.ts`, si bien que le test d'un module du domaine est un
-test du domaine. Les règles :
+(statique, réexport, de type seul et dynamique) et échoue sur tout import qui enfreint l'une de ces règles ; les liens
+entre crews forment une liste à part, et il n'y a pas d'autre liste d'exceptions. Un test du miroir est jugé
+là où se tient son module : `tests/<path>/<m>.test.ts` garde la couche et le groupe de `commands/_lib/` de
+`src/<path>/<m>.ts`, si bien que le test d'un module du domaine est un test du domaine. Les règles :
 
 - un fichier sous `domain/` n'importe que des fichiers du domaine ;
 - un fichier sous `application/` n'importe que des fichiers du domaine et de l'application (ses tests peuvent
@@ -238,6 +238,8 @@ test du domaine. Les règles :
 - un cas d'usage de `commands/_lib/<groupe>/` n'importe que son propre groupe ou la racine de `_lib/`, et un
   `*.cmd.ts` appelle le groupe de son propre dossier ;
 - `ports.ts` réexporte chaque fichier de `application/ports/`, et chaque nom qu'il exporte ;
+- un crew n'est importé que par ses propres fichiers et par `commands/_lib/`, les liens de la liste mis à part
+  (ci-dessous) ;
 - un import relatif nomme son fichier `.ts`, et le code du runtime n'importe rien d'autre que des fichiers relatifs
   (les tests peuvent importer les modules intégrés `node:`) ;
 - le code du runtime n'importe jamais `tests/` : les doublures de test ne sont jamais bundlées ;
@@ -272,9 +274,9 @@ src/
 │   │                  or dispatch<Name>(tokens, deps) → a ticket or a message when the command launches a
 │   │                  crew, and their pure helpers. dev/ (dev, dev-batches, dev-implement, dev-source),
 │   │                  git/ (branch, commit, diff, review), memory/ (memory, memory-admit), project/
-│   │                  (analyze), session/ (clear, export, resume, tasks), settings/ (advisor, agents, choices,
-│   │                  config, effort, hooks, mode, model, output-style, permissions, route, session-config:
-│   │                  the toggle commands, skills, theme), speech/ (say, transcribe, voice), status/ (cache, chat,
+│   │                  (analyze, debug-tool-call), session/ (clear, copy, export, resume, tasks), settings/ (advisor,
+│   │                  agents, choices, config, effort, hooks, mode, model, output-style, permissions, route,
+│   │                  session-config: the toggle commands, skills, theme), speech/ (say, transcribe, voice), status/ (cache, chat,
 │   │                  context, doctor, meta: version, messages: release notes, status, usage, usage-tools);
 │   │                  each group keeps its text in messages.ts (prompts.ts, markers.ts). At the root, what
 │   │                  several families share: args.ts (arguments), dispatch.ts (crew launch, completion
@@ -312,6 +314,24 @@ tests/
 └── config/            the example settings
 mcp/whisper/           the speech MCP server, Python run by uv: whisper_mcp.py, tests/, samples/, smoke.py
 ```
+
+### Imports entre crews
+
+Un crew est un cas d'usage à part : ses fichiers sont importés par lui-même et par les cas d'usage des commandes qui
+le lancent (`commands/_lib/`). Ce dont plusieurs crews ont besoin va dans `src/shared/`. Sept liens franchissent
+cette limite à dessein ([ADR 0056](../adr/0056-imports-between-crews.md)) :
+
+| De | Vers | Raison |
+|---|---|---|
+| `dev-change` | `dev-spec` | Un brief que le modèle oriente vers une fonctionnalité se poursuit en spec dans la même exécution : le cas d'usage, et les messages que les deux affichent |
+| `dev-batches` | `dev-implement` | L'agent de lot d'une vague lance lui-même les étapes et la clôture ; le pilote lit une fiche, un budget, l'arrêt d'une clôture et une marque « fait » selon les règles de ce crew |
+| `dev-batches` | `dev-verify` | Le même agent de lot lance lui-même l'audit, sous la charte de l'auditeur |
+| `agent-run` | `dev-verify` | Il lance les chartes par leur nom, dont celle de l'auditeur |
+| `orkeon/dev-deps.ts` | `dev-implement`, `dev-verify` | Il construit les ports des deux cas d'usage, pour leurs crews et pour un agent de lot sous son worktree |
+| `orkeon/explore-parallel-tool.ts` | `main-loop` | L'adaptateur qui offre au modèle, comme outils de script, les explorateurs parallèles de la boucle principale et la vérification de leurs affirmations |
+
+Le test tient la liste exacte, fichier par fichier (`CREW_EDGES` dans `tests/repository/architecture.fixtures.ts`) :
+un import qui ne suit aucun lien de la liste échoue, et un lien de la liste qu'aucun import n'emprunte échoue aussi.
 
 ### Où vivent les tests
 

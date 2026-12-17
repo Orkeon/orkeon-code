@@ -18,7 +18,7 @@ import type { PullRequestOpener } from "../../../shared/application/git/commit-f
 import { readLanguage } from "../../../shared/application/answer-language.ts";
 import { loadDevContext } from "../../../shared/application/dev/load-dev-context.ts";
 import { batchStepRefusal } from "../../../shared/application/dev/resolve-checkouts.ts";
-import { codeOfPlanInput } from "../../../shared/domain/dev/artefacts.ts";
+import { codeOfPlanInput, isBatchId } from "../../../shared/domain/dev/artefacts.ts";
 import { createWrappedTools } from "../../../shared/application/dev/wrapped-tools.ts";
 import { measureAccessCost } from "../../../shared/application/dev/measure-access-cost.ts";
 import type { CostFile } from "../../../shared/application/dev/measure-access-cost.ts";
@@ -72,6 +72,7 @@ import {
   sheetNotPutBack, sheetNotWritten, shownLog, stepActProblem, testDone, testExited, testRefused, testStillRunning, whitespaceFixed,
   whitespaceNotWritten, wholeSuiteUnplaced, workFolderOutsideMounts,
 } from "./messages.ts";
+import { firstLineOf } from "../../../shared/domain/error-text.ts";
 
 export interface DevImplementInputs {
   batch?: unknown; plan?: unknown; close?: unknown; pr?: unknown; push?: unknown;
@@ -124,17 +125,17 @@ export interface DevImplementDeps {
 
 export interface ImplementAnswer {
   lines: string[];
+  /** The commit of a close. */
+  hash?: string;
   next?: { crew: "dev-verify"; input: { batch: string; plan: string; mode: "fast" | "resume"; hooks?: unknown; effort?: unknown; memoryRecall?: false } };
 }
 
 const RESTORE_TIMEOUT_SECONDS = 900;
-const BATCH = /^F\d+$/;
 const GAPS_ROUNDS_WARNED = 2;
 
-const answer = (lines: string[], next?: ImplementAnswer["next"]): string =>
-  JSON.stringify(next === undefined ? { lines } : { lines, next });
+const answer = (lines: string[], rest: Omit<ImplementAnswer, "lines"> = {}): string =>
+  JSON.stringify({ lines, ...rest } satisfies ImplementAnswer);
 const blocked = (lines: string[], line: string): string => answer([...lines, blockedLine(line)]);
-const reasonOf = (e: unknown): string => String((e as Error)?.message ?? e).split("\n")[0];
 
 interface Run {
   deps: DevImplementDeps;
@@ -191,7 +192,7 @@ async function writeSheet(run: Run, text: string): Promise<string | null> {
   try {
     await run.deps.files.write(run.sheetPath, text);
   } catch (e) {
-    return sheetNotWritten(reasonOf(e));
+    return sheetNotWritten(firstLineOf(e));
   }
   run.sheetText = text;
   return null;
@@ -240,7 +241,7 @@ async function sheetPutBack(run: Run): Promise<string | null> {
     await run.deps.files.write(run.sheetPath, run.sheetText);
     return SHEET_PUT_BACK;
   } catch (e) {
-    return sheetNotPutBack(reasonOf(e));
+    return sheetNotPutBack(firstLineOf(e));
   }
 }
 
@@ -291,7 +292,7 @@ async function tidyChanged(run: Run, changed: readonly string[]): Promise<void> 
       await run.deps.files.write(`${WORKSPACE}/${path}`, tidy.text);
       run.lines.push(whitespaceFixed(path, tidy.fixed));
     } catch (error) {
-      run.lines.push(whitespaceNotWritten(path, tidy.fixed, error instanceof Error ? error.message.split("\n")[0] : String(error)));
+      run.lines.push(whitespaceNotWritten(path, tidy.fixed, firstLineOf(error)));
     }
   }
 }
@@ -498,7 +499,7 @@ async function restore(
   try {
     r = await run.deps.shell.run(command, { timeoutSeconds: RESTORE_TIMEOUT_SECONDS });
   } catch (e) {
-    return { problem: restoreCouldNotRun(command, reasonOf(e)) };
+    return { problem: restoreCouldNotRun(command, firstLineOf(e)) };
   }
   const log = `${run.logFolder}/${batch}-restore.txt`;
   const output = [r.stdout.trimEnd(), r.stderr.trimEnd()].filter((t) => t !== "").join("\n");
@@ -563,11 +564,11 @@ async function refreshIndex(run: Run): Promise<boolean> {
     }
     const errors = await index.refresh(WORKSPACE, files);
     if (errors.length > 0) {
-      run.lines.push(indexReindexFailed(reasonOf(errors[0])));
+      run.lines.push(indexReindexFailed(firstLineOf(errors[0])));
       return false;
     }
   } catch (e) {
-    run.lines.push(indexNotRefreshed(reasonOf(e)));
+    run.lines.push(indexNotRefreshed(firstLineOf(e)));
     return false;
   }
   run.lines.push(indexRefreshed(files.length, run.sheet.batch));
@@ -583,7 +584,7 @@ async function graphAffected(run: Run): Promise<AffectedTests | null> {
     // Relative to the indexed root: affected_tests looks each file up as `<root>/<file>`, an absolute path never resolves.
     return await index.affected([...run.touched].sort());
   } catch (e) {
-    run.lines.push(graphNotRead(reasonOf(e)));
+    run.lines.push(graphNotRead(firstLineOf(e)));
     return null;
   }
 }
@@ -689,7 +690,7 @@ async function verdictState(files: Pick<Files, "read">, path: string): Promise<{
 
 export async function runDevImplement(input: DevImplementInputs, deps: DevImplementDeps): Promise<string> {
   const batch = String(input.batch ?? "").trim();
-  if (!BATCH.test(batch)) return blocked([], batchIsFn(batch));
+  if (!isBatchId(batch)) return blocked([], batchIsFn(batch));
   const plan = typeof input.plan === "string" && input.plan.trim() !== "" ? input.plan.trim() : null;
   const inputContext = prContextOf(input);
   const mode = typeof input.permissionMode === "string" ? input.permissionMode.trim() : "";
@@ -723,11 +724,12 @@ export async function runDevImplement(input: DevImplementInputs, deps: DevImplem
     // GAPS stop, a refused hop): the run's own close pushes the plan's branch once.
     const inRun = input.push !== false && batchesRunCode(await deps.files.read(BATCHES_ACTIVE_RECORD).catch(() => "")) === located.code;
     if (inRun) lines.push(notPushedInRun(located.code));
-    return answer([...lines, ...await closeDevBatch({ ...deps, opener }, {
+    const closed = await closeDevBatch({ ...deps, opener }, {
       pack, work: context.work, located, batch, touched: record.touched, verdictMark: record.verdictMark,
       openPr: input.pr === true, push: input.push !== false && !inRun, today: isoDay(deps.clock()),
       ...(pr === null ? {} : { rules: parseSessionRules(pr.permissionRules) }),
-    })]);
+    });
+    return answer([...lines, ...closed.lines], { hash: closed.hash });
   }
 
   if (!hasTestLayout(pack.layout)) {
@@ -737,7 +739,7 @@ export async function runDevImplement(input: DevImplementInputs, deps: DevImplem
   try {
     sheetText = await deps.files.read(sheetPath);
   } catch (e) {
-    return blocked(lines, cannotBeReadColonReason(`${located.dir}/${located.name}`, reasonOf(e)));
+    return blocked(lines, cannotBeReadColonReason(`${located.dir}/${located.name}`, firstLineOf(e)));
   }
   const verdictPath = `${WORKSPACE}/${located.dir}/${located.prefix}-VERIFY-${batch}.md`;
   const verdicts = await verdictState(deps.files, verdictPath);
@@ -750,7 +752,7 @@ export async function runDevImplement(input: DevImplementInputs, deps: DevImplem
       try {
         await deps.files.write(sheetPath, edit.text);
       } catch (e) {
-        return blocked(lines, correctionProblem(sheetNotWritten(reasonOf(e))));
+        return blocked(lines, correctionProblem(sheetNotWritten(firstLineOf(e))));
       }
       lines.push(correctionAppended(located.name, edit.step, edit.title));
     } else {
@@ -820,12 +822,12 @@ export async function runDevImplement(input: DevImplementInputs, deps: DevImplem
   const planArg = plan ?? located.code;
   const auditMode = verdicts.last === "GAPS" ? "resume" : "fast";
   run.lines.push(batchGreen(batch, auditCommand(planArg, batch, auditMode)));
-  return answer(run.lines, {
+  return answer(run.lines, { next: {
     crew: "dev-verify",
     input: {
       batch, plan: planArg, mode: auditMode,
       ...(input.hooks === undefined ? {} : { hooks: input.hooks }), ...(input.effort === undefined || input.effort === null ? {} : { effort: input.effort }),
       ...(input.memoryRecall === false ? { memoryRecall: false as const } : {}),
     },
-  });
+  } });
 }

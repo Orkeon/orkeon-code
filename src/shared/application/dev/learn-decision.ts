@@ -15,6 +15,7 @@ import { readRefusedFile } from "../shared-memory/memory-settings.ts";
 import { WORKSPACE } from "../../domain/vfs.ts";
 import { alreadyDecided, alreadyRefused, axisDone, cannotBeListed, learnBlockedNotWritten, learnNoWorkFolder, learnOutsideMounts, learnStateInvalid, learnStateLine, learnStateUnreadable, noProposalInNewestFolders, refuseByWords, refusedLeftOut, refusedUnreadable } from "./messages.ts";
 import { cannotBeRead } from "../messages.ts";
+import { firstLineOf } from "../../domain/error-text.ts";
 
 export type DevLearnDecisionArgs = { kind: "accept"; ids: string[] } | { kind: "refuse"; target: string };
 export type DevLearnDecisionDeps = DevContextDeps & { files: Pick<Files, "read" | "list" | "write">; clock: () => Date };
@@ -31,7 +32,6 @@ const MAX_WARNING_CHARS = 200;
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 const isNotFound = (e: unknown): boolean => /not found/i.test(messageOf(e));
-const firstLineOf = (e: unknown): string => messageOf(e).split("\n")[0];
 
 function cut(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`;

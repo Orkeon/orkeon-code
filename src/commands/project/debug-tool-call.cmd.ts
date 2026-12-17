@@ -16,47 +16,15 @@
 //
 // The raw result is printed verbatim: the point of this command is to see what the
 // tool actually returned, so shaping the output would remove its only value.
-import { rawTokens, parseToolCallArgs } from "../_lib/args.ts";
 import { orkeonClock, orkeonToolCatalogue } from "../../shared/infrastructure/orkeon/wiring.ts";
-import { noRegisteredToolSeeList, toolCatalogue } from "../_lib/project/messages.ts";
+import { rawTokens } from "../_lib/args.ts";
+import { runDebugToolCall } from "../_lib/project/debug-tool-call.ts";
+import { showView } from "../_lib/view.ts";
 
 defineCommand({
   name: "debug-tool-call",
   description: "Invoke a registered tool with JSON arguments and print its raw result.",
-  handler: async (args, ctx) => {
-    const tokens = rawTokens(args);
-    const catalogue = orkeonToolCatalogue(ctx.services);
-
-    // No argument: the catalogue. It is the only inspection this surface can offer
-    // until the schema crosses the bridge.
-    if (tokens.length === 0 || tokens[0] === "list") {
-      const names = catalogue.names();
-      return ctx.continue(toolCatalogue(names));
-    }
-
-    const parsed = parseToolCallArgs(tokens);
-    if (!parsed.ok) return ctx.continue(parsed.reason);
-
-    // Orkeon finds a tool case-insensitively: the call and its header use the registered name.
-    const tool = catalogue.find(parsed.tool);
-    if (tool === undefined) {
-      return ctx.continue(noRegisteredToolSeeList(parsed.tool));
-    }
-
-    const clock = orkeonClock();
-    const started = clock().getTime();
-    try {
-      const result = await catalogue.call(tool, parsed.args);
-      ctx.writeLine(`── ${tool} ← ${JSON.stringify(parsed.args)} (${clock().getTime() - started} ms)`);
-      // JSON.stringify, not a table: a tool result is an arbitrary shape and this
-      // command is here to show it is, nesting and casing included.
-      ctx.writeLine(JSON.stringify(result, null, 2));
-      return ctx.continue();
-    } catch (e: any) {
-      // A tool failure is a RESULT here, not a command error: reproducing a failing
-      // call is exactly what one debugs with. The message carries the tool's own
-      // wording (ToolsNamespaceBinding throws with the tool name and arguments).
-      return ctx.continue(`── ${tool} FAILED after ${clock().getTime() - started} ms:\n${String(e?.message ?? e)}`);
-    }
-  },
+  handler: async (args, ctx) => showView(ctx, await runDebugToolCall(rawTokens(args), {
+    catalogue: orkeonToolCatalogue(ctx.services), clock: orkeonClock(), write: (line) => ctx.writeLine(line),
+  })),
 });

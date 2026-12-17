@@ -13,6 +13,7 @@ import {
   exploreParallelBadExpect, exploreParallelBriefTooLong, exploreParallelEmptyBrief, exploreParallelNotABrief, exploreParallelTooMany, exploreReportHeader, structuredBrief,
   unsourcedStatus,
 } from "./prompts.ts";
+import { oneLine } from "../../../shared/domain/text.ts";
 
 /** The most explorers one explore_parallel call runs at once, one per slot: the others wait for a slot to free. */
 export const EXPLORER_CONCURRENCY = 4;
@@ -59,7 +60,6 @@ export interface Brief {
 export type ParsedBriefs = { ok: true; briefs: Brief[] } | { ok: false; refused: string };
 
 /** A field on one line: its whitespace, a newline included, is one space, so it cannot open a line of the brief. */
-const oneLine = (value: string): string => value.replace(/\s+/g, " ").trim();
 
 const texts = (value: unknown): string[] | undefined => {
   const list = typeof value === "string" ? [value] : value;

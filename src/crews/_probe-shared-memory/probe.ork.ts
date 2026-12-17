@@ -31,8 +31,8 @@ import {
 import type { GoldenCase, ProbeFacts } from "./domain/probe-verdict.ts";
 import { goldenHasNoCase } from "./domain/messages.ts";
 import { PROBE_GOAL, PROBE_ROLE } from "./domain/prompts.ts";
+import { firstLineOf } from "../../shared/domain/error-text.ts";
 
-const message = (error: unknown): string => String((error as Error)?.message ?? error).split("\n")[0];
 
 const probe = AgentBuilder()
   .name("probe")
@@ -70,7 +70,7 @@ const probe = AgentBuilder()
       const recalled = (await recalledIds(target.question)).map((p) => p.entry.id);
       supersession = { recalled, superseded };
     } catch (error) {
-      supersession = { error: message(error) };
+      supersession = { error: firstLineOf(error) };
     }
 
     let negative: ProbeFacts["negative"];
@@ -78,7 +78,7 @@ const probe = AgentBuilder()
       const precedents = await recalledIds(caseOf(NEGATIVE_CASE).question);
       negative = { block: buildPrecedentsBlock(precedents), recalled: precedents.map((p) => p.entry.id) };
     } catch (error) {
-      negative = { error: message(error) };
+      negative = { error: firstLineOf(error) };
     }
 
     const reports = (result as { reports?: readonly string[] } | undefined)?.reports ?? [];

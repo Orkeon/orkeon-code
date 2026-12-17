@@ -22,6 +22,7 @@ import {
   NO_INGESTION_ON_REFUSAL, REFUSE_USAGE, admitQuestion, motifTooLong, noPendingCandidate, notACandidateId, notPending,
   stoppedAt, unknownAdmitOption,
 } from "./messages.ts";
+import { oneLine } from "../../../shared/domain/text.ts";
 
 /** The crew that writes an admission, launched exclusively: the host refuses an admission while the previous one is
  *  still being written, so two never write the shared memory side by side; the list, a refusal and the import launch
@@ -47,7 +48,7 @@ export function parseMemoryAdmitArgs(tokens: readonly string[]): { ok: true; arg
   if (tokens[0] === "--refuse") {
     const id = tokens[1];
     if (id === undefined || !ID.test(id)) return { ok: false, text: REFUSE_USAGE };
-    const motif = tokens.slice(2).join(" ").replace(/\s+/g, " ").trim();
+    const motif = oneLine(tokens.slice(2).join(" "));
     if (Array.from(motif).length > MAX_MOTIF_CHARS) return { ok: false, text: motifTooLong(MAX_MOTIF_CHARS) };
     return { ok: true, args: motif === "" ? { kind: "refuse", id } : { kind: "refuse", id, motif } };
   }

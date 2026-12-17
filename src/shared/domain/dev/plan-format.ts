@@ -1,6 +1,7 @@
 // Dev workflow plans: the global plan `<CODE>-PLAN.md` and its batch sheets
 // `<CODE>-PLAN-F<n>.md`, read line by line. Pure, no IO, never throws: a line that
 // looks like a format line but does not match becomes a FormatProblem.
+import { isBatchId } from "./artefacts.ts";
 import {
   ASSUMPTION_BULLET, ASSUMPTION_ROW, ASSUMPTIONS_SECTION, BATCH_LINE, BATCH_PREFIX, BLOCKED_STATE, DEPENDS_ON, DONE_LINE, PLAN_TITLE, SHEET_TITLE,
   REPOSITORY_LINE, STEP_BOX, STEP_HEADING, SUMMARY_HEADING, TDD_LINE,
@@ -112,7 +113,7 @@ export function parseGlobalPlan(text: string): GlobalPlan {
     }
     if (inSummary) {
       const cells = tableCells(t);
-      if (cells && /^F\d+$/.test(cells[0])) {
+      if (cells && isBatchId(cells[0])) {
         if (cells.length < 5) {
           plan.problems.push({ line, message: malformedSummaryRow(t) });
           continue;

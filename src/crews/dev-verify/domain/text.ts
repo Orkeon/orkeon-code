@@ -1,9 +1,15 @@
-// Small text helpers shared by the dev-verify crew: the first line of a message, the lines of
+// Small text helpers shared by the dev-verify crew: the first line of a message or an error, the lines of
 // a command's stdout, and a cut with an ellipsis. Pure.
+import { firstLineOf } from "../../../shared/domain/error-text.ts";
 
 /** The first line of `text`, trimmed; "" for an empty text. */
 export function firstLine(text: string): string {
   return (text.split("\n")[0] ?? "").trim();
+}
+
+/** The first line of an error's message, trimmed. */
+export function errorLine(error: unknown): string {
+  return firstLineOf(error).trim();
 }
 
 /** The lines of a stdout split on "\n" (a "\r" before it dropped), the trailing empty line dropped. */

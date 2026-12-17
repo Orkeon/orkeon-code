@@ -108,11 +108,15 @@ export const CLOSE_LINE = /^\s*→ \/dev-batches (\S+) (F\d+) --close\s*$/;
  *  neither the learning harvest nor a resumed audit takes it as one. Its reason goes in the evidence. */
 export const AUDIT_UNFINISHED_GAP = "the audit did not finish: the step's budget ran out";
 
-/** The opening of the line dev-verify writes when a batch is VALID; /dev-batches looks for it in the audit's output. */
+/** The line dev-verify writes once the verdict file is written: that file, then the capture's folder. */
+export const verdictWrittenLine = (verdict: string, capture: string): string => `written: ${verdict} — capture: ${capture}/`;
+/** That line read back: the verdict file's folder (a work folder may hold a space), its prefix and its batch. */
+export const WRITTEN_LINE = /^written: (.+)\/([A-Za-z0-9][A-Za-z0-9._-]*)-VERIFY-(F\d+)\.md\b/m;
+
+/** The opening of the line dev-verify writes when a batch is VALID. */
 export const batchValidOpening = (batch: string): string => `→ Batch ${batch} VALID.`;
-/** The VALID line of a batch, at the start of a line of dev-verify's output. */
-export const batchValidLine = (batch: string): RegExp =>
-  new RegExp("^" + batchValidOpening(batch).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "m");
+/** That line read back, at the start of a line: the batch. */
+export const VALID_LINE = /^→ Batch (F\d+) VALID\./m;
 
 // ── Written by /dev-plan's sheet, read and edited by /dev-implement ─────────
 

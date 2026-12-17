@@ -6,7 +6,7 @@
 import { sameToolName } from "../agent-policy/permission.ts";
 import { OPERATIONS_TOOL, PATH_READ_TOOLS, PATH_WRITE_TOOLS } from "../agent-policy/rule-sets.ts";
 import { WORKSPACE } from "../vfs.ts";
-import { normalisePath } from "./call-guard.ts";
+import { normalisePath } from "../paths.ts";
 
 /** The tools whose `path` names one file or folder. */
 const PATH_TOOLS: readonly string[] = [...PATH_READ_TOOLS, ...PATH_WRITE_TOOLS];

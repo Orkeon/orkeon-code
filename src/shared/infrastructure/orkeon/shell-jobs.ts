@@ -14,7 +14,7 @@
 
 import type { ShellJobs } from "../../application/ports.ts";
 import type { HostSource } from "../../application/host-context.ts";
-import { textFromRoot, textToRoot } from "../../domain/dev/path-rebase.ts";
+import { textFromRoot, textToRoot } from "../../domain/path-rebase.ts";
 import { commandToVirtual, textToVirtual } from "../../domain/host-paths.ts";
 import { layoutOf } from "./host-context.ts";
 import { pick, shCode } from "./tool-results.ts";

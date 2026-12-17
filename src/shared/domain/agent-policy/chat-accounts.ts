@@ -4,6 +4,7 @@
 // same: the family is offered, and its calls say what to fix (`SignInRequired`: `orkeon chat login <account>`).
 // Anything that is not the documented shape (`{ accounts: [{ name, … }] }`, or its JSON) reads as no account. /chat
 // reads the same records to list the accounts and their readiness. Pure.
+import { oneLine } from "../text.ts";
 
 /** The tool that lists the declared chat accounts. */
 export const CHAT_ACCOUNTS_TOOL = "chat_accounts";
@@ -51,7 +52,7 @@ export const MAX_CHAT_FIELD_CHARS = 160;
 
 /** `text` on one line, its runs of blanks made single spaces, cut at MAX_CHAT_FIELD_CHARS with an ellipsis. */
 export function chatField(text: string): string {
-  const flat = text.replace(/\s+/g, " ").trim();
+  const flat = oneLine(text);
   return flat.length <= MAX_CHAT_FIELD_CHARS ? flat : `${flat.slice(0, MAX_CHAT_FIELD_CHARS - 1)}…`;
 }
 

@@ -7,6 +7,7 @@ import {
   acceptedHarness, acceptedNotAHarnessRule, acceptedNotAnOrkeonCodeChange, acceptedOrkeonCode, acceptedRepository,
   hasTheWrongShape, THE_TOP_LEVEL,
 } from "./messages.ts";
+import { firstLineOf } from "../error-text.ts";
 
 export const LEARN_FOLDER_PATTERN: RegExp = /^learn-\d{4}-\d{2}-\d{2}$/;
 export function learnFolderName(date: string): string {
@@ -130,7 +131,7 @@ export function parseProposalsFile(text: string): { ok: true; file: ProposalsFil
   try {
     raw = JSON.parse(text);
   } catch (e) {
-    return { ok: false, problem: `not JSON (${(e instanceof Error ? e.message : String(e)).split("\n")[0]})` };
+    return { ok: false, problem: `not JSON (${firstLineOf(e)})` };
   }
   try {
     const o = obj(raw, THE_TOP_LEVEL);

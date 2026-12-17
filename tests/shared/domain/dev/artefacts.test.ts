@@ -3,8 +3,8 @@
 import { describe, it } from "node:test";
 import { strictEqual, deepStrictEqual } from "node:assert";
 
-import { classifyArtefact, codeOfPlanInput, compareBatchIds, isCode, CODE_PATTERN } from "../../../../src/shared/domain/dev/artefacts.ts";
-import { KIND_CASES, OTHER_NAMES, PLAIN_CODES, PLAN_CODE_CASES, REFUSED_CODES, SORTED_IDS, UNSORTED_IDS } from "./artefacts.fixtures.ts";
+import { classifyArtefact, codeOfPlanInput, compareBatchIds, isBatchId, isCode, CODE_PATTERN } from "../../../../src/shared/domain/dev/artefacts.ts";
+import { BATCH_ID_CASES, KIND_CASES, OTHER_NAMES, PLAIN_CODES, PLAN_CODE_CASES, REFUSED_CODES, SORTED_IDS, UNSORTED_IDS } from "./artefacts.fixtures.ts";
 
 describe("classifyArtefact", () => {
   for (const c of KIND_CASES) {
@@ -41,6 +41,21 @@ describe("classifyArtefact", () => {
 
       // Assert
       strictEqual(result, null, n);
+    });
+  }
+});
+
+describe("isBatchId", () => {
+  for (const c of BATCH_ID_CASES) {
+    it(`${c.expected ? "accepts" : "refuses"} ${JSON.stringify(c.value)}`, () => {
+      // Arrange
+      const { value } = c;
+
+      // Act
+      const result = isBatchId(value);
+
+      // Assert
+      strictEqual(result, c.expected);
     });
   }
 });

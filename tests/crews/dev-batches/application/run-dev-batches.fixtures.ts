@@ -101,8 +101,8 @@ export const BACK_FROM_F3 = { after: [] };
 /** The runs of a three-batch plan (F1 reopened), each followed by marking its batch done as the chain would. */
 export const THREE_BATCH_RUNS: readonly { input: Record<string, unknown>; then?: (files: FakeFiles) => void }[] = [
   { input: { code: "demo" }, then: (files) => markDone(files, "F1") },
-  { input: { after: ["✓ committed 1111111 on feat/demo: 2 file(s)"] }, then: (files) => markDone(files, "F2") },
-  { input: { after: ["✓ committed 2222222 on feat/demo: 1 file(s)"] }, then: (files) => { markDone(files, "F3"); addF3Assumption(files); } },
+  { input: { after: ["✓ committed 1111111 on feat/demo: 2 file(s)"], committed: "1111111" }, then: (files) => markDone(files, "F2") },
+  { input: { after: ["✓ committed 2222222 on feat/demo: 1 file(s)"], committed: "2222222" }, then: (files) => { markDone(files, "F3"); addF3Assumption(files); } },
   { input: { after: ["→ F3 committed"] } },
 ];
 

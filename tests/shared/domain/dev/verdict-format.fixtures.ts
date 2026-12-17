@@ -67,22 +67,6 @@ export const NEXT_COMMAND_CASES: readonly { name: string; build: "correction" | 
   { name: "builds a resumed audit", build: "audit", mode: "resume", expected: "/dev-batches demo F2 --audit resume" },
 ];
 
-/** Texts the correction line is read off, with what is read. */
-export const CORRECTION_LINE_CASES: readonly { name: string; text: string; expected: { code: string; batch: string; finding: string } | null }[] = [
-  {
-    name: "reads the correction line after the verdict file's line",
-    text: "written: w/demo/DEMO-VERIFY-F2.md — capture: x/\n→ /dev-batches demo F2 — correction: Major Test: x ",
-    expected: { code: "demo", batch: "F2", finding: "Major Test: x" },
-  },
-  {
-    name: "reads a plan path as the code",
-    text: "→ /dev-batches w/demo/DEMO-PLAN.md F3 — correction: Blocking Scope: y",
-    expected: { code: "w/demo/DEMO-PLAN.md", batch: "F3", finding: "Blocking Scope: y" },
-  },
-  { name: "reads nothing of a close line", text: "→ /dev-batches demo F2 --close", expected: null },
-  { name: "reads nothing of a correction quoted inside a line", text: "| Major | the log says → /dev-batches demo F2 — correction: z |", expected: null },
-];
-
 /** Lines told apart as a batch's next step or not. */
 export const NEXT_STEP_LINE_CASES: readonly { name: string; line: string; expected: boolean }[] = [
   { name: "takes a correction line", line: "→ /dev-batches demo F2 — correction: Major Test: x", expected: true },

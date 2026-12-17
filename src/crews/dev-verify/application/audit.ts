@@ -18,7 +18,7 @@ import { outputTail, runGuards, shellRuleGuard } from "../../../shared/domain/de
 import type { PermissionRule } from "../../../shared/domain/agent-policy/permission.ts";
 import { readBudgetExhausted } from "../../../shared/domain/dev/step-budget.ts";
 import { checkValidation, validationLine } from "../../../shared/domain/dev/test-commands.ts";
-import { firstLine } from "../domain/text.ts";
+import { errorLine } from "../domain/text.ts";
 import { undecidedNotRun } from "../domain/verdict.ts";
 import type { AuditBriefInput, ValidationReport } from "./audit-brief.ts";
 import { AUDITOR_SYSTEM } from "./prompts.ts";
@@ -43,7 +43,6 @@ export interface RecordingRunner extends ValidationRunner { runs(): ValidationRu
 
 const sameCommand = (a: string, b: string): boolean => a.trim() === b.trim();
 
-const reasonOf = (error: unknown): string => firstLine(error instanceof Error ? error.message : String(error));
 
 export { outputTail };
 
@@ -96,7 +95,7 @@ export function shellValidationRunner(
       try {
         result = await shell.run(check.command, { timeoutSeconds: VALIDATION_TIMEOUT_SECONDS });
       } catch (error) {
-        const outcome = notRunOutcome(reasonOf(error));
+        const outcome = notRunOutcome(errorLine(error));
         return { report: { command: cmd, outcome, tail: "" }, line: null, notRun: notRunLine(cmd, outcome) };
       }
       const tail = outputTail(result.stdout, result.stderr);
@@ -165,7 +164,7 @@ async function blocked(
   try {
     await files.write(`${captureFolder}/${name}`, `${outcome.reply.trimEnd()}\n--- problems\n${outcome.problems.join("\n")}\n`);
   } catch (error) {
-    return { ok: false, text: blockedUnwritable(`${captureShown}/${name}`, reasonOf(error)) };
+    return { ok: false, text: blockedUnwritable(`${captureShown}/${name}`, errorLine(error)) };
   }
   const first = outcome.problems[0] ?? NO_PROBLEM_RECORDED;
   if (outcome.reason === "unparsable") {
@@ -211,7 +210,7 @@ async function writeValidations(
     await files.write(`${captureFolder}/validations.txt`, `${log.join("\n\n")}\n`);
     return null;
   } catch (error) {
-    return blockedUnwritable(`${captureShown}/validations.txt`, reasonOf(error));
+    return blockedUnwritable(`${captureShown}/validations.txt`, errorLine(error));
   }
 }
 

@@ -13,6 +13,7 @@ import {
   SOURCE_UNDER_CLAUDE, bothSpecAndChange, neitherSpecNorChange, noSourceToPlan, notASource, planOutsideWorkspace, planSourceUnreadable,
   severalCodes,
 } from "./messages.ts";
+import { firstLineOf } from "../../domain/error-text.ts";
 
 export interface ResolvedSource {
   kind: SourceKind;
@@ -26,7 +27,6 @@ export const MAX_SOURCE_CHARS = 200_000;
 type Resolution = { ok: true; source: ResolvedSource } | { ok: false; text: string };
 
 const LIST_CAP = 500;
-const firstLine = (e: unknown): string => (e instanceof Error ? e.message : String(e)).split("\n")[0];
 const refuse = (text: string): Resolution => ({ ok: false, text });
 
 function resolved(kind: SourceKind, code: string, folderShown: string, fileName: string): Resolution {
@@ -110,7 +110,7 @@ export async function readPlanSource(
   try {
     text = await files.read(`${WORKSPACE}/${source.sourceShown}`, MAX_SOURCE_CHARS);
   } catch (e) {
-    return { ok: false, text: planSourceUnreadable(source.sourceShown, firstLine(e)) };
+    return { ok: false, text: planSourceUnreadable(source.sourceShown, firstLineOf(e)) };
   }
   return { ok: true, text, parsed: parsePlanSource(text, source.kind) };
 }

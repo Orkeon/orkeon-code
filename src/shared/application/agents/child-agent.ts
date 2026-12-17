@@ -14,6 +14,7 @@ import {
   CHILD_ENDED_WITHOUT_REPLY, CHILD_FAILED, STOPPED_BY_TASKS_STOP, instancesNotWritten, startedInBackground, tasksStopLine,
   NO_FAN_OUT_ROOM, fanOutSettled, fanOutTimedOut, waitReturnedAtOnce,
 } from "./messages.ts";
+import { firstLineOf } from "../../domain/error-text.ts";
 
 type StateBag = Pick<SessionStore, "readState" | "writeState">;
 
@@ -57,7 +58,6 @@ export function readChildOutcome(raw: unknown): ChildOutcome | undefined {
   return undefined;
 }
 
-const firstLine = (error: unknown): string => String((error as Error)?.message ?? error).split("\n")[0];
 
 /**
  * The child's side of the protocol: it says its instance id under instanceKey(key) when it knows it, runs `work`, and
@@ -84,7 +84,7 @@ export async function leaveChildOutcome(
     written(await store(key, { ok: true, reply }));
     return reply;
   } catch (error) {
-    const write = await store(key, { ok: false, error: firstLine(error) }).catch(() => undefined);
+    const write = await store(key, { ok: false, error: firstLineOf(error) }).catch(() => undefined);
     if (write !== undefined) written(write);
     throw error;
   }
@@ -136,7 +136,7 @@ export function createChildBoard(deps: BoardDeps, run: { crew: string; step: str
       written = text;
       writtenAt = at;
     } catch (error) {
-      if (!warned) deps.log.warn(instancesNotWritten(run.crew, firstLine(error)));
+      if (!warned) deps.log.warn(instancesNotWritten(run.crew, firstLineOf(error)));
       warned = true;
     }
   }
@@ -280,7 +280,7 @@ export async function runChildAct(deps: ChildDeps, call: ChildCall): Promise<str
   } catch (error) {
     // The wait itself failed (the run was cancelled, the host refused a read): the child goes with it.
     record.state = "failed";
-    record.error = firstLine(error);
+    record.error = firstLineOf(error);
     runtime.stop(record.id);
     throw error;
   } finally {
@@ -358,7 +358,7 @@ export async function runChildFanOut(
           // A spawn refused because the run was cancelled (BackgroundAgents.Spawn checks the token first) is the
           // cancel itself: thrown to the wait's catch, which settles every call still out as cancelled.
           if (deps.cancelled?.() === true) throw error;
-          settled[i] = { status: "refused", error: firstLine(error) };
+          settled[i] = { status: "refused", error: firstLineOf(error) };
           runtime.retire(calls[i].key);
         }
       }
@@ -410,7 +410,7 @@ export async function runChildFanOut(
   } catch (error) {
     // The wait itself failed (the run was cancelled, the host refused a read): every child still out goes with it.
     stopPending();
-    const why = firstLine(error);
+    const why = firstLineOf(error);
     for (const i of pending()) settled[i] = { status: "cancelled", error: why };
     failure = error;
   }

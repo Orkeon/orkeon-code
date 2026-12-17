@@ -20,12 +20,12 @@ import {
   FOLDER_READ_TOOLS, OPERATIONS_TOOL, PATH_READ_TOOLS, PATH_WRITE_TOOLS, UNSCOPED_READ_TOOLS, UNSCOPED_WRITE_TOOLS,
   denyEach, denyWhole,
 } from "./rule-sets.ts";
-import { normalisePath, reachedPaths } from "../dev/call-guard.ts";
+import { normalisePath } from "../paths.ts";
 import { textToVirtual, toVirtual } from "../host-paths.ts";
 import { IDENTITY_HOST } from "../host-layout.ts";
 import type { HostLayout } from "../host-layout.ts";
 import { MOUNT_POINTS, WORKSPACE } from "../vfs.ts";
-import { ambiguousInputKey } from "./tool-input.ts";
+import { ambiguousInputKey, reachedPaths } from "./tool-input.ts";
 import { ambiguousArgument } from "./prompts.ts";
 import {
   holdsAQuote, namesEveryPath, namesEveryPathNoRule, outsideAllow, outsideUserList, PATH_ENTRY_RULE, refusedByDeny,

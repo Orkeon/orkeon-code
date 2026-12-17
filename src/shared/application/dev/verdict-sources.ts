@@ -8,11 +8,11 @@ import { LEARN_FILE } from "../../domain/shared-memory/verdict-rows.ts";
 import type { VerdictSource } from "../../domain/shared-memory/verdict-rows.ts";
 import { folderListsTooMany, workListsTooMany } from "./messages.ts";
 import { cannotBeRead } from "../messages.ts";
+import { firstLineOf } from "../../domain/error-text.ts";
 
 export const WORK_LIST_CAP = 1000;
 export const FOLDER_LIST_CAP = 500;
 
-const firstLine = (e: unknown): string => (e instanceof Error ? e.message : String(e)).split("\n")[0];
 const bare = (entry: string): string => entry.replace(/\/+$/, "");
 
 async function listOrEmpty(files: Pick<Files, "list">, path: string, cap: number): Promise<string[]> {
@@ -39,7 +39,7 @@ export async function readVerdictSources(
       try {
         sources.push({ code, name, text: await files.read(`${work.vfsPath}/${code}/${name}`) });
       } catch (error) {
-        warnings.push(cannotBeRead(`${work.folder}/${code}/${name}`, firstLine(error)));
+        warnings.push(cannotBeRead(`${work.folder}/${code}/${name}`, firstLineOf(error)));
       }
     }
   }
