@@ -205,9 +205,10 @@ prints, in what the user types and in what the model writes.
 ### What the architecture test checks
 
 `tests/repository/architecture.test.ts` parses every import of `src/` and of the tests that mirror it under `tests/`
-(static, re-export, type-only and dynamic) and fails on any import that breaks one of these rules; there is no
-exception list. A test of the mirror is judged where its module stands: `tests/<path>/<m>.test.ts` keeps the layer
-and the `commands/_lib/` group of `src/<path>/<m>.ts`, so a test of a domain module is a domain test. The rules:
+(static, re-export, type-only and dynamic) and fails on any import that breaks one of these rules; the edges
+between crews are a list of their own, and there is no exception list besides. A test of the mirror is judged where
+its module stands: `tests/<path>/<m>.test.ts` keeps the layer and the `commands/_lib/` group of `src/<path>/<m>.ts`,
+so a test of a domain module is a domain test. The rules:
 
 - a file under `domain/` imports domain files only;
 - a file under `application/` imports domain and application files only (its tests may import `tests/` besides):
@@ -223,6 +224,7 @@ and the `commands/_lib/` group of `src/<path>/<m>.ts`, so a test of a domain mod
 - a use case of `commands/_lib/<group>/` imports its own group or the root of `_lib/` only, and a `*.cmd.ts` calls
   the group of its own folder;
 - `ports.ts` re-exports every file of `application/ports/`, and every name it exports;
+- a crew is imported by its own files and `commands/_lib/` only, the listed edges aside (below);
 - a relative import names its `.ts` file, and runtime code imports nothing but relative files (tests may import
   `node:` built-ins);
 - runtime code never imports `tests/`: the test doubles are never bundled;
@@ -256,9 +258,9 @@ src/
 │   │                  or dispatch<Name>(tokens, deps) → a ticket or a message when the command launches a
 │   │                  crew, and their pure helpers. dev/ (dev, dev-batches, dev-implement, dev-source),
 │   │                  git/ (branch, commit, diff, review), memory/ (memory, memory-admit), project/
-│   │                  (analyze), session/ (clear, export, resume, tasks), settings/ (advisor, agents, choices,
-│   │                  config, effort, hooks, mode, model, output-style, permissions, route, session-config:
-│   │                  the toggle commands, skills, theme), speech/ (say, transcribe, voice), status/ (cache, chat,
+│   │                  (analyze, debug-tool-call), session/ (clear, copy, export, resume, tasks), settings/ (advisor,
+│   │                  agents, choices, config, effort, hooks, mode, model, output-style, permissions, route,
+│   │                  session-config: the toggle commands, skills, theme), speech/ (say, transcribe, voice), status/ (cache, chat,
 │   │                  context, doctor, meta: version, messages: release notes, status, usage, usage-tools);
 │   │                  each group keeps its text in messages.ts (prompts.ts, markers.ts). At the root, what
 │   │                  several families share: args.ts (arguments), dispatch.ts (crew launch, completion
@@ -296,6 +298,24 @@ tests/
 └── config/            the example settings
 mcp/whisper/           the speech MCP server, Python run by uv: whisper_mcp.py, tests/, samples/, smoke.py
 ```
+
+### Imports between crews
+
+A crew is a use case of its own: its files are imported by itself and by the command use cases that launch it
+(`commands/_lib/`). What several crews need goes to `src/shared/`. Seven edges cross that line on purpose
+([ADR 0056](adr/0056-imports-between-crews.md)):
+
+| From | To | Reason |
+|---|---|---|
+| `dev-change` | `dev-spec` | A brief the model routes as a feature goes on as a spec in the same run: the use case, and the messages both print |
+| `dev-batches` | `dev-implement` | A batch agent of a wave runs the steps and the close itself; the driver reads a sheet, a budget, a close's stop and a done mark by that crew's rules |
+| `dev-batches` | `dev-verify` | The same batch agent runs the audit itself, under the auditor's charter |
+| `agent-run` | `dev-verify` | It runs the charters by name, the auditor's among them |
+| `orkeon/dev-deps.ts` | `dev-implement`, `dev-verify` | It builds the ports of both use cases, for their crews and for a batch agent under its worktree |
+| `orkeon/explore-parallel-tool.ts` | `main-loop` | The adapter that offers the main loop's fan-out and its claim check to the model as script tools |
+
+The test holds the exact list, file by file (`CREW_EDGES` in `tests/repository/architecture.fixtures.ts`): an import
+along no listed edge fails, and so does a listed edge no import takes.
 
 ### Where the tests live
 

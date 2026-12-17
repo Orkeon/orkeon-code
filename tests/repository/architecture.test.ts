@@ -22,6 +22,8 @@
 //   - a file of commands/_lib/<group>/ imports its own group, the root of
 //     commands/_lib/ and what lies outside commands/_lib/, never another group;
 //     a commands/<group>/*.cmd.ts likewise calls the use cases of its own group;
+//   - a crew is imported by its own files and commands/_lib/ only; another crew or shared/ that needs one takes an
+//     edge of CREW_EDGES, listed file by file with its reason, and every listed edge is taken (ADR 0056);
 //   - a relative import names its .ts file (the runtime bundler resolves
 //     specifiers as written), and runtime code imports nothing but relative
 //     files (tests may import node: built-ins);
@@ -49,17 +51,17 @@
 //     declares them for every file, so the type check lets any file call
 //     `tools.shellCommand(...)`);
 //   - only a *.cmd.ts calls defineCommand or defineAsyncCommand.
-// There is no exception list: the last entries went with the compaction's move
+// CREW_EDGES aside, the allow-list that is its own rule, there is no exception list: the last entries went with the compaction's move
 // onto the ports, so an import or a global that breaks a rule fails the test.
 // The rules, the layer tables and the parsers live in architecture.fixtures.ts, with the cases they are tested on.
 import { describe, it } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert";
 import {
   ADAPTER_IMPORT_CASES, APPLICATION_IMPORT_CASES, BOUND_NAMES_SOURCE, CLOCK_CASES, COMMAND_GROUP_IMPORT_CASES,
-  COMMAND_IMPORT_CASES, FIXTURES_IMPORT_CASES, LIB_GROUP_IMPORT_CASES, PORTS_BARREL, PORTS_FOLDER, barrelGaps, GLOBAL_NAMES, GLOBAL_RULE_CASES, GLOBALS_IMPORT_CASES, IMPORT_FORMS_SOURCE, LAYER_CASES,
+  COMMAND_IMPORT_CASES, CREW_EDGES, CREW_EDGE_CASES, FIXTURES_IMPORT_CASES, LIB_GROUP_IMPORT_CASES, PORTS_BARREL, PORTS_FOLDER, barrelGaps, GLOBAL_NAMES, GLOBAL_RULE_CASES, GLOBALS_IMPORT_CASES, IMPORT_FORMS_SOURCE, LAYER_CASES,
   LAYER_IMPORT_CASES, MIRROR_IMPORT_CASES, PLACE_CASES, PLACEMENT_CASES, TESTS_IMPORT_CASES, UNBOUND_GLOBALS_SOURCE,
-  UNBOUND_GLOBALS_USES, COMMANDS_LIB, COMMAND_GROUP_RULE, LIB_GROUP_RULE, brokenFixturesRule, brokenGlobalRule,
-  brokenPlacementRule, brokenRules, clockRuleBreaks, collectImports, crewHandoffBreaks, cyclesOf, edge, graphOf, layerOf, placeOf,
+  UNBOUND_GLOBALS_USES, COMMANDS_LIB, COMMAND_GROUP_RULE, CREW_EDGE_RULE, LIB_GROUP_RULE, brokenFixturesRule, brokenGlobalRule,
+  brokenPlacementRule, brokenRules, clockRuleBreaks, collectImports, crewEdgeBreaks, crewHandoffBreaks, cyclesOf, edge, graphOf, layerOf, placeOf,
   readAllSources, readSources, runtimeGlobalUses, specifiersOf, usesIn,
 } from "./architecture.fixtures.ts";
 
@@ -115,6 +117,19 @@ describe("architecture: import parsing", () => {
 
       // Assert
       deepStrictEqual(broken, c.broken);
+    });
+  }
+
+  for (const c of CREW_EDGE_CASES) {
+    it(c.name, () => {
+      // Arrange
+      const { imports, allowed } = c;
+
+      // Act
+      const breaks = crewEdgeBreaks(imports, allowed);
+
+      // Assert
+      deepStrictEqual(breaks, { unlisted: c.unlisted, unused: c.unused });
     });
   }
 
@@ -259,6 +274,17 @@ describe("architecture: dependency rule", () => {
 
     // Assert
     deepStrictEqual(broken, []);
+  });
+
+  it("a crew is reached from another crew or from shared/ along the listed edges only, each of them taken", () => {
+    // Arrange
+    const imports = collectImports(readSources());
+
+    // Act
+    const breaks = crewEdgeBreaks(imports, CREW_EDGES);
+
+    // Assert
+    deepStrictEqual(breaks, { unlisted: [], unused: [] }, CREW_EDGE_RULE);
   });
 
   it("the ports barrel re-exports every file of application/ports/", () => {

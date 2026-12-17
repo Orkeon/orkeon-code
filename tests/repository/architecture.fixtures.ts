@@ -155,6 +155,59 @@ export function brokenRules(imp: Import): string[] {
   return broken;
 }
 
+export const CREW_EDGE_RULE =
+  "a crew is imported by its own files and commands/_lib/ only: another crew or shared/ needs its edge listed in CREW_EDGES, with its reason (ADR 0056)";
+
+/** An import that reaches a crew from another crew, or from shared/, and why it is allowed. */
+export interface CrewEdge { from: string; to: string; why: string }
+
+const CREWS = "src/crews/";
+const ORKEON = "src/shared/infrastructure/orkeon/";
+/** Every allowed edge, file by file (docs/architecture.md gives them crew by crew): the list is exact, so an edge no
+ *  import uses any more leaves it. */
+export const CREW_EDGES: readonly CrewEdge[] = [
+  ...[
+    ["application/run-dev-change.ts", "dev-spec/application/run-dev-spec.ts"],
+    ["application/run-dev-change.ts", "dev-spec/application/messages.ts"],
+  ].map(([from, to]) => ({ from: `${CREWS}dev-change/${from}`, to: `${CREWS}${to}`, why: "a brief routed as a feature goes on as a spec in the same run" })),
+  ...[
+    ["crew.ork.ts", "dev-implement/application/run-dev-implement.ts"],
+    ["crew.ork.ts", "dev-implement/domain/roles.ts"],
+    ["crew.ork.ts", "dev-verify/application/run-dev-verify.ts"],
+    ["crew.ork.ts", "dev-verify/domain/auditor-charter.ts"],
+  ].map(([from, to]) => ({ from: `${CREWS}dev-batches/${from}`, to: `${CREWS}${to}`, why: "a batch agent of a wave runs the steps, the audit and the close itself" })),
+  ...[
+    ["application/messages.ts", "dev-implement/domain/markers.ts"],
+    ["application/run-dev-batches.ts", "dev-implement/domain/markers.ts"],
+    ["application/run-wave.ts", "dev-implement/domain/sheet-edits.ts"],
+    ["domain/batch-waves.ts", "dev-implement/domain/step-section.ts"],
+    ["domain/batches-budget.ts", "dev-implement/domain/implement-budget.ts"],
+  ].map(([from, to]) => ({ from: `${CREWS}dev-batches/${from}`, to: `${CREWS}${to}`, why: "the driver reads a sheet, a budget, a stop and a done mark by the rules of the crew it launches" })),
+  { from: `${CREWS}agent-run/crew.ork.ts`, to: `${CREWS}dev-verify/domain/auditor-charter.ts`, why: "the charters it runs are named by the crews that own them" },
+  ...["dev-implement/application/run-dev-implement.ts", "dev-implement/application/report-writes.ts",
+    "dev-verify/application/run-dev-verify.ts", "dev-verify/domain/auditor-charter.ts"]
+    .map((to) => ({ from: `${ORKEON}dev-deps.ts`, to: `${CREWS}${to}`, why: "it builds the ports of both use cases, for their crews and for a batch agent" })),
+  ...["explore-parallel.ts", "fan-out-judge.ts", "verify-claims.ts"]
+    .map((to) => ({ from: `${ORKEON}explore-parallel-tool.ts`, to: `${CREWS}main-loop/application/${to}`, why: "the adapter that offers the main loop's fan-out as a script tool" })),
+];
+
+const crewOf = (file: string): string | null => /^src\/crews\/([^/]+)\//u.exec(file)?.[1] ?? null;
+
+/** Whether a runtime import reaches a crew from another crew or from shared/. commands/ launches the crews: its own
+ *  rules hold it (COMMAND_CREWS_RULE). */
+export function reachesACrew(imp: Import): boolean {
+  const target = imp.to === null ? null : crewOf(imp.to);
+  if (target === null || !imp.from.startsWith("src/") || imp.from.startsWith(COMMANDS)) return false;
+  return crewOf(imp.from) !== target;
+}
+
+/** The imports that reach a crew along no listed edge, and the listed edges no import takes. */
+export function crewEdgeBreaks(imports: readonly Import[], allowed: readonly CrewEdge[]): { unlisted: string[]; unused: string[] } {
+  const taken = new Set(imports.filter(reachesACrew).map((imp) => edge(imp.from, imp.to ?? imp.specifier)));
+  const listed = new Set(allowed.map((e) => edge(e.from, e.to)));
+  return { unlisted: [...taken].filter((e) => !listed.has(e)), unused: [...listed].filter((e) => !taken.has(e)) };
+}
+
 export const PORTS_BARREL = "src/shared/application/ports.ts";
 export const PORTS_FOLDER = "src/shared/application/ports/";
 
@@ -431,6 +484,26 @@ export const ADAPTER_IMPORT_CASES: readonly ImportCase[] = [WIRING, "src/shared/
     broken: [LIB_RULE],
   },
 ]);
+
+const CREW_A = "src/crews/a/application/run-a.ts";
+const CREW_B = "src/crews/b/domain/b.ts";
+const CREW_EDGE: CrewEdge = { from: CREW_A, to: CREW_B, why: "a case" };
+const taking = (from: string, to: string): Import => ({ from, specifier: "./x.ts", to });
+export const CREW_EDGE_CASES: ReadonlyArray<{
+  name: string; imports: readonly Import[]; allowed: readonly CrewEdge[]; unlisted: string[]; unused: string[];
+}> = [
+  { name: "refuses a crew that imports another along no listed edge", imports: [taking(CREW_A, CREW_B)], allowed: [], unlisted: [edge(CREW_A, CREW_B)], unused: [] },
+  {
+    name: "refuses another file of the same two crews",
+    imports: [taking(CREW_A, CREW_B), taking("src/crews/a/domain/a.ts", CREW_B)], allowed: [CREW_EDGE],
+    unlisted: [edge("src/crews/a/domain/a.ts", CREW_B)], unused: [],
+  },
+  { name: "refuses an adapter that imports a crew along no listed edge", imports: [taking(WIRING, CREW_B)], allowed: [], unlisted: [edge(WIRING, CREW_B)], unused: [] },
+  { name: "lets a listed edge be taken", imports: [taking(CREW_A, CREW_B)], allowed: [CREW_EDGE], unlisted: [], unused: [] },
+  { name: "names a listed edge no import takes", imports: [], allowed: [CREW_EDGE], unlisted: [], unused: [edge(CREW_A, CREW_B)] },
+  { name: "leaves a crew's own imports alone", imports: [taking("src/crews/b/application/run-b.ts", CREW_B)], allowed: [], unlisted: [], unused: [] },
+  { name: "leaves the command use cases and the tests alone", imports: [taking("src/commands/_lib/dev/x.ts", CREW_B), taking("tests/crews/a/application/run-a.test.ts", CREW_B)], allowed: [], unlisted: [], unused: [] },
+];
 
 const OUT_OF_COMMANDS_RULE = "domain and application never import commands/ nor an entry point";
 const importOf = (from: string, to: string): Import => ({ from, specifier: "./x.ts", to });
