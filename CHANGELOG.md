@@ -27,6 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - While a turn runs or is queued, `/resume` says so and loads nothing. The answer used to land in the
   session just loaded.
 
+### Fixed — `/export` wrote a conversation without its messages
+
+- When the runtime stored the messages under `Role` and `Content`, `/export` wrote each one as `**?:**` with no text. It
+  now reads them in either casing.
+
 ## [1.1.0] - 2026-12-01
 
 ### Changed — the pin moves to Orkeon 1.5.0
