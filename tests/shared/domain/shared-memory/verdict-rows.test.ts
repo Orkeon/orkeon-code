@@ -7,28 +7,15 @@ import { strictEqual, deepStrictEqual } from "node:assert";
 
 import { parseVerdictFile } from "../../../../src/shared/domain/dev/verdict-format.ts";
 import {
-  LEARN_FILE, MIN_MOTIF_BATCHES, axisListing, backlogByAxis, canonicalAxis, collectLearnRows, foldText,
+  LEARN_FILE, MIN_MOTIF_BATCHES, axisListing, backlogByAxis, canonicalAxis, collectLearnRows,
   learnRowsOf, rowId, rowIdSource, shortCell, untreated,
 } from "../../../../src/shared/domain/shared-memory/verdict-rows.ts";
 import {
-  AXES, BACKLOG_ROWS, DEMO_ROWS, FOLDS, LEARN_FILE_NAMES, RECORDED_AXES, SHORT_CELLS, STOPPED_AUDIT, TWO_FOLDERS,
+  AXES, BACKLOG_ROWS, DEMO_ROWS, LEARN_FILE_NAMES, RECORDED_AXES, SHORT_CELLS, STOPPED_AUDIT, TWO_FOLDERS,
   VALID_THEN_GAPS, demo, project, recorded, row, sources, treatedIds,
 } from "./verdict-rows.fixtures.ts";
 
-describe("foldText and canonicalAxis", () => {
-  for (const c of FOLDS) {
-    it(`folds case and diacritics: ${c.name}`, () => {
-      // Arrange
-      const { text } = c;
-
-      // Act
-      const folded = foldText(text);
-
-      // Assert
-      strictEqual(folded, c.expected);
-    });
-  }
-
+describe("canonicalAxis", () => {
   for (const c of AXES) {
     it(`matches an axis by folded prefix, the plan alias, else the trimmed label: ${c.name}`, () => {
       // Arrange

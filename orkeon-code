@@ -8,7 +8,8 @@
 #   ./orkeon-code --version                # Code's version, where it runs from, the Orkeon expected and found
 #   ./orkeon-code --trust                  # this run only, without asking (nothing stored)
 #   ./orkeon-code -c | --continue          # the last session of this project, its conversation back
-#   ./orkeon-code --resume [<n> | <id>]    # list the saved sessions of this project and pick one
+#   ./orkeon-code --resume                 # list the saved sessions of this project and pick one
+#   ./orkeon-code --resume <n | id | words> # that one: its number, the start of its id, or words of what was asked
 #   ./orkeon-code trust list | add <path> | remove <path> | check <path> [--trust]   # check: exit 0, 3 or 4
 #   ./orkeon-code setup                    # write ~/.orkeon-code/appsettings.json (never the key)
 #   ./orkeon-code run <crew> [--inputs JSON] [--workspace DIR | --demo] [--trust] [-- orkeon run args]
@@ -33,9 +34,20 @@
 #
 # Sessions: every start is a fresh session. The runtime saves the conversation when the REPL ends,
 # outside the project (<state>/sessions, or .crew-output/projects/<slug>/sessions in a clone); the
-# next start moves it to history/ beside it, where the 50 newest are kept
-# (ORKEON_CODE_SESSIONS_KEEP). --continue brings the last one back, --resume <n or id> an older one;
-# /resume lists them inside the REPL. A bare --llm-log after -- goes to <state>/llm-logs.
+# next start moves it to history/ beside it, where the 50 newest sessions are kept
+# (ORKEON_CODE_SESSIONS_KEEP), each under the time it was saved, with at most 5 copies of one session. --continue brings the last one back, --resume an
+# older one: alone, it lists them (date, messages, start of the id, title or first request typed) and asks which. After
+# it come a number of that list, the start of an id, or words, quoted or not, up to the next option or --
+# (--resume fix parser; --resume="-x flag" for a word that opens with a dash): the sessions whose title and requests hold
+# every word, A to Z in either case. Accents count here, and an accented capital is another letter (type "déjà", not
+# "deja" nor "DÉJÀ"); /resume in the REPL and orkeon-code.ps1 set both aside. Digits alone are a number, else the
+# start of an id, in either case. The start of an id wins alone from 8 characters; shorter, it is looked for with the
+# words. One session is resumed; several are listed, and you pick one (without a terminal: exit 2). Inside the REPL,
+# /resume opens a panel of the sessions and loads the one picked in place.
+# Two copies of one session: the older goes only when both can be read and the newer holds all its messages. After a
+# compaction, a rewind or a return to an old copy, both stay, and the list marks the older one "(earlier copy)". A file
+# that cannot be read whole is kept, listed as "(unreadable)" and never resumed.
+# A bare --llm-log after -- goes to <state>/llm-logs.
 #
 # Modes (auto-detected in this order, or forced with --mode / ORKEON_CODE_MODE):
 #   tool    orkeon-repl on PATH (from the orkeon Debian package or the full Orkeon release archive: the dotnet
@@ -351,34 +363,287 @@ session_field() { # <file> <field>
   { sed -nE 's/.*"'"$2"'"[[:space:]]*:[[:space:]]*"(([^"\\]|\\.)*)".*/\1/p' "$1" 2>/dev/null || true; } | head -n 1
 }
 
-# The messages of a session file: one "Role" per message.
-session_messages() { # <file>
-  { grep -oE '"Role"[[:space:]]*:' "$1" 2>/dev/null || true; } | wc -l | tr -d ' '
+# How the requests the program sends as the user's open (src/shared/domain/markers.ts, compared by a test).
+PROGRAM_OPENINGS=(
+  '[turn-context]'
+  '[compacted]'
+  '[tools]'
+  'The user approved the plan of your last answer.'
+  'Summarise this session for the user from the conversation so far'
+  'Check that the project works by running it: follow '
+)
+# How the summary of compacted turns opens, and the label of what was asked in it (the same file, the same test).
+SUMMARY_HEADER='[compacted] Summary of the earlier turns, written when they were compacted: a record of the work, not a new request.'
+SUMMARY_LABEL='The request:'
+
+# Reads session files, compact or indented JSON, without jq nor node. ACTION, with its argument in WORDS:
+#   list    per file: the start of its name, its epoch or -, its messages (- when it cannot be read whole), its id and
+#           its label, separated by tabs
+#   search  the positions (from 1) of the files whose title and typed requests hold every word of WORDS
+#   covers  exit 0 when both files can be read whole and the first begins with every message of the second
+#   empty   exit 0 when the file can be read whole and holds no message
+#   id      the id of the file, as stored
+#   same    the positions of the files whose id, as stored, is WORDS
+#   old     the positions of the files to remove, given newest first: past 5 copies of one id, past WORDS ids
+# Bytes under LC_ALL=C; an awk that reads UTF-8 all the same gives the same result. HIGH holds the bytes 128 to 255:
+# no printf "%c" gives them in every awk.
+SESSION_AWK='
+  function high(n) { return substr(ENVIRON["HIGH"], n - 127, 1) }
+  function utf8(u) {
+    if (u == 0) return " "
+    if (u < 128) return sprintf("%c", u)
+    if (u < 2048) return high(192 + int(u / 64)) high(128 + u % 64)
+    if (u < 65536) return high(224 + int(u / 4096)) high(128 + int(u / 64) % 64) high(128 + u % 64)
+    return high(240 + int(u / 262144)) high(128 + int(u / 4096) % 64) high(128 + int(u / 64) % 64) high(128 + u % 64)
+  }
+  # The number of 4 hexadecimal digits, or -1.
+  function hex4(s,    i, d, v) {
+    if (length(s) != 4) return -1
+    v = 0
+    for (i = 1; i <= 4; i++) { d = index("0123456789abcdef", tolower(substr(s, i, 1))); if (!d) return -1; v = v * 16 + d - 1 }
+    return v
+  }
+  # A JSON string as stored, its escapes read. A cut escape at the end is left out.
+  function decode(s,    n, i, piece, u, low, out, part) {
+    n = split(s, part, BACKSLASH)
+    out = part[1]
+    for (i = 2; i <= n; i++) {
+      piece = part[i]
+      if (piece == "") { if (i < n) out = out "\\" part[++i]; continue }
+      if (substr(piece, 1, 1) != "u") {
+        out = out (substr(piece, 1, 1) == "n" ? "\n" : substr(piece, 1, 1) ~ /[rtbf]/ ? " " : substr(piece, 1, 1)) substr(piece, 2)
+        continue
+      }
+      u = hex4(substr(piece, 2, 4))
+      if (u < 0) continue
+      if (u >= 55296 && u < 57344) {
+        low = (u < 56320 && length(piece) == 5 && substr(part[i + 1], 1, 1) == "u") ? hex4(substr(part[i + 1], 2, 4)) : -1
+        if (low >= 56320 && low < 57344) { u = 65536 + (u - 55296) * 1024 + low - 56320; piece = part[++i] }
+        else u = 65533
+      }
+      out = out utf8(u) substr(piece, 6)
+    }
+    return out
+  }
+  # <s> on one line for the terminal: every control or direction character a space, one space at most in a row, cut to
+  # <max> characters, at a word when one ends far enough.
+  function shown(s, max,    i, c, w, n, out, count, gap, fit, word) {
+    n = length(s); out = ""; count = 0; gap = 0; word = ""
+    for (i = 1; i <= n; i += w) {
+      c = substr(s, i, 1); w = 1
+      if (c != " " && !(c in UNSAFE)) {
+        if (substr(s, i, 2) in UNSAFE) w = 2
+        else if (substr(s, i, 3) in UNSAFE) w = 3
+      }
+      if (c == " " || w > 1 || (c in UNSAFE)) { gap = (count > 0); continue }
+      if (!(c in TRAIL)) {
+        if (count + gap + 1 > max) return (length(word) > max / 3 ? word : fit) "..."
+        if (gap) { if (count <= max - 3) word = out; out = out " "; count++; gap = 0; if (count <= max - 3) fit = out }
+        count++
+      }
+      out = out c
+      if (count <= max - 3) fit = out
+    }
+    return out
+  }
+  function odd(s,    k) { k = 0; while (substr(s, length(s) - k, 1) == "\\") k++; return k % 2 }
+  # Reads <file>: ID and TITLE as stored, and COUNT messages, ROLE[i] and TEXT[i] as stored. WHOLE is 1 when the file
+  # ends where its JSON does and every message is one with a text.
+  function parse(file,    line, text, part, n, i, j, c, between, value, key, depth, wait, odds, array) {
+    ID = ""; TITLE = ""; COUNT = 0; text = ""; odds = 0; array = 0
+    # A space for each line end, which JSON holds between its values alone: the awk of BSD splits at a newline too.
+    while ((getline line < file) > 0) text = text line " "
+    close(file)
+    n = split(text, part, "\""); depth = 0; wait = 0
+    for (i = 1; i <= n; i++) {
+      between = part[i]
+      # The string before was a key when a colon follows it, else a value.
+      if (wait) {
+        if (between ~ /^[ \t\r\n]*:/) {
+          key[depth] = tolower(value)
+          if (depth == 3 && key[1] == "messages" && key[3] == "content" && between ~ /^[ \t\r\n]*:[ \t\r\n]*[^ \t\r\nn]/) odds = 1
+        }
+        else if (depth == 1 && key[1] == "sessionid") ID = value
+        else if (depth == 1 && key[1] == "title") TITLE = value
+        else if (depth == 3 && key[1] == "messages" && key[3] == "role") ROLE[COUNT] = tolower(value)
+        else if (depth == 3 && key[1] == "messages" && key[3] == "content") TEXT[COUNT] = value
+        else if (depth == 2 && key[1] == "messages") odds = 1
+      }
+      for (j = 1; j <= length(between); j++) {
+        c = substr(between, j, 1)
+        if (c == "{" || c == "[") {
+          depth++; key[depth] = ""
+          if (c == "{" && depth == 3 && key[1] == "messages") { COUNT++; ROLE[COUNT] = ""; TEXT[COUNT] = "" }
+          if (c == "[" && depth == 2 && key[1] == "messages") array = 1
+        } else if (c == "}" || c == "]") depth--
+      }
+      if (i == n) break
+      value = part[++i]
+      while (i < n && odd(value)) value = value "\"" part[++i]
+      wait = 1
+      if (i == n) odds = 1
+    }
+    WHOLE = (array && !odds && depth == 0)
+  }
+  # The id of <file> as stored, read no further than its line; else what its name holds behind the time.
+  function id_of(file,    line, found) {
+    found = ""
+    while (found == "" && (getline line < file) > 0)
+      if (match(line, /"SessionId"[ \t]*:[ \t]*"[^"]*"/)) { found = substr(line, RSTART, RLENGTH - 1); sub(/^.*"/, "", found) }
+    close(file)
+    return found
+  }
+  function stem(file) { sub(/^.*\//, "", file); sub(/\.json$/, "", file); return file }
+  # What was asked, from the summary <s> of compacted turns: its first line, its markup and its label aside.
+  function asked(s,    n, i, line, part) {
+    n = split(substr(s, length(ENVIRON["SUMMARY_HEADER"]) + 1), part, "\n")
+    for (i = 1; i <= n; i++) {
+      line = part[i]
+      sub(/^[ \t]+/, "", line); sub(/^#+[ \t]+/, "", line); sub(/^\*\*/, "", line); sub(/^([0-9]+[.)]|[-*])[ \t]+/, "", line)
+      gsub(/\*\*/, "", line); line = shown(line, 800)
+      if (index(line, ENVIRON["SUMMARY_LABEL"]) == 1) { line = substr(line, length(ENVIRON["SUMMARY_LABEL"]) + 1); sub(/^ +/, "", line) }
+      if (line != "" && line ":" != ENVIRON["SUMMARY_LABEL"]) return line
+    }
+    return ""
+  }
+  # Whether the person typed message <i>: one of the user that no opening of the program begins.
+  function typed(i,    head, k) {
+    if (ROLE[i] != "user" || TEXT[i] == "") return 0
+    head = decode(substr(TEXT[i], 1, 800))
+    for (k = 1; k <= OPENINGS; k++) if (substr(head, 1, length(OPENING[k])) == OPENING[k]) return 0
+    return head !~ /^[ \n]*$/
+  }
+  # The epoch of yyyymmddThhmmssZ, or "" when <s> is none.
+  function epoch(s,    y, m, d) {
+    if (length(s) != 16 || s !~ /^[0-9]+T[0-9]+Z$/ || substr(s, 9, 1) != "T") return ""
+    y = substr(s, 1, 4) + 0; m = substr(s, 5, 2) + 0; d = substr(s, 7, 2) + 0
+    if (m < 1 || m > 12 || d < 1 || d > 31) return ""
+    if (m < 3) { y--; m += 12 }
+    return sprintf("%.0f", (365 * y + int(y / 4) - int(y / 100) + int(y / 400) + int((153 * (m - 3) + 2) / 5) + d - 719469) * 86400 \
+      + substr(s, 10, 2) * 3600 + substr(s, 12, 2) * 60 + substr(s, 14, 2))
+  }
+  function list(file,    name, id, label, text, i) {
+    name = stem(file)
+    id = (ID != "") ? ID : substr(name, 18)
+    gsub(/[^A-Za-z0-9._-]/, "_", id)
+    label = shown(decode(substr(TITLE, 1, 800)), 60)
+    for (i = 1; i <= COUNT && label == ""; i++) {
+      if (typed(i)) label = shown(decode(substr(TEXT[i], 1, 800)), 60)
+      else {
+        text = decode(substr(TEXT[i], 1, 3000))
+        if (index(text, ENVIRON["SUMMARY_HEADER"]) == 1) label = shown(asked(text), 60)
+      }
+    }
+    if (!WHOLE) { label = "(unreadable)"; COUNT = "-" }
+    printf "%s\t%s\t%s\t%s\t", shown(substr(name, 1, 16), 16), (epoch(substr(name, 1, 16)) "" == "" ? "-" : epoch(substr(name, 1, 16))), COUNT, (id == "" ? "session" : id)
+    print (label == "") ? "(untitled)" : label
+  }
+  # Marks in FOUND the words <s> holds.
+  function look(s,    k) { s = tolower(decode(s)); for (k = 1; k <= WORDS; k++) if (index(s, WORD[k])) FOUND[k] = 1 }
+  function holds(    i, k) {
+    if (!WHOLE) return 0
+    for (k = 1; k <= WORDS; k++) FOUND[k] = 0
+    look(TITLE)
+    for (i = 1; i <= COUNT; i++) if (typed(i)) look(TEXT[i])
+    for (k = 1; k <= WORDS; k++) if (!FOUND[k]) return 0
+    return WORDS > 0
+  }
+  function covers(newer, older,    i, role, text, count) {
+    parse(older); if (!WHOLE) return 0
+    count = COUNT
+    for (i = 1; i <= count; i++) { role[i] = ROLE[i]; text[i] = TEXT[i] }
+    parse(newer)
+    if (!WHOLE || COUNT < count) return 0
+    for (i = 1; i <= count; i++) if (ROLE[i] "" != role[i] "" || TEXT[i] "" != text[i] "") return 0
+    return 1
+  }
+  # Whether the next file, newest first, is one too many: the 6th copy of its id, or of an id past the <keep> newest.
+  function old(file, keep,    id) {
+    id = id_of(file); if (id == "") id = substr(stem(file), 18)
+    gsub(/[^A-Za-z0-9._-]/, "_", id)
+    if (!(id in COPIES)) { COPIES[id] = 0; RANK[id] = ++IDS }
+    return ++COPIES[id] > 5 || RANK[id] > keep
+  }
+  BEGIN {
+    BACKSLASH = "\\"; action = ENVIRON["ACTION"]
+    for (i = 1; i < 32; i++) UNSAFE[sprintf("%c", i)] = 1
+    UNSAFE[sprintf("%c", 127)] = 1
+    for (i = 128; i < 160; i++) UNSAFE[utf8(i)] = 1
+    for (i = 8232; i < 8239; i++) UNSAFE[utf8(i)] = 1
+    for (i = 8294; i < 8298; i++) UNSAFE[utf8(i)] = 1
+    UNSAFE[utf8(8206)] = 1; UNSAFE[utf8(8207)] = 1
+    for (i = 128; i < 192; i++) TRAIL[high(i)] = 1
+    OPENINGS = split(ENVIRON["OPENINGS"], OPENING, "\n")
+    while (OPENINGS > 0 && OPENING[OPENINGS] == "") OPENINGS--
+    WORDS = split(tolower(ENVIRON["WORDS"]), WORD, " ")
+    if (action == "covers") exit !covers(ARGV[1], ARGV[2])
+    if (action == "empty") { parse(ARGV[1]); exit !(WHOLE && COUNT == 0) }
+    if (action == "id") { print id_of(ARGV[1]); exit 0 }
+    for (f = 1; f < ARGC; f++) {
+      if (action == "same") { if (id_of(ARGV[f]) "" == ENVIRON["WORDS"] "") print f; continue }
+      if (action == "old") { if (old(ARGV[f], ENVIRON["WORDS"] + 0)) print f; continue }
+      parse(ARGV[f])
+      if (action == "list") list(ARGV[f])
+      else if (holds()) print f
+    }
+    exit 0
+  }'
+
+session_awk() ( # <action> <its argument> <file>...
+  LC_ALL=C; export LC_ALL
+  high=""; i=128
+  while [ "$i" -lt 256 ]; do printf -v octal '\\%03o' "$i"; printf -v byte "$octal"; high="$high$byte"; i=$((i + 1)); done
+  action="$1"; words="$2"; shift 2
+  export SUMMARY_HEADER SUMMARY_LABEL
+  ACTION="$action" WORDS="$words" HIGH="$high" OPENINGS="$(printf '%s\n' "${PROGRAM_OPENINGS[@]}")" awk "$SESSION_AWK" "$@"
+)
+
+# The time a file was last written, in UTC, as a history file is named; now when no date of this platform reads it.
+# GNU's date -r takes a file; older ones of macOS and BSD take seconds alone, which their stat gives.
+file_stamp() { # <file>
+  local stamp seconds
+  stamp="$(date -u -r "$1" +%Y%m%dT%H%M%SZ 2>/dev/null)" || {
+    seconds="$(stat -f %m "$1" 2>/dev/null)" || seconds=""
+    case "$seconds" in ''|*[!0-9]*) stamp="" ;; *) stamp="$(date -u -r "$seconds" +%Y%m%dT%H%M%SZ 2>/dev/null)" || stamp="" ;; esac
+  }
+  case "$stamp" in
+    [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z) printf '%s\n' "$stamp" ;;
+    *) date -u +%Y%m%dT%H%M%SZ ;;
+  esac
 }
 
-# 0 when a session file holds no message ("Messages":[]): a start and a quit.
-session_empty() { # <file>
-  grep -qE '"Messages"[[:space:]]*:[[:space:]]*\[[[:space:]]*\]' "$1" 2>/dev/null
+# An epoch as a local date and time, or nothing. BSD's form first: their -d is another option, which would print the
+# time of now; GNU's -r looks for a file of that name, and fails.
+local_time() { # <epoch>
+  (cd / && date -r "$1" '+%Y-%m-%d %H:%M' 2>/dev/null) || date -d "@$1" '+%Y-%m-%d %H:%M' 2>/dev/null || true
 }
 
-# Removes from history/ every file of the session <id> (as stored, never the file name), before its new file lands
-# there: a session /resume loaded in place goes on under its id, so its new file replaces the one it was loaded
-# from, under its own name (no collision suffix). Nothing for an empty id.
-drop_history_duplicates() { # <raw id>
-  local other
+# Two copies of the session <id> (as stored, never the file name): the older goes when the newer begins with every
+# message it holds, the case of a session loaded from the history and continued. Any other pair stays whole, and so
+# does one with a file that cannot be read: a copy
+# shorter than an older one may be a compaction or a rewind as well as a return to an old copy, which neither the
+# count nor the time tells apart, and the turns the newer lacks exist nowhere else. 1 when <file>, about to be
+# archived, is the one that went. Nothing for an empty id.
+drop_history_duplicates() { # <raw id> <file>
+  local other position files=()
   [ -n "$1" ] || return 0
-  for other in "$HISTORY"/*.json; do
-    [ -f "$other" ] || continue
-    [ "$(session_field "$other" SessionId)" = "$1" ] && rm -f "$other"
+  for other in "$HISTORY"/*.json; do if [ -f "$other" ]; then files+=("$other"); fi; done
+  [ ${#files[@]} -gt 0 ] || return 0
+  for position in $(session_awk same "$1" "${files[@]}"); do
+    other="${files[$((position - 1))]}"
+    if [ "$other" -nt "$2" ]; then
+      if session_awk covers "" "$other" "$2"; then rm -f "$2"; return 1; fi
+    elif session_awk covers "" "$2" "$other"; then rm -f "$other"
+    fi
   done
   return 0
 }
 
-# Moves every session file the runtime saved into history/, under <UTC time>-<session id>.json: the last.json of
+# Moves every session file the runtime saved into history/, under <UTC time it was saved>-<session id>.json: the last.json of
 # sessions/ and the archives /resume left beside it (<stamp>-archived.json, moved first so last.json is the newest),
 # unless <side only> is 1, and always those of side/<pid>/ (a start beside an open one, now ended). A session without
 # a message (a start and a quit) is dropped, so it never pushes a real one out of the history; a session that goes
-# on under the id of one already in the history replaces it there (drop_history_duplicates).
+# on under the id of one already in the history replaces it there when it holds all of it (drop_history_duplicates).
 archive_sessions() { # [<side only>]
   local last raw id stamp target n found=() lasts=() folders=()
   [ "${1:-0}" = 1 ] || folders=("$SESSIONS"/*/)
@@ -390,13 +655,13 @@ archive_sessions() { # [<side only>]
       case "$last" in */last.json) lasts+=("$last") ;; *) found+=("$last") ;; esac
     done
   done
-  found+=("${lasts[@]}")
-  for last in "${found[@]}"; do
+  found+=(${lasts[@]+"${lasts[@]}"})
+  for last in ${found[@]+"${found[@]}"}; do
     [ -f "$last" ] || continue
-    if session_empty "$last"; then rm -f "$last"; continue; fi
-    raw="$(session_field "$last" SessionId)"; id="$(printf '%s' "$raw" | tr -c 'A-Za-z0-9._-' '_')"
-    drop_history_duplicates "$raw"
-    stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+    if session_awk empty "" "$last"; then rm -f "$last"; continue; fi
+    raw="$(session_awk id "" "$last")"; id="$(printf '%s' "$raw" | tr -c 'A-Za-z0-9._-' '_')"
+    drop_history_duplicates "$raw" "$last" || continue
+    stamp="$(file_stamp "$last")"
     target="$HISTORY/$stamp-${id:-session}.json"; n=2
     while [ -e "$target" ]; do target="$HISTORY/$stamp-${id:-session}-$n.json"; n=$((n + 1)); done
     mv -f "$last" "$target" || die "could not move $last to $HISTORY."
@@ -405,8 +670,17 @@ archive_sessions() { # [<side only>]
   return 0
 }
 
-# The history, newest first, one file per line.
-history_files() { find "$HISTORY" -maxdepth 1 -type f -name '*.json' 2>/dev/null | LC_ALL=C sort -r; }
+# The history, newest first, one file per line: without the .json, the suffix of a same second (-2) sorts as newer.
+history_files() { find "$HISTORY" -maxdepth 1 -type f -name '*.json' 2>/dev/null | sed 's/\.json$//' | LC_ALL=C sort -r | sed 's/$/.json/'; }
+
+# Keeps the <keep> newest sessions of the history, with the 5 newest copies of each.
+drop_old_sessions() { # <keep>
+  local file position files=()
+  while IFS= read -r file; do files+=("$file"); done < <(history_files)
+  # No more files than sessions to keep nor than copies of one: nothing to read.
+  if [ ${#files[@]} -le "$1" ] && [ ${#files[@]} -le 5 ]; then return 0; fi
+  for position in $(session_awk old "$1" "${files[@]}"); do rm -f "${files[$((position - 1))]}"; done
+}
 
 # Prints the stored folder that covers <folder> (itself or an ancestor); 1 when none does.
 trusted_by() { # <canonical folder>
@@ -677,9 +951,9 @@ while [ $# -gt 0 ]; do
     --inputs=*) RUN_INPUTS="${1#*=}"; shift ;;
     -c|--continue) CONTINUE=1; shift ;;
     --resume=*) RESUME=1; RESUME_CHOICE="${1#*=}"; shift ;;
-    --resume)
-      RESUME=1; shift
-      case "${1:-}" in ''|-*) ;; *) RESUME_CHOICE="$1"; shift ;; esac ;;
+    --resume) # a number, the start of an id or words: every argument up to the next option or --.
+      RESUME=1; RESUME_CHOICE=""; shift
+      while case "${1:-}" in ''|-*) false ;; esac; do RESUME_CHOICE="${RESUME_CHOICE:+$RESUME_CHOICE }$1"; shift; done ;;
     -h|--help)
       if [ -n "$RUN_CREW" ]; then echo "$RUN_USAGE"; exit 0; fi
       awk 'NR > 1 && /^set -euo pipefail/ { exit } NR > 1' "$SELF" | sed 's/^# \{0,1\}//'; exit 0 ;;
@@ -1107,46 +1381,86 @@ esac
 if [ "$keep" -lt 1 ]; then
   warn "ORKEON_CODE_SESSIONS_KEEP=${ORKEON_CODE_SESSIONS_KEEP-} is not a whole number from 1 to 9999: 50 sessions are kept."; keep=50
 fi
-history_files | tail -n "+$((keep + 1))" | while IFS= read -r old; do rm -f "$old"; done
+drop_old_sessions "$keep"
 
 if [ "$RESUME" = 1 ]; then
   files=()
   while IFS= read -r f; do files+=("$f"); done < <(history_files)
   [ ${#files[@]} -gt 0 ] || die "no saved session for $WORKSPACE yet (they are kept in $HISTORY)."
-  list_sessions() {
-    local i=1 f title
-    for f in "${files[@]}"; do
-      title="$(session_field "$f" Title)"
-      printf '%3d  %s  %s  (%s messages)  %s\n' "$i" "$(basename "$f" .json | cut -c1-16)" "${title:-(untitled)}" \
-        "$(session_messages "$f")" "$(basename "$f" .json | cut -c18-)" >&2
-      i=$((i + 1))
+  S_DATE=(); S_COUNT=(); S_ID=(); S_LABEL=(); seen=" "
+  while IFS=$'\t' read -r stem rest; do
+    when="${rest%%$'\t'*}"; rest="${rest#*$'\t'}"
+    if [ "$when" = - ]; then when=""; else when="$(local_time "$when")"; fi
+    S_DATE+=("${when:-$stem}"); S_COUNT+=("${rest%%$'\t'*}"); rest="${rest#*$'\t'}"
+    id="${rest%%$'\t'*}"; S_ID+=("$id")
+    case "$seen" in *" $id "*) S_LABEL+=("${rest#*$'\t'} (earlier copy)") ;; *) S_LABEL+=("${rest#*$'\t'}"); seen="$seen$id " ;; esac
+  done < <(session_awk list "" "${files[@]}")
+  [ ${#S_ID[@]} -eq ${#files[@]} ] || die "could not read the sessions kept in $HISTORY."
+
+  list_sessions() { # <position from 0>...
+    local i plural
+    for i in "$@"; do
+      if [ "${S_COUNT[$i]}" = 1 ]; then plural="message "; else plural="messages"; fi
+      printf '%3d  %-16s  %4d %s  %-8s  %s\n' $((i + 1)) "${S_DATE[$i]}" "${S_COUNT[$i]}" "$plural" "${S_ID[$i]:0:8}" "${S_LABEL[$i]}" >&2
     done
   }
-  if [ -z "$RESUME_CHOICE" ]; then
-    echo "orkeon-code: sessions of $WORKSPACE, newest first:" >&2
-    list_sessions
-    if [ ! -t 0 ]; then echo "orkeon-code: no terminal to choose in: pass --resume <number or id>." >&2; exit 2; fi
-    printf 'Session to resume [1]: ' >&2
-    read -r RESUME_CHOICE || RESUME_CHOICE=""
-    RESUME_CHOICE="${RESUME_CHOICE:-1}"
-  fi
-  chosen=""
-  # A number of the list first (up to four digits), else the start of an id.
-  case "$RESUME_CHOICE" in
-    [1-9]|[1-9][0-9]|[1-9][0-9][0-9]|[1-9][0-9][0-9][0-9])
-      if [ "$RESUME_CHOICE" -le ${#files[@]} ]; then chosen="${files[$((RESUME_CHOICE - 1))]}"; fi ;;
-  esac
-  if [ -z "$chosen" ] && [ -n "$RESUME_CHOICE" ]; then
-    for f in "${files[@]}"; do
-      case "$(basename "$f" .json | cut -c18-)" in "$RESUME_CHOICE"*) [ -z "$chosen" ] || die "more than one session starts with '$RESUME_CHOICE': give more of its id."; chosen="$f" ;; esac
+
+  # Sets MATCHES to the positions <choice> names, newest first. Digits: a number of the list (up to four digits), else
+  # the start of an id. Anything else: the start of an id and words, the id alone from 8 characters. A session with two
+  # copies counts once, by its newest that matches.
+  find_sessions() { # <choice>
+    local i hits=" " seen=" " words=" "
+    MATCHES=()
+    case "$1" in
+      [1-9]|[1-9][0-9]|[1-9][0-9][0-9]|[1-9][0-9][0-9][0-9])
+        if [ "$1" -le ${#files[@]} ]; then MATCHES=($(($1 - 1))); return 0; fi ;;
+    esac
+    shopt -s nocasematch
+    for i in "${!files[@]}"; do case "${S_ID[$i]}" in "$1"*) hits="$hits$i " ;; esac; done
+    shopt -u nocasematch
+    case "$1" in
+      *[!0-9]*) if [ "$hits" = " " ] || [ ${#1} -lt 8 ]; then words=" $(session_awk search "$1" "${files[@]}" | tr '\n' ' ') "; fi ;;
+    esac
+    for i in "${!files[@]}"; do
+      case "$hits" in *" $i "*) ;; *) case "$words" in *" $((i + 1)) "*) ;; *) continue ;; esac ;; esac
+      case "$seen" in *" ${S_ID[$i]} "*) ;; *) MATCHES+=("$i"); seen="$seen${S_ID[$i]} " ;; esac
     done
-  fi
-  [ -n "$chosen" ] || die "no saved session '$RESUME_CHOICE' (orkeon-code --resume lists them)."
+  }
+  one_spaced() { printf '%s' "$1" | tr -s '[:space:]' ' ' | sed 's/^ //;s/ $//'; }
+
+  choice="$(one_spaced "$RESUME_CHOICE")"; asked=0; default=1
+  while :; do
+    if [ -z "$choice" ]; then
+      echo "orkeon-code: sessions of $WORKSPACE, newest first:" >&2
+      list_sessions "${!files[@]}"
+    else
+      find_sessions "$choice"
+      case ${#MATCHES[@]} in
+        1) break ;;
+        0)
+          [ "$asked" = 1 ] || die "no saved session '$choice' (orkeon-code --resume lists them)."
+          echo "orkeon-code: no saved session '$choice'." >&2 ;;
+        *)
+          echo "orkeon-code: ${#MATCHES[@]} sessions match '$choice', newest first:" >&2
+          list_sessions "${MATCHES[@]}"; default=$((MATCHES[0] + 1)) ;;
+      esac
+    fi
+    if [ ! -t 0 ]; then echo "orkeon-code: no terminal to choose in: pass --resume <number or id>." >&2; exit 2; fi
+    printf 'Session to resume (number, id or words) [%s]: ' "$default" >&2
+    read -r choice || { printf '\norkeon-code: no session chosen, nothing started.\n' >&2; exit 2; }
+    asked=1; choice="$(one_spaced "$choice")"; choice="${choice:-$default}"
+  done
+  picked="${MATCHES[0]}"; chosen="${files[$picked]}"
   [ -z "$OTHER" ] || die "another session is open on this project (pid $OTHER): end it before you resume one."
-  # The chosen session lives in one place: back in sessions/, the history losing it (the last one was archived above).
+  [ "${S_COUNT[$picked]}" != - ] || die "session $((picked + 1)) cannot be read, and the runtime would write over it: it is left as it is in $chosen."
+  # The chosen session lives in one place: back in sessions/, the history losing it. The last one was archived above:
+  # one that is there now is another's work.
   mkdir -p "$SESSIONS/$RUNTIME_SLUG"
-  mv -f "$chosen" "$SESSIONS/$RUNTIME_SLUG/last.json" || die "could not put $chosen back."
-  SESSION_NOTE="resumed $(basename "$chosen" .json | cut -c18-)"
+  last="$SESSIONS/$RUNTIME_SLUG/last.json"
+  if [ -e "$last" ] || [ -L "$last" ]; then die "a session is already open in $last: nothing is resumed and nothing was moved. Run orkeon-code --resume again once it has ended."; fi
+  mv -f "$chosen" "$last" || die "could not put $chosen back."
+  echo "orkeon-code: resuming session $((picked + 1)), ${S_LABEL[$picked]} (${S_DATE[$picked]})." >&2
+  SESSION_NOTE="resumed ${S_ID[$picked]}"
 fi
 
 # The session's start script (scripts/session-start.ork.ts): what a new session should know of

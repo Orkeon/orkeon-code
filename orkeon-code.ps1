@@ -9,7 +9,8 @@
   .\orkeon-code.ps1 -Mode docker -Settings .\config\appsettings.local.json
   .\orkeon-code.ps1 -Trust                       # this run only, without asking (nothing stored)
   .\orkeon-code.ps1 -Continue                    # the last session of this project (--continue, -c)
-  .\orkeon-code.ps1 --resume [<n> | <id>]        # list the saved sessions of this project and pick one
+  .\orkeon-code.ps1 --resume                     # list the saved sessions of this project and pick one
+  .\orkeon-code.ps1 --resume <n | id | words>    # that one: its number, the start of its id, or words of what was asked
   .\orkeon-code.ps1 trust list | add <path> | remove <path> | check <path> [--trust]
   .\orkeon-code.ps1 setup                        # write %USERPROFILE%\.orkeon-code\appsettings.json (never the key)
 
@@ -19,6 +20,15 @@
   (ghcr.io/orkeon/orkeon:latest, the last release, not the pin). The source mode is only in the
   bash launcher. Folder trust, per-project state, sessions, settings, API key, model and $env:ORKEON_CODE_AUDIO_DIR (speech-to-text,
   tool mode): see the header of ./orkeon-code.
+  --resume takes every argument up to the next option or -- (--resume fix parser; "--resume=-x flag" for a word that
+  opens with a dash; quote the '--', which PowerShell keeps for itself otherwise): a number of the list, the start of an
+  id (alone from 8 characters), or words, all of them in the title or the requests typed, case and accents aside. Its
+  words are never a subcommand (--resume setup). Started through -File (a .cmd wrapper), PowerShell does not say where
+  --resume stood: a word placed before it is searched too. One session is resumed; several are listed, and you pick one
+  (without a terminal: exit 2). Inside the REPL, /resume opens a panel of the sessions and loads the one picked in place.
+  The 50 newest sessions are kept ($env:ORKEON_CODE_SESSIONS_KEEP), with at most 5 copies of one. Of two copies the
+  older goes only when both can be read and the newer holds all its messages; otherwise both stay, the older one marked
+  "(earlier copy)". A file that cannot be read whole is kept, listed as "(unreadable)" and never resumed.
 #>
 # No positional binding: a bare word (trust, setup, a REPL argument) lands in $Extra, never in -Mode.
 [CmdletBinding(PositionalBinding = $false)]
@@ -34,21 +44,30 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-# A subcommand of ./orkeon-code (trust, setup) is the first argument, and takes the rest as its own.
+# A subcommand of ./orkeon-code (trust, setup) is the first argument, and takes the rest as its own. Not with
+# -Resume, whose words open the remaining arguments.
 # `run` (one crew, headless) and `runtime` (the downloaded runtime) are the bash launcher's alone for now.
-if ($Extra.Count -gt 0 -and $Extra[0] -cin @('run', 'runtime')) {
+if (-not $Resume -and $Extra.Count -gt 0 -and $Extra[0] -cin @('run', 'runtime')) {
   [Console]::Error.WriteLine("orkeon-code: '$($Extra[0])' is not available in orkeon-code.ps1 yet: run the bash launcher (./orkeon-code $($Extra[0]) ...) from Git Bash or WSL (docs/headless.md, docs/getting-started.md).")
   exit 1
 }
 $Sub = $null
 $SubArgs = @()
-if ($Extra.Count -gt 0 -and $Extra[0] -cin @('trust', 'setup')) {
+if (-not $Resume -and $Extra.Count -gt 0 -and $Extra[0] -cin @('trust', 'setup')) {
   $Sub = $Extra[0]
   $SubArgs = @($Extra | Select-Object -Skip 1)
   $Extra = @()
 }
 
 $resumeChoice = ''
+# PowerShell reads --resume as -Resume when it runs the script by -File (a .cmd wrapper): the words after it then open
+# the remaining arguments, up to the next option.
+if ($Resume) {
+  $words = @()
+  while ($words.Count -lt $Extra.Count -and $Extra[$words.Count] -and -not $Extra[$words.Count].StartsWith('-')) { $words += $Extra[$words.Count] }
+  $resumeChoice = $words -join ' '
+  $Extra = @($Extra | Select-Object -Skip $words.Count)
+}
 $Help = $false
 # The long options of ./orkeon-code, as a .cmd wrapper passes them (%*): --settings x, --settings=x, --workspace,
 # --mode, --version and --trust bind the parameters above; a -- left in the arguments is dropped, and what follows
@@ -70,7 +89,12 @@ for ($i = 0; $i -lt $Extra.Count; $i++) {
   elseif ($name -match '^--resume(=(.*))?$') {
     $Resume = [switch] $true
     if ($Matches[1]) { $resumeChoice = $Matches[2] }
-    elseif ($i + 1 -lt $Extra.Count -and -not $Extra[$i + 1].StartsWith('-')) { $i++; $resumeChoice = $Extra[$i] }
+    else {
+      # A number, the start of an id or words: every argument up to the next option or --.
+      $words = @()
+      while ($i + 1 -lt $Extra.Count -and $Extra[$i + 1] -and -not $Extra[$i + 1].StartsWith('-')) { $i++; $words += $Extra[$i] }
+      $resumeChoice = $words -join ' '
+    }
   }
   elseif ($name -in @('--settings', '--workspace', '--mode')) {
     if ($null -eq $value) {
@@ -267,21 +291,166 @@ function Get-JsonField([string] $file, [string] $field) {
   if ($text -match ('"' + $field + '"\s*:\s*"((?:[^"\\]|\\.)*)"')) { $Matches[1] } else { $null }
 }
 
-# Removes from history/ every file of the session $rawId (as stored, never the file name), before its new file lands
-# there: a session /resume loaded in place goes on under its id, so its new file replaces the one it was loaded
-# from, under its own name (no collision suffix). Nothing for an empty id.
-function Remove-HistoryDuplicates([string] $history, [string] $rawId) {
-  if (-not $rawId) { return }
-  foreach ($other in @(Get-ChildItem -LiteralPath $history -File -Filter '*.json' -ErrorAction SilentlyContinue)) {
-    if ("$(Get-JsonField $other.FullName 'SessionId')" -eq $rawId) { Remove-Item -LiteralPath $other.FullName -Force }
+# How the requests the program sends as the user's open (src/shared/domain/markers.ts, compared by a test).
+$ProgramOpenings = @(
+  '[turn-context]',
+  '[compacted]',
+  '[tools]',
+  'The user approved the plan of your last answer.',
+  'Summarise this session for the user from the conversation so far',
+  'Check that the project works by running it: follow '
+)
+
+# How the summary of compacted turns opens, and the label of what was asked in it (the same file, the same test).
+$SummaryHeader = '[compacted] Summary of the earlier turns, written when they were compacted: a record of the work, not a new request.'
+$SummaryLabel = 'The request:'
+
+# A session file as { Id; Title; Messages (Role, Content); Readable }. Not ConvertFrom-Json: it refuses a file whose
+# State holds two keys that differ by case, or an empty one, which the runtime writes (paths), and it turns a text that
+# reads as a date into one. Readable is $false when the file does not end where its JSON does, or when a message has no
+# text: what it holds is then unknown.
+function Read-SavedSession([string] $file) {
+  $session = [pscustomobject]@{ Id = ''; Title = ''; Messages = (New-Object System.Collections.Generic.List[object]); Readable = $false }
+  $text = "$(Get-Content -LiteralPath $file -Raw -Encoding UTF8 -ErrorAction SilentlyContinue)"
+  $key = @('') * 4
+  $depth = 0; $message = $null; $list = $false; $sound = $true
+  # A string, with the colon that makes it a key; a bracket; a quote that opens no whole string.
+  foreach ($token in [regex]::Matches($text, '"([^"\\]*(?:\\.[^"\\]*)*)"(\s*:)?|[{}\[\]"]', [System.Text.RegularExpressions.RegexOptions]::Singleline)) {
+    $first = $token.Value
+    if ($token.Groups[1].Success) {
+      if ($depth -lt 1 -or $depth -gt 3 -or ($depth -gt 1 -and $key[1] -ne 'messages')) { continue }
+      if ($token.Groups[2].Success) {
+        $key[$depth] = $token.Groups[1].Value
+        if ($depth -eq 3 -and $key[3] -eq 'content' -and -not [regex]::Match($text.Substring($token.Index + $token.Length, [Math]::Min(64, $text.Length - $token.Index - $token.Length)), '^\s*("|null)').Success) { $sound = $false }
+        continue
+      }
+      try { $value = [regex]::Unescape($token.Groups[1].Value) } catch { $sound = $false; continue }
+      if ($depth -eq 1) { if ($key[1] -eq 'sessionid') { $session.Id = $value } elseif ($key[1] -eq 'title') { $session.Title = $value } }
+      elseif ($depth -eq 2) { $sound = $false }
+      elseif ($message -and $key[3] -eq 'role') { $message.Role = $value }
+      elseif ($message -and $key[3] -eq 'content') { $message.Content = $value }
+    } elseif ($first -eq '{' -or $first -eq '[') {
+      $depth++
+      if ($depth -le 3) { $key[$depth] = '' }
+      if ($key[1] -eq 'messages') {
+        if ($first -eq '[' -and $depth -eq 2) { $list = $true }
+        if ($first -eq '{' -and $depth -eq 3) { $message = [pscustomobject]@{ Role = ''; Content = '' }; $session.Messages.Add($message) }
+      }
+    } elseif ($first -eq '"') { $sound = $false }
+    else { $depth-- }
   }
+  $session.Readable = $list -and $sound -and $depth -eq 0
+  $session
 }
 
-# Moves every session file the runtime saved into history/, under <UTC time>-<session id>.json: the last.json of
+# Whether the person typed $message: one of the user that no opening of the program begins.
+function Test-TypedRequest($message) {
+  if ($message.Role -ne 'user' -or -not $message.Content.Trim()) { return $false }
+  foreach ($opening in $ProgramOpenings) { if ($message.Content.StartsWith($opening, [StringComparison]::Ordinal)) { return $false } }
+  $true
+}
+
+# $text on one line for the terminal: control and direction characters as spaces, one space at most in a row, cut to
+# $max characters, at a word when one ends far enough.
+function Get-ShownText([string] $text, [int] $max) {
+  $line = ($text -replace '[\p{Cc}\u200E\u200F\u2028-\u202E\u2066-\u2069 ]+', ' ').Trim(' ')
+  # Characters, a surrogate pair as one.
+  $chars = @([regex]::Matches($line, '(?s)[\uD800-\uDBFF][\uDC00-\uDFFF]|.') | ForEach-Object { $_.Value })
+  if ($chars.Count -le $max) { return $line }
+  $fit = -join $chars[0..($max - 4)]
+  $end = if ($chars[$max - 3] -eq ' ') { $fit.Length } else { $fit.LastIndexOf(' ') }
+  if ($end -gt $max / 3) { $fit = $fit.Substring(0, $end) }
+  $fit.TrimEnd(' ') + '...'
+}
+
+# What was asked, from the summary $text of compacted turns: its first line, its markup and its label aside.
+function Get-SummaryRequest([string] $text) {
+  foreach ($line in ($text.Substring($SummaryHeader.Length) -split "`n")) {
+    $line = Get-ShownText (($line -replace '^\s*(?:#+\s+)?(?:\*\*)?(?:[0-9]+[.)]\s+|[-*]\s+)?', '') -replace '\*\*', '') 800
+    if ($line.StartsWith($SummaryLabel, [StringComparison]::Ordinal)) { $line = $line.Substring($SummaryLabel.Length).Trim() }
+    if ($line -and "${line}:" -cne $SummaryLabel) { return $line }
+  }
+  ''
+}
+
+# The title of a session, else the first request typed in it, or what the summary before it says was asked.
+function Get-SessionLabel($session) {
+  if (-not $session.Readable) { return '(unreadable)' }
+  $label = Get-ShownText $session.Title 60
+  if ($label) { return $label }
+  foreach ($message in $session.Messages) {
+    if (Test-TypedRequest $message) {
+      $label = Get-ShownText $message.Content 60
+      if ($label) { return $label }
+    } elseif ($message.Content.StartsWith($SummaryHeader, [StringComparison]::Ordinal)) {
+      $label = Get-ShownText (Get-SummaryRequest $message.Content) 60
+      if ($label) { return $label }
+    }
+  }
+  '(untitled)'
+}
+
+# $text in lower case, its accents aside.
+function Get-FoldedText([string] $text) {
+  $lower = $text.ToLowerInvariant()
+  # A lone surrogate has no normal form.
+  try { $lower.Normalize([System.Text.NormalizationForm]::FormD) -replace '\p{Mn}', '' } catch { $lower }
+}
+
+# Whether the title and the requests typed of $session hold every word, case and accents aside.
+function Test-SessionWords($session, [string[]] $words) {
+  if (-not $session.Readable) { return $false }
+  $texts = @(@($session.Title) + @($session.Messages | Where-Object { Test-TypedRequest $_ } | ForEach-Object { $_.Content }) | ForEach-Object { Get-FoldedText $_ })
+  foreach ($word in $words) {
+    $folded = Get-FoldedText $word
+    if (-not @($texts | Where-Object { $_.IndexOf($folded, [StringComparison]::Ordinal) -ge 0 }).Count) { return $false }
+  }
+  $true
+}
+
+# The time a file was last written, in UTC; now when it cannot be read (.NET then gives the year 1601).
+function Get-SavedTime([string] $file) {
+  $time = try { [System.IO.File]::GetLastWriteTimeUtc($file) } catch { [DateTime]::UtcNow }
+  if ($time.Year -lt 1970) { [DateTime]::UtcNow } else { $time }
+}
+
+# Whether both files can be read whole and $newer begins with every message of $older.
+function Test-SessionCovers([string] $newer, [string] $older) {
+  $long = Read-SavedSession $newer
+  $short = Read-SavedSession $older
+  if (-not $long.Readable -or -not $short.Readable) { return $false }
+  $all = $long.Messages
+  $held = $short.Messages
+  if ($all.Count -lt $held.Count) { return $false }
+  for ($i = 0; $i -lt $held.Count; $i++) {
+    if ($all[$i].Role -cne $held[$i].Role -or -not [string]::Equals($all[$i].Content, $held[$i].Content, [StringComparison]::Ordinal)) { return $false }
+  }
+  $true
+}
+
+# Two copies of the session $rawId (as stored, never the file name): the older goes when the newer begins with every
+# message it holds, the case of a session loaded from the history and continued. Any other pair stays whole, and so
+# does one with a file that cannot be read: a copy
+# shorter than an older one may be a compaction or a rewind as well as a return to an old copy, which neither the
+# count nor the time tells apart, and the turns the newer lacks exist nowhere else. $false when $file, about to be
+# archived, is the one that went. Nothing for an empty id.
+function Remove-HistoryDuplicates([string] $history, [string] $rawId, [string] $file) {
+  if (-not $rawId) { return $true }
+  $time = Get-SavedTime $file
+  foreach ($other in @(Get-ChildItem -LiteralPath $history -File -Filter '*.json' -ErrorAction SilentlyContinue)) {
+    if ("$(Get-JsonField $other.FullName 'SessionId')" -cne $rawId) { continue }
+    if ((Get-SavedTime $other.FullName) -gt $time) {
+      if (Test-SessionCovers $other.FullName $file) { Remove-Item -LiteralPath $file -Force; return $false }
+    } elseif (Test-SessionCovers $file $other.FullName) { Remove-Item -LiteralPath $other.FullName -Force }
+  }
+  $true
+}
+
+# Moves every session file the runtime saved into history/, under <UTC time it was saved>-<session id>.json: the last.json of
 # sessions/ and the archives /resume left beside it (<stamp>-archived.json, moved first so last.json is the newest),
 # unless $sideOnly, and always those of side/<pid>/ (a start beside an open one, now ended). A session without a
 # message (a start and a quit) is dropped, so it never pushes a real one out of the history; a session that goes on
-# under the id of one already in the history replaces it there (Remove-HistoryDuplicates).
+# under the id of one already in the history replaces it there when it holds all of it (Remove-HistoryDuplicates).
 function Move-SessionsToHistory([string] $sessions, [string] $history, [string] $side, [bool] $sideOnly) {
   $folders = @()
   if (-not $sideOnly) { $folders += @(Get-ChildItem -LiteralPath $sessions -Directory -ErrorAction SilentlyContinue) }
@@ -292,14 +461,15 @@ function Move-SessionsToHistory([string] $sessions, [string] $history, [string] 
   $ordered = @($files | Where-Object { $_.Name -ne 'last.json' }) + @($files | Where-Object { $_.Name -eq 'last.json' })
   foreach ($file in $ordered) {
     $last = $file.FullName
-    if ((Get-Content -LiteralPath $last -Raw -Encoding UTF8 -ErrorAction SilentlyContinue) -match '"Messages"\s*:\s*\[\s*\]') {
+    $session = Read-SavedSession $last
+    if ($session.Readable -and $session.Messages.Count -eq 0) {
       Remove-Item -LiteralPath $last -Force; continue
     }
     $rawId = "$(Get-JsonField $last 'SessionId')"
     $id = $rawId -replace '[^A-Za-z0-9._-]', '_'
     if (-not $id) { $id = 'session' }
-    Remove-HistoryDuplicates $history $rawId
-    $stamp = [DateTime]::UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'", [System.Globalization.CultureInfo]::InvariantCulture)
+    if (-not (Remove-HistoryDuplicates $history $rawId $last)) { continue }
+    $stamp = (Get-SavedTime $last).ToString("yyyyMMdd'T'HHmmss'Z'", [System.Globalization.CultureInfo]::InvariantCulture)
     $target = Join-Path $history "$stamp-$id.json"; $n = 2
     while (Test-Path -LiteralPath $target) { $target = Join-Path $history "$stamp-$id-$n.json"; $n++ }
     Move-Item -LiteralPath $last -Destination $target -Force
@@ -307,10 +477,31 @@ function Move-SessionsToHistory([string] $sessions, [string] $history, [string] 
   Get-ChildItem -LiteralPath $side -Directory -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
 }
 
-# The history, newest first.
+# The history, newest first, by the bytes of the names as ./orkeon-code sorts them: without the .json, the suffix of a
+# same second (-2) sorts as newer.
 function Get-HistoryFiles([string] $history) {
-  @(Get-ChildItem -LiteralPath $history -File -Filter '*.json' -ErrorAction SilentlyContinue |
-    Sort-Object -Property Name -Descending -CaseSensitive)
+  $names = New-Object System.Collections.Generic.List[string]
+  foreach ($file in @(Get-ChildItem -LiteralPath $history -File -Filter '*.json' -ErrorAction SilentlyContinue)) { $names.Add($file.BaseName) }
+  $names.Sort([StringComparer]::Ordinal)
+  $names.Reverse()
+  @($names | ForEach-Object { Get-Item -LiteralPath (Join-Path $history "$_.json") -ErrorAction SilentlyContinue })
+}
+
+# Keeps the $keep newest sessions of the history, with the 5 newest copies of each.
+function Remove-OldSessions([string] $history, [int] $keep) {
+  $copies = New-Object 'System.Collections.Generic.Dictionary[string,int]' ([StringComparer]::Ordinal)
+  $dropped = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
+  $files = @(Get-HistoryFiles $history)
+  # No more files than sessions to keep nor than copies of one: nothing to read.
+  if ($files.Count -le $keep -and $files.Count -le 5) { return }
+  foreach ($file in $files) {
+    $id = "$(Get-JsonField $file.FullName 'SessionId')"
+    if (-not $id) { $id = $file.BaseName.Substring([Math]::Min(17, $file.BaseName.Length)) }
+    $id = $id -replace '[^A-Za-z0-9._-]', '_'
+    if (-not $copies.ContainsKey($id)) { if ($copies.Count -ge $keep) { [void] $dropped.Add($id) }; $copies[$id] = 0 }
+    $copies[$id]++
+    if ($copies[$id] -gt 5 -or $dropped.Contains($id)) { Remove-Item -LiteralPath $file.FullName -Force }
+  }
 }
 
 # ── Settings: setup (as ./orkeon-code setup; the key is never asked) ──
@@ -621,42 +812,90 @@ try {
     if ($env:ORKEON_CODE_SESSIONS_KEEP -match '^[0-9]{1,4}$' -and [int] $env:ORKEON_CODE_SESSIONS_KEEP -gt 0) { $keep = [int] $env:ORKEON_CODE_SESSIONS_KEEP }
     else { Write-Warning "ORKEON_CODE_SESSIONS_KEEP=$($env:ORKEON_CODE_SESSIONS_KEEP) is not a whole number from 1 to 9999: 50 sessions are kept." }
   }
-  Get-HistoryFiles $history | Select-Object -Skip $keep | Remove-Item -Force
+  Remove-OldSessions $history $keep
 
   if ($Resume) {
     $files = @(Get-HistoryFiles $history)
     if ($files.Count -eq 0) { throw "No saved session for $Workspace yet (they are kept in $history)." }
-    if (-not $resumeChoice) {
-      [Console]::Error.WriteLine("orkeon-code: sessions of $Workspace, newest first:")
-      for ($i = 0; $i -lt $files.Count; $i++) {
-        $saved = try { Get-Content -LiteralPath $files[$i].FullName -Raw -Encoding UTF8 | ConvertFrom-Json } catch { $null }
-        $title = if ($saved -and $saved.Title) { $saved.Title } else { '(untitled)' }
-        $count = if ($saved -and $saved.Messages) { @($saved.Messages).Count } else { 0 }
-        $stem = $files[$i].BaseName
-        [Console]::Error.WriteLine(('{0,3}  {1}  {2}  ({3} messages)  {4}' -f ($i + 1), $stem.Substring(0, [Math]::Min(16, $stem.Length)), $title, $count, $(if ($stem.Length -gt 17) { $stem.Substring(17) } else { '' })))
+    $seen = @{}
+    $list = @(for ($i = 0; $i -lt $files.Count; $i++) {
+      $session = Read-SavedSession $files[$i].FullName
+      $stem = $files[$i].BaseName
+      $stamp = $stem.Substring(0, [Math]::Min(16, $stem.Length))
+      $date = try {
+        [DateTime]::ParseExact($stamp, "yyyyMMdd'T'HHmmss'Z'", [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::AssumeUniversal).ToString('yyyy-MM-dd HH:mm', [System.Globalization.CultureInfo]::InvariantCulture)
+      } catch { Get-ShownText $stamp 16 }
+      $id = if ($session.Id) { $session.Id } elseif ($stem.Length -gt 17) { $stem.Substring(17) } else { 'session' }
+      $id = $id -creplace '[^A-Za-z0-9._-]', '_'
+      $label = Get-SessionLabel $session
+      if ($seen.ContainsKey($id)) { $label = "$label (earlier copy)" }
+      $seen[$id] = $true
+      [pscustomobject]@{ Number = $i + 1; File = $files[$i]; Date = $date; Id = $id; Label = $label; Session = $session }
+    })
+
+    function Write-Sessions($sessions) {
+      foreach ($s in $sessions) {
+        $count = if ($s.Session.Readable) { $s.Session.Messages.Count } else { '-' }
+        $plural = if ($count -eq 1) { 'message ' } else { 'messages' }
+        [Console]::Error.WriteLine(('{0,3}  {1,-16}  {2,4} {3}  {4,-8}  {5}' -f $s.Number, $s.Date, $count, $plural, $s.Id.Substring(0, [Math]::Min(8, $s.Id.Length)), $s.Label))
+      }
+    }
+
+    # The sessions $choice names, newest first. Digits: a number of the list (up to four digits), else the start of an
+    # id. Anything else: the start of an id and words, the id alone from 8 characters. A session with two copies counts
+    # once, by its newest that matches.
+    function Find-Sessions([string] $choice) {
+      if ($choice -match '^[1-9][0-9]{0,3}$' -and [int] $choice -le $list.Count) { return $list[[int] $choice - 1] }
+      $named = @($list | Where-Object { $_.Id.StartsWith($choice, [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { $_.Number })
+      $words = if ($choice -match '^[0-9]+$' -or ($named.Count -gt 0 -and $choice.Length -ge 8)) { @() } else { @($choice -split ' ') }
+      $found = @{}
+      foreach ($s in $list) {
+        if ($found.ContainsKey($s.Id)) { continue }
+        if ($named -contains $s.Number -or ($words.Count -gt 0 -and (Test-SessionWords $s.Session $words))) { $found[$s.Id] = $true; $s }
+      }
+    }
+
+    $choice = ($resumeChoice -replace '\s+', ' ').Trim()
+    $asked = $false
+    $default = '1'
+    while ($true) {
+      if (-not $choice) {
+        [Console]::Error.WriteLine("orkeon-code: sessions of $Workspace, newest first:")
+        Write-Sessions $list
+      } else {
+        $matching = @(Find-Sessions $choice)
+        if ($matching.Count -eq 1) { break }
+        if ($matching.Count -eq 0) {
+          if (-not $asked) { throw "No saved session '$choice' (orkeon-code --resume lists them)." }
+          [Console]::Error.WriteLine("orkeon-code: no saved session '$choice'.")
+        } else {
+          [Console]::Error.WriteLine("orkeon-code: $($matching.Count) sessions match '$choice', newest first:")
+          Write-Sessions $matching
+          $default = "$($matching[0].Number)"
+        }
       }
       if ([Console]::IsInputRedirected) {
         [Console]::Error.WriteLine('orkeon-code: no terminal to choose in: pass --resume <number or id>.')
         exit 2
       }
-      $resumeChoice = Read-Answer 'Session to resume [1]: ' '1'
-      if ($null -eq $resumeChoice) { $resumeChoice = '1' }
+      $choice = Read-Answer "Session to resume (number, id or words) [$default]: " $default
+      if ($null -eq $choice) { [Console]::Error.WriteLine("`norkeon-code: no session chosen, nothing started."); exit 2 }
+      $asked = $true
+      $choice = $choice -replace '\s+', ' '
     }
-    $chosen = $null
-    # A number of the list first (up to four digits), else the start of an id.
-    if ($resumeChoice -match '^[1-9][0-9]{0,3}$' -and [int] $resumeChoice -le $files.Count) { $chosen = $files[[int] $resumeChoice - 1] }
-    if (-not $chosen -and $resumeChoice) {
-      $matching = @($files | Where-Object { $_.BaseName.Length -gt 17 -and $_.BaseName.Substring(17).StartsWith($resumeChoice, [StringComparison]::Ordinal) })
-      if ($matching.Count -gt 1) { throw "More than one session starts with '$resumeChoice': give more of its id." }
-      if ($matching.Count -eq 1) { $chosen = $matching[0] }
-    }
-    if (-not $chosen) { throw "No saved session '$resumeChoice' (orkeon-code --resume lists them)." }
+    $picked = $matching[0]
+    $chosen = $picked.File
     if ($other) { throw "Another session is open on this project (pid $other): end it before you resume one." }
-    # The chosen session lives in one place: back in sessions/, the history losing it (the last one was archived above).
+    if (-not $picked.Session.Readable) { throw "Session $($picked.Number) cannot be read, and the runtime would write over it: it is left as it is in $($chosen.FullName)." }
+    # The chosen session lives in one place: back in sessions/, the history losing it. The last one was archived above:
+    # one that is there now is another's work.
     $target = Join-Path $sessions $runtimeSlug
+    $last = Join-Path $target 'last.json'
+    if (Test-Path -LiteralPath $last) { throw "A session is already open in ${last}: nothing is resumed and nothing was moved. Run orkeon-code --resume again once it has ended." }
     New-Item -ItemType Directory -Force -Path $target | Out-Null
-    Move-Item -LiteralPath $chosen.FullName -Destination (Join-Path $target 'last.json') -Force
-    $sessionNote = "resumed $($chosen.BaseName.Substring([Math]::Min(17, $chosen.BaseName.Length)))"
+    Move-Item -LiteralPath $chosen.FullName -Destination $last
+    [Console]::Error.WriteLine("orkeon-code: resuming session $($picked.Number), $($picked.Label) ($($picked.Date)).")
+    $sessionNote = "resumed $($picked.Id)"
   }
 
   # The session's start script (scripts/session-start.ork.ts), copied fresh into the agent's /tmp at every start:

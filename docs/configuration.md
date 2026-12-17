@@ -711,18 +711,28 @@ settings), and the launcher keeps it outside the project: in `~/.orkeon-code/pro
 |---|---|
 | `orkeon-code` | A fresh session: the last one moves to the project's `history/` first |
 | `orkeon-code --continue` (`-c`) | The session you quit |
-| `orkeon-code --resume` | The saved sessions, newest first (date, title, messages, id), then asks which one |
-| `orkeon-code --resume <number or id>` | That one, without asking (an id prefix that matches one session is enough) |
+| `orkeon-code --resume` | The saved sessions, newest first (number, date, messages, id, title or first request), then asks which one |
+| `orkeon-code --resume <number, id or words>` | That one, without asking; when several match, they are listed and it asks which one |
 
 - Without a terminal, `--resume` alone prints the list and exits with code 2.
-- The newest 50 saved sessions are kept (`ORKEON_CODE_SESSIONS_KEEP`, 1 to 9999).
+- The newest 50 saved sessions are kept (`ORKEON_CODE_SESSIONS_KEEP`, 1 to 9999), with at most 5 versions of each. Each is dated by
+  its last save. A file that cannot be read is listed as `(unreadable)` and never deleted as a duplicate.
+- A session resumed and carried on replaces the version it came from. When the newer one does not hold all the messages of
+  the older (after `/clear`, `/rewind` or a compaction), both are kept, the older marked `(earlier copy)` by the launcher.
 - A session without a message is not kept.
 - A second start while a session is open on the same project warns, leaves the open one alone and keeps its own
   beside it, in the history from the next start.
-- Inside the REPL, `/resume` lists the saved sessions (the launcher mounts `history/` read-only on
-  `/session-history`) and `/resume <number or id>` brings one back in place: the session of now is
-  saved to an archive beside its own file, which the next start moves to the history, then the chosen one replaces
-  the conversation, its state and its title, and the next turn continues it.
+- A number, an id and words are read the same way by `/resume` and `--resume`. Digits alone are a number of the list (1 is the
+  newest), else the start of an id. The start of an id is enough; from 8 characters it wins over words. Words are
+  searched in the titles and in the requests you typed, case aside, and all of them must be there. Accents are ignored
+  too, except by the bash launcher.
+- Inside the REPL, `/resume` opens a panel over the newest 50 saved sessions. Each line shows how long ago the session
+  was saved, its number of messages, its title (`/rename`) or else its first request, and its last request. Enter
+  resumes the one selected, Esc changes nothing. `/resume <words>` resumes the one session that matches, or offers those
+  that do. `/resume show`, and `/resume` on a console without panels, list the newest 10.
+- The session is resumed in place: the session of now is archived first, when it holds a message, and `/resume` shows it
+  at once. Then the chosen one replaces the conversation, its state and its title; its last request and answer are
+  shown, and the next turn continues it. While a turn or a compaction runs, or a line of yours waits, nothing is resumed.
 - The line editor's history (the up arrow) is not kept.
 
 - The typed memory (`/memory`, and the facts a compaction saves) is kept per project too, in

@@ -11,6 +11,7 @@ export type { Mount, Files } from "./ports/files.ts";
 export type { ProgressSpec, Progress } from "./ports/progress.ts";
 export type {
   StoredMessage, SessionMessages, TokenKinds, TokenBudget, SnipResult, SessionStore, SessionSwitch,
+  SavedSessionRef, SavedConversation, SessionHistory, ConversationWriter, SessionActivity,
 } from "./ports/session.ts";
 export type { SessionMetadata, SessionCost, SessionStats, Telemetry } from "./ports/telemetry.ts";
 export type { RuntimeInfo, RuntimeInfoReader } from "./ports/runtime.ts";

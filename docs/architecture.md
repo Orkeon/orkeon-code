@@ -337,6 +337,8 @@ the text, or the tool's own failure message without the runtime's wrapping, and 
 | `Files` | Read, write and list by virtual path, the VFS mounts (`file_read`, `file_write`, `directory_read`, `list_mounts`) | `files.ts` | `fake-files.ts` |
 | `Progress` | The host's progress line, best effort (`progress_report`) | `progress.ts` | `fake-progress.ts` |
 | `SessionStore` | The conversation buffer, the state bag, the title, the snip, the token budget by kind (`session_store`, `session_snip`, `token_budget`) | `session-store.ts` | `fake-session-store.ts` |
+| `SessionHistory` | The saved sessions of the project, and what one holds | `session-history.ts` (over `Files`) | `fake-session-history.ts` |
+| `SessionActivity` | Whether a turn or a compaction writes the conversation now (the `commands` service) | `session-activity.ts` | `fake-session-activity.ts` |
 | `SessionSwitch` | The session saved now, a saved one loaded in place (the `session` service) | `session-switch.ts` | `fake-session-switch.ts` |
 | `RuntimeInfoReader` | The runtime that runs the command: version, commit, channel (the `runtime` service) | `runtime-info.ts` | `fake-runtime-info.ts` |
 | `UsageReader` | The session's LLM usage, in total, by model and by command (the `usage` service) | `usage.ts` | `fake-usage-reader.ts` |
@@ -429,7 +431,7 @@ defineCommand({
 - A use case whose command writes its own output (`/diff`) puts it in the view's `lines` and, for a unified diff, in
   its `diff`, a typed block the console colours: both are written before the table and the message.
 - A command that offers a choice takes the `Chooser` port: without an argument, in an interactive console, it opens
-  a panel (`/model`, `/effort`, `/output-style`, `/mode`, `/theme`), and on a replay or a plain console it keeps its
+  a panel (`/model`, `/effort`, `/output-style`, `/mode`, `/theme`, `/resume`), and on a replay or a plain console it keeps its
   text behaviour.
 - An async command starts a crew instead: `dispatch` returns `launchCrew({ crews: createCrewHost(ctx.services), log:
   ctx.log }, "<crew>", input)` (the ticket, from `_lib/dispatch.ts`) and `completed` prints the result with

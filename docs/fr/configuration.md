@@ -758,16 +758,33 @@ partagent jamais ; `project.json` y nomme le chemin. Rien n'est écrit sous `.or
 |---|---|
 | `orkeon-code` | Une session neuve : la dernière passe d'abord dans `history/` du projet |
 | `orkeon-code --continue` (`-c`) | La session que vous avez quittée |
-| `orkeon-code --resume` | Les sessions gardées, la plus récente d'abord (date, titre, messages, id), puis demande laquelle |
-| `orkeon-code --resume <numéro ou id>` | Celle-là, sans demander (un début d'id qui désigne une seule session suffit) |
+| `orkeon-code --resume` | Les sessions gardées, la plus récente d'abord (numéro, date, messages, id, titre ou première demande), puis demande laquelle |
+| `orkeon-code --resume <numéro, id ou mots>` | Celle-là, sans demander ; quand plusieurs correspondent, il les liste et demande laquelle |
 
 Sans terminal, `--resume` seul affiche la liste et sort avec le code 2. Les 50 sessions gardées les plus récentes
 restent (`ORKEON_CODE_SESSIONS_KEEP`, de 1 à 9999) ; une session sans message n'est pas gardée. Un second démarrage
 pendant qu'une session est ouverte sur le même projet avertit, laisse l'ouverte en paix et garde la sienne à côté,
-dans l'historique dès le démarrage suivant. Dans le REPL, `/resume` liste les sessions gardées (le lanceur monte
-`history/` en lecture seule sur `/session-history`) et `/resume <numéro ou id>` en ramène une sur place : la session en cours est enregistrée dans une archive à côté de son propre fichier, que le démarrage suivant
-passe dans l'historique, puis celle choisie remplace la conversation, son état et son titre, et le tour suivant la
-continue. L'historique de l'éditeur de ligne (la flèche du haut) n'est pas gardé.
+dans l'historique dès le démarrage suivant.
+
+- Au plus 5 versions de chaque session sont gardées, chacune datée de son dernier enregistrement. Un fichier illisible est
+  listé `(unreadable)` et jamais supprimé comme doublon. Une session reprise puis continuée remplace la version
+  dont elle vient. Quand la plus récente ne contient pas tous les messages de l'ancienne (après `/clear`, `/rewind` ou
+  une compaction), les deux sont gardées, l'ancienne marquée `(earlier copy)` par le lanceur.
+- Un numéro, un id et des mots se lisent de la même façon dans `/resume` et `--resume`. Des chiffres seuls sont un numéro
+  de la liste (1 est la plus récente), sinon un début d'id. Un début d'id suffit ; à partir de 8 caractères, il
+  l'emporte sur les mots. Les mots sont cherchés dans les titres et dans les demandes que vous avez tapées, sans tenir
+  compte de la casse, et tous doivent y être. Les accents sont ignorés aussi, sauf par le lanceur bash.
+- Dans le REPL, `/resume` ouvre un panneau sur les 50 sessions gardées les plus récentes. Chaque ligne montre depuis
+  combien de temps la session est gardée, son nombre de messages, son titre (`/rename`) ou à défaut sa première demande,
+  et sa dernière demande. Entrée reprend celle qui est sélectionnée, Échap ne change rien. `/resume <mots>` reprend la
+  seule session qui correspond, ou propose celles qui correspondent. `/resume show`, et `/resume` sur une console sans
+  panneau, listent les 10 plus récentes.
+- La session est reprise sur place : la session en cours est d'abord archivée, si elle contient un message, et `/resume`
+  la montre aussitôt. Puis celle choisie remplace la conversation, son état et son titre ; sa dernière demande et sa
+  dernière réponse s'affichent, et le tour suivant la continue. Pendant qu'un tour ou une compaction tourne, ou qu'une
+  de vos lignes attend, rien n'est repris.
+
+L'historique de l'éditeur de ligne (la flèche du haut) n'est pas gardé.
 
 - La mémoire typée (`/memory`, et les faits qu'une compaction sauve) est gardée par projet elle aussi, dans
   `<Orkeon:Cli:Memory:RootDirectory>/<projet>/memory.json` : `Orkeon:Cli:Memory:Persist` vaut `true`

@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — `/resume` and `--resume` find a session by what was asked in it
+
+- `/resume` opens a panel over the project's saved sessions: how long ago, how many messages, the title or, without one,
+  the first request, and the last request. Enter resumes, Esc changes nothing. `/resume show`, or a console without
+  panels, keeps the list, now numbered.
+- `/resume <words>` and `orkeon-code --resume <words>` search the titles and the requests: one match is resumed,
+  several are offered. A number and an id, or the start of one, still work.
+- `orkeon-code --resume` shows the first request in place of `(untitled)`, and a readable date. Closing its question
+  with Ctrl-D starts nothing; it used to resume the newest session.
+- Once resumed, the session's last request and answer are shown, and the session left is in `/resume` at once.
+
+### Fixed — a resumed session could lose turns
+
+- Resuming a session, carrying it on, leaving it, then coming back to it loaded its old version, and the next start deleted the
+  newer one. `/resume` now offers the newest version, and a start deletes a version only when a newer one holds all
+  its messages.
+- A saved session is dated by its last save, no longer by the start that filed it.
+- While a turn runs or is queued, `/resume` says so and loads nothing. The answer used to land in the
+  session just loaded.
+
 ### Changed — the pin moves to Orkeon `bdf6953` (#552)
 
 - The pin is Orkeon `main` after Orkeon #552, seven commits past `1.5.0`. The source mode runs it. The tool, docker and

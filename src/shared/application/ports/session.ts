@@ -48,6 +48,45 @@ export interface SessionSwitch {
   load(path: string): Promise<number>;
 }
 
+/** A saved session, found and not read yet. */
+export interface SavedSessionRef {
+  /** The virtual path `SessionSwitch.load` takes. */
+  path: string;
+  /** The session's id as a file name holds it: what `orkeon-code --resume` takes. */
+  id: string;
+  savedAt: Date;
+}
+
+/** What a saved session holds; "" for a session without a title. */
+export interface SavedConversation {
+  title: string;
+  messages: SessionMsg[];
+}
+
+/** The sessions of this project kept outside the one open now. */
+export interface SessionHistory {
+  /** Newest first, the session of now left out. One entry a session: an older version of one is listed besides only
+   *  when the newer does not go on from it (it was cleared, rewound or compacted since). Null when no history is
+   *  mounted. */
+  list(): Promise<SavedSessionRef[] | null>;
+  /** Rejects on a file that cannot be read, or is no saved session. */
+  read(session: SavedSessionRef): Promise<SavedConversation>;
+}
+
+/** A command whose work writes the conversation when it ends. */
+export interface ConversationWriter {
+  command: string;
+  ticket: string;
+  /** It waits for its turn: nothing ran yet. */
+  waiting: boolean;
+}
+
+/** What is writing the conversation of now: swapped meanwhile, the answer would land in another session. */
+export interface SessionActivity {
+  /** The running command, else the first one that waits; null when the conversation is at rest. */
+  writer(): ConversationWriter | null;
+}
+
 /** The session: its conversation buffer, its state bag (string values that survive
  *  crew runs; `reset` clears them all, and /clear writes the permission mode and the
  *  /model choice back), the context window's budget and the session's title. */
