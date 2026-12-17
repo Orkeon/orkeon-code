@@ -41,6 +41,7 @@ import {
   PHASE_ATTACHED_SKILLS, PHASE_RECENT_FILES, PHASE_SUMMARY, SUMMARY_CAME_BACK_EMPTY, bufferWasSnipped, couldNotBeWritten,
   filesReinjected, noStateFileWritten, skillsReinjected, snipNoticeNotWritten, snippedLine, stateNotWritten, stateWrittenTo,
 } from "./messages.ts";
+import { firstLineOf } from "../../domain/error-text.ts";
 
 /** The ports the pipeline runs on. */
 export interface CompactDeps {
@@ -171,7 +172,7 @@ async function snipFallback(deps: CompactDeps, messages: readonly SessionMsg[], 
   try {
     await leaveSnipNotice(deps.session);
   } catch (e: any) {
-    note(deps.log, snipNoticeNotWritten(String(e?.message ?? e).split("\n")[0]));
+    note(deps.log, snipNoticeNotWritten(firstLineOf(e)));
   }
   note(deps.log, bufferWasSnipped(reason));
   return { status: "failed", reason, fallback: "snip" };
@@ -196,7 +197,7 @@ async function writeState(deps: CompactDeps, trigger: "manual" | "auto"): Promis
     }
     return state;
   } catch (e: any) {
-    const reason = String(e?.message ?? e).split("\n")[0];
+    const reason = firstLineOf(e);
     try { deps.log.warn(stateNotWritten(reason)); } catch { /* best-effort */ }
     return { skipped: couldNotBeWritten(reason) };
   }

@@ -10,6 +10,7 @@ import type { LearnRow } from "./verdict-rows.ts";
 import {
   auditedOnAxis, auditRowOnAxis, flaggedInBatches, harvestedFrom, moreRows, SEE_EXPECTED_FIX,
 } from "./prompts.ts";
+import { oneLine } from "../text.ts";
 
 export interface HarvestPlan {
   candidates: MemoryEntry[];
@@ -20,7 +21,7 @@ export interface HarvestPlan {
 }
 
 const cut = (text: string, n: number): string => {
-  const t = text.replace(/\s+/g, " ").trim();
+  const t = oneLine(text);
   return t.length <= n ? t : `${t.slice(0, n - 1).trimEnd()}…`;
 };
 

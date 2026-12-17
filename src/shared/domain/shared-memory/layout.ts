@@ -6,7 +6,7 @@ import { normalizeWorkDir } from "../dev/work-folder.ts";
 import { OPERATIONS_TOOL, PATH_WRITE_TOOLS, UNSCOPED_WRITE_TOOLS } from "../agent-policy/rule-sets.ts";
 import { sameToolName, shellCommandForms } from "../agent-policy/permission.ts";
 import type { PermissionRule } from "../agent-policy/permission.ts";
-import { normalisePath } from "../dev/call-guard.ts";
+import { normalisePath } from "../paths.ts";
 import { ambiguousInputKey } from "../agent-policy/tool-input.ts";
 import { ambiguousArgument } from "../agent-policy/prompts.ts";
 import { MAX_TOPIC_CHARS, MEMORY_DIR, TOPIC_PATTERN } from "./refused.ts";

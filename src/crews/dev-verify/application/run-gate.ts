@@ -2,7 +2,7 @@
 // the trait hits, the whitespace check - with git calls only, then runs the five checks.
 // Fast and side-effect free: no build, no write (`--gate-only` relies on it).
 import type { Files, Shell } from "../../../shared/application/ports.ts";
-import { firstLine, stdoutLines } from "../domain/text.ts";
+import { errorLine, firstLine, stdoutLines } from "../domain/text.ts";
 import type { RepoPack } from "../../../shared/domain/dev/repo-pack.ts";
 import type { TraitMarker } from "../../../shared/domain/dev/trait-pattern.ts";
 import { traitMarker } from "../../../shared/domain/dev/trait-pattern.ts";
@@ -51,10 +51,6 @@ export interface GateRun {
   trait: TraitMarker | null; traitHits: string[] | null;
 }
 export type GateOutcome = { ok: true; run: GateRun } | { ok: false; error: string };
-
-function errorLine(error: unknown): string {
-  return firstLine(error instanceof Error ? error.message : String(error));
-}
 
 function byCodeUnit(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;

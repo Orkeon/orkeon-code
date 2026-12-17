@@ -72,6 +72,7 @@ import {
   sheetNotPutBack, sheetNotWritten, shownLog, stepActProblem, testDone, testExited, testRefused, testStillRunning, whitespaceFixed,
   whitespaceNotWritten, wholeSuiteUnplaced, workFolderOutsideMounts,
 } from "./messages.ts";
+import { firstLineOf } from "../../../shared/domain/error-text.ts";
 
 export interface DevImplementInputs {
   batch?: unknown; plan?: unknown; close?: unknown; pr?: unknown; push?: unknown;
@@ -133,7 +134,6 @@ const GAPS_ROUNDS_WARNED = 2;
 const answer = (lines: string[], next?: ImplementAnswer["next"]): string =>
   JSON.stringify(next === undefined ? { lines } : { lines, next });
 const blocked = (lines: string[], line: string): string => answer([...lines, blockedLine(line)]);
-const reasonOf = (e: unknown): string => String((e as Error)?.message ?? e).split("\n")[0];
 
 interface Run {
   deps: DevImplementDeps;
@@ -190,7 +190,7 @@ async function writeSheet(run: Run, text: string): Promise<string | null> {
   try {
     await run.deps.files.write(run.sheetPath, text);
   } catch (e) {
-    return sheetNotWritten(reasonOf(e));
+    return sheetNotWritten(firstLineOf(e));
   }
   run.sheetText = text;
   return null;
@@ -239,7 +239,7 @@ async function sheetPutBack(run: Run): Promise<string | null> {
     await run.deps.files.write(run.sheetPath, run.sheetText);
     return SHEET_PUT_BACK;
   } catch (e) {
-    return sheetNotPutBack(reasonOf(e));
+    return sheetNotPutBack(firstLineOf(e));
   }
 }
 
@@ -497,7 +497,7 @@ async function restore(
   try {
     r = await run.deps.shell.run(command, { timeoutSeconds: RESTORE_TIMEOUT_SECONDS });
   } catch (e) {
-    return { problem: restoreCouldNotRun(command, reasonOf(e)) };
+    return { problem: restoreCouldNotRun(command, firstLineOf(e)) };
   }
   const log = `${run.logFolder}/${batch}-restore.txt`;
   const output = [r.stdout.trimEnd(), r.stderr.trimEnd()].filter((t) => t !== "").join("\n");
@@ -562,11 +562,11 @@ async function refreshIndex(run: Run): Promise<boolean> {
     }
     const errors = await index.refresh(WORKSPACE, files);
     if (errors.length > 0) {
-      run.lines.push(indexReindexFailed(reasonOf(errors[0])));
+      run.lines.push(indexReindexFailed(firstLineOf(errors[0])));
       return false;
     }
   } catch (e) {
-    run.lines.push(indexNotRefreshed(reasonOf(e)));
+    run.lines.push(indexNotRefreshed(firstLineOf(e)));
     return false;
   }
   run.lines.push(indexRefreshed(files.length, run.sheet.batch));
@@ -582,7 +582,7 @@ async function graphAffected(run: Run): Promise<AffectedTests | null> {
     // Relative to the indexed root: affected_tests looks each file up as `<root>/<file>`, an absolute path never resolves.
     return await index.affected([...run.touched].sort());
   } catch (e) {
-    run.lines.push(graphNotRead(reasonOf(e)));
+    run.lines.push(graphNotRead(firstLineOf(e)));
     return null;
   }
 }
@@ -736,7 +736,7 @@ export async function runDevImplement(input: DevImplementInputs, deps: DevImplem
   try {
     sheetText = await deps.files.read(sheetPath);
   } catch (e) {
-    return blocked(lines, cannotBeReadColonReason(`${located.dir}/${located.name}`, reasonOf(e)));
+    return blocked(lines, cannotBeReadColonReason(`${located.dir}/${located.name}`, firstLineOf(e)));
   }
   const verdictPath = `${WORKSPACE}/${located.dir}/${located.prefix}-VERIFY-${batch}.md`;
   const verdicts = await verdictState(deps.files, verdictPath);
@@ -749,7 +749,7 @@ export async function runDevImplement(input: DevImplementInputs, deps: DevImplem
       try {
         await deps.files.write(sheetPath, edit.text);
       } catch (e) {
-        return blocked(lines, correctionProblem(sheetNotWritten(reasonOf(e))));
+        return blocked(lines, correctionProblem(sheetNotWritten(firstLineOf(e))));
       }
       lines.push(correctionAppended(located.name, edit.step, edit.title));
     } else {

@@ -5,6 +5,7 @@
 import type { Clock, SavedSessionRef, SessionHistory } from "../../../shared/application/ports.ts";
 import { describeSession, matchesSearch } from "../../../shared/domain/saved-session.ts";
 import { JUST_NOW, NO_REQUEST, daysAgo, hoursAgo, minutesAgo, unreadableSession } from "./messages.ts";
+import { firstLineOf } from "../../../shared/domain/error-text.ts";
 
 /** The newest sessions read, offered and searched: as many as the launcher keeps by default. */
 export const READ_SESSIONS = 50;
@@ -36,7 +37,7 @@ async function readSession(history: Pick<SessionHistory, "read">, ref: SavedSess
     const outline = describeSession(title, messages);
     return { ref, title, ...outline, heading: outline.heading || NO_REQUEST };
   } catch (e: any) {
-    const reason = String(e?.message ?? e).split("\n")[0];
+    const reason = firstLineOf(e);
     return { ref, heading: unreadableSession(reason), title: "", requests: [], lastRequest: "", lastAnswer: "", count: null };
   }
 }

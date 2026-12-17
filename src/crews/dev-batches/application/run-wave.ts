@@ -39,6 +39,7 @@ import { worktreeCreated as worktreeMade } from "../../../shared/application/git
 import {
   GAPS_ROUNDS_MAX, gapsFinding, gapsRoundsOf, isNextStepLine, parseCorrectionLine, parseVerdictFile,
 } from "../../../shared/domain/dev/verdict-format.ts";
+import { firstLineOf } from "../../../shared/domain/error-text.ts";
 
 /** What the crew's batch agent is run with. */
 export interface BatchRun {
@@ -153,7 +154,6 @@ interface Slot {
   verdict?: string | null;
 }
 
-const reasonOf = (e: unknown): string => String((e as Error)?.message ?? e).split("\n")[0];
 const stop = (lines: string[], line: string): WaveResult => ({ lines: [...lines, line], stopped: true, refused: true });
 
 /** The name of the wave's repository in a folder of several; undefined in one checkout. */
@@ -222,7 +222,7 @@ async function markPlanDone(files: Pick<Files, "read" | "write">, req: WaveReque
     if (marked !== plan) await files.write(path, marked);
     return [];
   } catch (e) {
-    return [planNotMarked(name, batch, reasonOf(e))];
+    return [planNotMarked(name, batch, firstLineOf(e))];
   }
 }
 
@@ -247,7 +247,7 @@ async function probeRefusal(deps: WaveDeps, req: WaveRequest, place: WorktreePla
     const seen = await deps.probe(place.root);
     if (seen.exitCode === 0 && seen.top.trim() === place.root) return null;
   } catch (e) {
-    return `BLOCKED — ${reasonOf(e)}`;
+    return `BLOCKED — ${firstLineOf(e)}`;
   }
   const repository = repoOf(req);
   return repository === undefined ? `BLOCKED — ${concurrencyGitRefusal(req.concurrency)}` : worktreeGitFailsIn(repository);
@@ -386,7 +386,7 @@ export async function runWave(req: WaveRequest, deps: WaveDeps): Promise<WaveRes
   const outcomes = new Map<string, BatchOutcome>();
   running.forEach((slot, i) => {
     const s = settled[i];
-    outcomes.set(slot.batch, s.status === "fulfilled" ? s.value : { batch: slot.batch, verdict: "BLOCKED", lines: [`BLOCKED — ${reasonOf(s.reason)}`], spent: 0 });
+    outcomes.set(slot.batch, s.status === "fulfilled" ? s.value : { batch: slot.batch, verdict: "BLOCKED", lines: [`BLOCKED — ${firstLineOf(s.reason)}`], spent: 0 });
   });
   for (const slot of slots.filter((s) => s.done)) outcomes.set(slot.batch, { batch: slot.batch, verdict: "VALID", lines: [], spent: 0 });
 

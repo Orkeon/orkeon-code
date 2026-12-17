@@ -19,6 +19,7 @@ import {
   CLAIM_WEIGHT_INSTRUCTIONS, NO_REQUEST_STATE, VERIFY_CLAIMS_NO_CLAIMS, claimLine, spotCheckLine, claimsBrief, verdictLine, verifyClaimBadId, verifyClaimBadRefs,
   verifyClaimBadText, verifyClaimNotAClaim, verifyClaimsDenied, verifyClaimsTooMany, verifySummary,
 } from "./prompts.ts";
+import { oneLine } from "../../../shared/domain/text.ts";
 
 /** The most claims one call checks: the ones an answer rests on, not every line of every report. */
 export const MAX_CLAIMS = 24;
@@ -58,7 +59,6 @@ export type ParsedClaims = { ok: true; claims: Claim[] } | { ok: false; refused:
 /** A claim's id: a short name the verdict line starts with. */
 const CLAIM_ID = /^[A-Za-z0-9][\w.-]{0,23}$/;
 
-const oneLine = (value: string): string => value.replace(/\s+/g, " ").trim();
 
 /** A ref as one citation: the text holds exactly one `path:line`, and nothing else once its backticks and the mount
  *  (`/workspace/`) are dropped; the ref then reads relative, as a report's citations do. */

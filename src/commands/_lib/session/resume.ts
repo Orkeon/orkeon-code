@@ -22,6 +22,7 @@ import {
 } from "./messages.ts";
 import { READ_SESSIONS, SURE_ID_CHARS, findSessions, readSessions, savedAge } from "./saved-sessions.ts";
 import type { SavedSession } from "./saved-sessions.ts";
+import { firstLineOf } from "../../../shared/domain/error-text.ts";
 
 /** The newest sessions listed without a panel; the launcher's --resume lists them all. */
 export const SHOWN_SESSIONS = 10;
@@ -110,7 +111,7 @@ async function loadSaved(deps: ResumeDeps, listing: Listing, saved: SavedSession
       text: sessionLoaded(heading, count, cutAtWord(saved.lastRequest, TURN_CHARS), cutAtWord(saved.lastAnswer, TURN_CHARS), archive !== ""),
     };
   } catch (e: any) {
-    const reason = String(e?.message ?? e).split("\n")[0];
+    const reason = firstLineOf(e);
     return { text: loadFailed(heading, reason, archive) };
   }
 }

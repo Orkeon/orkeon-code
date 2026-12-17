@@ -7,6 +7,7 @@ import type { Snapshot } from "../domain/step-checks.ts";
 import { WORKSPACE } from "../../../shared/domain/vfs.ts";
 import { statusExited } from "./messages.ts";
 import { couldNotRun as statusCouldNotRun } from "../../../shared/application/messages.ts";
+import { firstLineOf } from "../../../shared/domain/error-text.ts";
 
 export const STATUS_COMMAND = "git status --porcelain=v1 --untracked-files=all";
 /** The paths one snapshot reads; past this, it keeps the paths alone (unread), and a role's change is known
@@ -32,7 +33,7 @@ export async function snapshot(deps: { shell: Pick<Shell, "run">; files: Pick<Fi
   try {
     status = await deps.shell.run(STATUS_COMMAND);
   } catch (e) {
-    return { ok: false, problem: statusCouldNotRun(STATUS_COMMAND, String((e as Error)?.message ?? e).split("\n")[0]) };
+    return { ok: false, problem: statusCouldNotRun(STATUS_COMMAND, firstLineOf(e)) };
   }
   if (status.exitCode !== 0) return { ok: false, problem: statusExited(STATUS_COMMAND, status.exitCode) };
   const paths = statusPaths(status.stdout);

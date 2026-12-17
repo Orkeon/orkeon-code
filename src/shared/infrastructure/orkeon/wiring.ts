@@ -12,7 +12,7 @@
 // Each factory takes the tools it calls, the global by default: an agent body that may run beside others (a
 // parallel /dev-batches) passes its own `ctx.tools`, held to its working root, since the global refuses a call
 // from code while agents with different roots run. The file, shell and config ports also take that root, to
-// keep naming the checkout `/workspace` (shared/domain/dev/path-rebase.ts). `Rag` stays the global: its
+// keep naming the checkout `/workspace` (shared/domain/path-rebase.ts). `Rag` stays the global: its
 // namespace is not a tool call and is never refused.
 
 import type {

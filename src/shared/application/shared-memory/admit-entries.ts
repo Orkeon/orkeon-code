@@ -18,6 +18,7 @@ import { readOrNull, refreshCandidatesList, refreshIndexFile, refusedTopics, sto
 import { sha1Hex } from "../../domain/sha1.ts";
 import { CANDIDATE_CHANGED, NOTHING_TO_APPLY, NO_CANDIDATE_FILE, candidateUnreadable, fileHoldsId, indexStale, notACandidateAnyMore, notMarkedSuperseded, refusedNotWritten, statusNotCandidate, stillReadsAsCandidate, supersedesNoAdmitted, topicWasRefused } from "./messages.ts";
 import { prefixedCannotBeRead as refusedFileUnreadable } from "../messages.ts";
+import { firstLineOf } from "../../domain/error-text.ts";
 
 export const DEFAULT_REFUSAL_MOTIF = "refused by /memory-admit";
 
@@ -58,7 +59,6 @@ export interface AdmitOutcome {
   warnings: string[];
 }
 
-const firstLine = (error: unknown): string => String((error as Error)?.message ?? error).split("\n")[0];
 
 /** The pending candidate `id`, or why it cannot be decided. */
 async function candidate(
@@ -68,7 +68,7 @@ async function candidate(
   try {
     text = await readOrNull(files, candidatePath(layout, id));
   } catch (error) {
-    return candidateUnreadable(firstLine(error));
+    return candidateUnreadable(firstLineOf(error));
   }
   if (text === null) return NO_CANDIDATE_FILE;
   if (sha1 !== undefined && sha1Hex(text) !== sha1) return CANDIDATE_CHANGED;
@@ -89,7 +89,7 @@ async function admitOne(
   try {
     refused = await refusedTopics(deps.files, layout);
   } catch (error) {
-    outcome.failed.push(refusedFileUnreadable(id, layout.refused, firstLine(error)));
+    outcome.failed.push(refusedFileUnreadable(id, layout.refused, firstLineOf(error)));
     return false;
   }
   if (refused.has(found.topic)) { outcome.failed.push(topicWasRefused(id, found.topic)); return false; }
@@ -101,7 +101,7 @@ async function admitOne(
     if ((await readOrNull(deps.files, target)) !== null) { outcome.failed.push(`${id}: ${target} exists already`); return false; }
     await deps.files.write(target, serializeEntry(entry));
   } catch (error) {
-    outcome.failed.push(`${id}: ${target} not written (${firstLine(error)})`);
+    outcome.failed.push(`${id}: ${target} not written (${firstLineOf(error)})`);
     return false;
   }
   outcome.admitted.push(id);
@@ -113,7 +113,7 @@ async function admitOne(
       try {
         await deps.files.write(hit.path, serializeEntry({ ...hit.entry, status: "superseded", supersededBy: id }));
       } catch (error) {
-        outcome.warnings.push(notMarkedSuperseded(old, id, firstLine(error)));
+        outcome.warnings.push(notMarkedSuperseded(old, id, firstLineOf(error)));
       }
     }
   }
@@ -131,7 +131,7 @@ async function refuseOne(
     const motif = decision.motif?.trim() || DEFAULT_REFUSAL_MOTIF;
     await deps.files.write(layout.refused, appendRefused(previous, { topic: found.topic, project: found.project, date: today, motif }));
   } catch (error) {
-    outcome.failed.push(refusedNotWritten(decision.id, layout.refused, firstLine(error)));
+    outcome.failed.push(refusedNotWritten(decision.id, layout.refused, firstLineOf(error)));
     return;
   }
   outcome.refused.push(decision.id);
@@ -142,7 +142,7 @@ async function pointer(files: Pick<Files, "write">, layout: MemoryLayout, id: st
   try {
     await files.write(candidatePath(layout, id), text);
   } catch (error) {
-    outcome.warnings.push(stillReadsAsCandidate(candidatePath(layout, id), firstLine(error)));
+    outcome.warnings.push(stillReadsAsCandidate(candidatePath(layout, id), firstLineOf(error)));
   }
 }
 
@@ -162,7 +162,7 @@ export async function admitEntries(
       const report = await deps.memory.ingest(memory.collection, [memory.layout.entriesGlob], { prune: true });
       for (const error of report.errors) outcome.warnings.push(`index: ${error}`);
     } catch (error) {
-      outcome.warnings.push(indexStale(memory.collection, firstLine(error)));
+      outcome.warnings.push(indexStale(memory.collection, firstLineOf(error)));
     }
   }
   return outcome;

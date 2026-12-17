@@ -23,6 +23,7 @@ import type { PullRequestContext } from "../pr-context.ts";
 import { VALID_LINE, WRITTEN_LINE } from "./markers.ts";
 import { CLOSE_COMMITS, CONTEXT_NOT_READ_LINE, WRITES_COMMITS_PUSHES, batchChainFailed, closeFollows, couldNotBeLaunched, thenType } from "./messages.ts";
 import { failedLine } from "../messages.ts";
+import { firstLineOf } from "../../../shared/domain/error-text.ts";
 
 /** One batch of a plan, as `/dev-batches <code> F<n> [--close [--pr]] [— correction: <finding>]` reads it
  *  (dev-batches.ts parseDevBatchesArgs): the batch, its plan (a code or a `<path>/<CODE>-PLAN.md`, null to find it). */
@@ -180,6 +181,6 @@ export function launchChained(
     const launched = run(launch.crew, launch.input, options);
     return "refused" in launched ? [failedLine(launched.refused), thenType(launch.instead)] : [];
   } catch (e) {
-    return [couldNotBeLaunched(launch.crew, String((e as Error)?.message ?? e).split("\n")[0], launch.instead)];
+    return [couldNotBeLaunched(launch.crew, firstLineOf(e), launch.instead)];
   }
 }

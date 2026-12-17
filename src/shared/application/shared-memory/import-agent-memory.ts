@@ -17,6 +17,7 @@ import { secretPatternsIn } from "../../domain/secret-patterns.ts";
 import { WORKSPACE } from "../../domain/vfs.ts";
 import { DECIDE_WITH_MEMORY_ADMIT, NO_CANDIDATE_WRITTEN, duplicatesSkipped, itemLooksLikeSecret, noAgentMemory, noteUnreadable } from "./messages.ts";
 import { cannotBeRead } from "../messages.ts";
+import { firstLineOf } from "../../domain/error-text.ts";
 
 export const HARNESS_AGENT_MEMORY_ROOT = `${WORKSPACE}/${HARNESS_AGENT_MEMORY_DIR}`;
 
@@ -34,7 +35,6 @@ export interface ImportDeps {
   clock: () => Date;
 }
 
-const firstLine = (error: unknown): string => String((error as Error)?.message ?? error).split("\n")[0];
 
 /** Reads every agent's MEMORY.md under `root` and writes a candidate per entry not already held. */
 export async function importAgentMemory(
@@ -60,7 +60,7 @@ export async function importAgentMemory(
     try {
       index = await readOrNull(deps.files, `${folder}/${AGENT_MEMORY_INDEX}`);
     } catch (error) {
-      outcome.warnings.push(cannotBeRead(`${folder}/${AGENT_MEMORY_INDEX}`, firstLine(error)));
+      outcome.warnings.push(cannotBeRead(`${folder}/${AGENT_MEMORY_INDEX}`, firstLineOf(error)));
       continue;
     }
     if (index === null) continue;
@@ -75,7 +75,7 @@ export async function importAgentMemory(
           note = text === null ? null : parseAgentNote(text.slice(0, MAX_NOTE_CHARS));
           if (text !== null) uncut += `\n${text}`;
         } catch (error) {
-          outcome.warnings.push(noteUnreadable(`${folder}/${item.note}`, firstLine(error)));
+          outcome.warnings.push(noteUnreadable(`${folder}/${item.note}`, firstLineOf(error)));
         }
       }
       // The entry cuts the note and the line: a secret cut at the boundary would slip past entryProblems,

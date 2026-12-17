@@ -34,3 +34,12 @@ export const ERROR_TEXT_CASES: readonly ErrorTextCase[] = [
     expected: `${"a".repeat(ERROR_TEXT_CHARS - 1)}…`,
   },
 ];
+
+/** What is thrown, and its first line. */
+export const FIRST_LINE_CASES: ReadonlyArray<{ name: string; error: unknown; expected: string }> = [
+  { name: "keeps the first line of an Error's message, as it is", error: new Error("no such file \n  at read"), expected: "no such file " },
+  { name: "reads a thrown text", error: "refused\nby the host", expected: "refused" },
+  { name: "reads the message of a thrown object that is no Error", error: { message: "timed out\nafter 5 s" }, expected: "timed out" },
+  { name: "is empty for an Error without a message", error: new Error(), expected: "" },
+  { name: "reads null by its text", error: null, expected: "null" },
+];

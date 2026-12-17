@@ -24,7 +24,7 @@ import type { GapRow } from "../../../shared/domain/dev/verdict-format.ts";
 import { AXES } from "../domain/audit-answer.ts";
 import type { AuditRow, Axis } from "../domain/audit-answer.ts";
 import { testRunSummary } from "../domain/capture-sections.ts";
-import { cut, firstLine } from "../domain/text.ts";
+import { cut, errorLine } from "../domain/text.ts";
 import {
   carriedRows, formatWhen, renderVerdictSection, verdictFileName, writeVerdictFile,
 } from "../domain/verdict.ts";
@@ -91,8 +91,6 @@ export function unfinishedRow(unfinished: UnfinishedAudit, captureShown: string,
   };
 }
 
-const reasonOf = (error: unknown): string => firstLine(error instanceof Error ? error.message : String(error));
-
 const bare = (entry: string): string => entry.replace(/\/+$/, "");
 const byName = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -100,7 +98,7 @@ const byName = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 class WriteFailure extends Error {
   readonly path: string;
   constructor(path: string, cause: unknown) {
-    super(reasonOf(cause));
+    super(errorLine(cause));
     this.path = path;
   }
 }
@@ -229,7 +227,7 @@ async function runSuite(shell: Pick<Shell, "run">, pack: RepoPack | null): Promi
   try {
     result = await shell.run(command, { timeoutSeconds: FULL_SUITE_TIMEOUT_SECONDS });
   } catch (error) {
-    return { validation: null, notRun: suiteNotRun(command, reasonOf(error)), row: null, brief: undefined };
+    return { validation: null, notRun: suiteNotRun(command, errorLine(error)), row: null, brief: undefined };
   }
   const tail = outputTail(result.stdout, result.stderr);
   if (result.timedOut === true) {

@@ -13,7 +13,7 @@ import type { WorkFolder } from "../../application/dev/resolve-work-folder.ts";
 import { stepPrecedents } from "../../application/dev/step-precedents.ts";
 import { harvestAfterGaps } from "../../application/shared-memory/harvest-after-gaps.ts";
 import { memoryDirOf } from "../../application/shared-memory/memory-settings.ts";
-import { briefToRoot, mapStrings } from "../../domain/dev/path-rebase.ts";
+import { briefToRoot, mapStrings } from "../../domain/path-rebase.ts";
 import { toVirtual } from "../../domain/host-paths.ts";
 import type { HostSource } from "../../application/host-context.ts";
 import { parseSessionRules } from "../../domain/git/pull-request.ts";

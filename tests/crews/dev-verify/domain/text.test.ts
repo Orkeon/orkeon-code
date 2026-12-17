@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { cut, firstLine, stdoutLines } from "../../../../src/crews/dev-verify/domain/text.ts";
+import { cut, errorLine, firstLine, stdoutLines } from "../../../../src/crews/dev-verify/domain/text.ts";
 import { CUT_CASES, FIRST_LINE_CASES, STDOUT_LINES_CASES } from "./text.fixtures.ts";
 
 describe("text helpers", () => {
@@ -16,6 +16,17 @@ describe("text helpers", () => {
       assert.equal(line, c.expected);
     });
   }
+
+  it("errorLine keeps the first line of an error's message, trimmed", () => {
+    // Arrange
+    const error = new Error("  refused  \nby the host");
+
+    // Act
+    const line = errorLine(error);
+
+    // Assert
+    assert.equal(line, "refused");
+  });
 
   for (const c of STDOUT_LINES_CASES) {
     it(`stdoutLines splits on newlines and drops the trailing empty line: ${c.name}`, () => {

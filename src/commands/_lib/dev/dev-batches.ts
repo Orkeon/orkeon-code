@@ -35,6 +35,8 @@ import { storedEffort } from "../effort.ts";
 import { AUDIT_OR_CORRECTION, A_CREW, CHAIN_FAILED_THEN, CONCURRENCY_NEEDS_NUMBER, CONTEXT_NOT_READ_LINE, CORRECTION_OR_CLOSE, DEV_BATCHES_USAGE, WRITES_COMMITS_PUSHES, auditFailed, auditUnknownOption, batchUnknownOption, batchesChainFailed, batchesChainStopped, chainNotKept, concurrencyNotWithBatch, correctionNamesBatch, correctionNamesFinding, devBatchesRefusal, goesWithAudit, namesItsBatch, namesItsBatchFirst, notAWorkCodeExplained, oneAuditMode, oneBatchAtMost, oneCodeAtMost, onePlanAtMost, prGoesWithClose, runUnknownOption, thenType } from "./messages.ts";
 import { neitherCodeNorPlan as notACodeNorPlan } from "../../../shared/application/dev/messages.ts";
 import { failedLine } from "../messages.ts";
+import { firstLineOf } from "../../../shared/domain/error-text.ts";
+import { oneLine } from "../../../shared/domain/text.ts";
 
 /** `concurrency` only when the option is typed: without it the run goes on as the plan's run in progress was (one at a
  *  time when none is); `--concurrency 1` goes back to one at a time. */
@@ -73,7 +75,7 @@ function splitCorrection(tokens: readonly string[]): { before: string[]; finding
       if (dash) return { before: [...tokens], finding: null };
       continue;
     }
-    const finding = [m[1], ...tokens.slice(at + 1)].join(" ").replace(/\s+/g, " ").trim();
+    const finding = oneLine([m[1], ...tokens.slice(at + 1)].join(" "));
     return { before: tokens.slice(0, i), finding };
   }
   return { before: [...tokens], finding: null };
@@ -278,7 +280,7 @@ export function launchBatchesHop(launch: ChainLaunch, deps: LaunchDeps): string[
 
 /** The line `completed` prints when a hop's own reading fails (the context read threw past the handler). */
 export function batchesHopFailedLine(error: unknown): string {
-  return batchesChainStopped(String((error as Error)?.message ?? error).split("\n")[0]);
+  return batchesChainStopped(firstLineOf(error));
 }
 
 /** The chain a dispatch launched, kept in the session for `completed`: the run of a plan, one batch, one audit. */
@@ -295,7 +297,7 @@ export async function recordChain(session: Pick<SessionStore, "writeState">, cha
     return null;
   } catch (error) {
     if (chain === "run") return null;
-    const reason = String((error as Error)?.message ?? error).split("\n")[0];
+    const reason = firstLineOf(error);
     return chainNotKept(reason);
   }
 }

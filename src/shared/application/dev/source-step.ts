@@ -11,6 +11,7 @@ import type { SourceKind } from "../../domain/dev/spec-format.ts";
 import { WORKSPACE } from "../../domain/vfs.ts";
 import { DECISIONS_DO_NOT_READ_BACK, idsReadBack, invalidCode, invalidInput, openQuestionsReadBack, outsideCheckout, titleDoesNotReadCode, workFolderOutsideCheckoutMounts } from "./messages.ts";
 import { prefixedCannotBeRead as stepCannotRead } from "../messages.ts";
+import { firstLineOf } from "../../domain/error-text.ts";
 
 export const MAX_CODE_CHARS = 64;
 export const MAX_REQUEST_CHARS = 20_000;
@@ -19,13 +20,12 @@ const MAX_PROBLEM_LINES = 12;
 const LIST_CAP = 1000;
 const PATH_TOKEN = /^[A-Za-z0-9._\-/]+\.(md|txt)$/;
 
-export const firstLine = (e: unknown): string => (e instanceof Error ? e.message : String(e)).split("\n")[0];
 const pad2 = (n: number): string => String(n).padStart(2, "0");
 /** A write of the source file that failed: the one failure the step reports as "could not be written"; any other
  *  (a question cancelled, a model call that failed) goes up as it is. */
 export class SourceWriteFailure extends Error {
   constructor(cause: unknown) {
-    super(firstLine(cause));
+    super(firstLineOf(cause));
   }
 }
 
@@ -107,7 +107,7 @@ export async function readRequest(step: string, files: Pick<Files, "read">, requ
     if (text.trim() === "") return { refused: `${step}: ${relative} is empty` };
     return { text, from: relative };
   } catch (e) {
-    return { refused: stepCannotRead(step, relative, firstLine(e)) };
+    return { refused: stepCannotRead(step, relative, firstLineOf(e)) };
   }
 }
 

@@ -18,6 +18,7 @@ import { readMemorySettings } from "./memory-settings.ts";
 import { readOrNull } from "./memory-files.ts";
 import { WORKSPACE } from "../../domain/vfs.ts";
 import { UNTREATED_GAP, UNTREATED_GAPS, harvestFailed, harvestSkipped, learnNudgeLine, mistakesHarvested } from "./messages.ts";
+import { firstLineOf } from "../../domain/error-text.ts";
 
 export interface AfterGapsDeps {
   files: Pick<Files, "read" | "write" | "list">;
@@ -27,7 +28,6 @@ export interface AfterGapsDeps {
   log: Pick<Logger, "warn">;
 }
 
-const firstLine = (e: unknown): string => String((e as Error)?.message ?? e).split("\n")[0];
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 /** The rows /dev-learn has not treated, by either learning state (an unreadable state treats nothing). */
@@ -63,7 +63,7 @@ export async function harvestAfterGaps(deps: AfterGapsDeps, work: Pick<WorkFolde
     if (nudge !== "") lines.push(nudge);
     return lines;
   } catch (error) {
-    deps.log.warn(harvestFailed(firstLine(error)));
+    deps.log.warn(harvestFailed(firstLineOf(error)));
     return [];
   }
 }

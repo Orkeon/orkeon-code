@@ -27,6 +27,7 @@ import type { LocatedSheet } from "./locate-sheet.ts";
 import { WORKSPACE } from "../../../shared/domain/vfs.ts";
 import { NO_CURRENT_BRANCH, branchExistsSwitchToIt, defaultBranchAsksWorkBranch, noBranchName, noFileRecorded, notAudited, notValid, planBatchMarkedDone, planNotFound, sheetMarkedDone, sheetNotMarkedDone, sheetUnreadableAtClose, switchFailed, tddBoxOpen, verdictNotRewritten } from "./messages.ts";
 import { branchCreated } from "../../../shared/application/git/messages.ts";
+import { firstLineOf } from "../../../shared/domain/error-text.ts";
 
 export interface CloseInput {
   pack: RepoPack;
@@ -170,7 +171,7 @@ async function markDone(files: Files, located: LocatedSheet, batch: string, shee
     if (marked !== now) await files.write(sheetPath, marked);
     out.push(sheetMarkedDone(located.name, today));
   } catch (e) {
-    out.push(sheetNotMarkedDone(located.name, String((e as Error)?.message ?? e).split("\n")[0]));
+    out.push(sheetNotMarkedDone(located.name, firstLineOf(e)));
   }
   try {
     const plan = await files.read(`${WORKSPACE}/${located.dir}/${planName}`);

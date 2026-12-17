@@ -64,6 +64,7 @@ import { closePlan } from "./plan-close.ts";
 import type { MergedBatch, PlanClose } from "./plan-close.ts";
 import { WORKSPACE, workspaceRelative } from "../../../shared/domain/vfs.ts";
 import { listProjectFiles } from "../../../shared/application/dev/project-files.ts";
+import { firstLineOf } from "../../../shared/domain/error-text.ts";
 
 export const ACTIVE_RECORD = BATCHES_ACTIVE_RECORD;
 const AFTER_LINES = 20;
@@ -128,7 +129,6 @@ interface ActiveRecord {
 const answer = (lines: string[], next?: BatchesAnswer["next"]): string =>
   JSON.stringify(next === undefined ? { lines } : { lines, next });
 const flag = (v: unknown): boolean => v === true || v === "true";
-const reasonOf = (e: unknown): string => String((e as Error)?.message ?? e).split("\n")[0];
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
 function contextOf(raw: DevBatchesInputs | Record<string, unknown>): BatchesContext {
@@ -181,7 +181,7 @@ class LogBook {
       await files.write(this.path, appendToLog(this.text, this.code, this.added));
       return null;
     } catch (e) {
-      return logNotWritten(workspaceRelative(this.path), reasonOf(e));
+      return logNotWritten(workspaceRelative(this.path), firstLineOf(e));
     }
   }
 }
@@ -462,7 +462,7 @@ export async function runDevBatches(input: DevBatchesInputs, deps: DevBatchesDep
     try {
       await deps.files.write(ACTIVE_RECORD, `${JSON.stringify(value, null, 2)}\n`);
     } catch (e) {
-      lines.push(recordNotWritten(reasonOf(e), code));
+      lines.push(recordNotWritten(firstLineOf(e), code));
     }
   };
   const closedBefore = prior?.closedRepositories ?? [];

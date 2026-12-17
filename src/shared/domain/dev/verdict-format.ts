@@ -7,6 +7,7 @@ import {
   VERDICT_TITLE,
 } from "./markers.ts";
 import { malformedGapRow, unknownSeverity, unknownVerdictLine, unknownVerdictTitle } from "./messages.ts";
+import { oneLine } from "../text.ts";
 
 export type Verdict = "VALID" | "GAPS";
 
@@ -123,7 +124,7 @@ export function gapsFinding(text: string): string | undefined {
   if (last === null || last.verdict !== "GAPS" || isUnfinishedSection(last)) return undefined;
   const rows = last.rows.filter((r) => r.severity === "Blocking" || r.severity === "Major");
   if (rows.length === 0) return undefined;
-  return rows.map((r) => `${r.severity} — ${r.gap} (${r.evidence})`.replace(/\s+/g, " ").trim()).join("; ");
+  return rows.map((r) => oneLine(`${r.severity} — ${r.gap} (${r.evidence})`)).join("; ");
 }
 
 export function severityCounts(section: VerdictSection): Record<Severity, number> {

@@ -6,7 +6,7 @@
 import { sameToolName } from "../../../shared/domain/agent-policy/permission.ts";
 import { ambiguousInputKey } from "../../../shared/domain/agent-policy/tool-input.ts";
 import { backupArgumentRefused } from "../../../shared/domain/agent-policy/prompts.ts";
-import { normalisePath } from "../../../shared/domain/dev/call-guard.ts";
+import { normalisePath } from "../../../shared/domain/paths.ts";
 import type { HostLayout } from "../../../shared/domain/host-layout.ts";
 import { IDENTITY_HOST } from "../../../shared/domain/host-layout.ts";
 import { toVirtual } from "../../../shared/domain/host-paths.ts";

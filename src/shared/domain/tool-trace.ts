@@ -4,6 +4,7 @@
 import { secretPatternsIn } from "./secret-patterns.ts";
 import { RESULT_ENVELOPE_CLOSE, RESULT_ENVELOPE_OPEN, TOOL_TRACE_MARKER } from "./markers.ts";
 import { matchesInFiles, TOOL_TRACE_HEADING } from "./prompts.ts";
+import { oneLine } from "./text.ts";
 /** The lines of one message, the line that counts the calls left out included. */
 export const MAX_TRACE_LINES = 20;
 /** An argument's value is cut past this many characters. */
@@ -75,7 +76,7 @@ function shownValue(value: unknown): string | null {
 }
 
 function cut(text: string): string {
-  const flat = text.replace(/\s+/g, " ").trim();
+  const flat = oneLine(text);
   return flat.length > MAX_ARG_CHARS ? flat.slice(0, MAX_ARG_CHARS - 1) + "…" : flat;
 }
 

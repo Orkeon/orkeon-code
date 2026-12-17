@@ -59,16 +59,6 @@ export const GIT_CONFIG_READS: readonly string[] = [
   "git config --file a.cfg --list", "git config -f .gitmodules --get submodule.x.path", "git config user.name",
 ];
 
-/** Paths and their normalised form. */
-export const NORMALISED: ReadonlyArray<[path: string, normal: string]> = [
-  [`${WORKSPACE}/./src//x.ts`, `${WORKSPACE}/src/x.ts`],
-  [`${WORKSPACE}/tests/../src/x.ts`, `${WORKSPACE}/src/x.ts`],
-  ["./src/x.ts", "src/x.ts"],
-  ["../x", "../x"],
-  ["/../workspace/x", `${WORKSPACE}/x`],
-  ["./", "."],
-];
-
 /** What the test author with a test file pattern and a named stub may write. */
 export const AUTHOR_WRITABLE: ReadonlyArray<Call & { facts: ActFacts; allow: boolean }> = [
   { ...call("file_write", { path: `${WORKSPACE}/src/domain/a.test.ts` }), facts: NEW, allow: true },
@@ -168,13 +158,4 @@ export const HOOK_COMMANDS: ReadonlyArray<Call & { command: string }> = [
   { ...call("file_write", { path: "a b; rm" }), command: "bash h.sh pre-tool file_write -" },
   { ...call("shell_command", { command: "ls" }), command: "bash h.sh pre-tool shell_command -" },
   { ...call("file_write", { path: "-rf" }), command: "bash h.sh pre-tool file_write -" },
-];
-
-/** Commands and the operator the shell tool refuses in them. */
-export const OPERATORS: ReadonlyArray<[command: string, operator: string | undefined]> = [
-  ["bash .orkeon/hooks/pre.sh {tool} {path}", undefined],
-  ["echo x >> log", ">>"],
-  ["a && b", "&&"],
-  ["a; b", ";"],
-  ["a | b", "|"],
 ];

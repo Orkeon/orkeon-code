@@ -12,7 +12,7 @@ import { resolvePathInput } from "../../domain/dev/path-args.ts";
 import { OPERATIONS_TOOL } from "../../domain/agent-policy/rule-sets.ts";
 import { sameToolName } from "../../domain/agent-policy/permission.ts";
 import { memoryWriteRefusal } from "../../domain/shared-memory/layout.ts";
-import { mapStrings, textFromRoot } from "../../domain/dev/path-rebase.ts";
+import { mapStrings, textFromRoot } from "../../domain/path-rebase.ts";
 import { callToVirtual, textToVirtual } from "../../domain/host-paths.ts";
 import { PATH_LIST_ARGUMENTS, pathListRefusal } from "../../domain/agent-policy/path-rules.ts";
 import { ruledInputKey } from "../../domain/agent-policy/tool-input.ts";

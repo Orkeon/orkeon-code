@@ -15,6 +15,7 @@ import { readOrNull, refreshCandidatesList, refusedTopics, writeCandidateFile } 
 import { EVIDENCE_REQUIRED, admittedHoldsId, nineHoldTheId, notAValidEntry, notWritable, overwroteTwice, refusedUnreadableNothingWritten, topicNeverProposedAgain } from "./messages.ts";
 import { evidenceNamesSecret, typeMustBeOneOf } from "../../domain/shared-memory/messages.ts";
 import { cannotBeRead } from "../messages.ts";
+import { firstLineOf } from "../../domain/error-text.ts";
 
 export interface PushInput {
   type: EntryType;
@@ -96,7 +97,6 @@ async function freeId(files: Pick<Files, "read">, layout: MemoryLayout, entry: M
 /** The text read back is the one written, line endings and a trailing blank aside (a host may normalise them). */
 const sameText = (a: string, b: string): boolean => a.replace(/\r\n/g, "\n").trimEnd() === b.replace(/\r\n/g, "\n").trimEnd();
 
-const firstLine = (error: unknown): string => String((error as Error)?.message ?? error).split("\n")[0];
 
 /** Writes `entry` as a candidate after the checks: refused topic, validity, a free id. */
 export async function writeCandidate(
@@ -107,7 +107,7 @@ export async function writeCandidate(
       return { ok: false, refused: topicNeverProposedAgain(entry.topic) };
     }
   } catch (error) {
-    return { ok: false, refused: refusedUnreadableNothingWritten(firstLine(error)) };
+    return { ok: false, refused: refusedUnreadableNothingWritten(firstLineOf(error)) };
   }
   const problems = entryProblems(entry);
   if (problems.length > 0) return { ok: false, refused: notAValidEntry(problems.join("; ")) };
@@ -119,7 +119,7 @@ export async function writeCandidate(
     try {
       id = await freeId(deps.files, memory.layout, entry);
     } catch (error) {
-      return { ok: false, refused: cannotBeRead(memory.layout.candidates, firstLine(error)) };
+      return { ok: false, refused: cannotBeRead(memory.layout.candidates, firstLineOf(error)) };
     }
     if (id === null) return { ok: false, refused: nineHoldTheId(entry.id) };
     if (id !== entry.id && (await readOrNull(deps.files, entryPath(memory.layout, entry.type, entry.id)).catch(() => null)) !== null) {
@@ -129,7 +129,7 @@ export async function writeCandidate(
     try {
       path = await writeCandidateFile(deps.files, memory.layout, { ...entry, id });
     } catch (error) {
-      return { ok: false, refused: notWritable(memory.layout.candidates, firstLine(error)) };
+      return { ok: false, refused: notWritable(memory.layout.candidates, firstLineOf(error)) };
     }
     const kept = await readOrNull(deps.files, path).catch(() => null);
     if (kept !== null && sameText(kept, serializeEntry({ ...entry, id, status: "candidate" })) === false) continue;

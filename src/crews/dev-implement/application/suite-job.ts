@@ -12,6 +12,7 @@ import {
   CODE_CANNOT_WAIT, jobCannotBeRead, jobCouldNotBeRead, jobDidNotStart, jobLogHeader, jobStillRunning, lostWaitOnJob, noVerdict,
   runBlocking, stillRunningNoVerdict, tailNotRead,
 } from "./messages.ts";
+import { firstLineOf } from "../../../shared/domain/error-text.ts";
 
 export const TAIL_LINES = 500;
 export const SHOWN_LINES = 15;
@@ -30,7 +31,6 @@ export type SuiteOutcome =
   | { status: "running"; seconds: number; log: string | null; text: string }
   | { status: "not-run"; reason: string };
 
-const reasonOf = (e: unknown): string => String((e as Error)?.message ?? e).split("\n")[0];
 const lastLines = (text: string, n: number): string => text.trimEnd().split("\n").slice(-n).join("\n");
 
 /** The last line of a log that holds no verdict (past the limit, or the job lost): the timeout's own code, so that
@@ -64,7 +64,7 @@ async function blocking(deps: { shell: Pick<Shell, "run">; files: Pick<Files, "w
   try {
     r = await deps.shell.run(req.command, { timeoutSeconds: req.limitSeconds });
   } catch (e) {
-    return { status: "not-run", reason: `${req.label}: ${reasonOf(e)}` };
+    return { status: "not-run", reason: `${req.label}: ${firstLineOf(e)}` };
   }
   const output = [r.stdout.trimEnd(), r.stderr.trimEnd()].filter((t) => t !== "").join("\n");
   const header = [runBlocking(why)];
@@ -85,7 +85,7 @@ export async function runSuite(
   try {
     job = await deps.jobs.start(req.command);
   } catch (e) {
-    return blocking(deps, req, jobDidNotStart(reasonOf(e)));
+    return blocking(deps, req, jobDidNotStart(firstLineOf(e)));
   }
   let seconds = 0;
   for (let looks = 0; ; looks++) {
@@ -95,15 +95,15 @@ export async function runSuite(
     } catch (e) {
       // A job never seen running may not run at all: once, the suite runs blocking (the job, if it runs, dies
       // with the run). A job seen before and lost now gives no verdict.
-      if (looks === 0) return blocking(deps, req, jobCouldNotBeRead(job.id, reasonOf(e)));
-      return lost(deps, req, jobCannotBeRead(job.id, reasonOf(e)));
+      if (looks === 0) return blocking(deps, req, jobCouldNotBeRead(job.id, firstLineOf(e)));
+      return lost(deps, req, jobCannotBeRead(job.id, firstLineOf(e)));
     }
     if (!status.running) {
       let tail = "";
       try {
         tail = await deps.jobs.tail(job.id, TAIL_LINES);
       } catch (e) {
-        tail = tailNotRead(reasonOf(e));
+        tail = tailNotRead(firstLineOf(e));
       }
       const text = logText(req.command, [jobLogHeader(job.id, job.log, TAIL_LINES)], tail, status.exitCode);
       const log = await writeLog(deps.files, req.log, text);

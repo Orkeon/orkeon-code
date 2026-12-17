@@ -33,6 +33,7 @@ import {
   modelNotPinged, oldSessionsLeft, projectSettingIgnored, versionNoRuntime, versionNotPinned, versionPinned,
   workspaceNotWritable,
 } from "./messages.ts";
+import { firstLineOf } from "../../../shared/domain/error-text.ts";
 
 /** Tools the coding agent cannot work without — absence is a FAIL, not a note. */
 export const ESSENTIAL_TOOLS = ["file_read", "file_write", "shell_command", "directory_read", "session_store"];
@@ -97,7 +98,7 @@ export async function runDoctor(deps: DoctorDeps): Promise<CommandView> {
       const ok = r.exitCode === 0;
       rows.push({ check: `toolchain: ${p.tool}`, result: ok ? PASS : FAIL, detail: r.stdout.trim() || "(no output)" });
     } catch (e: any) {
-      rows.push({ check: `toolchain: ${p.tool}`, result: FAIL, detail: String(e?.message ?? e).split("\n")[0] });
+      rows.push({ check: `toolchain: ${p.tool}`, result: FAIL, detail: firstLineOf(e) });
     }
   }
 
@@ -151,7 +152,7 @@ export async function runDoctor(deps: DoctorDeps): Promise<CommandView> {
         (hasWorkspace ? "" : workspaceNotWritable(WORKSPACE)),
     });
   } catch (e: any) {
-    rows.push({ check: "vfs: mounts", result: WARN, detail: `list_mounts unavailable: ${String(e?.message ?? e).split("\n")[0]}` });
+    rows.push({ check: "vfs: mounts", result: WARN, detail: `list_mounts unavailable: ${firstLineOf(e)}` });
   }
 
   // 4b. The host the launcher described (launch.json) and the user's path lists, as every act's callbacks read them:

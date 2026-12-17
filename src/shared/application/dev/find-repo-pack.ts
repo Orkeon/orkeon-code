@@ -10,6 +10,7 @@ import { WORKSPACE, workspaceRelative } from "../../domain/vfs.ts";
 import type { CheckoutRoot, Checkouts } from "../../domain/dev/checkouts.ts";
 import { repositoryBuildOutputs } from "../../domain/dev/checkouts.ts";
 import { packIgnored, packUnreadable, severalPacks } from "./messages.ts";
+import { firstLineOf } from "../../domain/error-text.ts";
 
 export const ORKEON_PACK_PATH = `${WORKSPACE}/.orkeon/repo.yaml`;
 export const HARNESS_PACKS_DIR = `${WORKSPACE}/.claude/harness/packs`;
@@ -42,7 +43,7 @@ async function attempt(files: Pick<Files, "read">, path: string): Promise<Attemp
 function decide(path: string, origin: FoundPack["origin"], a: Exclude<Attempt, { kind: "absent" }>, warnings: string[]): PackLookup {
   const shown = shownOf(path);
   if (a.kind === "failed") {
-    const first = messageOf(a.error).split("\n")[0];
+    const first = firstLineOf(a.error);
     warnings.push(packUnreadable(shown, first));
     return { found: null, warnings };
   }

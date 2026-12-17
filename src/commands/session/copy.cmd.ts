@@ -12,6 +12,7 @@ import { orkeonFiles, orkeonSessionIo } from "../../shared/infrastructure/orkeon
 import {
   LAST_OUTPUT_HEADER, NO_ASSISTANT_OUTPUT, alsoInFile, copyNotWritten, selectToCopy,
 } from "../_lib/session/messages.ts";
+import { firstLineOf } from "../../shared/domain/error-text.ts";
 
 const session = orkeonSessionIo();
 const files = orkeonFiles();
@@ -35,7 +36,7 @@ defineCommand({
           await files.write(COPY_FILE_PATH, messages[i].content);
           written = alsoInFile(COPY_FILE_PATH);
         } catch (e: any) {
-          ctx.log.warn(copyNotWritten(COPY_FILE_PATH, String(e?.message ?? e).split("\n")[0]));
+          ctx.log.warn(copyNotWritten(COPY_FILE_PATH, firstLineOf(e)));
         }
         return ctx.continue(selectToCopy(written));
       }
