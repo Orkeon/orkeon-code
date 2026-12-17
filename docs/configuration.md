@@ -194,7 +194,7 @@ the file sets. A key linked to an identity refuses every call that does not name
 - A CLI that still runs on a key rather than its login is refused before it answers, and the call does not fall back
   (`Llm:AgentCli:RequireLogin`, `true`).
 - Before the first run: `claude` on the `PATH`, signed in once (`claude /login`).
-- Any mode but docker: Orkeon `1.5.0`, the pin, carries the provider, so the tool and source modes run it. The image
+- Any mode but docker: Orkeon `1.5.0` carries the provider, and so does the pin, so the tool and source modes run it. The image
   has neither `claude` nor its login.
 - Every verb of `orkeon` takes these settings, `orkeon runs list` among them (Orkeon #472).
 - [`config/appsettings.agent-cli.example.json`](../config/appsettings.agent-cli.example.json) is the example: the
@@ -280,7 +280,8 @@ What the table leaves out:
     (`dependency_graph`, `sub_graph`, `edge_list`, `codebase_search`, `symbol_detail`…), whose JSON
     puts `truncated`, the counts and the cursor first, so a cut result still says it is partial.
 - **`Orkeon:Tools:Browser:*`**:
-  - `Engine`: `firefox` by default, `chrome`, `edge`, `brave`, or `safari` on macOS. The actions and the answers are the
+  - `Engine`: `firefox` by default, `chrome`, `edge`, `brave`, or `safari` on macOS. The pin also takes `obscura`, a headless engine you
+    install yourself, experimental; `1.5.0` refuses it. The actions and the answers are the
     same on each, and every answer names its `engine`.
   - `ExecutablePath` when it is not on the `PATH`, `Headless` to hide its window, which shows by default (without a
     display it starts headless), `Profile`, `AllowedProfiles` and `DeniedProfiles` for a profile other than the
@@ -343,7 +344,7 @@ What the table leaves out:
     is closed by hand or the console stops.
   - A browser the `host` keeps stays open when the session switches to `plan` or `dontAsk`, which withhold the tool:
     the agent cannot drive it from there.
-  - It needs Orkeon `1.5.0`, the pin: the tool and source modes run it on your machine; in docker mode the
+  - It needs Orkeon `1.5.0` or later: the tool and source modes run it on your machine; in docker mode the
     [tool bridge](tool-bridge.md) carries it into the container, since the image has no browser.
 - **`Orkeon:Cli:ConsoleStreaming:Enabled`**:
   - The example enables it.
@@ -482,7 +483,7 @@ What the table leaves out:
     | the runtime's circuit was off, or it had no ladder | `configured, but the runtime asked it nothing for a test pick just now (its decision circuit is off for this run): nothing is routed` |
     | the launch profile is off the ladder; no call | `configured, not tried: a launch of this session asks it nothing, its profile being off the ladder` |
     | the launch profile is the lowest rung; no call | `configured, not tried: a launch of this session asks it nothing, <key> being '<profile>', the lowest rung, which no pick lowers` |
-- **`compaction.prune`, `route.agents` and `route.effort` run in every mode**: Orkeon `1.5.0`, the pin, has the
+- **`compaction.prune`, `route.agents` and `route.effort` run in every mode**: Orkeon `1.5.0`, like the pin, has the
   pruning and the pick, its thinking level included, a pruned turn that does not fail on Anthropic (Orkeon #498), and
   the level reaching the `agent-cli` provider ([above](#claude-on-a-subscription-the-agent-cli-provider)).
 - **`verify.rank`** asks nothing for fewer than two confirmed claims, and needs a
@@ -710,18 +711,28 @@ settings), and the launcher keeps it outside the project: in `~/.orkeon-code/pro
 |---|---|
 | `orkeon-code` | A fresh session: the last one moves to the project's `history/` first |
 | `orkeon-code --continue` (`-c`) | The session you quit |
-| `orkeon-code --resume` | The saved sessions, newest first (date, title, messages, id), then asks which one |
-| `orkeon-code --resume <number or id>` | That one, without asking (an id prefix that matches one session is enough) |
+| `orkeon-code --resume` | The saved sessions, newest first (number, date, messages, id, title or first request), then asks which one |
+| `orkeon-code --resume <number, id or words>` | That one, without asking; when several match, they are listed and it asks which one |
 
 - Without a terminal, `--resume` alone prints the list and exits with code 2.
-- The newest 50 saved sessions are kept (`ORKEON_CODE_SESSIONS_KEEP`, 1 to 9999).
+- The newest 50 saved sessions are kept (`ORKEON_CODE_SESSIONS_KEEP`, 1 to 9999), with at most 5 versions of each. Each is dated by
+  its last save. A file that cannot be read is listed as `(unreadable)` and never deleted as a duplicate.
+- A session resumed and carried on replaces the version it came from. When the newer one does not hold all the messages of
+  the older (after `/clear`, `/rewind` or a compaction), both are kept, the older marked `(earlier copy)` by the launcher.
 - A session without a message is not kept.
 - A second start while a session is open on the same project warns, leaves the open one alone and keeps its own
   beside it, in the history from the next start.
-- Inside the REPL, `/resume` lists the saved sessions (the launcher mounts `history/` read-only on
-  `/session-history`) and `/resume <number or id>` brings one back in place: the session of now is
-  saved to an archive beside its own file, which the next start moves to the history, then the chosen one replaces
-  the conversation, its state and its title, and the next turn continues it.
+- A number, an id and words are read the same way by `/resume` and `--resume`. Digits alone are a number of the list (1 is the
+  newest), else the start of an id. The start of an id is enough; from 8 characters it wins over words. Words are
+  searched in the titles and in the requests you typed, case aside, and all of them must be there. Accents are ignored
+  too, except by the bash launcher.
+- Inside the REPL, `/resume` opens a panel over the newest 50 saved sessions. Each line shows how long ago the session
+  was saved, its number of messages, its title (`/rename`) or else its first request, and its last request. Enter
+  resumes the one selected, Esc changes nothing. `/resume <words>` resumes the one session that matches, or offers those
+  that do. `/resume show`, and `/resume` on a console without panels, list the newest 10.
+- The session is resumed in place: the session of now is archived first, when it holds a message, and `/resume` shows it
+  at once. Then the chosen one replaces the conversation, its state and its title; its last request and answer are
+  shown, and the next turn continues it. While a turn or a compaction runs, or a line of yours waits, nothing is resumed.
 - The line editor's history (the up arrow) is not kept.
 
 - The typed memory (`/memory`, and the facts a compaction saves) is kept per project too, in

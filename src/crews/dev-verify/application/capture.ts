@@ -4,7 +4,7 @@
 // file stays readable whole by the auditor. A section the shell cannot produce says so;
 // only a failed write stops the capture.
 import type { CostIndex, Files, Shell, ShellResult } from "../../../shared/application/ports.ts";
-import { firstLine, stdoutLines } from "../domain/text.ts";
+import { errorLine, stdoutLines } from "../domain/text.ts";
 import { addedLines, costSection } from "../../../shared/domain/dev/access-cost.ts";
 import type { AccessCost } from "../../../shared/domain/dev/access-cost.ts";
 import { measureAccessCost } from "../../../shared/application/dev/measure-access-cost.ts";
@@ -49,10 +49,6 @@ type Deps = { files: Pick<Files, "read" | "write" | "list">; shell: Pick<Shell, 
 /** A source file: the code index's languages (the Tree-sitter adapters), and F# and VB. */
 const SOURCE_EXTENSIONS = new Set([...TREE_CODE_EXTENSIONS, ".fs", ".vb"]);
 const TEST_FILES_SHOWN = 5;
-
-function errorLine(error: unknown): string {
-  return firstLine(error instanceof Error ? error.message : String(error));
-}
 
 function notCaptured(command: string, error: unknown): string {
   return commandFailed(command, errorLine(error));

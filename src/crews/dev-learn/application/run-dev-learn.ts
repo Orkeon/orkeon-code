@@ -19,9 +19,10 @@ import { readMemoryDir } from "../../../shared/application/shared-memory/memory-
 import { workFolderLabel } from "../../../shared/application/dev/resolve-work-folder.ts";
 import type { WorkFolder } from "../../../shared/application/dev/resolve-work-folder.ts";
 import {
-  MIN_MOTIF_BATCHES, axisListing, backlogByAxis, canonicalAxis, foldText,
+  MIN_MOTIF_BATCHES, axisListing, backlogByAxis, canonicalAxis,
 } from "../../../shared/domain/shared-memory/verdict-rows.ts";
 import type { AxisBacklog, LearnRow } from "../../../shared/domain/shared-memory/verdict-rows.ts";
+import { foldText } from "../../../shared/domain/text.ts";
 import { topicOf } from "../../../shared/domain/shared-memory/refused.ts";
 import {
   LEARN_FOLDER_PATTERN, PROPOSALS_JSON, PROPOSALS_MD, deployedHarnessPath, learnFolderName, motifId,
@@ -40,7 +41,7 @@ import { readBacklog } from "./learn-backlog.ts";
 import type { Backlog } from "./learn-backlog.ts";
 import { AXIS_TABLE_HEADER, BAD_INPUT_AXIS, BAD_INPUT_LIST, NOTHING_TO_DECIDE_UNTIL_NEW_GAPS, NOTHING_UNTREATED, REFUSED_IN_HARNESS, REFUSE_EACH, REMOVED_LINE_KEPT, axisUnchanged, decideQuestion, learnHead, motifsProposed, noAxisEligible, noMotifKept, noProposalOnAxis, nothingUntreatedOnAxis, orkeonCodeOwnerNotRead, ownerAbsent, proposalsWritten, underThreeBatches } from "./messages.ts";
 import { answerDidNotParse } from "../../../shared/application/agents/messages.ts";
-import { errorText } from "../../../shared/domain/error-text.ts";
+import { errorText, firstLineOf } from "../../../shared/domain/error-text.ts";
 import {
   learnBlockedNotWritten as blockedCannotWrite, learnNoWorkFolder as noWorkFolder, learnOutsideMounts as workFolderOutsideMounts,
 } from "../../../shared/application/dev/messages.ts";
@@ -76,7 +77,6 @@ const KEEP = /^keep:\s*/i;
 
 interface Checked { axis: string | null; list: boolean }
 
-const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error)).split("\n")[0];
 const bare = (entry: string): string => entry.replace(/\/+$/, "");
 const pad2 = (n: number): string => String(n).padStart(2, "0");
 const dateOf = (d: Date): string => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
@@ -89,7 +89,7 @@ const cut = (text: string, n: number): string => {
 class WriteFailure extends Error {
   readonly path: string;
   constructor(path: string, cause: unknown) {
-    super(reasonOf(cause));
+    super(firstLineOf(cause));
     this.path = path;
   }
 }

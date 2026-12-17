@@ -11,6 +11,7 @@ import { CANDIDATES_TITLE, INDEX_TITLE, candidatesList, entriesIndex } from "../
 import { candidatePath } from "../../domain/shared-memory/layout.ts";
 import type { MemoryLayout } from "../../domain/shared-memory/layout.ts";
 import { notRefreshed } from "./messages.ts";
+import { firstLineOf } from "../../domain/error-text.ts";
 
 /** How many files of one folder are read at most. */
 export const MAX_LISTED = 1_000;
@@ -97,7 +98,7 @@ export async function refreshCandidatesList(files: Pick<Files, "list" | "read" |
   try {
     return await writeGenerated(files, layout.candidatesList, CANDIDATES_TITLE, candidatesList((await pendingCandidates(files, layout)).map((c) => c.entry)));
   } catch (error) {
-    return `${layout.candidatesList} not refreshed (${String((error as Error)?.message ?? error).split("\n")[0]})`;
+    return `${layout.candidatesList} not refreshed (${firstLineOf(error)})`;
   }
 }
 
@@ -106,6 +107,6 @@ export async function refreshIndexFile(files: Pick<Files, "list" | "read" | "wri
   try {
     return await writeGenerated(files, layout.index, INDEX_TITLE, entriesIndex((await storedEntries(files, layout)).map((e) => e.entry)));
   } catch (error) {
-    return `${layout.index} not refreshed (${String((error as Error)?.message ?? error).split("\n")[0]})`;
+    return `${layout.index} not refreshed (${firstLineOf(error)})`;
   }
 }

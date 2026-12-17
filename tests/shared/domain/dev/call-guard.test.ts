@@ -5,15 +5,15 @@ import { describe, it } from "node:test";
 import { deepStrictEqual, ok, strictEqual } from "node:assert";
 
 import {
-  buildCallGuard, checkToolCall, denyText, hookCommand, normalisePath, shellOperatorIn, toolHooks,
+  buildCallGuard, checkToolCall, denyText, hookCommand, toolHooks,
 } from "../../../../src/shared/domain/dev/call-guard.ts";
 import type { CallGuardSpec } from "../../../../src/shared/domain/dev/call-guard.ts";
 import { stepRules } from "../../../../src/shared/domain/dev/step-rules.ts";
 import { assertAllowed, assertRefused, refused } from "./call-guard.assertions.ts";
 import {
   AUTHOR_WRITABLE, BIG, CLIMBING_PATHS, DISGUISED_COMMANDS, EXISTING_FILE_FACTS, GATED_FACTS, GIT_CONFIG_READS,
-  GIT_CONFIG_WRITES, HOOK, HOOK_COMMANDS, HOOK_REGISTRY, IMPLEMENTER_REFUSED, LAYOUT, NEW, NO_REWRITE_SPECS, NODE_EDITORS, NORMALISED, ON,
-  OPERATORS, PILOT_ALLOWED, PILOT_REFUSED, PLAIN_COMMANDS, READ_ONLY_MODES, ROOT_READS, UNCOVERED, UNGATED_ALLOWED,
+  GIT_CONFIG_WRITES, HOOK, HOOK_COMMANDS, HOOK_REGISTRY, IMPLEMENTER_REFUSED, LAYOUT, NEW, NO_REWRITE_SPECS, NODE_EDITORS, ON,
+  PILOT_ALLOWED, PILOT_REFUSED, PLAIN_COMMANDS, READ_ONLY_MODES, ROOT_READS, UNCOVERED, UNGATED_ALLOWED,
   UNGATED_REFUSED, UNNORMALISED_PATHS, UNREADABLE_BATCHES, off, op,
 } from "./call-guard.fixtures.ts";
 import { WORKSPACE } from "../../../../src/shared/domain/vfs.ts";
@@ -254,19 +254,6 @@ describe("checkToolCall — rules", () => {
 
       // Assert
       assertAllowed(verdict, command);
-    });
-  }
-
-  for (const [path, normal] of NORMALISED) {
-    it(`normalises a path by its text: ${path}`, () => {
-      // Arrange
-      const text = path;
-
-      // Act
-      const normalised = normalisePath(text);
-
-      // Assert
-      strictEqual(normalised, normal);
     });
   }
 
@@ -829,19 +816,6 @@ describe("hooks", () => {
 
       // Assert
       strictEqual(command, c.command);
-    });
-  }
-
-  for (const [command, operator] of OPERATORS) {
-    it(`finds the operators the shell tool refuses: ${command}`, () => {
-      // Arrange
-      const text = command;
-
-      // Act
-      const found = shellOperatorIn(text);
-
-      // Assert
-      strictEqual(found, operator);
     });
   }
 });

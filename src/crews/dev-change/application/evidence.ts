@@ -5,7 +5,7 @@
 // to repro-<code>.txt. A bug that does not fail - or whose command never ran (exit 126, 127) or was killed - a
 // measurement that fails, or a run that times out stops the step: nothing else is written.
 import type { Files, Llm, Shell } from "../../../shared/application/ports.ts";
-import { firstLine, readRequest } from "../../../shared/application/dev/source-step.ts";
+import { readRequest } from "../../../shared/application/dev/source-step.ts";
 import type { RepoPackCommands } from "../../../shared/domain/dev/repo-pack.ts";
 import { checkValidation, plainWords } from "../../../shared/domain/dev/test-commands.ts";
 import { REPRO_SCHEMA } from "./prompts.ts";
@@ -15,7 +15,7 @@ import { rootedShell } from "../../../shared/application/dev/rooted-shell.ts";
 import type { CheckoutRoot } from "../../../shared/domain/dev/checkouts.ts";
 import { GLOB_OR_EXPANSION, MEASURES_THE_COST, PATH_OUT_OF_CHECKOUT, REPRODUCES_THE_BUG, SHELL_OPERATOR_AFTER_CLI, commandNamesNoRepository, evidenceCouldNotRun, couldNotStart, didNotReproduce, issueNamesNoRepository, issuePrintedNoJson, issueRepositoryUnknown, issueViewFailed, measuredFact, measurementFailed, noCommandPicked, ranOutOfTime, reproductionFact, runMayNotRun, runtimeRefused, wasKilled } from "./messages.ts";
 import { NOT_ONE_LINE } from "../../../shared/domain/dev/messages.ts";
-import { errorText } from "../../../shared/domain/error-text.ts";
+import { errorText, firstLineOf } from "../../../shared/domain/error-text.ts";
 import { answerDidNotParse } from "../../../shared/application/agents/messages.ts";
 
 export const REPRO_TIMEOUT_SECONDS = 600;
@@ -95,7 +95,7 @@ export async function readOrigin(
     if (r.exitCode !== 0) throw new Error((r.stderr || r.stdout).trim() || `exit ${r.exitCode}`);
     out = r.stdout;
   } catch (e) {
-    return { refused: issueViewFailed(step, command, firstLine(e)) };
+    return { refused: issueViewFailed(step, command, firstLineOf(e)) };
   }
   try {
     const v = JSON.parse(out) as { number?: number; title?: string; body?: string; url?: string };
@@ -217,7 +217,7 @@ export async function runEvidence(shell: Pick<Shell, "run">, command: string, cl
     timedOut = r.timedOut === true;
     output = [r.stdout, r.stderr].filter((s) => s !== "").join("\n");
   } catch (e) {
-    output = runtimeRefused(firstLine(e));
+    output = runtimeRefused(firstLineOf(e));
     refused = true;
   }
   const seconds = Math.round((clock().getTime() - start) / 100) / 10;

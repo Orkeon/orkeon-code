@@ -23,12 +23,6 @@ export interface TextCase {
   expected: string;
 }
 
-export const FOLDS: readonly TextCase[] = [
-  { name: "an upper-case accented letter", text: "É", expected: "e" },
-  { name: "a cedilla", text: "ç", expected: "c" },
-  { name: "a word with a grave accent", text: "Règle", expected: "regle" },
-];
-
 export const AXES: readonly TextCase[] = [
   { name: "a folded prefix", text: "Tests", expected: "Test" },
   { name: "the plan alias", text: "stale plan: x", expected: "Plan" },

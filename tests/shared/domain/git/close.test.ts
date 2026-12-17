@@ -5,11 +5,11 @@ import { deepStrictEqual, ok, strictEqual } from "node:assert";
 
 import {
   COMMIT_MESSAGE_FILE, GIT_STATUS_COMMAND, changedPaths, indexDeletedPaths, ghPrCreateCommand, gitAddCommand, gitCommitCommand,
-  gitDiffCommand, gitMergeFfOnly, isNotFastForward, isPushed, gitPushCommand, gitPushedCheckCommand, gitRebaseAbortIn, gitRebaseIn, identityStop, parseDefaultBranch,
+  gitDiffCommand, gitMergeFfOnly, isNotFastForward, isPushed, gitPushCommand, gitPushedCheckCommand, gitRebaseAbortIn, gitRebaseIn, identityStop, isCommitHash, parseDefaultBranch,
   parseGitIdent, prBodyPath, prSlug, renderPrBody, selectCommitFiles, shellQuote, shellUnsafe,
 } from "../../../../src/shared/domain/git/close.ts";
 import {
-  DEFAULT_BRANCHES, FULL_PR, GIT_REASON, IDENTITY_COMMANDS, IDENTITY_ENV_COMMANDS, IDENTITY_PS_COMMANDS, MERGE_FAILURES, NOT_IDENTS, PR_COMMANDS, PR_HEADINGS, PUSHED_CHECKS, QUOTED,
+  COMMIT_HASHES, DEFAULT_BRANCHES, FULL_PR, GIT_REASON, IDENTITY_COMMANDS, IDENTITY_ENV_COMMANDS, IDENTITY_PS_COMMANDS, MERGE_FAILURES, NOT_IDENTS, PR_COMMANDS, PR_HEADINGS, PUSHED_CHECKS, QUOTED,
   RENAME_STATUS, SAFE_ARGS, SHORT_PR, SLUGS, STAGED_STATUS, STATUS, UNSAFE_ARGS, UNSAFE_STATUS,
 } from "./close.fixtures.ts";
 import { IDENTITY_ENV_INTRO, IDENTITY_HANDOVER, IDENTITY_PS_INTRO } from "../../../../src/shared/domain/git/messages.ts";
@@ -456,6 +456,21 @@ describe("isPushed", () => {
 
       // Assert
       strictEqual(pushed, c.pushed);
+    });
+  }
+});
+
+describe("isCommitHash", () => {
+  for (const c of COMMIT_HASHES) {
+    it(`${c.expected ? "accepts" : "refuses"} ${JSON.stringify(c.value)}`, () => {
+      // Arrange
+      const { value } = c;
+
+      // Act
+      const result = isCommitHash(value);
+
+      // Assert
+      strictEqual(result, c.expected);
     });
   }
 });

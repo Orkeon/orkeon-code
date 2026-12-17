@@ -3,6 +3,7 @@
 // a result, never thrown: the step stops on it with its reason.
 import type { Llm } from "../../../shared/application/ports.ts";
 import type { RoleSpec } from "../domain/roles.ts";
+import { firstLineOf } from "../../../shared/domain/error-text.ts";
 
 export type RoleAnswer = { ok: true; text: string } | { ok: false; reason: string };
 
@@ -13,7 +14,7 @@ export async function runRole(llm: Pick<Llm, "act">, role: RoleSpec, prompt: str
     });
     return { ok: true, text };
   } catch (e) {
-    return { ok: false, reason: `${role.name}: ${String((e as Error)?.message ?? e).split("\n")[0]}` };
+    return { ok: false, reason: `${role.name}: ${firstLineOf(e)}` };
   }
 }
 
@@ -22,6 +23,6 @@ export async function askLine(llm: Pick<Llm, "act">, role: RoleSpec, question: s
   try {
     return { ok: true, text: await llm.act(question, { system: role.system, maxIterations: 1, tools: [], permissionMode: "acceptEdits" }) };
   } catch (e) {
-    return { ok: false, reason: `${role.name}: ${String((e as Error)?.message ?? e).split("\n")[0]}` };
+    return { ok: false, reason: `${role.name}: ${firstLineOf(e)}` };
   }
 }

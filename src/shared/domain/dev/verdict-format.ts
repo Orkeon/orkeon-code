@@ -7,6 +7,7 @@ import {
   VERDICT_TITLE,
 } from "./markers.ts";
 import { malformedGapRow, unknownSeverity, unknownVerdictLine, unknownVerdictTitle } from "./messages.ts";
+import { oneLine } from "../text.ts";
 
 export type Verdict = "VALID" | "GAPS";
 
@@ -123,7 +124,7 @@ export function gapsFinding(text: string): string | undefined {
   if (last === null || last.verdict !== "GAPS" || isUnfinishedSection(last)) return undefined;
   const rows = last.rows.filter((r) => r.severity === "Blocking" || r.severity === "Major");
   if (rows.length === 0) return undefined;
-  return rows.map((r) => `${r.severity} — ${r.gap} (${r.evidence})`.replace(/\s+/g, " ").trim()).join("; ");
+  return rows.map((r) => oneLine(`${r.severity} — ${r.gap} (${r.evidence})`)).join("; ");
 }
 
 export function severityCounts(section: VerdictSection): Record<Severity, number> {
@@ -132,8 +133,8 @@ export function severityCounts(section: VerdictSection): Record<Severity, number
   return counts;
 }
 
-// The next step a verdict hands on, one shape per line: the audit prints them, the chain of /dev-batches and its
-// waves read them back with the parsers below, so the printer and the readers cannot drift. `code` is the plan's
+// The next step a verdict hands on, one shape per line: the audit prints them for the person, and the
+// waves tell them from the rest of its lines with isNextStepLine below. `code` is the plan's
 // code, or its `<path>/<CODE>-PLAN.md` when the line comes from a chain that holds the path.
 
 /** The command that runs a batch again with an audit's gap appended to its sheet as a new step. */
@@ -149,12 +150,6 @@ export const auditCommand = (code: string, batch: string, mode?: "fast" | "full"
 export const correctionLine = (code: string, batch: string, finding: string): string => `→ ${correctionCommand(code, batch, finding)}`;
 /** The line a VALID verdict ends on: the close to run. */
 export const closeLine = (code: string, batch: string): string => `→ ${closeCommand(code, batch)}`;
-
-/** The first correction line of `text`: its code, batch and finding; null when it holds none. */
-export function parseCorrectionLine(text: string): { code: string; batch: string; finding: string } | null {
-  const m = CORRECTION_LINE.exec(text);
-  return m === null ? null : { code: m[1], batch: m[2], finding: m[3].trim() };
-}
 
 /** True for a line that names a batch's next step: its correction or its close. */
 export function isNextStepLine(line: string): boolean {

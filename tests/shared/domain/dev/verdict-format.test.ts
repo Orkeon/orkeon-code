@@ -5,10 +5,10 @@ import { strictEqual, deepStrictEqual } from "node:assert";
 
 import {
   auditCommand, closeCommand, correctionCommand, gapsFinding, gapsRoundsOf, isNextStepLine, isUnfinishedSection, lastFinishedVerdict,
-  parseCorrectionLine, parseVerdictFile, lastVerdict, severityCounts,
+  parseVerdictFile, lastVerdict, severityCounts,
 } from "../../../../src/shared/domain/dev/verdict-format.ts";
 import {
-  CORRECTION_LINE_CASES, NEXT_COMMAND_CASES, NEXT_STEP_LINE_CASES, demoFile, F2_PARITY_ROWS, FINISHED_THEN_UNFINISHED, GAPS_ROUNDS, NO_FINDING, NO_HEADING, THREE_SEVERITIES, THREE_SEVERITIES_FINDING,
+  NEXT_COMMAND_CASES, NEXT_STEP_LINE_CASES, demoFile, F2_PARITY_ROWS, FINISHED_THEN_UNFINISHED, GAPS_ROUNDS, NO_FINDING, NO_HEADING, THREE_SEVERITIES, THREE_SEVERITIES_FINDING,
   UNFINISHED_ONLY,
 } from "./verdict-format.fixtures.ts";
 
@@ -285,21 +285,6 @@ describe("the next-step commands", () => {
 
       // Assert
       strictEqual(command, c.expected);
-    });
-  }
-});
-
-describe("parseCorrectionLine", () => {
-  for (const c of CORRECTION_LINE_CASES) {
-    it(c.name, () => {
-      // Arrange
-      const { text } = c;
-
-      // Act
-      const read = parseCorrectionLine(text);
-
-      // Assert
-      deepStrictEqual(read, c.expected);
     });
   }
 });

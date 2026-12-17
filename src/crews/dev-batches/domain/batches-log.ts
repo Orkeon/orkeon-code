@@ -5,6 +5,7 @@ import type { BatchesLogEntry } from "../../../shared/domain/dev/batches-state.t
 import { batchesStatePath } from "../../../shared/domain/workflow/state-file.ts";
 import { WORKSPACE } from "../../../shared/domain/vfs.ts";
 import { REVIEW_NOT_RUN } from "./markers.ts";
+import { oneLine } from "../../../shared/domain/text.ts";
 
 export type BatchEvent = "launched" | "relaunched" | "returned" | "merged" | "stopped";
 
@@ -22,7 +23,7 @@ export function stamp(at: Date): string {
 
 /** One line; the detail is kept on one line and bounded. */
 export function eventLine(at: Date, batch: string, event: BatchEvent, detail = ""): string {
-  const d = detail.replace(/\s+/g, " ").trim().slice(0, 200);
+  const d = oneLine(detail).slice(0, 200);
   return `- ${stamp(at)} ${batch} ${event}${d === "" ? "" : ` ${d}`}`;
 }
 

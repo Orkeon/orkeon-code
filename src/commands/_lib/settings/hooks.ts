@@ -5,7 +5,7 @@
 // assistant does not run them yet, and nothing runs a stop hook. Not a command file: the loader reads *.cmd.ts only.
 import type { SessionStore } from "../../../shared/application/ports.ts";
 import { readJsonArray, writeJson } from "../../../shared/application/session-state.ts";
-import { shellOperatorIn } from "../../../shared/domain/dev/call-guard.ts";
+import { shellOperatorIn } from "../../../shared/domain/shell-operators.ts";
 import { HOOKS_STATE_KEY } from "../../../shared/domain/session-keys.ts";
 import {
   HOOKS_STATUS, HOOKS_USAGE, NO_HOOKS, hookAdded, hookOperatorRefused, hookRemoved, hooksAddUsage, hooksRemoveUsage,

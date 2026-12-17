@@ -12,19 +12,20 @@ import { resolveCheckouts } from "../../../shared/application/dev/resolve-checko
 import { batchRunsInItsRepository } from "../../../shared/application/dev/messages.ts";
 import type { DevContext } from "../../../shared/application/dev/load-dev-context.ts";
 import { workFolderLabel } from "../../../shared/application/dev/resolve-work-folder.ts";
+import type { BatchAudit } from "../../../shared/domain/dev/chain-answers.ts";
 import { costSummary } from "../../../shared/domain/dev/access-cost.ts";
-import { classifyArtefact, codeOfPlanInput, isCode } from "../../../shared/domain/dev/artefacts.ts";
+import { classifyArtefact, codeOfPlanInput, isBatchId, isCode } from "../../../shared/domain/dev/artefacts.ts";
 import type { RepoPack } from "../../../shared/domain/dev/repo-pack.ts";
 import {
   auditCommand, closeLine, correctionLine, isAuditUnfinishedGap, isUnfinishedSection, lastFinishedVerdict,
   lastVerdict, parseVerdictFile,
 } from "../../../shared/domain/dev/verdict-format.ts";
-import { AUDIT_UNFINISHED_GAP } from "../../../shared/domain/dev/markers.ts";
+import { AUDIT_UNFINISHED_GAP, verdictWrittenLine } from "../../../shared/domain/dev/markers.ts";
 import type { GapRow } from "../../../shared/domain/dev/verdict-format.ts";
 import { AXES } from "../domain/audit-answer.ts";
 import type { AuditRow, Axis } from "../domain/audit-answer.ts";
 import { testRunSummary } from "../domain/capture-sections.ts";
-import { cut, firstLine } from "../domain/text.ts";
+import { cut, errorLine } from "../domain/text.ts";
 import {
   carriedRows, formatWhen, renderVerdictSection, verdictFileName, writeVerdictFile,
 } from "../domain/verdict.ts";
@@ -91,8 +92,6 @@ export function unfinishedRow(unfinished: UnfinishedAudit, captureShown: string,
   };
 }
 
-const reasonOf = (error: unknown): string => firstLine(error instanceof Error ? error.message : String(error));
-
 const bare = (entry: string): string => entry.replace(/\/+$/, "");
 const byName = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -100,7 +99,7 @@ const byName = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 class WriteFailure extends Error {
   readonly path: string;
   constructor(path: string, cause: unknown) {
-    super(reasonOf(cause));
+    super(errorLine(cause));
     this.path = path;
   }
 }
@@ -127,7 +126,7 @@ function shown(path: string): string {
 
 function checkInputs(input: DevVerifyInputs): Checked | string {
   const { batch, plan, mode, gateOnly } = input;
-  if (typeof batch !== "string" || !/^F\d+$/.test(batch)) return BATCH_INPUT;
+  if (typeof batch !== "string" || !isBatchId(batch)) return BATCH_INPUT;
   if (plan !== undefined && plan !== null && (typeof plan !== "string" || plan === "")) {
     return PLAN_INPUT;
   }
@@ -229,7 +228,7 @@ async function runSuite(shell: Pick<Shell, "run">, pack: RepoPack | null): Promi
   try {
     result = await shell.run(command, { timeoutSeconds: FULL_SUITE_TIMEOUT_SECONDS });
   } catch (error) {
-    return { validation: null, notRun: suiteNotRun(command, reasonOf(error)), row: null, brief: undefined };
+    return { validation: null, notRun: suiteNotRun(command, errorLine(error)), row: null, brief: undefined };
   }
   const tail = outputTail(result.stdout, result.stderr);
   if (result.timedOut === true) {
@@ -274,17 +273,23 @@ function target(ctx: DevContext, sheet: Sheet, batch: string): DevVerifyTarget {
   };
 }
 
+/** The audit as the text the command prints. */
 export async function runDevVerify(input: DevVerifyInputs, deps: DevVerifyDeps): Promise<string> {
+  return (await auditBatch(input, deps)).text;
+}
+
+/** The audit with its verdict beside its text, for the code that runs it in its own process (the batch agent). */
+export async function auditBatch(input: DevVerifyInputs, deps: DevVerifyDeps): Promise<BatchAudit> {
   const args = checkInputs(input);
-  if (typeof args === "string") return args;
+  if (typeof args === "string") return { text: args };
   // The opened folder: one checkout, or a folder of several repositories, where a batch runs under /dev-batches.
   const checkouts = await resolveCheckouts("dev-verify", deps.shell, deps.files);
-  if ("refused" in checkouts) return checkouts.refused;
-  if (checkouts.kind === "multi") return batchRunsInItsRepository("dev-verify", codeOfPlanInput(args.plan));
+  if ("refused" in checkouts) return { text: checkouts.refused };
+  if (checkouts.kind === "multi") return { text: batchRunsInItsRepository("dev-verify", codeOfPlanInput(args.plan)) };
 
   const ctx = await loadDevContext(deps);
   const out = warningLines(ctx.warnings);
-  const done = (...lines: string[]): string => [...out, ...lines].join("\n");
+  const done = (...lines: string[]): BatchAudit => ({ text: [...out, ...lines].join("\n") });
   const work = ctx.work.folder;
   if (ctx.work.outcome === "main-worktree") {
     return done(workInMainWorktree(work));
@@ -391,9 +396,10 @@ export async function runDevVerify(input: DevVerifyInputs, deps: DevVerifyDeps):
     await files.write(`${WORKSPACE}/${verdictShown}`, writeVerdictFile(previous, section.text, args.mode));
     deps.log.info(verdictWritten(section.verdict, verdictShown));
 
-    const lines = [greenLine, costLine, ...section.text.trimEnd().split("\n"), `written: ${verdictShown} — capture: ${capture.folderShown}/`];
+    const lines = [greenLine, costLine, ...section.text.trimEnd().split("\n"), verdictWrittenLine(verdictShown, capture.folderShown)];
     const recalledLine = precedentsLine([recalled]);
     if (recalledLine !== "") lines.push(recalledLine);
+    let finding: string | undefined;
     if (section.verdict === "VALID") {
       lines.push(
         batchValid(args.batch),
@@ -402,14 +408,15 @@ export async function runDevVerify(input: DevVerifyInputs, deps: DevVerifyDeps):
       );
     } else {
       const first = section.shown[0];
+      finding = `${first.severity} ${first.axis}: ${cut(first.gap, MAX_GAP_CHARS)}`;
       lines.push(
-        correctionLine(t.code, args.batch, `${first.severity} ${first.axis}: ${cut(first.gap, MAX_GAP_CHARS)}`),
+        correctionLine(t.code, args.batch, finding),
         gapAppended(auditCommand(t.code, args.batch, "resume")),
       );
       // M-7: the verdict is written; the harvest reads it with the others and can only add lines.
       if (deps.harvest !== undefined) lines.push(...await deps.harvest(ctx.work));
     }
-    return done(...lines);
+    return { ...done(...lines), verdict: section.verdict, ...(finding === undefined ? {} : { finding }) };
   } catch (error) {
     if (error instanceof WriteFailure) return done(greenLine, blockedUnwritable(shown(error.path), error.message));
     throw error;

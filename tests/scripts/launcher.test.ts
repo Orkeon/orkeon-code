@@ -2466,8 +2466,8 @@ describe("orkeon-code, sessions (LI-5)", () => {
 
     // Assert
     strictEqual(r.status, 2);
-    ok(/ {2}1 {2}\d{8}T\d{6}Z {2}Second {2}\(1 messages\) {2}def456\n/.test(r.stderr), r.stderr);
-    ok(/ {2}2 {2}\d{8}T\d{6}Z {2}Fix the parser {2}\(2 messages\) {2}abc123\n/.test(r.stderr), r.stderr);
+    ok(/ {2}1 {2}\d{4}-\d\d-\d\d \d\d:\d\d {5}1 message {3}def456 {4}Second\n/.test(r.stderr), r.stderr);
+    ok(/ {2}2 {2}\d{4}-\d\d-\d\d \d\d:\d\d {5}2 messages {2}abc123 {4}Fix the parser\n/.test(r.stderr), r.stderr);
     ok(r.stderr.includes("no terminal to choose in: pass --resume <number or id>."), r.stderr);
     strictEqual(r.cwd, "", "the REPL did not start");
   });

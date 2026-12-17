@@ -1,22 +1,6 @@
 // A name the model worded longer than its limit, cut where a reader still recognises it rather than refusing the
-// answer: a language that words a behaviour longer than English would fail a whole dev step on a few characters.
+// answer: a language that words a behaviour longer than English would fail a whole dev step on a few characters. The cut at a word, for any text, is in shared/domain/text.ts.
 // Lengths count UTF-16 units, as the checks that read the result do. Pure.
-
-/** The first `end` units of `text`, one less when the last of them would open a surrogate pair: a character is never
- *  split. */
-export function sliceWhole(text: string, end: number): string {
-  const head = text.slice(0, end);
-  return /[\uD800-\uDBFF]$/.test(head) ? head.slice(0, -1) : head;
-}
-
-/** `text` when it holds at most `max` units, else cut at its last word that fits, with an ellipsis; at `max - 1`
- *  units when no space falls past half of it. */
-export function cutAtWord(text: string, max: number): string {
-  if (text.length <= max) return text;
-  const head = sliceWhole(text, max - 1);
-  const at = head.lastIndexOf(" ");
-  return `${(at > max / 2 ? head.slice(0, at) : head).trimEnd()}…`;
-}
 
 /** `name` when it holds at most `max` units, else cut before its last `_` or space that leaves at most `max` units
  *  and more than half of them, without an ellipsis: an identifier stays an identifier, a sentence a sentence.

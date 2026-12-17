@@ -70,3 +70,5 @@
       href: adr/0028-runtime-downloaded-at-first-start.md
     - name: "ADR 0032: The acts of the dev crews carry the pruning of their tool loop"
       href: adr/0032-pruning-in-the-dev-acts.md
+    - name: "ADR 0056: The imports between crews are an exact list"
+      href: adr/0056-imports-between-crews.md

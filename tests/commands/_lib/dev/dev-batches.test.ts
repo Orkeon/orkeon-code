@@ -444,6 +444,17 @@ describe("batchesChainStep", () => {
     });
   });
 
+  it("hands the commit of a batch's close back to the crew beside its lines", () => {
+    // Arrange
+    const closed = JSON.stringify({ lines: ["✓ committed 1a2b3c4 on feat/demo: 1 file(s)"], hash: "1a2b3c4" });
+
+    // Act
+    const step = batchesChainStep("dev-implement", closed);
+
+    // Assert
+    deepStrictEqual(step.launch?.input, { after: ["✓ committed 1a2b3c4 on feat/demo: 1 file(s)"], committed: "1a2b3c4" });
+  });
+
   it("hands back at most 20 last lines of an answer that launches nothing", () => {
     // Arrange
     const many = THIRTY_LINES;

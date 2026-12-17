@@ -8,6 +8,7 @@ import type { MemoryEntry } from "./entry.ts";
 import { topicOf } from "./refused.ts";
 import { HOW_TO_APPLY_LABEL } from "./markers.ts";
 import { importedFrom } from "./prompts.ts";
+import { oneLine } from "../text.ts";
 
 /** The harness's agent memory, relative to the project. */
 export const HARNESS_AGENT_MEMORY_DIR = ".claude/agent-memory";
@@ -32,7 +33,6 @@ const NOTE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*\.md$/;
 /** How many characters of a sentence (a hook, a Why, a How to apply) an entry keeps. */
 export const MAX_SENTENCE_CHARS = 300;
 
-const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
 const plain = (text: string): string => text.replace(/\*\*|__|`/g, "");
 
 /** At most `max` characters, cut at a word. */

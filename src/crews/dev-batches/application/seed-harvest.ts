@@ -19,6 +19,7 @@ import { WORKSPACE } from "../../../shared/domain/vfs.ts";
 import {
   changedSinceSeed, memoryDirOutside, notAWorkCode, notBroughtBack, notSeeded, tooManyToSeed, workFolderOutside, worktreeShown,
 } from "./messages.ts";
+import { firstLineOf } from "../../../shared/domain/error-text.ts";
 
 export interface SeedTarget {
   place: WorktreePlace;
@@ -43,7 +44,6 @@ export type SeedSnapshot = ReadonlyMap<string, string>;
 export const SEED_MAX_FILES = 2000;
 const LIST_CAP = 1000;
 
-const reasonOf = (e: unknown): string => String((e as Error)?.message ?? e).split("\n")[0];
 
 /** The worktree's path in a line: from the opened folder in a folder of several repositories. */
 const shownOf = (target: Pick<SeedTarget, "place" | "repository">): string =>
@@ -140,7 +140,7 @@ export async function seedWorktree(
       await files.write(to, content);
     }
   } catch (e) {
-    return { ok: false, line: notSeeded(shownOf(target), reasonOf(e)) };
+    return { ok: false, line: notSeeded(shownOf(target), firstLineOf(e)) };
   }
   return { ok: true, snapshot };
 }
@@ -173,7 +173,7 @@ export async function harvestBatch(
       brought.push(path);
     }
   } catch (e) {
-    return { ok: false, brought, line: notBroughtBack(target.batch, shownOf(target), reasonOf(e)) };
+    return { ok: false, brought, line: notBroughtBack(target.batch, shownOf(target), firstLineOf(e)) };
   }
   if (kept.length > 0) {
     return {

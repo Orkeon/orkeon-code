@@ -16,6 +16,8 @@ import type { DevRole, DevStep, LayoutRootKey } from "./step-rules.ts";
 import type { RepoPackLayout } from "./repo-pack.ts";
 import { matchesAny, relativePath } from "./test-paths.ts";
 import { EDIT_BATCH_SHAPE } from "./reading-rule.ts";
+import { reachedPaths } from "../agent-policy/tool-input.ts";
+import { normalisePath } from "../paths.ts";
 import { WORKSPACE } from "../vfs.ts";
 import {
   editBatchRefused, NO_LIST_OF_OPERATIONS, notRunInMode, operationNamesNoPath, operationUnknownKind, packGivesNo,
@@ -109,15 +111,6 @@ export function toolHooks(raw: unknown): ToolHook[] {
   return out;
 }
 
-/** The operators the host's shell tool refuses in a command (ShellCommandTool's forbidden list): a hook is one
- *  program and its arguments. */
-export const SHELL_OPERATORS: readonly string[] = [";", "&&", "||", "|", "$(", "`", "\n", "\r", "&", "<", ">>", ">"];
-
-/** The first operator of `command` the shell tool would refuse, or undefined. */
-export function shellOperatorIn(command: string): string | undefined {
-  return SHELL_OPERATORS.find((op) => command.includes(op));
-}
-
 /** A path the hook may receive as one word: letters, digits and `._/@+=,:-`. */
 const PLAIN = /^[A-Za-z0-9._/@+=,:-]+$/;
 
@@ -155,26 +148,6 @@ function modeVerdict(guard: CallGuard, tool: string, input: unknown, mode: strin
   };
 }
 
-function plainText(value: unknown): string | undefined {
-  return typeof value === "string" && value !== "" ? value : undefined;
-}
-
-/** A path with its `//` collapsed and its `.` and `..` segments resolved by their text: `/workspace/./src//x`
- *  and `/workspace/tests/../src/x` read `/workspace/src/x`, `./src/x` reads `src/x`. A `..` that climbs above the
- *  path's start is kept. */
-export function normalisePath(path: string): string {
-  const absolute = path.startsWith("/");
-  const out: string[] = [];
-  for (const part of path.split("/")) {
-    if (part === "" || part === ".") continue;
-    if (part === ".." && out.length > 0 && out[out.length - 1] !== "..") out.pop();
-    else if (part === ".." && absolute) continue;
-    else out.push(part);
-  }
-  const text = out.join("/");
-  return absolute ? `/${text}` : text === "" ? "." : text;
-}
-
 /** The forms a path is matched in: as written, normalised, and for a relative path the absolute one the host
  *  resolves it to under the project, where a leading `..` cannot climb above the root
  *  (`../workspace/tests/a.test.ts` reads `/workspace/tests/a.test.ts`). Each form once. */
@@ -182,25 +155,6 @@ function pathForms(path: string): string[] {
   const forms = [path, normalisePath(path)];
   if (!path.startsWith("/")) forms.push(normalisePath(`${WORKSPACE}/${path}`));
   return [...new Set(forms)];
-}
-
-function joinPath(base: string | undefined, tail: string): string {
-  if (base === undefined) return tail;
-  const head = base.endsWith("/") ? base.slice(0, -1) : base;
-  return tail.startsWith("/") ? tail : `${head}/${tail}`;
-}
-
-/** The paths a folder reader reaches beyond its `path`: glob's pattern under it, grep's glob under it (or the
- *  whole folder), count_pattern's and directory_search's whole folder. */
-export function reachedPaths(tool: string, input: Readonly<Record<string, unknown>>): string[] {
-  const base = plainText(input.path);
-  if (tool === "glob") {
-    const pattern = plainText(input.pattern);
-    return pattern === undefined ? [] : [joinPath(base, pattern)];
-  }
-  if (tool === "grep") return [joinPath(base, plainText(input.glob) ?? "**")];
-  if (tool === "count_pattern" || tool === "directory_search") return [joinPath(base, "**")];
-  return [];
 }
 
 /** The text of `path` up to its first wildcard of a glob (`*`, `?`, `[`, `{`). */

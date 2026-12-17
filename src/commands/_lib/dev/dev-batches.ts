@@ -21,7 +21,7 @@
 // pure functions (batchesChainStep); batchesNextLaunch and launchBatchesHop orchestrate the ports of the `completed`.
 import type { CrewLaunchOptions, SessionStore } from "../../../shared/application/ports.ts";
 import { DEV_BATCHES_CHAIN_STATE_KEY } from "../../../shared/domain/session-keys.ts";
-import { isCode } from "../../../shared/domain/dev/artefacts.ts";
+import { isBatchId, isCode } from "../../../shared/domain/dev/artefacts.ts";
 import { checkConcurrency, concurrencyModeRefusal } from "../../../shared/domain/dev/batches-concurrency.ts";
 import { correctionCommand } from "../../../shared/domain/dev/verdict-format.ts";
 import { workspaceRelative } from "../../../shared/domain/vfs.ts";
@@ -35,6 +35,9 @@ import { storedEffort } from "../effort.ts";
 import { AUDIT_OR_CORRECTION, A_CREW, CHAIN_FAILED_THEN, CONCURRENCY_NEEDS_NUMBER, CONTEXT_NOT_READ_LINE, CORRECTION_OR_CLOSE, DEV_BATCHES_USAGE, WRITES_COMMITS_PUSHES, auditFailed, auditUnknownOption, batchUnknownOption, batchesChainFailed, batchesChainStopped, chainNotKept, concurrencyNotWithBatch, correctionNamesBatch, correctionNamesFinding, devBatchesRefusal, goesWithAudit, namesItsBatch, namesItsBatchFirst, notAWorkCodeExplained, oneAuditMode, oneBatchAtMost, oneCodeAtMost, onePlanAtMost, prGoesWithClose, runUnknownOption, thenType } from "./messages.ts";
 import { neitherCodeNorPlan as notACodeNorPlan } from "../../../shared/application/dev/messages.ts";
 import { failedLine } from "../messages.ts";
+import { firstLineOf } from "../../../shared/domain/error-text.ts";
+import { oneLine } from "../../../shared/domain/text.ts";
+import { parseChainAnswer } from "../../../shared/domain/dev/chain-answers.ts";
 
 /** `concurrency` only when the option is typed: without it the run goes on as the plan's run in progress was (one at a
  *  time when none is); `--concurrency 1` goes back to one at a time. */
@@ -53,7 +56,6 @@ export type DevBatchesParse =
 export const DEV_IMPLEMENT_ALIAS = "dev-implement";
 export const DEV_VERIFY_ALIAS = "dev-verify";
 
-const BATCH = /^F\d+$/;
 const AUDIT_MODES: readonly string[] = ["fast", "full", "resume"];
 const CORRECTION_WORD = /^correction:?(.*)$/i;
 /** The options that name a batch: refused on the run of a plan. */
@@ -74,7 +76,7 @@ function splitCorrection(tokens: readonly string[]): { before: string[]; finding
       if (dash) return { before: [...tokens], finding: null };
       continue;
     }
-    const finding = [m[1], ...tokens.slice(at + 1)].join(" ").replace(/\s+/g, " ").trim();
+    const finding = oneLine([m[1], ...tokens.slice(at + 1)].join(" "));
     return { before: tokens.slice(0, i), finding };
   }
   return { before: [...tokens], finding: null };
@@ -167,7 +169,7 @@ function parseAudit(batch: string, rest: readonly string[]): DevBatchesParse {
 export function parseDevBatchesArgs(tokens: readonly string[], typed = "dev-batches"): DevBatchesParse {
   const { before, finding } = splitCorrection(tokens);
   if (before.includes("--help") || before.includes("-h")) return { ok: false, text: DEV_BATCHES_USAGE };
-  const at = before.findIndex((t) => BATCH.test(t));
+  const at = before.findIndex(isBatchId);
   const audit = typed === DEV_VERIFY_ALIAS || before.includes("--audit");
   if (at < 0) {
     if (typed === DEV_IMPLEMENT_ALIAS || typed === DEV_VERIFY_ALIAS) {
@@ -178,7 +180,7 @@ export function parseDevBatchesArgs(tokens: readonly string[], typed = "dev-batc
   }
   const batch = before[at];
   const rest = [...before.slice(0, at), ...before.slice(at + 1)];
-  const other = rest.find((t) => BATCH.test(t));
+  const other = rest.find(isBatchId);
   if (other !== undefined) return refuse(oneBatchAtMost(batch, other));
   if (rest.some(isConcurrency)) return refuse(concurrencyNotWithBatch(batch));
   if (!audit) return parseBatch(batch, rest, finding);
@@ -211,15 +213,9 @@ const parallelAgain = (input: Record<string, unknown>): string =>
 export interface BatchesChainStep { lines: string[]; launch?: ChainLaunch }
 
 function batchesAnswer(payload: string): BatchesChainStep {
-  let parsed: unknown = null;
-  try {
-    parsed = JSON.parse(payload);
-  } catch {
-    return { lines: payload.split("\n") };
-  }
-  const a = parsed as { lines?: unknown; next?: { crew?: unknown; input?: Record<string, unknown> } } | null;
-  if (a === null || typeof a !== "object" || !Array.isArray(a.lines)) return { lines: payload.split("\n") };
-  const lines = a.lines.map(String);
+  const a = parseChainAnswer(payload);
+  if (a === null) return { lines: payload.split("\n") };
+  const { lines } = a;
   // The next wave of a parallel run: the crew again, with the input it gave.
   if (a.next?.crew === "dev-batches" && a.next.input !== undefined) {
     return { lines, launch: { crew: "dev-batches", input: { ...a.next.input }, instead: parallelAgain(a.next.input) } };
@@ -240,7 +236,7 @@ export function batchesChainStep(intent: string, payload: string): BatchesChainS
     return close ? { lines: step.lines, launch: { ...step.launch, input: { ...step.launch.input, push: false, githubTool: false } } } : step;
   }
   const after = step.lines.filter((l) => l.trim() !== "").slice(-AFTER_LINES);
-  return { lines: step.lines, launch: { crew: "dev-batches", input: { after }, instead: DEV_BATCHES_AGAIN } };
+  return { lines: step.lines, launch: { crew: "dev-batches", input: { after, ...(step.hash === undefined ? {} : { committed: step.hash }) }, instead: DEV_BATCHES_AGAIN } };
 }
 
 /** Every hop of the run keeps the depth of the instance whose `completed` launches it (Orkeon #221). */
@@ -279,7 +275,7 @@ export function launchBatchesHop(launch: ChainLaunch, deps: LaunchDeps): string[
 
 /** The line `completed` prints when a hop's own reading fails (the context read threw past the handler). */
 export function batchesHopFailedLine(error: unknown): string {
-  return batchesChainStopped(String((error as Error)?.message ?? error).split("\n")[0]);
+  return batchesChainStopped(firstLineOf(error));
 }
 
 /** The chain a dispatch launched, kept in the session for `completed`: the run of a plan, one batch, one audit. */
@@ -296,7 +292,7 @@ export async function recordChain(session: Pick<SessionStore, "writeState">, cha
     return null;
   } catch (error) {
     if (chain === "run") return null;
-    const reason = String((error as Error)?.message ?? error).split("\n")[0];
+    const reason = firstLineOf(error);
     return chainNotKept(reason);
   }
 }

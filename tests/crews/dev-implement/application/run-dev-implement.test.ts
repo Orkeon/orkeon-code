@@ -792,6 +792,17 @@ describe("runDevImplement — the close marks and the branch", () => {
     ok(!a.lines.some((l) => l.includes("pushed") || l.includes("gh pr create")), a.lines.join("\n"));
   });
 
+  it("answers the commit of a close beside the line that prints it", async () => {
+    // Arrange
+    const t = closing("feat/demo");
+
+    // Act
+    const a = parse(await runDevImplement({ ...F1, close: true, push: false }, t.deps));
+
+    // Assert
+    assertLineStarting(a, `✓ committed ${a.hash} on feat/demo`);
+  });
+
   it("still pushes a typed --close, the sheet's assumptions in the pull request's body", async () => {
     // Arrange
     const typed = closing("feat/demo");

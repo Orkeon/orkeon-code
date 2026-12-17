@@ -18,14 +18,14 @@ import { reviewLine, reviewSource } from "../../../shared/application/dev/source
 import { PhaseTimer } from "../../../shared/application/dev/phase-timer.ts";
 import type { SourceReviewOutcome } from "../../../shared/application/dev/source-review.ts";
 import {
-  codeFolder, dateOf, firstLine, inputCode, inputText, openLine, plural, problemLines, readRequest, sourceSelfCheck,
+  codeFolder, dateOf, inputCode, inputText, openLine, plural, problemLines, readRequest, sourceSelfCheck,
   SourceWriteFailure, sourceWriter, warningLines,
 } from "../../../shared/application/dev/source-step.ts";
 import { resolveCheckouts } from "../../../shared/application/dev/resolve-checkouts.ts";
 import { buildOutputsOf, repositoryPacks } from "../../../shared/application/dev/find-repo-pack.ts";
 import { addedQuestions, numberQuestions, parseDecisions, parseOpenQuestions } from "../../../shared/domain/dev/questions.ts";
 import type { Decision, Question } from "../../../shared/domain/dev/questions.ts";
-import { errorText } from "../../../shared/domain/error-text.ts";
+import { errorText, firstLineOf } from "../../../shared/domain/error-text.ts";
 import { parsePlanSource } from "../../../shared/domain/dev/spec-format.ts";
 import { SPEC_ANSWER_SCHEMA, checkSpecAnswer, ruleId, useCaseId } from "../domain/spec-answer.ts";
 import type { SpecAnswer } from "../domain/spec-answer.ts";
@@ -116,7 +116,7 @@ export async function runDevSpec(input: DevSpecInputs, deps: DevSpecDeps): Promi
     try {
       existing = await deps.files.read(spec.vfs);
     } catch (e) {
-      return cannotBeReadNothingWritten(STEP, spec.shown, firstLine(e));
+      return cannotBeReadNothingWritten(STEP, spec.shown, firstLineOf(e));
     }
   }
   const request = await readRequest(STEP, deps.files, typed);

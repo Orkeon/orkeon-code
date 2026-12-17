@@ -17,6 +17,7 @@ import { readPlanSource, resolvePlanSource } from "../../../shared/application/d
 import { blockingStop } from "../../../shared/domain/dev/spec-format.ts";
 import { ACCEPT_NEEDS_ID, ACCEPT_REFUSE_ALONE, DEV_STATUS_USAGE, NOT_IN_THE_PLAN, NO_CODE_HERE, NO_SHEET, NO_VERDICT, REFUSED_MOTIF_TOO_LONG, REFUSE_NEEDS_TARGET, REPLACE_ONCE, devStatusCannotList, codesHere, holdsNoDevFile, learnUnknownOption, moreBatches, moreFoldersNotProbed, moreWarnings, noBatchLine, noCodeUnder, noFolder, notAProposalId, notAStatusCode, notAnAxis, oneAxisAtMost, oneSourceAtMost, packLine, planLine, planUnknownOption, sheetOpenTicks, validButOpen, warningLine, workFolderInMainWorktree, workFolderLine } from "./messages.ts";
 import { notASource as notACodeNorSource } from "../../../shared/application/dev/messages.ts";
+import { firstLineOf } from "../../../shared/domain/error-text.ts";
 
 export type DevStatusDeps = DevContextDeps;
 const MAX_BATCH_LINES = 20;
@@ -31,7 +32,6 @@ const TEXT_BUDGET = 3900;
 const SHRUNK_BATCH_LINES = 15;
 const SHRUNK_WARNING_LINES = 3;
 
-const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 function cut(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
@@ -209,7 +209,7 @@ export async function runDevStatus(tokens: readonly string[], deps: DevStatusDep
       try {
         probe = await probeDevCodes(deps, work);
       } catch (e) {
-        return refusal(ctx, devStatusCannotList(work.folder, messageOf(e).split("\n")[0]));
+        return refusal(ctx, devStatusCannotList(work.folder, firstLineOf(e)));
       }
     }
     return { lines: renderCodeList(ctx, probe.codes, probe.notProbed) };

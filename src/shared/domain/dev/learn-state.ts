@@ -2,6 +2,7 @@
 // motif. Orkeon Code keeps its own file; the harness's file is only read, so a row the
 // harness treated is not proposed again here. Pure, no IO.
 import { fieldHasTheWrongShape, THE_TOP_LEVEL } from "./messages.ts";
+import { firstLineOf } from "../error-text.ts";
 
 /** Orkeon Code's own /dev-learn state, relative to /workspace (temp/04:172-175). */
 export const LEARN_STATE_FILE = ".orkeon/dev-learn-state.json";
@@ -28,10 +29,6 @@ function isStringList(v: unknown): v is string[] {
   return Array.isArray(v) && v.every((x) => typeof x === "string");
 }
 
-function firstLine(e: unknown): string {
-  return (e instanceof Error ? e.message : String(e)).split("\n")[0];
-}
-
 function decisionRecord(v: unknown): DecisionRecord | null {
   if (!isRecord(v)) return null;
   if (v.decision !== "accepted" && v.decision !== "refused") return null;
@@ -48,7 +45,7 @@ export function parseLearnState(text: string | null): StateRead<LearnState> {
   try {
     raw = JSON.parse(text);
   } catch (e) {
-    return { ok: false, problem: `${LEARN_STATE_FILE} is not JSON (${firstLine(e)})` };
+    return { ok: false, problem: `${LEARN_STATE_FILE} is not JSON (${firstLineOf(e)})` };
   }
   if (!isRecord(raw)) return wrong(THE_TOP_LEVEL);
   if (raw.version !== 1) return wrong("version");

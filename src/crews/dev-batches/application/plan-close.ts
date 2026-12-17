@@ -24,9 +24,8 @@ import type { PrSummary } from "../../../shared/domain/git/close.ts";
 import { gitBranchExists } from "../../../shared/domain/git/worktree.ts";
 import { WORKSPACE } from "../../../shared/domain/vfs.ts";
 import { BEFORE_THIS_RUN, closeNoBranch, closeOnDefault, committedOnDefault, committedOnDefaultWanted, onOriginAlready, planBatches, pushDenied, runStaysOpen } from "./messages.ts";
+import type { MergedBatch } from "../domain/batch-progress.ts";
 import { pushedToOrigin } from "../../../shared/application/git/messages.ts";
-
-export interface MergedBatch { batch: string; hash: string }
 
 export interface PlanCloseInput {
   code: string;

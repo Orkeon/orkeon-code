@@ -47,7 +47,7 @@ import type { AnchorListings } from "./anchor-paths.ts";
 import { BAD_INPUT_REPLACE, BAD_INPUT_SOURCE, BOTH_LINES, COMMANDS_LINE, END_LINE, REFUSED_TWICE, REVIEWED_FAILS_SELF_CHECK, ROWS_NOT_WRITTEN, SETTLE_CHANGE, SETTLE_SPEC, answerThenReplan, batchIsDone, planCannotBeReadNothingReplaced, planFileNotWritten, everyBatch, fewerBatches, inventoryFromTitles, namesNoTraceableId, noRoomForInventory, notInPack, planBlocked, planExists, planWritten, recordsWorkDone, planRendererDefect, reviewHead, reviewNotRunWithCause, stepIsTicked, tddLineTicked, planTitleNamesNoKind, titleReadsDone, unreviewed } from "./messages.ts";
 import { PERMISSION_GATE_OFF as GATE_OFF } from "../../../shared/application/dev/messages.ts";
 import { answerAskedAgain, answerDidNotParse } from "../../../shared/application/agents/messages.ts";
-import { errorText } from "../../../shared/domain/error-text.ts";
+import { errorText, firstLineOf } from "../../../shared/domain/error-text.ts";
 import { WORKSPACE } from "../../../shared/domain/vfs.ts";
 
 export interface DevPlanInputs { source?: unknown; replace?: unknown }   // source: the token, null for none
@@ -71,7 +71,6 @@ const MIN_INVENTORY_CHARS = 2_000;
 /** Room kept for the problems of a re-ask when the inventory is sized to the prompt. */
 const REASK_RESERVE = 4_000;
 
-const firstLine = (e: unknown): string => (e instanceof Error ? e.message : String(e)).split("\n")[0];
 const pad2 = (n: number): string => String(n).padStart(2, "0");
 const dateOf = (d: Date): string => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -79,7 +78,7 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n === 1
 class WriteFailure extends Error {
   readonly shown: string;
   constructor(shown: string, cause: unknown) {
-    super(firstLine(cause));
+    super(firstLineOf(cause));
     this.shown = shown;
   }
 }
@@ -173,7 +172,7 @@ async function existingPlan(files: Files, place: Place, source: ResolvedSource, 
     try {
       text = await files.read(place.vfs(a.name));
     } catch (e) {
-      return { ok: false, text: planCannotBeReadNothingReplaced(place.shown(a.name), firstLine(e)) };
+      return { ok: false, text: planCannotBeReadNothingReplaced(place.shown(a.name), firstLineOf(e)) };
     }
     const done = workDone(text, a.kind === "plan" ? "plan" : "sheet");
     if (done !== null) {
@@ -397,7 +396,7 @@ export async function runDevPlan(input: DevPlanInputs, deps: DevPlanDeps): Promi
     }, "pass");
   } catch (e) {
     const shown = e instanceof WriteFailure ? e.shown : "a file";
-    return planFileNotWritten(shown, firstLine(e));
+    return planFileNotWritten(shown, firstLineOf(e));
   }
   const planShown = place.shown(rendered.plan.name);
   deps.log.info(planWritten(planShown, rendered.sheets.length));
@@ -456,7 +455,7 @@ export async function runDevPlan(input: DevPlanInputs, deps: DevPlanDeps): Promi
       if (stop !== null) return stop;
     } catch (e) {
       const shown = e instanceof WriteFailure ? e.shown : "a file";
-      return planFileNotWritten(shown, firstLine(e));
+      return planFileNotWritten(shown, firstLineOf(e));
     }
   }
 

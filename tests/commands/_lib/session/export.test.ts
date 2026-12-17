@@ -114,6 +114,19 @@ describe("/export — runExport", () => {
     }]);
   });
 
+  it("exports each message's role and text whatever the casing the store holds them in", async () => {
+    // Arrange
+    const deps = exportDeps();
+    deps.session.messages = [{ role: "user", content: "q" }, { role: "assistant", content: "a" }];
+    deps.session.storesPascalCase = true;
+
+    // Act
+    await runExport([], deps);
+
+    // Assert
+    assertMentions(deps.files.writes[0].content, ["**user:** q", "**assistant:** a"]);
+  });
+
   it("writes to the default path, an empty session and without an unavailable category", async () => {
     // Arrange
     const deps = exportDeps();

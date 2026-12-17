@@ -7,6 +7,7 @@ import { WORKSPACE } from "../../domain/vfs.ts";
 import { indexCacheNote } from "../../domain/code-intel-contract.ts";
 import { indexUnavailable, inventoryLine, searchFailed } from "./messages.ts";
 import { INDEX_FOUND_NOTHING } from "./prompts.ts";
+import { firstLineOf } from "../../domain/error-text.ts";
 
 export interface BriefInventoryEntry { path: string; line: number; name: string }
 export interface BriefInventory {
@@ -28,7 +29,6 @@ export const BRIEF_INVENTORY_CAPS = { phrases: 6, phraseChars: 160, topK: 8, ent
 const TOP = `${WORKSPACE}/`;
 const ALWAYS_EXCLUDED = [".claude/", ".git/", "node_modules/"];
 
-const firstLine = (e: unknown): string => (e instanceof Error ? e.message : String(e)).split("\n")[0];
 const relative = (path: string): string => (path.startsWith(TOP) ? path.slice(TOP.length) : path.replace(/^\/+/, ""));
 const pathPart = (fqn: string): string => {
   const cut = fqn.indexOf("::");
@@ -69,7 +69,7 @@ export async function briefInventory(index: CodeIndex, request: BriefInventoryRe
       if (note !== "") out.cache = note;
     }
   } catch (e) {
-    out.warnings.push(indexUnavailable(firstLine(e)));
+    out.warnings.push(indexUnavailable(firstLineOf(e)));
     return out;
   }
   const excluded = excludedBy(request.excluded);
@@ -81,7 +81,7 @@ export async function briefInventory(index: CodeIndex, request: BriefInventoryRe
       out.calls++;
       hits = await index.search(phrase, BRIEF_INVENTORY_CAPS.topK);
     } catch (e) {
-      out.warnings.push(searchFailed(phrase, firstLine(e)));
+      out.warnings.push(searchFailed(phrase, firstLineOf(e)));
       continue;
     }
     for (const hit of hits) {

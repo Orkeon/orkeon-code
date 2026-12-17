@@ -9,12 +9,13 @@
 // `readStateFailure` makes readState alone throw it (a state bag that cannot be
 // read, but can be written), a `writeStateFailure` writeState alone (one that
 // cannot be written), a `writeMessagesFailure` writeMessages alone (a buffer that can be
-// read and snipped, but not rewritten). The batch read (readStates) fails with readState, or alone
+// read and snipped, but not rewritten), a `readMessagesFailure` readMessages alone. The batch read (readStates) fails with readState, or alone
 // with `readStatesFailure` (a host without the batch). The
 // counters say what a caller asked: `readStateCalls` the key of each single read,
 // `readStatesCalls` the keys of each batch read, `readMessagesCalls` and
 // `writeMessagesCalls` the reads and rewrites of the buffer, `appendCalls` the
-// entries appended one at a time.
+// entries appended one at a time. With `storesPascalCase` the entries are stored as { Role, Content }, the
+// casing of the runtime: only `messages` gives them as role and content.
 import type {
   SessionMessages, SessionStore, SnipResult, StoredMessage, TokenBudget,
 } from "../../../src/shared/application/ports.ts";
@@ -27,6 +28,7 @@ export class FakeSessionStore implements SessionStore {
   snipped: SnipResult = { removed: 0, retained: 0 };
   messagesAfterSnip: SessionMsg[] | null = null;
   cutsTurns = false;
+  storesPascalCase = false;
   snips: number[] = [];
   title: string | null = null;
   failure: Error | null = null;
@@ -34,6 +36,7 @@ export class FakeSessionStore implements SessionStore {
   writeStateFailure: Error | null = null;
   readStatesFailure: Error | null = null;
   writeMessagesFailure: Error | null = null;
+  readMessagesFailure: Error | null = null;
   readStateCalls: string[] = [];
   readStatesCalls: string[][] = [];
   readMessagesCalls = 0;
@@ -47,7 +50,9 @@ export class FakeSessionStore implements SessionStore {
   async readMessages(): Promise<SessionMessages> {
     this.readMessagesCalls++;
     this.check();
-    return { stored: [...this.messages], messages: this.messages.map((m) => ({ role: m.role, content: m.content })) };
+    if (this.readMessagesFailure) throw this.readMessagesFailure;
+    const stored = this.storesPascalCase ? this.messages.map((m) => ({ Role: m.role, Content: m.content })) : [...this.messages];
+    return { stored, messages: this.messages.map((m) => ({ role: m.role, content: m.content })) };
   }
 
   async writeMessages(messages: readonly StoredMessage[]): Promise<void> {

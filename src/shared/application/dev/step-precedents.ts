@@ -12,6 +12,8 @@ import { recallEntries } from "../shared-memory/recall-precedents.ts";
 import { readMemorySettings } from "../shared-memory/memory-settings.ts";
 import type { MemorySettings } from "../shared-memory/memory-settings.ts";
 import { namedRecallFailed } from "./messages.ts";
+import { firstLineOf } from "../../domain/error-text.ts";
+import { oneLine } from "../../domain/text.ts";
 
 /** T1 spec or change start, T2 plan start, T3 before a batch's red tests, T4 before the audit, T5 a correction. */
 export type RecallTrigger = "T1" | "T2" | "T3" | "T4" | "T5";
@@ -44,7 +46,7 @@ export const noPrecedents: StepPrecedents = async () => NOTHING_RECALLED;
 
 /** The query of a trigger: the parts in order, each line's spaces collapsed, blank ones dropped, cut at the bound. */
 export function recallQuery(parts: readonly string[]): string {
-  const text = parts.map((p) => p.replace(/\s+/g, " ").trim()).filter((p) => p !== "").join(" — ");
+  const text = parts.map(oneLine).filter((p) => p !== "").join(" — ");
   return text.length <= MAX_RECALL_QUERY_CHARS ? text : text.slice(0, MAX_RECALL_QUERY_CHARS).trimEnd();
 }
 
@@ -62,7 +64,6 @@ export interface StepPrecedentsDeps {
   log: Pick<Logger, "warn">;
 }
 
-const firstLine = (e: unknown): string => String((e as Error)?.message ?? e).split("\n")[0];
 
 /** The recall of one run of a step; `on: false` (a session rule denies memory_recall) recalls nothing. */
 export function stepPrecedents(deps: StepPrecedentsDeps, options: { on: boolean }): StepPrecedents {
@@ -77,7 +78,7 @@ export function stepPrecedents(deps: StepPrecedentsDeps, options: { on: boolean 
       return block === "" ? NOTHING_RECALLED : { block, ids: recall.precedents.map((p) => p.entry.id) };
     } catch (error) {
       settings = null; // a failed read is tried again at the next trigger, not kept for the run
-      deps.log.warn(namedRecallFailed(trigger, firstLine(error)));
+      deps.log.warn(namedRecallFailed(trigger, firstLineOf(error)));
       return NOTHING_RECALLED;
     }
   };

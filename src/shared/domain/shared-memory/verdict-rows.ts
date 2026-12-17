@@ -14,6 +14,7 @@
 import { AXES, isAuditUnfinishedGap, parseVerdictFile } from "../dev/verdict-format.ts";
 import type { Severity, VerdictFile } from "../dev/verdict-format.ts";
 import { sha1Hex } from "../sha1.ts";
+import { foldText } from "../text.ts";
 
 export type LearnSeverity = Extract<Severity, "Blocking" | "Major">;
 export interface LearnRow {
@@ -37,11 +38,6 @@ export const LEARN_FILE: RegExp = /^([A-Za-z0-9][\p{L}\p{N}_.-]*)-VERIFY-(F\p{Nd
 
 const PLAN_ALIAS = "stale plan";
 const CELL = 200;
-
-/** Lower case, then canonical decomposition, then no combining mark (LC:85-86). */
-export function foldText(text: string): string {
-  return text.toLowerCase().normalize("NFD").replace(/\p{Mn}/gu, "");
-}
 
 /** The axis a label names: a folded prefix match on AXES, `stale plan` for Plan, else the label trimmed (LC:89-92). */
 export function canonicalAxis(label: string): string {

@@ -6,13 +6,13 @@
 // never read from the marker in the text: a diff may hold the marker's words.
 // Given a batch's working root, the command runs there: its `/workspace` paths go
 // onto the root, and the root's paths of its output come back as `/workspace`, so the
-// callers keep naming the checkout `/workspace` (shared/domain/dev/path-rebase.ts). Given the host's context, a
+// callers keep naming the checkout `/workspace` (shared/domain/path-rebase.ts). Given the host's context, a
 // path the command spells as the disk does comes back to the VFS before the run, and the disk spellings the process
 // printed come back the same way (shared/domain/host-paths.ts), the host's layer outside the root's.
 
 import type { Shell, ShellResult } from "../../application/ports.ts";
 import type { HostSource } from "../../application/host-context.ts";
-import { textFromRoot, textToRoot } from "../../domain/dev/path-rebase.ts";
+import { textFromRoot, textToRoot } from "../../domain/path-rebase.ts";
 import { commandToVirtual, textToVirtual } from "../../domain/host-paths.ts";
 import { layoutOf } from "./host-context.ts";
 import { pick, shCode, shCut, shErr, shOut } from "./tool-results.ts";

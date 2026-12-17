@@ -38,7 +38,7 @@ import type { BatchOutcome, BatchRun, WaveResult } from "./run-wave.ts";
 import { BATCHES_ACTIVE_RECORD, parseBatchesState } from "../../../shared/domain/dev/batches-state.ts";
 import type { BatchesLogEntry } from "../../../shared/domain/dev/batches-state.ts";
 import {
-  GAPS_ROUNDS_MAX, closeCommand, correctionCommand, gapsFinding, gapsRoundsOf, isUnfinishedSection, lastVerdict,
+  GAPS_ROUNDS_MAX, closeCommand, correctionCommand, gapsFinding, gapsRoundsOf,
 } from "../../../shared/domain/dev/verdict-format.ts";
 import { NEXT_BATCH_REVIEWER_CHARTER } from "../../../shared/domain/dev/reviewer-charter.ts";
 import { charterCatalogue } from "../../../shared/domain/agents/charter.ts";
@@ -54,16 +54,21 @@ import { policyFor } from "../../../shared/domain/agent-policy/mode-policy.ts";
 import { nextBatch, waveOrder } from "../domain/wave-order.ts";
 import type { BatchNode } from "../domain/wave-order.ts";
 import { appendToLog, batchesLogPath, closedLine, eventLine, lastEntryOf, reviewPending } from "../domain/batches-log.ts";
-import { REVIEW_NOT_RUN } from "../domain/markers.ts";
+import { auditsDetail, REVIEW_NOT_RUN } from "../domain/markers.ts";
+import { auditsAtLaunch, auditsOf, batchNodes, everyDone, latestVerdict, mergedOf, stopOf } from "../domain/batch-progress.ts";
+import type { BatchStop, MergedBatch } from "../domain/batch-progress.ts";
 import { CLOSE_STOP } from "../../dev-implement/domain/markers.ts";
 import { changedTitle } from "./prompts.ts";
 import { CHAIN_ANSWERED_NOTHING, FILES_NOT_READ, HASH_NOT_READ, NO_REVIEWER, NO_RUN_TO_GO_ON, backOnBranch, branchBlocked, closeStop, CLOSED_BY_EARLIER_RUN, closeRepositoriesBlocked, concurrencyRefused, detachedHead, inRepository, runGoesOnInWorktrees, doneAndCommitted, everyBatchDone, everyBatchDoneArrow, humanDecidesAgain, humanDecidesClose, humanDecidesCorrection, humanDecidesStops, keptByParallelRun, launchLine, logNotWritten, logUnwritableThen, nextWaveFollows, noBranchFromPattern, noPlanUnder, notAWorkCodeBlocked, notMarkedDone, preflightBlocked, blockedReadOnlyMode, recordNotWritten, repositoryHead, relaunchedRound, resumeAudit, reviewGaps, batchReviewNotRun, runGoesOn, runInProgress, settleBlocking, validNotCommitted, waitForChain, wavesUnreadable, workOutsideMounts } from "./messages.ts";
 import { branchCreated as workBranchCreated } from "../../../shared/application/git/messages.ts";
 import type { BatchEvent } from "../domain/batches-log.ts";
 import { closePlan } from "./plan-close.ts";
-import type { MergedBatch, PlanClose } from "./plan-close.ts";
+import type { PlanClose } from "./plan-close.ts";
 import { WORKSPACE, workspaceRelative } from "../../../shared/domain/vfs.ts";
 import { listProjectFiles } from "../../../shared/application/dev/project-files.ts";
+import { firstLineOf } from "../../../shared/domain/error-text.ts";
+import { isCommitHash } from "../../../shared/domain/git/close.ts";
+import { nextBatchHop } from "../../../shared/domain/dev/batch-hop.ts";
 
 export const ACTIVE_RECORD = BATCHES_ACTIVE_RECORD;
 const AFTER_LINES = 20;
@@ -83,6 +88,8 @@ export interface DevBatchesInputs {
   pr?: unknown;
   /** The last lines of what the batch's chain answered: this run logs what came of it. */
   after?: unknown;
+  /** The commit the close of the batch made, when its chain ended with one. */
+  committed?: unknown;
   /** How many batches at once, 1 to 4: 1 (absent) is the sequential run; a chained run reads the record's. */
   concurrency?: unknown;
   /** True: the crew was built with a wave's budget (batches-budget.ts driverBudget), as a run in a folder of several
@@ -128,7 +135,6 @@ interface ActiveRecord {
 const answer = (lines: string[], next?: BatchesAnswer["next"]): string =>
   JSON.stringify(next === undefined ? { lines } : { lines, next });
 const flag = (v: unknown): boolean => v === true || v === "true";
-const reasonOf = (e: unknown): string => String((e as Error)?.message ?? e).split("\n")[0];
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
 function contextOf(raw: DevBatchesInputs | Record<string, unknown>): BatchesContext {
@@ -181,67 +187,21 @@ class LogBook {
       await files.write(this.path, appendToLog(this.text, this.code, this.added));
       return null;
     } catch (e) {
-      return logNotWritten(workspaceRelative(this.path), reasonOf(e));
+      return logNotWritten(workspaceRelative(this.path), firstLineOf(e));
     }
   }
 }
 
 const OPENING: ReadonlySet<string> = new Set(["launched", "relaunched"]);
 
-/** The batches as the order sees them: their dependencies (the summary row's, else the sheet's) and whether done. */
-export function batchNodes(dev: DevCode): BatchNode[] {
-  const plan = dev.plan?.plan;
-  if (!plan) return [];
-  return plan.batches.map((b) => {
-    const row = plan.summary.find((r) => r.id === b.id);
-    const sheet = dev.sheets.find((s) => s.batch === b.id)?.sheet;
-    return {
-      id: b.id,
-      dependsOn: row !== undefined ? row.dependsOn : sheet?.dependsOn ?? [],
-      done: b.state.kind === "done" || sheet?.doneDate !== undefined,
-    };
-  });
-}
-
-/** What came of a batch the chain ran and did not close: the event logged, the line said. `launched` is the audits
- *  the batch's verdict file held at its launch. */
-function stopOf(dev: DevCode, batch: string, after: readonly string[], launched: number): { event: BatchEvent; detail: string } {
-  // An audit the budget stopped since the launch wrote a GAPS verdict and answered BLOCKED: it is a round of GAPS,
-  // relaunched without a correction (its resume audits the batch again), counted toward the rounds a human takes.
-  const latest = dev.verdicts.filter((v) => v.batch === batch).at(-1)?.file.sections.at(-1);
-  if (latest?.verdict === "GAPS" && isUnfinishedSection(latest) && auditsOf(dev, batch) > launched) return { event: "returned", detail: "GAPS" };
-  // The audit's own BLOCKED line too, for any other stop it names.
-  const blocked = after.map((l) => l.trim().replace(/^dev-verify: (?=BLOCKED)/, "")).find((l) => l.startsWith("BLOCKED"));
-  if (blocked !== undefined) return { event: "stopped", detail: `BLOCKED — ${blocked.replace(/^BLOCKED\s*—?\s*/, "")}` };
-  const verdicts = dev.verdicts.filter((v) => v.batch === batch);
-  const verdict = verdicts.length === 0 ? null : lastVerdict(verdicts[verdicts.length - 1].file);
-  if (verdict?.verdict === "GAPS") return { event: "returned", detail: "GAPS" };
-  if (verdict?.verdict === "VALID") {
-    const failed = after.map((l) => l.trim()).find((l) => l.startsWith("✗"));
-    return { event: "stopped", detail: closeStop(failed?.replace(/^✗\s*/, "")) };
+/** What the log keeps of a stop, and the line says: its event and its detail. */
+function stopEvent(stop: BatchStop): { event: BatchEvent; detail: string } {
+  switch (stop.kind) {
+    case "gaps": return { event: "returned", detail: "GAPS" };
+    case "blocked": return { event: "stopped", detail: `BLOCKED — ${stop.reason}` };
+    case "not-closed": return { event: "stopped", detail: closeStop(stop.failed) };
+    case "unexplained": return { event: "stopped", detail: `BLOCKED — ${stop.said ?? CHAIN_ANSWERED_NOTHING}` };
   }
-  const first = after.map((l) => l.trim()).find((l) => l !== "");
-  return { event: "stopped", detail: `BLOCKED — ${first ?? CHAIN_ANSWERED_NOTHING}` };
-}
-
-/** The verdict of the batch's latest audit section; null while that audit has written none (it may still run). */
-function latestVerdict(dev: DevCode, batch: string): string | null {
-  const files = dev.verdicts.filter((v) => v.batch === batch);
-  return files.at(-1)?.file.sections.at(-1)?.verdict ?? null;
-}
-
-/** The launch's detail: the audits the batch's verdict file held then, so that a typed run can tell an audit since. */
-const AUDITS_DETAIL = "audits";
-
-/** The audits (dated sections) of the batch's verdict file now. */
-function auditsOf(dev: DevCode, batch: string): number {
-  return dev.verdicts.filter((v) => v.batch === batch).reduce((n, v) => n + v.file.sections.length, 0);
-}
-
-/** The audits a launch line recorded; a line without the count (an older log) counts every audit as before it. */
-function auditsAtLaunch(detail: string): number {
-  const m = /(?:^|\s)audits (\d+)\b/.exec(detail);
-  return m === null ? Number.POSITIVE_INFINITY : Number(m[1]);
 }
 
 /** The text of the batch's verdict file, null when it cannot be read. */
@@ -258,7 +218,7 @@ async function verdictText(files: Pick<Files, "read">, vfsPath: string, dev: Dev
 /** The detail of a relaunch after a GAPS verdict: its round, the audits the verdict file holds (a typed run tells an
  *  audit since by them), and the correction it carries. */
 function gapsRelaunchDetail(round: number, audits: number, finding: string | undefined): string {
-  return `round ${round}, ${AUDITS_DETAIL} ${audits}${finding === undefined ? "" : ` — correction: ${finding}`}`;
+  return `round ${round}, ${auditsDetail(audits)}${finding === undefined ? "" : ` — correction: ${finding}`}`;
 }
 
 /** The work branch of a run: the pattern's first alternative before `/`, then the code. */
@@ -300,7 +260,7 @@ const openedPath = (git: BatchGit, batch: string, path: string): string => {
 async function closedInventory(git: BatchGit, merged: readonly MergedBatch[], deps: readonly string[]): Promise<string> {
   const out: string[] = [];
   for (const m of merged.filter((x) => deps.includes(x.batch))) {
-    if (!/^[0-9a-f]{4,40}$/i.test(m.hash)) continue;
+    if (!isCommitHash(m.hash)) continue;
     const r = await runGit(git.shellOf(m.batch), gitShowNamesCommand(m.hash));
     const files = r.exitCode === 0 ? r.stdout.split("\n").map((l) => l.trim()).filter((l) => l !== "").map((p) => openedPath(git, m.batch, p)) : [];
     out.push(`${m.batch} ${m.hash}: ${files.slice(0, 20).join(", ") || FILES_NOT_READ}${files.length > 20 ? `, and ${files.length - 20} more` : ""}`);
@@ -327,23 +287,12 @@ async function reviewMaterial(
   };
   await planFile(sheetName);
   for (const m of merged.filter((x) => dependsOn.includes(x.batch))) {
-    if (!/^[0-9a-f]{4,40}$/i.test(m.hash)) continue;
+    if (!isCommitHash(m.hash)) continue;
     const r = await runGit(git.shellOf(m.batch), gitShowPatchCommand(m.hash, git.subfolderOf(m.batch)));
     if (r.exitCode === 0 && r.stdout.trim() !== "") out.push({ title: changedTitle(m.batch, m.hash.slice(0, 7)), text: r.stdout });
   }
   await planFile(planName);
   return out;
-}
-
-function mergedOf(entries: readonly BatchesLogEntry[]): MergedBatch[] {
-  const out = new Map<string, string>();
-  for (const e of entries) if (e.batch !== undefined && e.event === "merged") out.set(e.batch, e.detail.split(" ")[0] ?? "");
-  return [...out].map(([batch, hash]) => ({ batch, hash }));
-}
-
-/** Every batch of the plan in its order, with the commit the log names (none for one closed before the run). */
-function everyDone(order: readonly string[], merged: readonly MergedBatch[]): MergedBatch[] {
-  return order.map((batch) => merged.find((m) => m.batch === batch) ?? { batch, hash: "" });
 }
 
 /** The first wave of the open batches, at most `n`, their anchors read from their sheets; none when it cannot be read. */
@@ -462,7 +411,7 @@ export async function runDevBatches(input: DevBatchesInputs, deps: DevBatchesDep
     try {
       await deps.files.write(ACTIVE_RECORD, `${JSON.stringify(value, null, 2)}\n`);
     } catch (e) {
-      lines.push(recordNotWritten(reasonOf(e), code));
+      lines.push(recordNotWritten(firstLineOf(e), code));
     }
   };
   const closedBefore = prior?.closedRepositories ?? [];
@@ -518,15 +467,15 @@ export async function runDevBatches(input: DevBatchesInputs, deps: DevBatchesDep
   // 3. What came of the batches the log leaves launched: a batch done since is logged returned and merged;
   //    back from the chain, a batch not done is a stop (a human decides); typed, only a GAPS audit is logged.
   const after = strings(input.after).slice(-AFTER_LINES);
+  const committed = isCommitHash(input.committed) ? input.committed : undefined;
   // A parallel run leaves no launched batch to a chain: its wave picks up what the log leaves open (run-wave.ts).
   for (const node of parallel > 1 ? [] : nodes) {
     const last = lastEntryOf(book.entries(), node.id);
     if (last === undefined || !OPENING.has(last.event)) continue;
     if (node.done) {
-      // The close's own line names the batch's commit; a batch closed by hand is read at its repository's HEAD.
-      const said = after.map((l) => /^✓ committed ([0-9a-f]{4,40}) on /i.exec(l.trim())?.[1]).find((h) => h !== undefined);
-      const head = said === undefined ? await runGit(shellOf(node.id), GIT_HEAD_COMMAND) : null;
-      const hash = said ?? (head !== null && head.exitCode === 0 ? head.stdout.trim() : HASH_NOT_READ);
+      // The close names the batch's commit; a batch closed by hand is read at its repository's HEAD.
+      const head = committed === undefined ? await runGit(shellOf(node.id), GIT_HEAD_COMMAND) : null;
+      const hash = committed ?? (head !== null && head.exitCode === 0 ? head.stdout.trim() : HASH_NOT_READ);
       book.add(eventLine(now(), node.id, "returned", "VALID"));
       book.add(eventLine(now(), node.id, "merged", hash));
       lines.push(doneAndCommitted(node.id));
@@ -536,7 +485,6 @@ export async function runDevBatches(input: DevBatchesInputs, deps: DevBatchesDep
     // An audit written since the launch says what came of it, as that answer would have; with none, it is relaunched.
     if (input.after === undefined && auditsOf(dev, node.id) <= auditsAtLaunch(last.detail)) continue;
     // Committed, but its sheet or the plan could not be marked done: the commit stands, the marking is the human's.
-    const committed = after.map((l) => /^✓ committed ([0-9a-f]{4,40}) on /i.exec(l.trim())?.[1]).find((h) => h !== undefined);
     if (committed !== undefined) {
       book.add(eventLine(now(), node.id, "returned", "VALID"));
       book.add(eventLine(now(), node.id, "merged", committed));
@@ -544,7 +492,7 @@ export async function runDevBatches(input: DevBatchesInputs, deps: DevBatchesDep
       lines.push(`✓ ${node.id} committed (${committed})`, notMarkedDone(node.id));
       continue;
     }
-    const stop = stopOf(dev, node.id, after, auditsAtLaunch(last.detail));
+    const stop = stopEvent(stopOf(dev, node.id, after, auditsAtLaunch(last.detail)));
     // Typed while its chain may still close the batch: an audit since the launch that says VALID is not a stop - the
     // chain's answer, coming back, would find the batch stopped. Nothing is logged; the close is the way out when
     // the chain is gone (its commit then marks the batch done). An audit with no verdict yet is logged as a stop,
@@ -563,7 +511,7 @@ export async function runDevBatches(input: DevBatchesInputs, deps: DevBatchesDep
     if (stop.detail === "GAPS" && latestVerdict(dev, node.id) === "GAPS") {
       const text = await verdictText(deps.files, ctx.work.vfsPath, dev, node.id);
       rounds = text === null ? null : gapsRoundsOf(text);
-      if (text !== null && rounds !== null && rounds < GAPS_ROUNDS_MAX) {
+      if (text !== null && rounds !== null && nextBatchHop({ after: "audit", verdict: "GAPS", gapsRounds: rounds }).to === "correction") {
         const finding = gapsFinding(text);
         book.add(eventLine(now(), node.id, "relaunched", gapsRelaunchDetail(rounds + 1, auditsOf(dev, node.id), finding)));
         return finish(
@@ -768,7 +716,7 @@ export async function runDevBatches(input: DevBatchesInputs, deps: DevBatchesDep
   }
   const entry = lastEntryOf(book.entries(), next);
   const relaunch = entry !== undefined;
-  book.add(eventLine(now(), next, relaunch ? "relaunched" : "launched", `${AUDITS_DETAIL} ${auditsOf(dev, next)}`));
+  book.add(eventLine(now(), next, relaunch ? "relaunched" : "launched", auditsDetail(auditsOf(dev, next))));
   const position = order.ok ? order.order.indexOf(next) + 1 : 0;
   return finish(
     [...lines, launchLine(next, relaunch ? "relaunched" : "launched", position, nodes.length, code)],

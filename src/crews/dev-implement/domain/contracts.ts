@@ -21,6 +21,7 @@ import {
   lastRedRun, memberRefLine, neverWriteTestRule, oneStep, productionLine, redRunRule, sheetLine, stepLabel, stepsOfOneBehaviour,
   stubsRule, testFileLine, testFilesOnlyRule, testRow,
 } from "./prompts.ts";
+import { oneLine } from "../../../shared/domain/text.ts";
 
 export type TestCommand = { ok: true; command: string } | { ok: false; reason: string };
 
@@ -260,6 +261,6 @@ export function greenContract(input: ContractInput, red: { tail: string; log: st
 /** The block that ends a role's prompt with the `stale:` lines the next batch's review handed the launch (its Major
  *  rows); "" without any. */
 export function staleBlock(lines: readonly string[]): string {
-  const kept = lines.map((l) => l.replace(/\s+/g, " ").trim()).filter((l) => l !== "");
+  const kept = lines.map(oneLine).filter((l) => l !== "");
   return kept.length === 0 ? "" : [STALE_HEADING, ...kept].join("\n");
 }

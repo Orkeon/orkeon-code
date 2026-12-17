@@ -1,5 +1,6 @@
 // The checkout, shell, log and requests of the runWave and runBatchChain tests: the git command lines the driver
 // runs, the work folder over FakeFiles, a log in memory, the batch outcomes and the chain's answers.
+import type { BatchAudit } from "../../../../src/shared/domain/dev/chain-answers.ts";
 import type { BatchOutcome, BatchRun, WaveRequest } from "../../../../src/crews/dev-batches/application/run-wave.ts";
 import { appendToLog } from "../../../../src/crews/dev-batches/domain/batches-log.ts";
 import { parseBatchesState } from "../../../../src/shared/domain/dev/batches-state.ts";
@@ -180,10 +181,16 @@ export const LAUNCH = { plan: "prune", hooks: [], effort: "high", permissionMode
 export const VERIFY_INPUT = { batch: "F2", plan: "todo/prune/PRUNE-PLAN.md", mode: "fast" };
 /** The dev-implement crew's answer once its steps are green: the audit next. */
 export const implemented = JSON.stringify({ lines: ["F2 step 1 green"], next: { crew: "dev-verify", input: VERIFY_INPUT } });
-export const AUDIT_VALID = "written: todo/prune/PRUNE-VERIFY-F2.md — capture: todo/prune/capture-F2/\n→ Batch F2 VALID. The close commits the batch's files";
-export const AUDIT_GAPS = "written: todo/prune/PRUNE-VERIFY-F2.md — capture: todo/prune/capture-F2/\n→ /dev-batches prune F2 — correction: Major tests: none";
+export const AUDIT_VALID: BatchAudit = {
+  verdict: "VALID",
+  text: "written: todo/prune/PRUNE-VERIFY-F2.md — capture: todo/prune/capture-F2/\n→ Batch F2 VALID. The close commits the batch's files",
+};
+export const AUDIT_GAPS: BatchAudit = {
+  verdict: "GAPS", finding: "Major tests: none",
+  text: "written: todo/prune/PRUNE-VERIFY-F2.md — capture: todo/prune/capture-F2/\n→ /dev-batches prune F2 — correction: Major tests: none",
+};
 /** An audit the gate stopped before any verdict. */
-export const GATE_RED = "GATE — batch F2 — sheet todo/prune/PRUNE-PLAN-F2.md\n  FAIL design ids …\nGATE — batch F2: RED — fix and run again, no audit before\n";
+export const GATE_RED: BatchAudit = { text: "GATE — batch F2 — sheet todo/prune/PRUNE-PLAN-F2.md\n  FAIL design ids …\nGATE — batch F2: RED — fix and run again, no audit before\n" };
 export const spend = (calls = 10, limit = 100) => ({ limit, calls: () => calls, exhausted: () => calls >= limit });
 
 /** An implement whose steps go green and whose close commits nothing; counts the closes asked of it. */

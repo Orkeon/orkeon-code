@@ -15,3 +15,4 @@ export const timeoutNotWholeSeconds = (timeout: number): string =>
   `a shell timeout is a whole number of seconds, at least 1: ${timeout}`;
 export const noRegisteredTool = (name: string): string => `no registered tool '${name}'`;
 export const NO_HUMAN_INPUT_TOOL = "this host has no human_input tool";
+export const notASavedSession = (path: string): string => `${path} is not a saved session`;

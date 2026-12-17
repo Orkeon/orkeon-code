@@ -6,6 +6,7 @@ import { isToolTrace } from "../../../shared/domain/tool-trace.ts";
 import { isMarkedMessage } from "../../../shared/domain/marked-message.ts";
 import type { CommandView } from "../view.ts";
 import { NO_TOOL_TRACE, noToolCallHolds } from "./messages.ts";
+import { oneLine } from "../../../shared/domain/text.ts";
 
 /** A request is cut past this many characters on its line. */
 export const MAX_REQUEST_CHARS = 100;
@@ -43,6 +44,6 @@ export function toolTraceLines(messages: readonly SessionMsg[], text: string): s
 }
 
 function requestLine(request: string): string {
-  const flat = request.replace(/\s+/g, " ").trim();
+  const flat = oneLine(request);
   return flat.length > MAX_REQUEST_CHARS ? flat.slice(0, MAX_REQUEST_CHARS - 1) + "…" : flat;
 }

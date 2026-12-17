@@ -15,7 +15,7 @@ import { MAX_BRIEF_CHARS, charterProblems } from "../../domain/agents/charter.ts
 import type { Charter, Checked } from "../../domain/agents/charter.ts";
 import { readBudgetExhausted } from "../../domain/dev/step-budget.ts";
 import { answerAskedAgain, answerDidNotParse, briefTooLong } from "./messages.ts";
-import { errorText } from "../../domain/error-text.ts";
+import { errorText, firstLineOf } from "../../domain/error-text.ts";
 
 export interface SubAgentCall<T> {
   charter: Charter;
@@ -40,11 +40,6 @@ export type SubAgentOutcome<T> =
   | { ok: true; value: T; reply: string; tries: 1 | 2 }
   | { ok: false; reason: SubAgentFailure; problems: string[]; reply: string };
 
-function firstLine(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
-  return message.split("\n")[0];
-}
-
 /** The .NET cancellation name, the DOM's abort, the runtime's cancel sentence, and the stop /tasks serves on a child (runChildAct). */
 // Not TaskCanceled: .NET raises it for an HTTP timeout too, which is the model's failure.
 const CANCEL_NAME = /^OperationCanceled(?:Exception)?$|^AbortError$/;
@@ -53,7 +48,7 @@ const CANCEL_MESSAGE = /\b(?:the )?(?:operation|task) was cancell?ed\b|stopped b
 /** Why a thrown call failed: a cancellation, else the model's failure. */
 function failureOf(error: unknown): "cancelled" | "model-failed" {
   const name = error instanceof Error ? error.name : "";
-  return CANCEL_NAME.test(name) || CANCEL_MESSAGE.test(firstLine(error)) ? "cancelled" : "model-failed";
+  return CANCEL_NAME.test(name) || CANCEL_MESSAGE.test(firstLineOf(error)) ? "cancelled" : "model-failed";
 }
 
 type Answer<T> = Checked<T> | { ok: false; reason: "cancelled" | "model-failed"; problems: string[] };
@@ -67,7 +62,7 @@ async function tryAnswer<T>(
     value = await llm.extract(call.answerPrompt(reply, problems), call.schema);
   } catch (error) {
     const reason = failureOf(error);
-    if (reason === "cancelled" || readBudgetExhausted(error) !== null) return { ok: false, reason, problems: [firstLine(error)] };
+    if (reason === "cancelled" || readBudgetExhausted(error) !== null) return { ok: false, reason, problems: [firstLineOf(error)] };
     return { ok: false, problems: [answerDidNotParse(errorText(error))] };
   }
   return check(value);
@@ -97,7 +92,7 @@ export async function runSubAgent<T>(
       ...(call.tools === undefined ? {} : { tools: [...call.tools] }),
     });
   } catch (error) {
-    return { ok: false, reason: failureOf(error), problems: [firstLine(error)], reply: "" };
+    return { ok: false, reason: failureOf(error), problems: [firstLineOf(error)], reply: "" };
   }
   const first = await tryAnswer(llm, call, reply, [], call.check);
   if (first.ok) return { ok: true, value: first.value, reply, tries: 1 };

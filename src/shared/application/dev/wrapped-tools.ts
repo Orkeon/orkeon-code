@@ -16,6 +16,7 @@ import { failedTests } from "../../domain/dev/test-output.ts";
 import type { Guard } from "../../domain/dev/tool-guards.ts";
 import { noRoleRestores } from "./prompts.ts";
 import { restoreNotRun } from "./messages.ts";
+import { firstLineOf } from "../../domain/error-text.ts";
 
 export const RUN_TESTS_TIMEOUT_SECONDS = 600;
 export const RUN_BUILD_TIMEOUT_SECONDS = 900;
@@ -57,7 +58,6 @@ export interface WrappedTools {
   runBuild(input: unknown): Promise<WrappedRun>;
 }
 
-const firstLine = (error: unknown): string => (error instanceof Error ? error.message : String(error)).split("\n")[0];
 
 function output(command: string, result: ShellResult): string {
   return [`$ ${command}`, `exit ${result.exitCode}${result.timedOut === true ? " (timed out)" : ""}`,
@@ -87,7 +87,7 @@ export function createWrappedTools(deps: { shell: Pick<Shell, "run">; files: Pic
     try {
       return await deps.shell.run(command, { timeoutSeconds });
     } catch (error) {
-      return `not run: ${firstLine(error)}`;
+      return `not run: ${firstLineOf(error)}`;
     }
   }
 

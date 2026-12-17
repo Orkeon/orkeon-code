@@ -14,6 +14,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   included, over the session's `/effort`, which it does not change. A value that names no level is ignored; the log's flags
   line says the level came from the input.
 
+### Changed — `/resume` and `--resume` find a session by what was asked in it
+
+- `/resume` opens a panel over the project's saved sessions: how long ago, how many messages, the title or, without one,
+  the first request, and the last request. Enter resumes, Esc changes nothing. `/resume show`, or a console without
+  panels, keeps the list, now numbered.
+- `/resume <words>` and `orkeon-code --resume <words>` search the titles and the requests: one match is resumed,
+  several are offered. A number and an id, or the start of one, still work.
+- `orkeon-code --resume` shows the first request in place of `(untitled)`, and a readable date. Closing its question
+  with Ctrl-D starts nothing; it used to resume the newest session.
+- Once resumed, the session's last request and answer are shown, and the session left is in `/resume` at once.
+
+### Fixed — a resumed session could lose turns
+
+- Resuming a session, carrying it on, leaving it, then coming back to it loaded its old version, and the next start deleted the
+  newer one. `/resume` now offers the newest version, and a start deletes a version only when a newer one holds all
+  its messages.
+- A saved session is dated by its last save, no longer by the start that filed it.
+- While a turn runs or is queued, `/resume` says so and loads nothing. The answer used to land in the
+  session just loaded.
+
+### Fixed — an audit in a work folder with a space
+
+- A VALID batch whose work folder has a space in its name (`HARNESS_WORK_DIR`) goes on to its close: the chain did not
+  read the audit's line, and a parallel wave answered that no verdict was written.
+
+### Fixed — `/export` wrote a conversation without its messages
+
+- When the runtime stored the messages under `Role` and `Content`, `/export` wrote each one as `**?:**` with no text. It
+  now reads them in either casing.
+
+### Changed — the pin moves to Orkeon `bdf6953` (#552)
+
+- The pin is Orkeon `main` after Orkeon #552, seven commits past `1.5.0`. The source mode runs it. The tool, docker and
+  package modes run the release `1.5.0`, seven commits behind, and `.config/dotnet-tools.json` still names it. Orkeon
+  Code adopts nothing from the pin, so every command runs on either.
+- `Microsoft.Bcl.Cryptography`, which the runtime pulls in through another package, is held at `10.0.16`: the
+  versions before it fall under the denial-of-service advisory GHSA-jhxf-6qff-p2jg (Orkeon #543).
+- A file deleted while a folder is being listed or searched no longer ends the listing: the entry is skipped and the
+  rest follows (Orkeon #538).
+- A file left out of a listing made under an agent's file scope, such as a `.dll` of a build folder, is logged at Debug
+  instead of as two warnings. An access the agent attempts itself still warns when it is refused (Orkeon #541).
+- `chat_list` says what the allowed places leave out: `left_out` counts those places and `note` names the setting that
+  opens them, so an empty list no longer reads as an account without chats (Orkeon #542). The typings change on these
+  two fields and one comment, nothing else.
+- [Chat](docs/chat.md) explains the two fields, and no longer says that the image of the last release lacks the chat
+  tools: `1.5.0` has them.
+- The `browser` tool takes the engine `obscura`, headless and experimental, in the source mode (Orkeon #549).
+- `/release-notes` names the pin, and `1.5.0` as the release the tool and docker modes run.
+
 ## [1.1.0] - 2026-12-01
 
 ### Changed — the pin moves to Orkeon 1.5.0

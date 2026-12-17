@@ -15,10 +15,10 @@
 //
 // Given a batch's working root (a parallel /dev-batches), a tool's input comes back from the root to the logical
 // `/workspace` its body names, and its result goes out with each `/workspace` path on the root: the model, held to
-// its root, is never handed a path it may not touch (shared/domain/dev/path-rebase.ts).
+// its root, is never handed a path it may not touch (shared/domain/path-rebase.ts).
 
 import { scriptToolAccess } from "../../domain/agent-policy/permission.ts";
-import { mapStrings, textFromRoot, textToRoot } from "../../domain/dev/path-rebase.ts";
+import { mapStrings, textFromRoot, textToRoot } from "../../domain/path-rebase.ts";
 import type { WrappedRun, WrappedTools } from "../../application/dev/wrapped-tools.ts";
 import type { ScriptToolSlot } from "../../application/dev/script-tool-slot.ts";
 
@@ -29,6 +29,7 @@ import {
   RUN_VALIDATION_DESCRIPTION, notSetUpForThisRun,
 } from "./prompts.ts";
 import { notOneOfOurTools } from "./messages.ts";
+import { firstLineOf } from "../../domain/error-text.ts";
 
 /** The runtime's `toolBuilder`, or a test's. */
 export type ToolBuilderFactory = () => ToolBuilder<unknown, unknown>;
@@ -40,7 +41,6 @@ export interface ScriptToolSpec {
   schema: JsonSchema;
 }
 
-const firstLine = (error: unknown): string => (error instanceof Error ? error.message : String(error)).split("\n")[0];
 
 /** The tool `spec` describes, its body `handler`; a throw of the handler is the tool's refusal. Under `root`,
  *  the input is read back on `/workspace` and the result's paths go out on the root. */
@@ -59,7 +59,7 @@ export function scriptTool(
         const result = await handler(mapStrings(input, (t) => textFromRoot(t, root)));
         return mapStrings(result, (t) => textToRoot(t, root));
       } catch (error) {
-        return { ok: false, refused: `${spec.name} failed: ${firstLine(error)}` };
+        return { ok: false, refused: `${spec.name} failed: ${firstLineOf(error)}` };
       }
     })
     .build();

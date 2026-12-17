@@ -20,6 +20,7 @@ import type { BatchesState } from "../../domain/dev/batches-state.ts";
 import { WORKSPACE } from "../../domain/vfs.ts";
 import { TODO_HOLDS_HARNESS_WORK, notIgnoredByGit, severalPlans, workDirUnreadable } from "./messages.ts";
 import { cannotBeRead } from "../messages.ts";
+import { firstLineOf } from "../../domain/error-text.ts";
 
 export interface DevContextDeps {
   files: Pick<Files, "read" | "list">; shell: Pick<Shell, "run">; config: Pick<ConfigStore, "readValue">;
@@ -37,8 +38,6 @@ const CODES_PROBED = 50;
 const FILE_LIKE = /\.(md|markdown|txt|json|jsonl|ya?ml|toml|sh|log|html?|csv|tsv)$/i;
 const HARNESS_WORK_PREFIX = /^(pr|quality|release|docs-audit)-/;
 
-const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
-const firstLine = (e: unknown): string => messageOf(e).split("\n")[0];
 const bare = (entry: string): string => entry.replace(/\/+$/, "");
 const byName = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -51,7 +50,7 @@ async function readWorkDirSetting(config: Pick<ConfigStore, "readValue">, warnin
   try {
     return (await config.readValue(DEV_WORK_DIR_CONFIG_KEY)).value;
   } catch (e) {
-    warnings.push(workDirUnreadable(DEV_WORK_DIR_CONFIG_KEY, firstLine(e)));
+    warnings.push(workDirUnreadable(DEV_WORK_DIR_CONFIG_KEY, firstLineOf(e)));
     return undefined;
   }
 }
@@ -181,7 +180,7 @@ export async function loadDevCode(deps: Pick<DevContextDeps, "files">, work: Wor
     try {
       return await deps.files.read(`${folder}/${name}`);
     } catch (e) {
-      warnings.push(cannotBeRead(`${shown}/${name}`, firstLine(e)));
+      warnings.push(cannotBeRead(`${shown}/${name}`, firstLineOf(e)));
       return null;
     }
   };

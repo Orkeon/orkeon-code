@@ -18,7 +18,7 @@ Les descriptions sont celles que le REPL affiche, lues dans `src/commands/*/*.cm
 | `/exit` | sync | Exit the coding-agent REPL. |
 | `/export` | sync | Export the session (conversation + memory + cost) to a markdown file. |
 | `/rename` | sync | Set the current session's title. |
-| `/resume` | sync | List this project's saved sessions; /resume <number or id> brings one back in place of this session. |
+| `/resume` | sync | Pick a saved session of this project to continue; /resume <words, number or id> goes straight to it, /resume show lists them. |
 | `/rewind` | sync | Rewind the session by one exchange (drops the last user turn and what followed). |
 | `/summary` | async | Generate an LLM summary of the session (read-only; does not rewrite the buffer). |
 | `/tasks` | async | Session task list (add, done, clear), the approvals the background tasks wait on, and the agent instances of the dev crews: list, show, stop, send, repair by a new run. |
