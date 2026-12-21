@@ -194,8 +194,8 @@ the file sets. A key linked to an identity refuses every call that does not name
 - A CLI that still runs on a key rather than its login is refused before it answers, and the call does not fall back
   (`Llm:AgentCli:RequireLogin`, `true`).
 - Before the first run: `claude` on the `PATH`, signed in once (`claude /login`).
-- Any mode but docker: Orkeon `1.5.0` carries the provider, and so does the pin, so the tool and source modes run it. The image
-  has neither `claude` nor its login.
+- Any mode but docker: Orkeon carries the provider since `1.5.0`, the pin `1.6.0` included, so the tool and source modes run
+  it. The image has neither `claude` nor its login.
 - Every verb of `orkeon` takes these settings, `orkeon runs list` among them (Orkeon #472).
 - [`config/appsettings.agent-cli.example.json`](../config/appsettings.agent-cli.example.json) is the example: the
   Anthropic one, its default profile on `ANTHROPIC_API_KEY` and the key profiles `haiku` and `sonnet`, plus a profile
@@ -280,8 +280,9 @@ What the table leaves out:
     (`dependency_graph`, `sub_graph`, `edge_list`, `codebase_search`, `symbol_detail`…), whose JSON
     puts `truncated`, the counts and the cursor first, so a cut result still says it is partial.
 - **`Orkeon:Tools:Browser:*`**:
-  - `Engine`: `firefox` by default, `chrome`, `edge`, `brave`, or `safari` on macOS. The pin also takes `obscura`, a headless engine you
-    install yourself, experimental; `1.5.0` refuses it. The actions and the answers are the
+  - `Engine`: `firefox` by default, `chrome`, `edge`, `brave`, or `safari` on macOS. Since `1.6.0` it also takes `obscura`, a headless
+    engine you install yourself, experimental, with a key of its own, `AllowPrivateNetwork` (`false` by default), that
+    lets it reach the addresses of a private network. The actions and the answers are the
     same on each, and every answer names its `engine`.
   - `ExecutablePath` when it is not on the `PATH`, `Headless` to hide its window, which shows by default (without a
     display it starts headless), `Profile`, `AllowedProfiles` and `DeniedProfiles` for a profile other than the
@@ -483,7 +484,7 @@ What the table leaves out:
     | the runtime's circuit was off, or it had no ladder | `configured, but the runtime asked it nothing for a test pick just now (its decision circuit is off for this run): nothing is routed` |
     | the launch profile is off the ladder; no call | `configured, not tried: a launch of this session asks it nothing, its profile being off the ladder` |
     | the launch profile is the lowest rung; no call | `configured, not tried: a launch of this session asks it nothing, <key> being '<profile>', the lowest rung, which no pick lowers` |
-- **`compaction.prune`, `route.agents` and `route.effort` run in every mode**: Orkeon `1.5.0`, like the pin, has the
+- **`compaction.prune`, `route.agents` and `route.effort` run in every mode**: Orkeon `1.6.0`, the pin and the release, has the
   pruning and the pick, its thinking level included, a pruned turn that does not fail on Anthropic (Orkeon #498), and
   the level reaching the `agent-cli` provider ([above](#claude-on-a-subscription-the-agent-cli-provider)).
 - **`verify.rank`** asks nothing for fewer than two confirmed claims, and needs a
