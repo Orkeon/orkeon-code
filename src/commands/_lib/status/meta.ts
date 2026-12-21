@@ -7,7 +7,7 @@
 // version of .config/dotnet-tools.json and the Headless line; the rest of the notes no test checks.
 
 export const CLI_NAME = "orkeon-code";
-export const CLI_VERSION = "1.1.0";
+export const CLI_VERSION = "1.2.0";
 export const CLI_BUILD = "source";
 /** The Orkeon runtime this version runs on: the commit of Orkeon's `main` pinned in .orkeon-version, which the
  *  launcher announces (tests/repository/version.test.ts keeps the two equal). A release tag is never the pin: the

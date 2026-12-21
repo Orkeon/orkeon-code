@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-21
+
 ### Added — the effort of a headless turn
 
 - `main-loop` takes an `effort` input (`low`, `medium`, `high`, `xhigh` or `max`): a headless turn
@@ -2755,7 +2757,8 @@ First release as a standalone project, on Orkeon `1.0.0-rc.5`.
 - Checks: unit tests on Node's native type stripping, type check, bundle check with the runtime's esbuild flags,
   provenance gate, runtime smoke.
 
-[Unreleased]: https://github.com/Orkeon/orkeon-code/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/Orkeon/orkeon-code/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/Orkeon/orkeon-code/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Orkeon/orkeon-code/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Orkeon/orkeon-code/releases/tag/v1.0.0
 [1.0.0-rc.3]: https://github.com/Orkeon/orkeon-code/releases/tag/v1.0.0-rc.3
