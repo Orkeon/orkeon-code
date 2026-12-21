@@ -91,8 +91,8 @@ définir, la connexion à lancer dans un terminal. `/permissions` liste les outi
 - Une liste vide n'est pas toujours un compte vide. `chat_list` ajoute `left_out` quand le service a listé des lieux
   que vos lieux autorisés écartent : leur nombre, dit une fois par liste (pour les chats, une fois par page que rend le
   service). `note` l'accompagne et nomme le réglage qui les ouvre, `Read:AllowedPlaces` ou `Send:AllowedPlaces` du
-  compte. Les deux sont absents quand rien n'est écarté, et sur la release `1.5.0`, qu'exécutent les modes tool et
-  docker : Orkeon #542 les ajoute à l'épingle.
+  compte. Les deux sont absents quand rien n'est écarté, et sur une release antérieure à `1.6.0`, qui les apporte
+  (Orkeon #542).
 - Le `place` d'une équipe est la forme d'un lieu autorisé : aucun appel ne le prend. `chat_list` avec `team` liste ses
   canaux, dont un appel prend le `place`.
 - Seul l'agent principal a les outils : les agents qu'il lance (explorateur, rédacteur, vérificateur) et les autres crews ne les ont pas.

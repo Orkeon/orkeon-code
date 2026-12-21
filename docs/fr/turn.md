@@ -864,7 +864,7 @@ décision sur le runtime, ce profil est choisi à chaque lancement de `/dev-spec
 - **Le routage échoue ouvert** : chaque cas ci-dessous ne route rien et ne garde rien pour `/route why`. Un
   lancement tourne sur le profil de la session, un act là où tourne son crew.
   - Le réglage éteint ou illisible, un runtime sans le choix (dans un crew, un `ctx.llm.pick` qui dit que le runtime
-    n'en branche pas) et un choix annulé : rien n'est journalisé. La release `1.5.0` des modes tool et docker a le
+    n'en branche pas) et un choix annulé : rien n'est journalisé. La release `1.6.0`, qu'exécutent tous les modes, a le
     choix ([ADR 0042](../adr/0042-route-review.md)).
   - Pas de modèle de décision pour un script, qu'aucun fournisseur ne soit nommé, que le fournisseur n'ait pas sa
     clé ou que le circuit de décision du runtime soit éteint (`--no-decision`, `Orkeon:Decision:Enabled=false`) :

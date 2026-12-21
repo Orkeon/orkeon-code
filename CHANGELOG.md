@@ -44,11 +44,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When the runtime stored the messages under `Role` and `Content`, `/export` wrote each one as `**?:**` with no text. It
   now reads them in either casing.
 
-### Changed — the pin moves to Orkeon `bdf6953` (#552)
+### Changed — the pin moves to Orkeon 1.6.0
 
-- The pin is Orkeon `main` after Orkeon #552, seven commits past `1.5.0`. The source mode runs it. The tool, docker and
-  package modes run the release `1.5.0`, seven commits behind, and `.config/dotnet-tools.json` still names it. Orkeon
-  Code adopts nothing from the pin, so every command runs on either.
+- The pin moves to Orkeon `main` `13a15ab`, the tagged commit of Orkeon `1.6.0` (Orkeon #556), and
+  `.config/dotnet-tools.json` names `1.6.0`: the source, tool, docker and package modes run the same runtime again.
+  The runtime brings what follows; Orkeon Code adopts none of it in its own code.
 - `Microsoft.Bcl.Cryptography`, which the runtime pulls in through another package, is held at `10.0.16`: the
   versions before it fall under the denial-of-service advisory GHSA-jhxf-6qff-p2jg (Orkeon #543).
 - A file deleted while a folder is being listed or searched no longer ends the listing: the entry is skipped and the
@@ -59,9 +59,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   opens them, so an empty list no longer reads as an account without chats (Orkeon #542). The typings change on these
   two fields and one comment, nothing else.
 - [Chat](docs/chat.md) explains the two fields, and no longer says that the image of the last release lacks the chat
-  tools: `1.5.0` has them.
-- The `browser` tool takes the engine `obscura`, headless and experimental, in the source mode (Orkeon #549).
-- `/release-notes` names the pin, and `1.5.0` as the release the tool and docker modes run.
+  tools.
+- The `browser` tool takes the engine `obscura`, headless and experimental, on every runtime at `1.6.0`, with its key
+  `AllowPrivateNetwork` (`false` by default). Obscura is not part of Orkeon: it runs where you installed it, so in
+  docker mode only through an image that adds it or the tool bridge to a machine that has it (Orkeon #549).
+- A compaction that fails because the system prompt, the task and the tool definitions alone are at or over the
+  trigger says so: its warning names the figures and `ContextWindowTokens`, the setting to correct (Orkeon #542).
+- `chat_read` says that a channel reads as its root messages and how to read the replies under one; a `team:<team>`
+  place in a call is still refused, now with the reason (Orkeon #542).
+- `orkeon runs list` writes `waiting_for_input` for a run stopped on a question, where it wrote `waitingForInput`
+  (Orkeon #552).
+- The `orkeon-host` run API gains `GET /crews`, `GET /events`, `GET /runs?status=`, `POST /runs/{id}/resume`,
+  `Orkeon:Host:Api:ResumeOnAnswer` and CORS (Orkeon #544–#547, #551); [Headless](docs/headless.md) points to it.
+- The `Orkeon.*` packages depend on one another at one exact version: a .NET host upgrades them together
+  (Orkeon #534).
+- `/release-notes` names `1.6.0` as the release every mode runs, and its commit.
 
 ## [1.1.0] - 2026-12-01
 

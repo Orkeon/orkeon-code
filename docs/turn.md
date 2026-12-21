@@ -778,7 +778,7 @@ is picked at each launch of `/dev-spec` (and its alias `/dev-change`), `/dev-pla
 - **It fails open**: each case below routes nothing and keeps nothing for `/route why`. A launch runs on the
   session's profile, an act where its crew runs.
   - The setting off or unreadable, a host without the pick (in a crew, a `ctx.llm.pick` that says the host wires
-    none) and a cancelled pick: nothing is logged. The release `1.5.0` of the tool and docker modes has the pick
+    none) and a cancelled pick: nothing is logged. The release `1.6.0`, which every mode runs, has the pick
     ([ADR 0042](adr/0042-route-review.md)).
   - No decision model for a script, whether no provider is named, the provider lacks its key or the host's
     decision circuit is off (`--no-decision`, `Orkeon:Decision:Enabled=false`): the host then withholds

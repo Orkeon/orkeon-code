@@ -87,8 +87,7 @@ terminal. `/permissions` lists the tools with the rest.
 - An empty list is not always an empty account. `chat_list` adds `left_out` when the service listed places your
   allowed places leave out: how many, said once per list (for chats, once per page the service returns). `note` comes
   with it and names the setting that opens them, `Read:AllowedPlaces` or `Send:AllowedPlaces` of the account. Both are
-  absent when nothing is left out, and on the release `1.5.0`, which the tool and docker modes run: Orkeon #542 adds
-  them at the pin.
+  absent when nothing is left out, and on a release before `1.6.0`, which brings them (Orkeon #542).
 - A team's `place` is the form of an allowed place: no call takes it. `chat_list` with `team` lists its channels, whose
   `place` a call takes.
 - Only the main agent has the tools: the agents it spawns (explorer, writer, verifier) and the other crews do not.
