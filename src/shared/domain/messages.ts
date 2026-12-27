@@ -184,6 +184,34 @@ export const ROUTE_EFFORT_DOC: ConfigKeyDoc = {
   consumedBy: "/route, the launches that forward /effort (/dev-spec, /dev-change, /dev-plan) and the acts route.agents routes",
 };
 
+export const ROUTE_TURN_DOC: ConfigKeyDoc = {
+  description:
+    "'on' routes the main turn's own act as route.agents routes the agents it spawns: the host's decision model reads " +
+    "the request and picks a profile of route.ladder, never above the turn's llm.profile and never under the floor " +
+    ".orkeon/route-rules.json sets for the crew 'main-loop'; with route.effort on it picks the thinking level too, " +
+    "never above the one in place. An unsure pick leaves the turn on its profile. Asks nothing while route.agents " +
+    "is off, nor under a /model override. Omitted = 'off'.",
+  consumedBy: "/assistant, /summary, /transcribe --then, /voice send and /voice --go (the profile and the thinking level of the turn's act)",
+};
+
+export const ROUTE_TURN_MIN_EFFORT_DOC: ConfigKeyDoc = {
+  description:
+    "The lowest thinking level route.turn gives the main turn's own act: a level the pick answers under it is raised " +
+    "to it, never above the level in place. Asks nothing by itself: it reads the pick route.turn makes with " +
+    "route.effort on. Omitted = no floor.",
+  consumedBy: "/assistant, /summary, /transcribe --then, /voice send and /voice --go (the thinking level of the turn's act)",
+};
+
+export const ROUTE_TURN_UNSURE_DOC: ConfigKeyDoc = {
+  description:
+    "The rung of route.ladder the main turn's own act takes when the pick route.turn makes is not sure enough, in " +
+    "place of the turn's profile: the turn's profile, the top of the ladder, is then taken only on a sure pick. Name a " +
+    "rung at or under the turn's llm.profile and at or above the floor of .orkeon/route-rules.json; a name that is no " +
+    "rung of the ladder is ignored. A level the pick was not sure of either is then route.turn.minEffort, when it is " +
+    "set. Omitted = an unsure pick leaves the turn on its profile.",
+  consumedBy: "/assistant, /summary, /transcribe --then, /voice send and /voice --go (the profile of the turn's act)",
+};
+
 export const ROUTE_LADDER_DOC: ConfigKeyDoc = {
   description:
     "The host's LLM profiles the routing picks among, cheapest first, separated by commas. Omitted = 'small,large', " +

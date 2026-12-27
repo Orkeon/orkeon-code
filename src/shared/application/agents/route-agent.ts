@@ -28,20 +28,22 @@ import type { ConfigStore } from "../config-store.ts";
 import type { ActProfiles } from "../../domain/llm-profile.ts";
 import { WORKSPACE } from "../../domain/vfs.ts";
 import { EFFORT_STATE_KEY, ROUTE_RECENT_STATE_KEY } from "../../domain/session-keys.ts";
-import { providerEffort } from "../../domain/agent-policy/behavior-flags.ts";
+import { effortAtLeast, providerEffort } from "../../domain/agent-policy/behavior-flags.ts";
 import type { EffortLevel } from "../../domain/agent-policy/behavior-flags.ts";
 import type {
   EffortBounds, EffortChoice, RouteBounds, RouteChoice, RouteChoiceReason, RouteRules, RouteStands,
 } from "../../domain/agents/model-route.ts";
 import {
-  NO_ROUTE_RULES, ROUTE_AGENTS_CONFIG_KEY, ROUTE_EFFORT_CONFIG_KEY, ROUTE_LADDER_CONFIG_KEY, ROUTE_RULES_FILE, asOnLadder,
+  NO_ROUTE_RULES, ROUTE_AGENTS_CONFIG_KEY, ROUTE_EFFORT_CONFIG_KEY, ROUTE_LADDER_CONFIG_KEY, ROUTE_RULES_FILE, ROUTE_TURN_CONFIG_KEY,
+  ROUTE_TURN_MIN_EFFORT_CONFIG_KEY, ROUTE_TURN_UNSURE_CONFIG_KEY,
+  asOnLadder,
   effortBounds, effortDecided, effortMoved, ladderMisread, ladderOf, parseRecords, parseRouteRules, routable, routeBounds,
   routeDecided, routeFloor, routeHeld, routeNotAsked, routeOn, routeState, sameProfile, withRecord,
 } from "../../domain/agents/model-route.ts";
 import {
   EFFORT_WHY, HOST_DEFAULT_MODEL, ROUTE_CIRCUIT_OFF, ROUTE_NO_LADDER, ROUTE_STANDS, ROUTE_WHY, ROUTE_WHY_RULE_ALONE,
   ROUTE_WITHOUT_DECISION_MODEL, effortChosen, effortLeft, pickedWith, routeKeepsProfile, routeLadderMisread, routeLevelRefused,
-  routeRefused, routedLine,
+  routeRefused, routedLine, turnUnsureLine,
 } from "./messages.ts";
 
 export interface RouteDeps {
@@ -69,6 +71,8 @@ export interface Routed {
   profile: string | null;
   /** The level the pick decided; null leaves the one in place (what `/effort` stored, an agent's own). */
   effort: EffortLevel | null;
+  /** An act whose profile pick was under the bar: it was left where its crew runs for want of a sure answer. */
+  unsure?: true;
 }
 
 async function setting(config: RouteDeps["config"], key: string): Promise<unknown> {
@@ -314,6 +318,36 @@ export function actRoute(deps: RouteDeps, profiles: ActProfiles, run: RouteRun =
     const moves = routeDecided(asked.choice.reason) || asked.floored;
     const profile = moves ? asked.choice.profile : profiles.crew;
     await settle(deps, task.crew, asked, profile, asked.floored ? "floor" : "crew");
-    return { profile: sameProfile(profile, profiles.crew) ? null : profile, effort: effortMoved(asked.choice.effort) };
+    const routed: Routed = { profile: sameProfile(profile, profiles.crew) ? null : profile, effort: effortMoved(asked.choice.effort) };
+    return !moves && asked.choice.reason === "low-confidence" ? { ...routed, unsure: true } : routed;
   };
+}
+
+/** `route` for the main turn's own act: asked only with `route.turn` on, the act left on the turn's profile and level
+ *  otherwise (a setting that cannot be read is off). A level it answers under `route.turn.minEffort` is raised to it.
+ *  A profile pick that was not sure sends the act to the rung `route.turn.unsure` names, when it names a rung of
+ *  `route.ladder`, so that the turn's own profile, the ladder's top, is taken only on a sure pick; a level the pick
+ *  was not sure of either is then `route.turn.minEffort`, when it is set. `log`, when given, says that move. */
+export function turnRoute(config: Pick<ConfigStore, "readValue">, route: ActRoute, log?: Pick<Logger, "info">): ActRoute {
+  return async (task) => {
+    if (!routeOn(await setting(config, ROUTE_TURN_CONFIG_KEY))) return NOT_MOVED;
+    const routed = await route(task);
+    const floor = providerEffort(await setting(config, ROUTE_TURN_MIN_EFFORT_CONFIG_KEY));
+    const fallback = routed.unsure === true ? await unsureRung(config) : null;
+    if (fallback !== null) {
+      const moved: Routed = { profile: fallback, effort: effortAtLeast(routed.effort, floor) ?? floor ?? null };
+      log?.info(turnUnsureLine(task.crew, fallback, moved.effort));
+      return moved;
+    }
+    if (routed.effort === null) return routed;
+    return { ...routed, effort: effortAtLeast(routed.effort, floor) };
+  };
+}
+
+/** The rung `route.turn.unsure` names, as the ladder writes it; null when it is unset or names no rung of the ladder. */
+async function unsureRung(config: Pick<ConfigStore, "readValue">): Promise<string | null> {
+  const named = await setting(config, ROUTE_TURN_UNSURE_CONFIG_KEY);
+  if (typeof named !== "string" || named.trim() === "") return null;
+  const ladder = ladderOf(await setting(config, ROUTE_LADDER_CONFIG_KEY));
+  return ladder.find((rung) => sameProfile(rung, named.trim())) ?? null;
 }

@@ -118,6 +118,15 @@ the act stays where its crew runs; on the host's default model it takes a rule's
 [Routing a crew to a profile](turn.md#routing-a-crew-to-a-profile). The agents a turn spawns (the explorer, the writer, the
 verifier) are routed like these acts, each on its brief, under its kind's `agents.<kind>.profile` as the ceiling.
 
+With `route.turn` on, the main turn's own act is routed the same way, once per turn, on the request: under the name
+`main-loop`, with the turn's `llm.profile` as the ceiling, so that profile must be a rung of `route.ladder`. A rule
+`{ "crews": { "main-loop": "<profile>" } }` in `.orkeon/route-rules.json` is its floor. An unsure pick leaves the turn
+on its profile. With `route.effort` on the pick answers a thinking level too, which the act takes unless it is above
+the one in place (what `/effort` stored, or the turn's `effort` input); the iterations keep the level in place. The
+act a stop check asks for runs on the same profile and level. `route.turn.minEffort` names the lowest level the
+pick may give the turn: a level under it is raised to it. Nothing is asked under a `/model` override. The log
+line is `route: main-loop on '<profile>' (...)`.
+
 With `route.effort` on, the same call picks the thinking level too: one of the host's levels, never above the one
 `/effort` stored, for the launches that forward `/effort` and for every routed act
 ([ADR 0039](adr/0039-route-effort-and-explorer.md)). A ladder may hold more than two rungs: the Anthropic example

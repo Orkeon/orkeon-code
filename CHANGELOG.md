@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — the main turn's own act can be routed
+
+- `route.turn` (`on`/`off`, off when omitted): with `route.agents` on, the host's decision model picks the profile of
+  the main turn's own act among `route.ladder`, once per turn, on the request, as it does for the agents the turn
+  spawns. The turn's `llm.profile` is the ceiling, the floor is the rule `.orkeon/route-rules.json` sets for the crew
+  `main-loop`, and an unsure pick leaves the turn on its profile. With `route.effort` on the pick chooses the thinking
+  level too, never above the one in place; the iterations do not change. Nothing is asked under a `/model` override.
+- `route.turn.minEffort` names the lowest thinking level that pick may give the turn: a level under it is raised to it.
+- `route.turn.unsure` names the rung of the ladder the turn takes when that pick is not sure enough, in place of the
+  turn's profile: the top of the ladder is then taken only on a sure pick.
+
 ## [1.2.0] - 2026-12-21
 
 ### Added — the effort of a headless turn

@@ -36,6 +36,7 @@
 
 import { CrewBuilder, publishCrew, inputs, ToolBuilder } from "../../shared/infrastructure/globals.ts";
 import {
+  orkeonActRoute,
   orkeonAgent,
   orkeonSpawnedActRoute,
   orkeonSpawnedAgent,
@@ -73,7 +74,7 @@ import { runWriter } from "./application/run-writer.ts";
 import { childCallbacks, turnCallbacks } from "./application/child-callbacks.ts";
 import { VERIFIER_SLOTS } from "./domain/verify-claims.ts";
 import { VERIFIER_CHARTER } from "./domain/verifier-charter.ts";
-import { routeRun } from "../../shared/application/agents/route-agent.ts";
+import { routeRun, turnRoute } from "../../shared/application/agents/route-agent.ts";
 import type { RouteRun } from "../../shared/application/agents/route-agent.ts";
 import { MAIN_LOOP_BUDGET } from "./domain/turn-budget.ts";
 import { EXPLORER_CHARTER } from "./domain/explorer-charter.ts";
@@ -191,6 +192,8 @@ const coder = orkeonAgent()
         host: orkeonHostContext,
         suggest: (request, attached) => suggestSkills({ config: ports.config, decision: orkeonDecisionModel(), files: ports.files, session: ports.session, log }, request, attached),
         prune: () => contextPruning({ config: ports.config, decision: orkeonDecisionModel(), log }),
+        // The turn's own act, routed as its spawned agents' are where the session says so (route.turn).
+        route: turnRoute(ports.config, orkeonActRoute(ctx, undefined, undefined, routes), log),
         compact: turnCompaction(ports.config, (trigger) => compactSession(
           { force: false, trigger },
           orkeonCompactionDeps({ llm, log }, { ...ports, progress }, clock),

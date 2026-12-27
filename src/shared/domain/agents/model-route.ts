@@ -18,6 +18,15 @@ export const ROUTE_AGENTS_CONFIG_KEY = "route.agents";
 export const ROUTE_LADDER_CONFIG_KEY = "route.ladder";
 /** The setting that lets the pick choose the thinking level with the profile: `on`, anything else is off. */
 export const ROUTE_EFFORT_CONFIG_KEY = "route.effort";
+/** The setting that routes the main turn's own act as its spawned agents' are: `on`, anything else is off. */
+export const ROUTE_TURN_CONFIG_KEY = "route.turn";
+/** The setting that names the lowest thinking level the pick may give the main turn's own act; unset, none. */
+export const ROUTE_TURN_MIN_EFFORT_CONFIG_KEY = "route.turn.minEffort";
+/** The setting that names the rung of the ladder the main turn's own act takes when the pick is not sure; unset, the
+ *  act stays on the turn's profile. */
+export const ROUTE_TURN_UNSURE_CONFIG_KEY = "route.turn.unsure";
+/** The name the main turn's own act is routed under: the crew a rule of the project's floors names. */
+export const MAIN_TURN_ROUTE_NAME = "main-loop";
 /** The ladder of the example settings: their two profiles. */
 export const DEFAULT_LADDER: readonly string[] = ["small", "large"];
 /** The choices `/route why` shows. */

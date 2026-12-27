@@ -124,6 +124,16 @@ règle : voir
 rédacteur, le vérificateur) sont routés comme ces acts, chacun sur son brief, sous le `agents.<kind>.profile` de sa
 sorte comme plafond.
 
+Avec `route.turn` sur `on`, l'act du tour principal est routé de la même façon, une fois par tour, sur la requête :
+sous le nom `main-loop`, avec le `llm.profile` du tour comme plafond, qui doit donc être un barreau de
+`route.ladder`. Une règle `{ "crews": { "main-loop": "<profil>" } }` dans `.orkeon/route-rules.json` est son
+plancher. Un choix incertain laisse le tour sur son profil. Avec `route.effort` sur `on`, le choix répond aussi un
+niveau de réflexion, que l'act prend sauf s'il dépasse celui en place (celui que `/effort` a enregistré, ou l'entrée
+`effort` du tour) ; les itérations gardent le niveau en place. L'act que demande un contrôle de fin tourne sur le
+même profil et au même niveau. `route.turn.minEffort` nomme le niveau le plus bas que le choix peut donner au tour :
+un niveau en dessous y est relevé. Rien n'est demandé sous un `/model`. La ligne du journal est
+`route: main-loop on '<profil>' (...)`.
+
 Avec `route.effort` sur `on`, le même appel choisit aussi le niveau de réflexion : un des niveaux du runtime, jamais
 au-dessus de celui que `/effort` a enregistré, pour les lancements qui transmettent `/effort` et pour chaque act
 routé ([ADR 0039](../adr/0039-route-effort-and-explorer.md)). Une échelle peut compter plus de deux barreaux :
