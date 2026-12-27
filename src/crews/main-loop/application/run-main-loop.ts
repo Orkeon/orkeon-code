@@ -5,6 +5,9 @@
 // in through the ports.
 
 import type { ContextPruning } from "../../../shared/application/compaction/prune-context.ts";
+import { NOT_MOVED, actRouted } from "../../../shared/application/agents/route-agent.ts";
+import type { ActRoute } from "../../../shared/application/agents/route-agent.ts";
+import { MAIN_TURN_ROUTE_NAME } from "../../../shared/domain/agents/model-route.ts";
 import {
   EXPLORE_PARALLEL_TOOL, MEMORY_TOOLS, VERIFY_CLAIMS_TOOL, catalogueFor, parseStoredRule, resolvePermissionMode, scriptToolsFor,
 } from "../../../shared/domain/agent-policy/permission.ts";
@@ -14,7 +17,7 @@ import { verifierReachable } from "../domain/verifier-charter.ts";
 import type { CatalogueDecision, ExtraTool, PermissionRule, ToolFamilies } from "../../../shared/domain/agent-policy/permission.ts";
 import { parseExtraTools } from "../../../shared/domain/agent-policy/extra-tools.ts";
 import {
-  DEFAULT_BEHAVIOR_FLAGS, describeActiveFlags, maxIterationsFor, withEffortInput,
+  DEFAULT_BEHAVIOR_FLAGS, describeActiveFlags, maxIterationsFor, withEffortInput, withRoutedEffort,
 } from "../../../shared/domain/agent-policy/behavior-flags.ts";
 import type { BehaviorFlags } from "../../../shared/domain/agent-policy/behavior-flags.ts";
 import type { Llm, Logger, ToolCatalogue } from "../../../shared/application/ports.ts";
@@ -195,6 +198,7 @@ export async function runAct(
   mode: string,
   flags: BehaviorFlags = DEFAULT_BEHAVIOR_FLAGS,
   pruning: ContextPruning = {},
+  profile: string | null = null,
 ): Promise<string> {
   const active = describeActiveFlags(flags);
   // Anything off-default is announced: a turn that stops after 10 iterations, or
@@ -204,7 +208,7 @@ export async function runAct(
   // A level /effort stored reaches the provider (A-3); the line says what this act was given.
   // Judged on the agent's own provider and model (its profile included), the /model override over them. With no
   // level stored, the host's own `Llm:Thinking:Effort` still goes out: the line says so when the runtime reports one.
-  const report = deps.llm.effortSent({ effort: flags.thinking ?? undefined, model: flags.model });
+  const report = deps.llm.effortSent({ effort: flags.thinking ?? undefined, model: flags.model, ...(profile === null ? {} : { profile }) });
   if (flags.thinking !== null) deps.log.info(actEffort(flags.thinking, maxIterations, sentOf(report)));
   else if (report !== null) deps.log.info(actHostEffort(report.asked, maxIterations, sentOf(report)));
 
@@ -221,6 +225,8 @@ export async function runAct(
     // (ActOptions.context, Orkeon #276): a decision guard judges the request alone.
     context: turn.context,
     model: flags.model,
+    // The profile the routing moved this turn's act to, when the session turned it on (route.turn).
+    ...(profile === null ? {} : { profile }),
     // The pruning of the loop's stale tool results, when the session turned it on (compaction.prune).
     ...pruning,
   });
@@ -242,6 +248,9 @@ export interface MainLoopDeps extends TurnContextDeps, Omit<AutoCompactDeps, "se
   /** What the act carries to prune its loop's stale tool results (shared/application/compaction/prune-context),
    *  one binding per act; absent, nothing is pruned. */
   prune?: () => Promise<ContextPruning>;
+  /** The route of the turn's own act to a cheaper profile and a thinking level (route-agent.ts turnRoute), asked once
+   *  per turn; absent, the act runs on the turn's profile at the turn's level. */
+  route?: ActRoute;
 }
 
 /** The request once the prelude's call answered (applyPrelude). */
@@ -288,11 +297,11 @@ interface TurnAnswer { answer: string; cut: boolean }
  *  iteration cap (IterationsExhausted) answers the runtime's notice, with no stop check either. */
 async function stopChecked(
   deps: Pick<MainLoopDeps, "llm" | "log" | "chains">, turn: TurnPrompt, mode: string, flags: BehaviorFlags,
-  request: string, closingLine: string | null, pruningOf: () => Promise<ContextPruning>,
+  request: string, closingLine: string | null, pruningOf: () => Promise<ContextPruning>, profile: string | null = null,
 ): Promise<TurnAnswer> {
   let answer: string;
   try {
-    answer = await runAct(deps, turn, mode, flags, await pruningOf());
+    answer = await runAct(deps, turn, mode, flags, await pruningOf(), profile);
   } catch (error) {
     const stopped = iterationsExhaustedOf(error);
     if (stopped !== null) {
@@ -308,7 +317,7 @@ async function stopChecked(
   if (stop.refusedBy === undefined) return { answer, cut: false };
   deps.log.info(stopCheckSendsBack(stop.refusedBy, String(stop.reason)));
   try {
-    return { answer: await runAct(deps, { ...turn, request: buildStopRetryPrompt(turn.request, answer, stop.reason ?? "") }, mode, flags, await pruningOf()), cut: false };
+    return { answer: await runAct(deps, { ...turn, request: buildStopRetryPrompt(turn.request, answer, stop.reason ?? "") }, mode, flags, await pruningOf(), profile), cut: false };
   } catch (error) {
     // A retry that fails (a provider error) never costs the turn an answer it had: the first one stands, said.
     if (answer.trim().length === 0) throw error;
@@ -410,9 +419,13 @@ export async function runMainLoop(input: MainLoopInputs, loaded: LoadedCatalogue
       return {};
     }
   };
+  // The turn's own act is routed once, the act a stop check asks for on the same profile and level. A /model override
+  // names the model itself: nothing is asked under one. The level picked never passes the one in place.
+  const routed = flags.model === "" ? await actRouted(deps.route, { crew: MAIN_TURN_ROUTE_NAME, brief: prompt }) : NOT_MOVED;
+  const acted = withRoutedEffort(flags, routed.effort);
   let checked: { answer: string; cut: boolean };
   try {
-    checked = await stopChecked(deps, assembled, mode, flags, prompt, readClosingLine(input.closingLine), pruningOf);
+    checked = await stopChecked(deps, assembled, mode, acted, prompt, readClosingLine(input.closingLine), pruningOf, routed.profile);
   } catch (error) {
     const block = decisionBlockOf(error);
     if (block === null) throw error;

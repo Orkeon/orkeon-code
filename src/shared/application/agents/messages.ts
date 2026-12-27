@@ -53,6 +53,9 @@ export const routeLadderMisread = (stored: string, ladder: string): string =>
 export const routeKeepsProfile = (profile: string, ladder: string): string =>
   `route.agents is on and the profile '${profile}' the crew is launched on is not on the ladder (${ladder}): it stands`;
 export const routedLine = (crew: string, profile: string, why: string): string => `route: ${crew} on '${profile}' (${why})`;
+/** The main turn's act sent to the rung route.turn.unsure names, after a pick that was not sure. */
+export const turnUnsureLine = (crew: string, profile: string, effort: string | null): string =>
+  `route: ${crew} moved to '${profile}' (route.turn.unsure, the pick was not sure enough${effort === null ? "" : `; effort '${effort}'`})`;
 /** Why a choice stands, by its reason: the reasons a choice can carry, and no other. */
 export const ROUTE_WHY: Readonly<Record<RouteChoiceReason, string>> = {
   model: "the decision model's pick",

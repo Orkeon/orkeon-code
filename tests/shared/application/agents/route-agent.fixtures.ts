@@ -374,7 +374,7 @@ export const ACT_EFFORTS: readonly (EffortGround & { name: string; routed: Route
   {
     name: "moves the level of an act whose profile the pick is not sure of",
     answer: { ...answer("large", "low-confidence", "large", 0.4), effort: { value: "low", reason: "model", picked: "low", probability: 0.8 } },
-    routed: { profile: null, effort: "low" },
+    routed: { profile: null, effort: "low", unsure: true },
   },
   { name: "leaves the level of an act when the pick of it is not sure", answer: LOW_UNSURE, routed: { profile: null, effort: null } },
   { name: "leaves the level of an act when the pick answers one it is not sure of", answer: LOW_ANSWERED_UNSURE, routed: { profile: null, effort: null } },

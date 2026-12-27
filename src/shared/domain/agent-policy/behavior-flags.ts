@@ -157,6 +157,21 @@ export function withEffortInput(flags: BehaviorFlags, input: Readonly<Record<str
   return level === undefined ? flags : { ...flags, effort: level, thinking: level, effortFromInput: true };
 }
 
+/** `level`, raised to `floor` when it is under it; a level or a floor that is none changes nothing. */
+export function effortAtLeast(level: EffortLevel | null, floor: EffortLevel | undefined): EffortLevel | null {
+  if (level === null || floor === undefined) return level;
+  return EFFORT_LEVELS.indexOf(level) < EFFORT_LEVELS.indexOf(floor) ? floor : level;
+}
+
+/** The flags of a turn whose act the routing picked a thinking level for: the provider thinks at that level, unless it
+ *  is above the one in place (what /effort stored, or the turn's `effort` input), which stays the highest. The
+ *  iterations keep the level in place. No level picked changes nothing. */
+export function withRoutedEffort(flags: BehaviorFlags, level: EffortLevel | null): BehaviorFlags {
+  if (level === null) return flags;
+  const above = flags.thinking !== null && EFFORT_LEVELS.indexOf(level) > EFFORT_LEVELS.indexOf(flags.thinking);
+  return above ? flags : { ...flags, thinking: level };
+}
+
 /**
  * One line naming every flag that is NOT at its default, or "" when the session
  * is unconfigured. The loop logs it: a turn that behaves differently must say

@@ -20,9 +20,10 @@ import { VOICE_REPLY_CONFIG_KEY } from "./speech.ts";
 import { ANSWER_LANGUAGE_CONFIG_KEY } from "./agent-policy/output-styles.ts";
 import { COMPACTION_TRIGGER_CONFIG_KEY, FILE_READ_CUT_CHARS, compactionTriggerProblem } from "./compaction-thresholds.ts";
 import { PRUNE_CONFIG_KEY } from "./context-prune.ts";
+import { EFFORT_LEVELS } from "./agent-policy/behavior-flags.ts";
 import { VERIFY_RANK_CONFIG_KEY } from "./verify-rank.ts";
 import { SKILLS_SUGGEST_CONFIG_KEY } from "./skills/shortlist.ts";
-import { ROUTE_AGENTS_CONFIG_KEY, ROUTE_EFFORT_CONFIG_KEY, ROUTE_LADDER_CONFIG_KEY, ladderProblem } from "./agents/model-route.ts";
+import { ROUTE_AGENTS_CONFIG_KEY, ROUTE_EFFORT_CONFIG_KEY, ROUTE_LADDER_CONFIG_KEY, ROUTE_TURN_CONFIG_KEY, ROUTE_TURN_MIN_EFFORT_CONFIG_KEY, ROUTE_TURN_UNSURE_CONFIG_KEY, ladderProblem } from "./agents/model-route.ts";
 import { DEV_WORK_DIR_CONFIG_KEY, workFolderProblem } from "./dev/work-folder.ts";
 import { COMMIT_REQUIRE_CONFIRM_CONFIG_KEY, DEV_PR_AUTO_CONFIG_KEY } from "./git/close.ts";
 import {
@@ -39,7 +40,7 @@ import {
   agentKindProfileDoc, AGENTS_PROFILE_DOC, DEV_PR_AUTO_DOC, DEV_WORK_DIR_DOC, EXTRA_TOOLS_DOC, EXTRA_TOOLS_NOT_ALLOWED, invalidValue, LLM_PROFILE_DOC,
   MEMORY_AUTO_ADMIT_DOC, MEMORY_DIR_DOC, MEMORY_PROJECT_DOC, needsAValue, notAllowedValue, PATHS_ALLOW_DOC,
   PATHS_ALLOW_OUTSIDE_USER, PATHS_DENY_DOC, PERMISSION_FALLBACK_DOC, PR_AUTO_FROM_USER, pruneDoc, VERIFY_RANK_DOC, PROJECT_FALLBACK_TOO_WIDE,
-  REVIEW_LENSES_DOC, ROUTE_AGENTS_DOC, ROUTE_EFFORT_DOC, ROUTE_LADDER_DOC, SKILLS_SUGGEST_DOC, SPINNER_VERBS_DOC, unknownConfigKey, VOICE_REPLY_DOC, widerThanUserFallback,
+  REVIEW_LENSES_DOC, ROUTE_AGENTS_DOC, ROUTE_EFFORT_DOC, ROUTE_LADDER_DOC, ROUTE_TURN_DOC, ROUTE_TURN_MIN_EFFORT_DOC, ROUTE_TURN_UNSURE_DOC, SKILLS_SUGGEST_DOC, SPINNER_VERBS_DOC, unknownConfigKey, VOICE_REPLY_DOC, widerThanUserFallback,
 } from "./messages.ts";
 
 export interface ConfigKeySpec {
@@ -130,6 +131,20 @@ export const CONFIG_KEYS: readonly ConfigKeySpec[] = [
     key: ROUTE_EFFORT_CONFIG_KEY,
     ...ROUTE_EFFORT_DOC,
     allowed: ["on", "off"],
+  },
+  {
+    key: ROUTE_TURN_CONFIG_KEY,
+    ...ROUTE_TURN_DOC,
+    allowed: ["on", "off"],
+  },
+  {
+    key: ROUTE_TURN_MIN_EFFORT_CONFIG_KEY,
+    ...ROUTE_TURN_MIN_EFFORT_DOC,
+    allowed: EFFORT_LEVELS,
+  },
+  {
+    key: ROUTE_TURN_UNSURE_CONFIG_KEY,
+    ...ROUTE_TURN_UNSURE_DOC,
   },
   {
     key: ROUTE_LADDER_CONFIG_KEY,
