@@ -5,6 +5,8 @@ updates:
   # and moves only with that pin (see docs/development.md, "Upgrading Orkeon").
   # The major of @types/node follows the Node major the project runs on (.nvmrc, engines.node):
   # newer typings would admit APIs absent at runtime. It moves with .nvmrc, by hand.
+  # The major of typescript moves by hand: from 7, the package no longer exports the compiler API that
+  # scripts/typecheck.mjs and the checks of tests/repository/ are written on.
   - package-ecosystem: npm
     directory: /
     schedule:
@@ -16,6 +18,8 @@ updates:
     ignore:
       - dependency-name: esbuild
       - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: typescript
         update-types: ["version-update:semver-major"]
 
   # GitHub Actions pins (40-character SHA + version comment).
